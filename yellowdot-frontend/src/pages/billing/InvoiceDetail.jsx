@@ -25,11 +25,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { IndianRupee, Receipt, Ban, Undo2, ScissorsLineDashed } from "lucide-react";
+import { IndianRupee, Receipt, Ban, Undo2, ScissorsLineDashed, Printer } from "lucide-react";
 import {
   PageShell, PageHeader, StatusBadge, Badge, Button, Modal, Select, Input,
-  FormGrid, Field, Card, EmptyState, LoadingPage, PageError, useToast,
+  FormGrid, Field, Card, EmptyState, LoadingPage, PageError, useToast, Tabs,
 } from "../../components/ui";
+import InvoiceDocumentView from "./InvoiceDocumentView";
 import { useAuth } from "../../contexts/AuthContext";
 import billingService from "../../services/billingService";
 import {
@@ -101,6 +102,17 @@ export default function InvoiceDetail() {
   // "delete" is the reversal tier: void, credit note and payment reversal.
   // The server enforces the same split independently with authorize().
   const canUnwind  = canDo("billing", "delete");
+
+  /**
+   * Which face of the invoice is showing.
+   *
+   * "register" is this module's view of the bill: status, payments taken,
+   * credit notes, void. "document" is the family's — the printable bill with
+   * the school's letterhead and nothing operational on it. They are the same
+   * invoice and belong on the same page; nobody should have to navigate away
+   * to see what the parent will be handed.
+   */
+  const [tab, setTab] = useState("register");
 
   const [invoice,  setInvoice]  = useState(null);
   const [payments, setPayments] = useState([]);
@@ -241,28 +253,45 @@ export default function InvoiceDetail() {
           backLabel="Invoices"
           onBack={() => navigate("/billing/invoices")}
           onRefresh={load}
-          primaryAction={canCollect && !settled ? {
-            label: "Record a payment",
-            icon: <IndianRupee size={14} strokeWidth={2} />,
-            onClick: openPayment,
-          } : undefined}
-          secondaryActions={[
-            // The printable bill. Anyone who can open this page can print it;
-            // the unwind actions stay behind canUnwind.
-            { key: "print", label: "Print invoice",
-              onClick: () => navigate(`/billing/invoices/${invoiceId}/print`) },
-            ...(canUnwind ? [
+          primaryAction={
+            tab === "document"
+              ? {
+                  label: "Print",
+                  icon: <Printer size={14} strokeWidth={2} />,
+                  onClick: () => window.print(),
+                }
+              : canCollect && !settled
+                ? {
+                    label: "Record a payment",
+                    icon: <IndianRupee size={14} strokeWidth={2} />,
+                    onClick: openPayment,
+                  }
+                : undefined
+          }
+          secondaryActions={tab === "document" ? undefined : canUnwind ? [
             ...(invoice.voided || invoice.balance <= 0 ? [] : [{
               key: "credit", label: "Credit note", onClick: () => { setActionError(""); setAction("credit"); },
             }]),
             ...(invoice.voided ? [] : [{
               key: "void", label: "Void", onClick: () => { setActionError(""); setAction("void"); },
             }]),
-            ] : []),
-          ]}
+          ] : undefined}
         />
       }
     >
+      <Tabs
+        tabs={[
+          { id: "register", label: "Register" },
+          { id: "document", label: "Invoice" },
+        ]}
+        activeTab={tab}
+        onChange={setTab}
+      />
+
+      {tab === "document" ? (
+        <InvoiceDocumentView invoiceId={invoiceId} />
+      ) : (
+      <>
       <div className="yd-invoice-detail">
         {/* ── The bill ─────────────────────────────────────────────────── */}
         <Card className="yd-invoice-detail__bill">
@@ -419,6 +448,9 @@ export default function InvoiceDetail() {
           )}
         </Card>
       </div>
+
+      </>
+      )}
 
       {/* ── Record a payment ───────────────────────────────────────────── */}
       <Modal
