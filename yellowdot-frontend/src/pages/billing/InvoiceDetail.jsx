@@ -28,7 +28,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { IndianRupee, Receipt, Ban, Undo2, ScissorsLineDashed, Printer } from "lucide-react";
 import {
   PageShell, PageHeader, StatusBadge, Badge, Button, Modal, Select, Input,
-  FormGrid, Field, Card, EmptyState, LoadingPage, PageError, useToast, Tabs,
+  FormGrid, Field, Card, EmptyState, LoadingPage, PageError, useToast,
 } from "../../components/ui";
 import InvoiceDocumentView from "./InvoiceDocumentView";
 import ReceiptDocumentView from "./ReceiptDocumentView";
@@ -295,15 +295,27 @@ export default function InvoiceDetail() {
         />
       }
     >
-      <Tabs
-        tabs={[
+      {/* Buttons, not a tab bar. These switch between three whole documents,
+          not between sections of one page, and a button reads as "show me
+          that" where a tab reads as "more of this". Hidden in print by
+          .yd-doc-switch. */}
+      <div className="yd-doc-switch" role="group" aria-label="Which view of this invoice">
+        {[
           { id: "register", label: "Register" },
           { id: "document", label: "Invoice" },
           { id: "receipt",  label: "Receipt" },
-        ]}
-        activeTab={tab}
-        onChange={setTab}
-      />
+        ].map(v => (
+          <Button
+            key={v.id}
+            size="sm"
+            variant={tab === v.id ? "primary" : "outline"}
+            aria-pressed={tab === v.id}
+            onClick={() => setTab(v.id)}
+          >
+            {v.label}
+          </Button>
+        ))}
+      </div>
 
       {tab === "document" ? (
         <InvoiceDocumentView invoiceId={invoiceId} />

@@ -800,6 +800,16 @@ th.yd-doc__c-num { text-align: right; }
   color: var(--yd-charcoal);
 }
 
+/* ── The Register / Invoice / Receipt switcher ──────────────────── */
+
+.yd-doc-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 820px;
+  margin: 0 auto 18px;
+}
+
 /* ── Voided / reversed ──────────────────────────────────────────────────── */
 
 .yd-doc__watermark {
@@ -872,10 +882,11 @@ th.yd-doc__c-num { text-align: right; }
   body:has(.yd-doc) .yd-modal-overlay,
   body:has(.yd-doc) .yd-drawer-overlay,
   body:has(.yd-doc) .yd-doc-aside,
-  /* The Register / Invoice switcher. Caught by the print test: it sat
-     above the masthead on paper, which is the sort of thing a reader
-     notices on a bill and a developer never does on screen. */
-  body:has(.yd-doc) .yd-tabs { display: none !important; }
+  /* The Register / Invoice / Receipt switcher. Caught by the print test
+     when it was still a tab bar: it sat above the masthead on paper, which
+     is the sort of thing a reader notices on a bill and a developer never
+     does on screen. */
+  body:has(.yd-doc) .yd-doc-switch { display: none !important; }
 
   /* 2. The shell is a 100vh flex column that scrolls. On paper the page is
         the scroller, so unwrap it. */
