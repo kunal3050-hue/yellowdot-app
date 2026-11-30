@@ -170,6 +170,24 @@ export default function InvoiceDetail() {
     [payments],
   );
   const [receiptId, setReceiptId] = useState(null);
+
+  /**
+   * Open one payment's receipt in the Receipt view.
+   *
+   * Both the receipt number in the payments list and the Receipt button go
+   * through here, so the two cannot drift to different destinations. It
+   * switches view rather than navigating to /billing/receipts/:id: the
+   * standalone route still exists for links from outside, but from here the
+   * register is one button away and the invoice stays in context.
+   *
+   * The scroll position is reset because the document is long and arriving
+   * halfway down one reads as a rendering fault.
+   */
+  const showReceipt = useCallback(paymentId => {
+    setReceiptId(paymentId);
+    setTab("receipt");
+    document.querySelector(".yd-scroll-area")?.scrollTo({ top: 0 });
+  }, []);
   const shownReceipt = receipts.find(p => p.paymentId === receiptId) || receipts[0] || null;
 
   function openPayment() {
@@ -486,7 +504,16 @@ export default function InvoiceDetail() {
                     {p.reversed && <Badge variant="danger">Reversed</Badge>}
                   </div>
                   <div className="yd-payment-list__meta">
-                    {prettyDate(p.paymentDate)} · {p.receiptNumber}
+                    {prettyDate(p.paymentDate)}
+                    {" · "}
+                    <button
+                      type="button"
+                      className="yd-payment-list__receiptno"
+                      onClick={() => showReceipt(p.paymentId)}
+                      title={`Open receipt ${p.receiptNumber}`}
+                    >
+                      {p.receiptNumber}
+                    </button>
                     {p.reference ? ` · ${p.reference}` : ""}
                   </div>
                   {p.reversed && (
@@ -496,7 +523,7 @@ export default function InvoiceDetail() {
                     <Button
                       variant="outline" size="xs"
                       leftIcon={<Receipt size={12} strokeWidth={2} />}
-                      onClick={() => navigate(`/billing/receipts/${p.paymentId}`)}
+                      onClick={() => showReceipt(p.paymentId)}
                     >
                       Receipt
                     </Button>
