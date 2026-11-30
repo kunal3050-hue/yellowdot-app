@@ -77,6 +77,9 @@ export const billingModule = defineModule({
     { path: "/billing/plans/new",           routeKey: "billing", capability: "billing.edit" },
     { path: "/billing/plans/:planId/edit",  routeKey: "billing", capability: "billing.edit" },
     { path: "/billing/invoices/:invoiceId", routeKey: "billing" },
+    // The printable bill. Same routeKey as the register page it sits
+    // behind: whoever may read an invoice may print it.
+    { path: "/billing/invoices/:invoiceId/print", routeKey: "billing" },
     { path: "/billing/receipts/:paymentId", routeKey: "billing" },
   ],
 });

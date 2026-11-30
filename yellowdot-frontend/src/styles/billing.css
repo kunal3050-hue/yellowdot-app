@@ -871,7 +871,11 @@ th.yd-doc__c-num { text-align: right; }
   body:has(.yd-doc) .yd-overlay,
   body:has(.yd-doc) .yd-modal-overlay,
   body:has(.yd-doc) .yd-drawer-overlay,
-  body:has(.yd-doc) .yd-doc-aside { display: none !important; }
+  body:has(.yd-doc) .yd-doc-aside,
+  /* The Register / Invoice switcher. Caught by the print test: it sat
+     above the masthead on paper, which is the sort of thing a reader
+     notices on a bill and a developer never does on screen. */
+  body:has(.yd-doc) .yd-tabs { display: none !important; }
 
   /* 2. The shell is a 100vh flex column that scrolls. On paper the page is
         the scroller, so unwrap it. */
