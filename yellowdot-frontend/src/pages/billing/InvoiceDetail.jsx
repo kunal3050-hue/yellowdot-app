@@ -31,6 +31,7 @@ import {
   FormGrid, Field, Card, EmptyState, LoadingPage, PageError, useToast, Tabs,
 } from "../../components/ui";
 import InvoiceDocumentView from "./InvoiceDocumentView";
+import ReceiptDocumentView from "./ReceiptDocumentView";
 import { useAuth } from "../../contexts/AuthContext";
 import billingService from "../../services/billingService";
 import {
@@ -154,6 +155,23 @@ export default function InvoiceDetail() {
 
   const livePayments = useMemo(() => payments.filter(p => !p.reversed), [payments]);
 
+  /**
+   * Which payment the Receipt tab is showing.
+   *
+   * A bill can be settled in instalments, and each one has its own receipt
+   * number that a family may be holding. Rather than pick one and hide the
+   * rest, the tab defaults to the most recent and lists the others when there
+   * is more than one. Reversed payments are included: the family may already
+   * have the printed copy, and the receipt says so.
+   */
+  const receipts = useMemo(
+    () => [...payments].sort((a, b) =>
+      String(b.paymentDate || "").localeCompare(String(a.paymentDate || ""))),
+    [payments],
+  );
+  const [receiptId, setReceiptId] = useState(null);
+  const shownReceipt = receipts.find(p => p.paymentId === receiptId) || receipts[0] || null;
+
   function openPayment() {
     setPayError("");
     setPayForm({
@@ -254,21 +272,19 @@ export default function InvoiceDetail() {
           onBack={() => navigate("/billing/invoices")}
           onRefresh={load}
           primaryAction={
-            tab === "document"
-              ? {
-                  label: "Print",
-                  icon: <Printer size={14} strokeWidth={2} />,
-                  onClick: () => window.print(),
-                }
-              : canCollect && !settled
-                ? {
-                    label: "Record a payment",
-                    icon: <IndianRupee size={14} strokeWidth={2} />,
-                    onClick: openPayment,
-                  }
-                : undefined
+              tab === "document"
+                ? { label: "Print", icon: <Printer size={14} strokeWidth={2} />, onClick: () => window.print() }
+                : tab === "receipt"
+                  ? (shownReceipt
+                      ? { label: "Print", icon: <Printer size={14} strokeWidth={2} />, onClick: () => window.print() }
+                      : canCollect && !invoice.voided
+                        ? { label: "Record a payment", icon: <IndianRupee size={14} strokeWidth={2} />, onClick: openPayment }
+                        : undefined)
+                  : canCollect && !settled
+                    ? { label: "Record a payment", icon: <IndianRupee size={14} strokeWidth={2} />, onClick: openPayment }
+                    : undefined
           }
-          secondaryActions={tab === "document" ? undefined : canUnwind ? [
+          secondaryActions={tab !== "register" ? undefined : canUnwind ? [
             ...(invoice.voided || invoice.balance <= 0 ? [] : [{
               key: "credit", label: "Credit note", onClick: () => { setActionError(""); setAction("credit"); },
             }]),
@@ -283,6 +299,7 @@ export default function InvoiceDetail() {
         tabs={[
           { id: "register", label: "Register" },
           { id: "document", label: "Invoice" },
+          { id: "receipt",  label: "Receipt" },
         ]}
         activeTab={tab}
         onChange={setTab}
@@ -290,6 +307,45 @@ export default function InvoiceDetail() {
 
       {tab === "document" ? (
         <InvoiceDocumentView invoiceId={invoiceId} />
+      ) : tab === "receipt" ? (
+        shownReceipt ? (
+          <>
+            {/* A bill can be settled in instalments, each with its own receipt
+                number a family may be holding. Show the latest, offer the rest. */}
+            {receipts.length > 1 && (
+              <div className="yd-doc-aside" style={{ marginBottom: 14 }}>
+                {receipts.map(p => (
+                  <Button
+                    key={p.paymentId}
+                    size="xs"
+                    variant={p.paymentId === shownReceipt.paymentId ? "primary" : "outline"}
+                    onClick={() => setReceiptId(p.paymentId)}
+                  >
+                    {p.receiptNumber} · {inr(p.amount)}
+                  </Button>
+                ))}
+              </div>
+            )}
+            <ReceiptDocumentView paymentId={shownReceipt.paymentId} />
+          </>
+        ) : (
+          /* Nothing received yet, so there is no receipt. Say so and offer the
+             action that would create one, rather than an empty document. */
+          <EmptyState
+            title="No receipt yet"
+            description={
+              invoice.voided
+                ? "This invoice was voided, so no payment is expected against it."
+                : `A receipt appears here once a payment is recorded. ${inr(invoice.balance)} is outstanding.`
+            }
+            action={canCollect && !invoice.voided ? {
+              label: "Record a payment",
+              onClick: openPayment,
+              variant: "primary",
+              leftIcon: <IndianRupee size={14} strokeWidth={2} />,
+            } : undefined}
+          />
+        )
       ) : (
       <>
       <div className="yd-invoice-detail">
@@ -583,7 +639,7 @@ export default function InvoiceDetail() {
         confirmLabel="Reverse the payment"
       />
 
-      {canUnwind && !invoice.voided && (
+      {tab === "register" && canUnwind && !invoice.voided && (
         <div className="yd-invoice-detail__danger-hint">
           <Ban size={12} strokeWidth={2} aria-hidden="true" />
           {" "}Voiding, crediting and reversing are recorded against your name in the audit trail.
