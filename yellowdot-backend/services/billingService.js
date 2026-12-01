@@ -62,6 +62,7 @@ const { db } = require("../firebaseAdmin");
 const audit  = require("./billingAuditService");
 const M      = require("./billingMoney");
 const tenantSvc = require("./tenantService");
+const settingsSvc = require("./settingsService");
 
 const {
   money, sumMoney, addMoney, subtractMoney,
@@ -1151,37 +1152,59 @@ async function reversePayment(paymentId, reason, ctx = {}) {
 }
 
 /**
- * The letterhead a receipt is printed on.
+ * The letterhead both printed documents are issued on.
  *
- * Billing settings only carry a schoolName, a UPI payee and a footer line.
- * The address, logo and contact details a printed receipt needs live on the
- * tenant document, so they are read from there and merged.
+ * Read from the school's OWN settings first, the platform's tenant record
+ * second. Both hold a name, an address and contact details, and they are not
+ * the same data: the tenant record is what the platform wrote when the school
+ * was onboarded, while /api/settings is what the school maintains itself and
+ * sees reflected in the topbar. When they disagree, the school's copy is the
+ * one it expects on paper.
  *
- * Everything is optional and the receipt renders without any of it — a school
- * that has not filled in its address should still be able to issue a receipt,
- * so a missing field drops its line rather than printing an empty label. The
- * billing settings' schoolName wins over the tenant's when set, because it is
- * the one a school edits for exactly this purpose.
+ * That distinction is the reason the first version of this printed no logo.
+ * It read tenant.logo, which is the platform's field and empty for every
+ * school that onboarded through the app; the logo a school uploads lands in
+ * branding.logoUrl, which is what the topbar has always rendered.
+ *
+ * Everything is optional and the documents render without any of it - a
+ * school that has not filled in its address should still be able to issue a
+ * receipt, so a missing field drops its line rather than printing an empty
+ * label. Billing settings' schoolName stays ahead of both, because it is the
+ * one a school edits for exactly this purpose.
  */
 async function getLetterhead({ schoolId, settings }) {
   let tenant = null;
   try {
     tenant = await tenantSvc.getById(schoolId);
   } catch (err) {
-    // A receipt must still print if the tenant lookup fails. The school name
-    // from billing settings is enough for a valid document.
+    // A receipt must still print if the tenant lookup fails.
     console.warn(`[billing] letterhead lookup failed for ${schoolId}: ${err.message}`);
   }
 
-  const addressLine = [tenant?.address, tenant?.city, tenant?.country]
+  let app = {};
+  try {
+    app = await settingsSvc.getAllSettings();
+  } catch (err) {
+    console.warn(`[billing] settings lookup failed for ${schoolId}: ${err.message}`);
+  }
+
+  const school   = app?.school   || {};
+  const branding = app?.branding || {};
+
+  const pick = (...vals) => vals.map(v => (v || "").trim()).find(Boolean) || "";
+
+  // The tenant stores the address in parts; the school's own settings store it
+  // as one line. Prefer the single line when it is there.
+  const tenantAddress = [tenant?.address, tenant?.city, tenant?.country]
     .map(s => (s || "").trim()).filter(Boolean).join(", ");
 
   return {
-    name:    settings?.schoolName || tenant?.schoolName || "",
-    logo:    tenant?.logo         || "",
-    address: addressLine,
-    phone:   tenant?.contactPhone || "",
-    email:   tenant?.contactEmail || "",
+    name:    pick(settings?.schoolName, branding.reportHeader, school.name, tenant?.schoolName),
+    logo:    pick(branding.logoUrl, school.logoUrl, tenant?.logo),
+    address: pick(school.address, tenantAddress),
+    phone:   pick(school.phone, tenant?.contactPhone),
+    email:   pick(school.email, tenant?.contactEmail),
+    website: pick(school.website),
   };
 }
 

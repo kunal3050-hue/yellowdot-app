@@ -37,8 +37,26 @@ const { today, periodOf } = require("../services/billingMoney");
 const CTX   = { schoolId: "school-a", centerId: "centre-1", actorUserId: "user-admin" };
 const OTHER = { schoolId: "school-b", centerId: "centre-9", actorUserId: "user-other" };
 
-const PERIOD = "2026-11";
-const DUE    = "2026-11-30";
+/**
+ * The period under test, derived rather than written down.
+ *
+ * These were "2026-11" and "2026-11-30". createInvoice defaults invoiceDate to
+ * today and refuses a dueDate before it, so the whole suite went red at
+ * midnight on 1 December 2026 - 42 failures, every one of them
+ * "dueDate cannot be before invoiceDate", none of them a real defect.
+ *
+ * Deriving from today means that cannot recur. The due date is the last day of
+ * the current month, which is never before today.
+ */
+const NOW    = new Date();
+const PERIOD = `${NOW.getFullYear()}-${String(NOW.getMonth() + 1).padStart(2, "0")}`;
+const DUE    = (() => {
+  const last = new Date(NOW.getFullYear(), NOW.getMonth() + 1, 0);
+  return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}`;
+})();
+
+/** The numbering prefix the service will mint for PERIOD. */
+const SEQ = PERIOD.replace("-", "");
 
 /**
  * createPlan with the required start date filled in.
@@ -479,7 +497,7 @@ test("invoice numbers are sequential and gap-free within a period", () => withFa
     numbers.push(inv.invoiceNumber);
   }
 
-  assert.deepEqual(numbers, ["INV-202611-0001", "INV-202611-0002", "INV-202611-0003"]);
+  assert.deepEqual(numbers, [`INV-${SEQ}-0001`, `INV-${SEQ}-0002`, `INV-${SEQ}-0003`]);
 }));
 
 test("a refused invoice burns no number", () => withFakeDb(async (fake) => {
@@ -496,7 +514,7 @@ test("a refused invoice burns no number", () => withFakeDb(async (fake) => {
   const next = await billing.createInvoice({
     studentId: "YD002", period: PERIOD, dueDate: DUE, lines: [{ label: "Fees", amount: 100 }],
   }, CTX);
-  assert.equal(next.invoiceNumber, "INV-202611-0002", "the sequence has no gap");
+  assert.equal(next.invoiceNumber, `INV-${SEQ}-0002`, "the sequence has no gap");
 }));
 
 test("two schools do not share one run of invoice numbers", () => withFakeDb(async (fake) => {
@@ -513,8 +531,8 @@ test("two schools do not share one run of invoice numbers", () => withFakeDb(asy
 
   // f1796e9 keyed its counter `invoices-YYYYMM`, with no schoolId, so the
   // second school's first invoice would have been numbered 0002.
-  assert.equal(mine.invoiceNumber,   "INV-202611-0001");
-  assert.equal(theirs.invoiceNumber, "INV-202611-0001");
+  assert.equal(mine.invoiceNumber,   `INV-${SEQ}-0001`);
+  assert.equal(theirs.invoiceNumber, `INV-${SEQ}-0001`);
 }));
 
 // ── Payment settlement: THE invariant ────────────────────────────────────────
@@ -1239,13 +1257,19 @@ test("the summary is all zeroes on a school that has billed nothing", () => with
 test("receipt numbers are sequential per school and per month", () => withFakeDb(async (fake) => {
   const { invoice } = await seedBilled(fake, { amount: 5000 });
 
-  const a = await billing.recordPayment(
-    { invoiceId: invoice.invoiceId, amount: 100, paymentMode: "cash", paymentDate: "2026-11-02" }, CTX);
-  const b = await billing.recordPayment(
-    { invoiceId: invoice.invoiceId, amount: 100, paymentMode: "cash", paymentDate: "2026-11-03" }, CTX);
+  // Receipt numbers follow the PAYMENT date, not the invoice's period, which
+  // is the point of this test - so the month here is fixed deliberately and
+  // the expected prefix is derived from it rather than from PERIOD.
+  const PAID_MONTH = "2026-11";
+  const PSEQ = PAID_MONTH.replace("-", "");
 
-  assert.equal(a.payment.receiptNumber, "RCPT-202611-0001");
-  assert.equal(b.payment.receiptNumber, "RCPT-202611-0002");
+  const a = await billing.recordPayment(
+    { invoiceId: invoice.invoiceId, amount: 100, paymentMode: "cash", paymentDate: `${PAID_MONTH}-02` }, CTX);
+  const b = await billing.recordPayment(
+    { invoiceId: invoice.invoiceId, amount: 100, paymentMode: "cash", paymentDate: `${PAID_MONTH}-03` }, CTX);
+
+  assert.equal(a.payment.receiptNumber, `RCPT-${PSEQ}-0001`);
+  assert.equal(b.payment.receiptNumber, `RCPT-${PSEQ}-0002`);
 }));
 
 test("a receipt resolves the payment, its invoice and the school's payee details",
