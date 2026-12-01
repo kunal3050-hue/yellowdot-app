@@ -34,6 +34,7 @@ import {
   Bell, Smartphone, Wallet, Settings as SettingsIcon, Plus, Trash, Check,
   Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket,
 } from "lucide-react";
+import directImageUrl from "../utils/directImageUrl";
 
 const IC = { w: 16, h: 16, sw: 1.75 };
 
@@ -230,20 +231,10 @@ function SchoolSection({ data, onSave, saving }) {
       </Card>
 
       <Card title="Logo" icon="Palette">
-        <Field label="Logo URL" hint="Paste a direct image URL. Used on invoices and reports.">
+        <Field label="Logo URL" hint="A direct link to the image file. A Drive or Dropbox share link is converted for you.">
           <input className="yd-input" type="url" value={d.logoUrl} onChange={set("logoUrl")} placeholder="https://cdn.example.com/logo.png" />
         </Field>
-        {d.logoUrl ? (
-          <div className="yd-stg-logo-preview">
-            <img src={d.logoUrl} alt="Logo" className="yd-stg-logo-img" onError={(e) => { e.target.style.display = "none"; }} />
-            <span className="yd-stg-logo-label">Logo preview — will be used on invoices and report headers.</span>
-          </div>
-        ) : (
-          <div className="yd-stg-logo-preview">
-            <div className="yd-stg-logo-placeholder">{(d.name || "S").charAt(0)}</div>
-            <span className="yd-stg-logo-label">No logo uploaded — a generic placeholder mark will be used.</span>
-          </div>
-        )}
+        <LogoPreview url={d.logoUrl} fallbackLetter={(d.name || "S").charAt(0)} />
       </Card>
     </>
   );
@@ -772,19 +763,14 @@ function BrandingSection({ data, onSave, saving }) {
 
       <Card title="Logo & Favicon" icon="Palette">
         <div className="yd-stg-grid">
-          <Field label="Logo URL" hint="Used on invoice headers and reports">
+          <Field label="Logo URL" hint="A direct link to the image file; share links are converted">
             <input className="yd-input" type="url" value={d.logoUrl} onChange={set("logoUrl")} placeholder="https://cdn.example.com/logo.png" />
           </Field>
           <Field label="Favicon URL" hint="Browser tab icon">
             <input className="yd-input" type="url" value={d.faviconUrl} onChange={set("faviconUrl")} placeholder="https://cdn.example.com/favicon.ico" />
           </Field>
         </div>
-        {d.logoUrl && (
-          <div className="yd-stg-logo-preview" style={{ marginTop: 12 }}>
-            <img src={d.logoUrl} alt="Logo" className="yd-stg-logo-img" onError={(e) => { e.target.style.display = "none"; }} />
-            <span className="yd-stg-logo-label">Logo preview</span>
-          </div>
-        )}
+        <LogoPreview url={d.logoUrl} />
       </Card>
 
       <Card title="Accent Color" icon="Palette">
@@ -1192,6 +1178,50 @@ function SettingsSkeleton() {
 // ══════════════════════════════════════════════════════════════════
 // MAIN SETTINGS PAGE
 // ══════════════════════════════════════════════════════════════════
+
+/**
+ * The logo preview.
+ *
+ * It used to hide the <img> on error and leave the caption behind, so a URL
+ * that serves a web page instead of an image - which is what every Google
+ * Drive "Share" link does - looked indistinguishable from no logo at all. A
+ * school filled this in correctly by its own lights and the logo was missing
+ * from every printed receipt, with nothing on screen to say why.
+ *
+ * Now it previews the normalised URL that will actually be used, and says so
+ * when the image will not load.
+ */
+function LogoPreview({ url, fallbackLetter = "S" }) {
+  // Which URL failed, rather than a boolean plus an effect to reset it: this
+  // re-arms by itself the moment the field changes, and costs no render.
+  const [failedSrc, setFailedSrc] = useState("");
+  const src = directImageUrl(url);
+  const failed = Boolean(src) && failedSrc === src;
+
+  if (!url) {
+    return (
+      <div className="yd-stg-logo-preview">
+        <div className="yd-stg-logo-placeholder">{fallbackLetter}</div>
+        <span className="yd-stg-logo-label">No logo set - a placeholder mark is used instead.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="yd-stg-logo-preview" style={{ marginTop: 12 }}>
+      {failed
+        ? <div className="yd-stg-logo-placeholder">!</div>
+        : <img src={src} alt="Logo" className="yd-stg-logo-img" onError={() => setFailedSrc(src)} />}
+      <span className="yd-stg-logo-label">
+        {failed
+          ? "That link does not load as an image, so documents fall back to a placeholder. Drive and Dropbox share links are converted automatically; anything else has to be a direct link to the image file itself."
+          : src !== url
+            ? "Logo preview - the share link is converted to a direct image link for invoices and reports."
+            : "Logo preview - will be used on invoices and report headers."}
+      </span>
+    </div>
+  );
+}
 
 export default function Settings() {
   const { role, devRole, isDeveloper, canDo } = useAuth();

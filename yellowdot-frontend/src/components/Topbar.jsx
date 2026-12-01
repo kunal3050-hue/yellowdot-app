@@ -19,6 +19,7 @@ import { Search, Bell, ChevronDown as ChevronDownLucide, Menu, Check, School } f
 import { useAuth } from "../contexts/AuthContext";
 import { ROLE_LABELS, isBypassRole } from "../config/permissions";
 import settingsService from "../services/settingsService";
+import directImageUrl from "../utils/directImageUrl";
 
 // ── Searchable nav catalogue ───────────────────────────────────────────────
 // Every page the command palette can navigate to.
@@ -685,7 +686,9 @@ export default function Topbar({ onMenuToggle }) {
     settingsService.getAll().then(s => {
       setTenant({
         name:    s?.branding?.reportHeader || s?.school?.name || "",
-        logoUrl: s?.branding?.logoUrl || s?.school?.logoUrl || "",
+        // Same normalisation the printed documents use: a Drive share link
+        // serves a viewer page, not an image.
+        logoUrl: directImageUrl(s?.branding?.logoUrl || s?.school?.logoUrl || ""),
       });
     }).catch(() => {});
   }, []);
