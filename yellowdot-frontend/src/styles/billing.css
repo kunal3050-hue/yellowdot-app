@@ -950,13 +950,18 @@ th.yd-doc__c-num { text-align: right; }
        The height is stated rather than taken from 100vh: in print, what `vh`
        resolves against varies by engine, and getting it wrong spills a blank
        second page. A4 is 297mm and @page below takes 12mm off each edge, so
-       the content box is 273mm; 272mm is asked for instead, because matching
-       it exactly means any sub-pixel rounding in the engine's favour tips the
-       document onto a second, empty sheet. The 1mm is invisible. Change the
-       @page margin and change this. */
+       the content box is 273mm.
+
+       265mm is asked for, not 273. The first attempt matched the box exactly
+       and still produced a second page: with no slack, any difference between
+       this machine's layout and the printing one - a wrapped address line, a
+       font substitution, a different margin preset in the dialog - tips the
+       last block over. 8mm of give is invisible at the foot of a page and is
+       the difference between "fills the sheet" and "sometimes two sheets".
+       Change the @page margin and change this. */
     display: flex !important;
     flex-direction: column !important;
-    min-height: 272mm !important;
+    min-height: 265mm !important;
 
     /* Print it as it looks on screen. Browsers drop background colours by
        default; this is the opt-out, and without it the reader has to find
@@ -990,7 +995,32 @@ th.yd-doc__c-num { text-align: right; }
     --yd-yellow-light: #FFF9E0;
   }
 
-  /* 5. Only on paper. A document handed over with nowhere to sign gets handed
+  /* 5. Tighten up for paper.
+
+        The screen version is generous because it has a scrollbar; on A4 it
+        measured 244mm of natural content against a 273mm content box, which
+        is only 29mm of headroom. A receipt with a wrapped address, a second
+        invoice line or a longer footer note crosses a page on its own, and
+        then no amount of min-height helps - that was the second page.
+
+        Trimmed here, the same receipt is comfortably inside one sheet, which
+        leaves the min-height above doing what it is for: filling the page,
+        not fighting for it. */
+  body:has(.yd-doc) .yd-doc__head      { min-height: 92px !important; }
+  body:has(.yd-doc) .yd-doc__brand     { padding: 14px 12px 14px 34px !important; }
+  body:has(.yd-doc) .yd-doc__parties   { padding: 20px 34px 16px !important; }
+  body:has(.yd-doc) .yd-doc__table tbody td { padding: 10px 16px !important; }
+  body:has(.yd-doc) .yd-doc__table thead th { padding: 9px 16px !important; }
+  body:has(.yd-doc) .yd-doc__sums      { padding: 12px 34px 0 !important; }
+  body:has(.yd-doc) .yd-doc__sum       { padding: 5px 16px !important; }
+  body:has(.yd-doc) .yd-doc__highlight { margin: 14px 34px 0 !important; padding: 13px 20px !important; }
+  body:has(.yd-doc) .yd-doc__highlight-value { font-size: 26px !important; }
+  body:has(.yd-doc) .yd-doc__foot      { padding: 20px 34px 8px !important; }
+  body:has(.yd-doc) .yd-doc__signline  { height: 30px !important; }
+  body:has(.yd-doc) .yd-doc__note      { padding: 0 34px 14px !important; }
+  body:has(.yd-doc) .yd-doc__strip     { padding: 12px 34px !important; }
+
+  /* 6. Only on paper. A document handed over with nowhere to sign gets handed
         back; on screen it is a rule that does nothing. */
   body:has(.yd-doc) .yd-doc__sign { display: block !important; }
 
@@ -998,7 +1028,7 @@ th.yd-doc__c-num { text-align: right; }
      than trailing the content. `margin-top: auto` in the flex column above. */
   body:has(.yd-doc) .yd-doc__strip { margin-top: auto !important; }
 
-  /* 6. Keep each band whole across a page break rather than splitting a figure
+  /* 7. Keep each band whole across a page break rather than splitting a figure
         from its label, and repeat the column heads on a second sheet. */
   body:has(.yd-doc) .yd-doc__head,
   body:has(.yd-doc) .yd-doc__parties,
