@@ -87,8 +87,10 @@ test("invoice and receipt build their letterhead from the same helper", () => {
   // The source order IS the behaviour here. A school's own settings are what
   // it maintains and sees in the topbar; the tenant record is the platform's
   // copy from onboarding. Reading the wrong one is what printed no logo.
-  assert.match(src, /logo:\s*pick\(branding\.logoUrl, school\.logoUrl, tenant\?\.logo\)/,
+  assert.match(src, /pick\(branding\.logoUrl, school\.logoUrl, tenant\?\.logo\)/,
     "the letterhead no longer prefers the school's uploaded logo - printed documents will lose it");
+  assert.match(src, /logo:\s*directImageUrl\(/,
+    "the logo is no longer normalised, so a Drive share link will print nothing");
   assert.match(src, /name:\s*pick\(settings\?\.schoolName,/,
     "billing settings' schoolName is no longer first in the name chain");
   assert.match(src, /settingsSvc\.getAllSettings\(\)/,

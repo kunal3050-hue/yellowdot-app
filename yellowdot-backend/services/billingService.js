@@ -63,6 +63,7 @@ const audit  = require("./billingAuditService");
 const M      = require("./billingMoney");
 const tenantSvc = require("./tenantService");
 const settingsSvc = require("./settingsService");
+const { directImageUrl } = require("../utils/directImageUrl");
 
 const {
   money, sumMoney, addMoney, subtractMoney,
@@ -1200,7 +1201,9 @@ async function getLetterhead({ schoolId, settings }) {
 
   return {
     name:    pick(settings?.schoolName, branding.reportHeader, school.name, tenant?.schoolName),
-    logo:    pick(branding.logoUrl, school.logoUrl, tenant?.logo),
+    // Normalised, because a school pastes the link Drive's Share button
+    // gave it, and that link serves a viewer page rather than an image.
+    logo:    directImageUrl(pick(branding.logoUrl, school.logoUrl, tenant?.logo)),
     address: pick(school.address, tenantAddress),
     phone:   pick(school.phone, tenant?.contactPhone),
     email:   pick(school.email, tenant?.contactEmail),
