@@ -151,8 +151,9 @@ export default function BillingDocument({
       {footerNote && <p className="yd-doc__note">{footerNote}</p>}
 
       {/* ── Contact strip. Mirrors the masthead so the page is bracketed. ── */}
-      {(school.address || contact) && (
+      {(school.address || contact || school.website) && (
         <div className="yd-doc__strip">
+          {school.website && <span className="yd-doc__strip-item">{school.website}</span>}
           {school.address && <span className="yd-doc__strip-item">{school.address}</span>}
           {school.phone   && <span className="yd-doc__strip-item">{school.phone}</span>}
           {school.email   && <span className="yd-doc__strip-item">{school.email}</span>}
