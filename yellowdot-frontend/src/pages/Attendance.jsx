@@ -95,11 +95,36 @@ function todayISO()  { return new Date().toISOString().slice(0, 10); }
 // Attendance check-in/out are stored as UTC wall-clock strings ("HH:MM:SS").
 // Combine with the record's ISO date and render in the school timezone (IST).
 // Already-formatted optimistic values (e.g. "10:06 am") pass through unchanged.
+/**
+ * A check-in time, as a clock reads it.
+ *
+ * `timeStr` arrives in two shapes. Usually it is a time of day, "09:11:00",
+ * which has to be joined to the entry's date before it can be parsed. But it
+ * can also already be a full ISO timestamp - the local seed writes those - and
+ * joining THAT to a date produced "2026-12-02T2026-12-02T03:11:00.000ZZ",
+ * which fails to parse, and the old code then printed the raw string. A
+ * column of "2026-12-02T03:11:00.000Z" where the times should be.
+ *
+ * So: try the value on its own first, fall back to joining it with the date,
+ * and only show the raw string if neither parses.
+ */
 function fmtClock(dateISO, timeStr) {
   if (!timeStr) return "";
-  const d = new Date(`${dateISO}T${timeStr}Z`);
-  if (isNaN(d.getTime())) return timeStr;
-  return d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+
+  const show = d => d.toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true,
+  });
+
+  // Already a full timestamp?
+  if (/\d{4}-\d{2}-\d{2}T/.test(timeStr)) {
+    const whole = new Date(timeStr);
+    if (!isNaN(whole.getTime())) return show(whole);
+  }
+
+  const joined = new Date(`${dateISO}T${timeStr}Z`);
+  if (!isNaN(joined.getTime())) return show(joined);
+
+  return timeStr;
 }
 function todayLabel(){
   return new Date().toLocaleDateString("en-IN", {

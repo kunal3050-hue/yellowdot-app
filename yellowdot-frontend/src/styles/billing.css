@@ -1158,3 +1158,25 @@ th.yd-doc__c-num { text-align: right; }
   color: var(--yd-danger);
   background: var(--yd-danger-soft);
 }
+
+/* ── Automatic billing setting ───────────────────────────────────────────── */
+/* Set apart from the payee fields above it: turning this on starts charging
+   every enrolled family without anyone present, which is a different kind of
+   decision from typing a UPI handle. */
+
+.yd-setting-block {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--yd-border);
+}
+
+.yd-setting-block__warn {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--yd-warning);
+  background: var(--yd-warning-soft);
+  border: 1px solid var(--yd-warning-border);
+}

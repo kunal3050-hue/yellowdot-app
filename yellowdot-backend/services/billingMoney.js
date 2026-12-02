@@ -169,10 +169,90 @@ function collectionRate(billed, collected) {
   return Math.round((toPaise(collected) / b) * 1000) / 10;
 }
 
+
+// ── Billing cadence ──────────────────────────────────────────────────────────
+
+/**
+ * How many months apart each cadence bills.
+ *
+ * `termly` is FOUR months — three terms a year, the common shape for an Indian
+ * preschool. It is a business fact rather than a law, so it lives here as one
+ * named number to change rather than being spread through the scheduling
+ * logic.
+ *
+ * `one_time` has no interval: it bills in its start month and never again.
+ */
+const CADENCE_MONTHS = Object.freeze({
+  monthly:   1,
+  quarterly: 3,
+  termly:    4,
+  one_time:  0,
+});
+
+/** Whole months from one "YYYY-MM" to another. Negative if `to` is earlier. */
+function monthsBetween(fromPeriod, toPeriod) {
+  if (!isPeriod(fromPeriod) || !isPeriod(toPeriod)) {
+    const e = new Error("monthsBetween needs two YYYY-MM periods.");
+    e.code = "VALIDATION";
+    throw e;
+  }
+  const [fy, fm] = fromPeriod.split("-").map(Number);
+  const [ty, tm] = toPeriod.split("-").map(Number);
+  return (ty - fy) * 12 + (tm - fm);
+}
+
+/**
+ * Is a plan due to bill in this period?
+ *
+ * Anchored on the plan's start date, which is why that date is required: a
+ * quarterly plan starting in February bills Feb, May, Aug, Nov — not Jan, Apr,
+ * Jul, Oct. Without an anchor "every three months" has no meaning.
+ *
+ * Returns a reason alongside the verdict so a billing run can SAY why a plan
+ * produced nothing, instead of the plan silently never charging — which is
+ * what happened when generation simply filtered to cadence === "monthly".
+ *
+ * A plan with no start date (written before that field was required) still
+ * bills monthly, because that is what it did before and changing it would
+ * quietly stop live invoices. Any other cadence without an anchor cannot be
+ * placed on a calendar, so it does not bill and says so.
+ */
+function cadenceDueInPeriod({ cadence = "monthly", effectiveFrom, period }) {
+  if (!isPeriod(period)) {
+    const e = new Error("period must be a YYYY-MM month.");
+    e.code = "VALIDATION";
+    throw e;
+  }
+
+  const interval = CADENCE_MONTHS[cadence];
+  if (interval === undefined) return { due: false, reason: "unknown_cadence" };
+
+  const anchor = isISODate(effectiveFrom) ? effectiveFrom.slice(0, 7) : null;
+
+  if (!anchor) {
+    if (cadence === "monthly") return { due: true, reason: "monthly" };
+    return { due: false, reason: "no_start_date" };
+  }
+
+  const diff = monthsBetween(anchor, period);
+  if (diff < 0) return { due: false, reason: "not_started" };
+
+  if (cadence === "one_time") {
+    return diff === 0
+      ? { due: true, reason: "one_time" }
+      : { due: false, reason: "already_due_once" };
+  }
+
+  return diff % interval === 0
+    ? { due: true, reason: cadence }
+    : { due: false, reason: "not_this_period" };
+}
+
 module.exports = {
   PAISE,
   money, toPaise, fromPaise,
   sumMoney, addMoney, subtractMoney, equalMoney,
   localDate, today, periodOf, periodEnd, isPeriod, isISODate,
   statusFor, INVOICE_STATUSES, agingBucket, collectionRate,
+  CADENCE_MONTHS, monthsBetween, cadenceDueInPeriod,
 };

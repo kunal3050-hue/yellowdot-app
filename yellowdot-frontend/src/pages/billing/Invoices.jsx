@@ -25,7 +25,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import billingService from "../../services/billingService";
 import {
   inr, prettyDate, prettyPeriod, currentPeriod, recentPeriods,
-  labelFor, INVOICE_STATUS_OPTIONS, SKIP_REASONS,
+  labelFor, INVOICE_STATUS_OPTIONS, SKIP_REASONS, NOT_DUE_REASONS,
 } from "./billingMeta";
 
 /**
@@ -82,6 +82,22 @@ function RunPreview({ preview, onConfirm, onCancel, busy }) {
               <li key={u.studentId}>
                 <span className="yd-run-preview__name">{u.studentName || u.studentId}</span>
                 <span className="yd-run-preview__lines">{u.class || "no class set"}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {preview.plansNotDue?.length > 0 && (
+        <section className="yd-run-preview__section">
+          <h4>Fee plans not billing this month</h4>
+          <ul className="yd-run-preview__list">
+            {preview.plansNotDue.map(p => (
+              <li key={p.planId}>
+                <span className="yd-run-preview__name">{p.name}</span>
+                <span className="yd-run-preview__lines">
+                  {labelFor(p.cadence)} · {NOT_DUE_REASONS[p.reason] || p.reason}
+                </span>
               </li>
             ))}
           </ul>

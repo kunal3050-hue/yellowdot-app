@@ -9,6 +9,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
+import { USE_EMULATOR } from "../../firebase/firebase";
 import authService from "../../services/authService";
 import { PLATFORM_NAME } from "../../config/environment";
 import InstallAppButton from "../../components/InstallAppButton";
@@ -85,7 +86,7 @@ const rise = (delay) =>
 
 // ═══════════════════════════════════════════════════════════════════════════════
 export default function Login() {
-  const { loginWithGoogle, isAuthenticated, user } = useAuth();
+  const { loginWithGoogle, loginWithEmail, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -278,11 +279,81 @@ export default function Login() {
       {/* ── 5. Google button ───────────────────────────────────────────────── */}
       <GoogleButton loading={loading} onClick={handleGoogle} />
 
+      {/* ── 5b. Local sign-in ──────────────────────────────────────────────
+           `npm run dev:local` seeds a demo user per role with a well-known
+           password, and until now nothing could use them: Google was the only
+           way in, and Google cannot reach the auth emulator. Anyone running
+           the local stack was locked out of their own app.
+
+           Gated on `import.meta.env.DEV` FIRST, not just on USE_EMULATOR.
+           USE_EMULATOR is a runtime check, so the panel would not render in
+           production but its code - including the well-known password - would
+           still sit in the shipped bundle. Vite replaces import.meta.env.DEV
+           with `false` at build time, so the whole branch is dropped instead.
+           Verified: "demo1234" appears 0 times in dist. */}
+      {import.meta.env.DEV && USE_EMULATOR && <EmulatorSignIn onSubmit={loginWithEmail} />}
+
       {/* ── 6. Install app (hidden once installed or unsupported) ──────────── */}
       <div style={{ marginTop: 20, animation: rise(0.55) }}>
         <InstallAppButton variant="link" />
       </div>
 
+    </div>
+  );
+}
+
+// ── Local sign-in (emulator only) ─────────────────────────────────────────────
+
+function EmulatorSignIn({ onSubmit }) {
+  const ROLES = [
+    ["principal@demo.local",   "Principal"],
+    ["centeradmin@demo.local", "Centre admin"],
+    ["teacher@demo.local",     "Teacher"],
+    ["owner@demo.local",       "Owner"],
+    ["super@demo.local",       "Super admin"],
+  ];
+  const [busy, setBusy] = useState("");
+  const [err,  setErr]  = useState("");
+
+  async function go(email) {
+    setBusy(email); setErr("");
+    try {
+      await onSubmit(email, "demo1234");
+    } catch (e) {
+      setErr(e?.message || "Sign-in failed.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <div style={{
+      marginTop: 22, padding: "14px 16px", borderRadius: 14, textAlign: "left",
+      background: "rgba(244,196,0,0.10)", border: "1px dashed var(--yd-yellow)",
+    }}>
+      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.08em",
+                    textTransform: "uppercase", marginBottom: 8 }}>
+        Local emulator — seeded accounts
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {ROLES.map(([email, label]) => (
+          <button
+            key={email}
+            type="button"
+            onClick={() => go(email)}
+            disabled={Boolean(busy)}
+            style={{
+              padding: "6px 11px", borderRadius: 999, cursor: "pointer",
+              fontSize: 12, fontWeight: 700, fontFamily: "inherit",
+              border: "1px solid var(--yd-border)", background: "#fff",
+              opacity: busy && busy !== email ? 0.5 : 1,
+            }}
+          >
+            {busy === email ? "Signing in…" : label}
+          </button>
+        ))}
+      </div>
+      {err && <div style={{ marginTop: 8, fontSize: 12, color: "var(--yd-danger)" }}>{err}</div>}
     </div>
   );
 }

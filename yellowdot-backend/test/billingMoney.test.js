@@ -224,3 +224,72 @@ test("collectionRate is 0 when nothing is billed, rather than dividing by zero",
   assert.equal(M.collectionRate(0, 0), 0);
   assert.equal(M.collectionRate(0, 500), 0);
 });
+
+// ── Billing cadence ──────────────────────────────────────────────────────────
+// Generation used to filter to `cadence === "monthly"` while the UI offered
+// three cadences, so a termly plan read as "in use" and never once charged.
+// These pin the scheduling that replaced it.
+
+test("monthsBetween counts whole months in both directions", () => {
+  assert.equal(M.monthsBetween("2026-01", "2026-01"), 0);
+  assert.equal(M.monthsBetween("2026-01", "2026-04"), 3);
+  assert.equal(M.monthsBetween("2026-11", "2027-02"), 3, "across a year boundary");
+  assert.equal(M.monthsBetween("2027-02", "2026-11"), -3, "negative when going backwards");
+  assert.throws(() => M.monthsBetween("2026-1", "2026-04"), /YYYY-MM/);
+});
+
+test("a quarterly plan bills from its own start month, not the calendar quarter", () => {
+  // Starting in February means Feb, May, Aug, Nov — NOT Jan/Apr/Jul/Oct.
+  // This is the whole reason the start date is required.
+  const due = p => M.cadenceDueInPeriod({ cadence: "quarterly", effectiveFrom: "2026-02-01", period: p }).due;
+  assert.deepEqual(
+    ["2026-02", "2026-03", "2026-04", "2026-05", "2026-08", "2026-11", "2027-02"].map(due),
+    [true, false, false, true, true, true, true],
+  );
+});
+
+test("a termly plan bills every four months — three terms a year", () => {
+  const due = p => M.cadenceDueInPeriod({ cadence: "termly", effectiveFrom: "2026-04-01", period: p }).due;
+  assert.deepEqual(
+    ["2026-04", "2026-05", "2026-07", "2026-08", "2026-12", "2027-04"].map(due),
+    [true, false, false, true, true, true],
+  );
+  assert.equal(M.CADENCE_MONTHS.termly, 4, "the term length is one named number to change");
+});
+
+test("a monthly plan bills every period once it has started", () => {
+  const due = p => M.cadenceDueInPeriod({ cadence: "monthly", effectiveFrom: "2026-03-01", period: p }).due;
+  assert.deepEqual(["2026-02", "2026-03", "2026-04", "2026-05"].map(due), [false, true, true, true]);
+});
+
+test("a one-time plan bills in its start month and never again", () => {
+  const at = p => M.cadenceDueInPeriod({ cadence: "one_time", effectiveFrom: "2026-04-15", period: p });
+  assert.equal(at("2026-04").due, true);
+  assert.equal(at("2026-05").due, false);
+  assert.equal(at("2026-05").reason, "already_due_once");
+  assert.equal(at("2027-04").due, false, "not the same month next year either");
+});
+
+test("a plan is not due before it starts, and says so", () => {
+  const v = M.cadenceDueInPeriod({ cadence: "monthly", effectiveFrom: "2027-01-01", period: "2026-12" });
+  assert.equal(v.due, false);
+  assert.equal(v.reason, "not_started");
+});
+
+test("a plan with no start date still bills monthly, but no other cadence can be placed", () => {
+  // Plans written before the start date was required have none. Monthly must
+  // keep billing or live invoices would quietly stop; anything else has no
+  // anchor to count from, so it fails closed WITH A REASON rather than
+  // silently producing nothing.
+  assert.equal(M.cadenceDueInPeriod({ cadence: "monthly", period: "2026-12" }).due, true);
+
+  const q = M.cadenceDueInPeriod({ cadence: "quarterly", period: "2026-12" });
+  assert.equal(q.due, false);
+  assert.equal(q.reason, "no_start_date");
+});
+
+test("an unrecognised cadence never bills", () => {
+  const v = M.cadenceDueInPeriod({ cadence: "fortnightly", effectiveFrom: "2026-01-01", period: "2026-01" });
+  assert.equal(v.due, false);
+  assert.equal(v.reason, "unknown_cadence");
+});
