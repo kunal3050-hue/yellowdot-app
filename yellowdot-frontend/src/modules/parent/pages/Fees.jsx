@@ -153,7 +153,17 @@ function Bill({ invoice }) {
               fontSize: typography.size.sm, color: colors.text.secondary,
               padding: "5px 0",
             }}>
-              <span>{line.label}</span>
+              {/* A fee can be due before the rest of the bill, so the family
+                  reads its date on the line rather than only the one date at
+                  the top of the invoice. */}
+              <span>
+                {line.label}
+                {line.dueDate && (
+                  <span style={{ color: colors.text.muted }}>
+                    {" "}· due {prettyDate(line.dueDate)}
+                  </span>
+                )}
+              </span>
               <span style={{ fontVariantNumeric: "tabular-nums" }}>{inr(line.amount)}</span>
             </div>
           ))}

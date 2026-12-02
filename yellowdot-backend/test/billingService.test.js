@@ -1483,3 +1483,207 @@ test("fee types, cadences and payment modes are frozen enums", () => {
   assert.ok(billing.FEE_TYPES.includes("daycare"));
   assert.ok(billing.CADENCES.includes("monthly"));
 });
+
+// ── A fee with its own due date ──────────────────────────────────────────────
+//
+// A plan can say when ITS amount is due — daycare by the 10th while tuition
+// follows the school's usual day. What it must NOT do is change how many
+// invoices a child gets: all of their fees stay on one itemised bill, raised
+// once for the period. These tests are mostly about that boundary.
+
+test("a plan carries its own due day, and 0 means it follows the invoice", () => withFakeDb(async () => {
+  const withDay = await createPlan({
+    name: "Daycare", feeType: "daycare", amount: 7000, dueDayOfMonth: 10,
+  }, CTX);
+  assert.equal(withDay.dueDayOfMonth, 10);
+
+  const without = await createPlan({ name: "Tuition", amount: 5000 }, CTX);
+  assert.equal(without.dueDayOfMonth, 0, "unset defaults to following the invoice");
+}));
+
+test("a due day outside 1-28 is refused on a plan", () => withFakeDb(async () => {
+  for (const bad of [29, 31, -1, 10.5]) {
+    await assert.rejects(
+      () => createPlan({ name: "Daycare", amount: 100, dueDayOfMonth: bad }, CTX),
+      /from 1 to 28/,
+      `dueDayOfMonth ${bad} should be refused`,
+    );
+  }
+}));
+
+test("clearing the due day on an edit means follow the invoice, not keep the old day",
+  () => withFakeDb(async () => {
+    const plan = await createPlan({ name: "Daycare", amount: 7000, dueDayOfMonth: 10 }, CTX);
+    // An empty form box, which is what the page sends when someone picks
+    // "follow the invoice" — it must not leave the 10th in place.
+    const cleared = await billing.updatePlan(plan.planId, { dueDayOfMonth: "" }, CTX);
+    assert.equal(cleared.dueDayOfMonth, 0);
+  }));
+
+test("a generated line carries its plan's due date, and the others carry none",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001");
+    await createPlan({ name: "Tuition", amount: 5000, cadence: "monthly" }, CTX);
+    await createPlan({
+      name: "Daycare", feeType: "daycare", amount: 7000,
+      cadence: "monthly", dueDayOfMonth: 10,
+    }, CTX);
+
+    await billing.generateForPeriod({ ...CTX, period: PERIOD, dueDate: DUE });
+
+    const [inv] = await billing.listInvoices({ schoolId: CTX.schoolId });
+    assert.equal(inv.lines.length, 2, "ONE invoice with both fees on it");
+
+    const daycare = inv.lines.find(l => l.label === "Daycare");
+    const tuition = inv.lines.find(l => l.label === "Tuition");
+    assert.equal(daycare.dueDate, `${PERIOD}-10`);
+    assert.equal(tuition.dueDate, "", "a fee with no day of its own follows the invoice");
+  }));
+
+test("the invoice is due on the EARLIEST date any of its fees is due",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001");
+    await createPlan({ name: "Tuition", amount: 5000, cadence: "monthly" }, CTX);
+    await createPlan({
+      name: "Daycare", feeType: "daycare", amount: 7000,
+      cadence: "monthly", dueDayOfMonth: 10,
+    }, CTX);
+
+    await billing.generateForPeriod({ ...CTX, period: PERIOD, dueDate: DUE });
+
+    const [inv] = await billing.listInvoices({ schoolId: CTX.schoolId });
+    // Not DUE (month-end): the bill answers "when is money first owed on this?"
+    // Taking the later date would read Pending while a fee printed on it was
+    // already weeks late.
+    assert.equal(inv.dueDate, `${PERIOD}-10`);
+  }));
+
+test("a per-fee due day can only pull the date earlier, never push it later",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001");
+    await createPlan({
+      name: "Daycare", feeType: "daycare", amount: 7000,
+      cadence: "monthly", dueDayOfMonth: 20,
+    }, CTX);
+
+    // The run asks for the 5th; the plan says the 20th. The earlier date wins,
+    // so a plan cannot grant itself more time than the school allows.
+    await billing.generateForPeriod({ ...CTX, period: PERIOD, dueDate: `${PERIOD}-05` });
+
+    const [inv] = await billing.listInvoices({ schoolId: CTX.schoolId });
+    assert.equal(inv.dueDate, `${PERIOD}-05`);
+  }));
+
+test("fees with their own due dates still produce ONE invoice, not one each",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001");
+    for (const [name, day] of [["Tuition", 5], ["Daycare", 10], ["Transport", 20]]) {
+      await createPlan({ name, amount: 1000, cadence: "monthly", dueDayOfMonth: day }, CTX);
+    }
+
+    await billing.generateForPeriod({ ...CTX, period: PERIOD, dueDate: DUE });
+
+    const invoices = await billing.listInvoices({ schoolId: CTX.schoolId });
+    assert.equal(invoices.length, 1, "three due dates must not fragment the bill");
+    assert.equal(invoices[0].lines.length, 3);
+    assert.equal(invoices[0].totalAmount, 3000);
+    assert.equal(invoices[0].dueDate, `${PERIOD}-05`);
+  }));
+
+test("a hand-raised invoice picks up the due date of a plan it draws a line from",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001");
+    const plan = await createPlan({
+      name: "Daycare", feeType: "daycare", amount: 7000, dueDayOfMonth: 10,
+    }, CTX);
+
+    const inv = await billing.createInvoice({
+      studentId: "YD001", period: PERIOD, dueDate: DUE,
+      lines: [{ planId: plan.planId }],
+    }, CTX);
+
+    assert.equal(inv.lines[0].dueDate, `${PERIOD}-10`);
+    assert.equal(inv.dueDate, `${PERIOD}-10`,
+      "the line's date is the earliest, so it is the invoice's");
+  }));
+
+test("the dry run shows the due date each child's bill will carry",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001");
+    await createPlan({
+      name: "Daycare", feeType: "daycare", amount: 7000,
+      cadence: "monthly", dueDayOfMonth: 10,
+    }, CTX);
+
+    const preview = await billing.generateForPeriod({
+      ...CTX, period: PERIOD, dueDate: DUE, dryRun: true,
+    });
+
+    assert.equal(preview.planned.length, 1);
+    assert.equal(preview.planned[0].dueDate, `${PERIOD}-10`,
+      "the date must be visible BEFORE anything is raised, not after");
+    assert.equal(preview.planned[0].lines[0].dueDate, `${PERIOD}-10`);
+    assert.equal((await billing.listInvoices({ schoolId: CTX.schoolId })).length, 0);
+  }));
+
+test("the school's own due day is used when the caller names no date",
+  () => withFakeDb(async (fake) => {
+    // settings.dueDayOfMonth was stored and validated from the start but read
+    // by nothing: every invoice was quietly due on the last day of the month
+    // whatever the school had set. This is the test that it now means
+    // something.
+    seedStudent(fake, "YD001");
+    await billing.updateSettings({ dueDayOfMonth: 15 }, CTX);
+    await createPlan({ name: "Tuition", amount: 5000, cadence: "monthly" }, CTX);
+
+    await billing.generateForPeriod({ ...CTX, period: PERIOD });
+
+    const [inv] = await billing.listInvoices({ schoolId: CTX.schoolId });
+    assert.equal(inv.dueDate, `${PERIOD}-15`);
+  }));
+
+test("a school that sets no due day still bills to the end of the month",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001");
+    await createPlan({ name: "Tuition", amount: 5000, cadence: "monthly" }, CTX);
+
+    await billing.generateForPeriod({ ...CTX, period: PERIOD });
+
+    const [inv] = await billing.listInvoices({ schoolId: CTX.schoolId });
+    assert.equal(inv.dueDate, DUE, "unchanged for a school that configures nothing");
+  }));
+
+test("an invoice already overdue on the day it is raised reads Overdue, not Pending",
+  () => withFakeDb(async (fake) => {
+    // A school billing on the 15th for a fee due on the 10th is a
+    // contradictory configuration. The honest answer is that the money IS
+    // late, so the bill says so — rather than clamping the date forward and
+    // hiding it.
+    seedStudent(fake, "YD001");
+    await createPlan({
+      name: "Daycare", feeType: "daycare", amount: 7000,
+      cadence: "monthly", effectiveFrom: "2026-01-01", dueDayOfMonth: 10,
+    }, CTX);
+
+    await billing.generateForPeriod({ ...CTX, period: "2026-01", dueDate: "2026-01-31" });
+
+    const [inv] = await billing.listInvoices({ schoolId: CTX.schoolId });
+    assert.equal(inv.dueDate, "2026-01-10");
+    assert.equal(inv.status, "Overdue");
+  }));
+
+test("a line written before per-fee due dates existed reads as following the invoice",
+  () => withFakeDb(async (fake) => {
+    // Every invoice live today has lines with no dueDate field at all.
+    fake.seed("feeInvoices", "old-inv", {
+      invoiceId: "old-inv", invoiceNumber: "INV-202601-0001",
+      studentId: "YD001", period: "2026-01", dueDate: "2026-01-31",
+      lines: [{ lineId: "L1", planId: "", label: "Tuition", feeType: "tuition", amount: 5000 }],
+      adjustments: [], subtotal: 5000, totalAmount: 5000, paidAmount: 0, balance: 5000,
+      status: "Overdue", schoolId: CTX.schoolId,
+    });
+
+    const inv = await billing.getInvoice("old-inv", CTX);
+    assert.equal(inv.lines[0].dueDate, "", "absent, not undefined");
+    assert.equal(inv.dueDate, "2026-01-31", "the invoice's own date is untouched");
+  }));

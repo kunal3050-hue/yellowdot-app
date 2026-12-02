@@ -21,7 +21,11 @@ export const FEE_TYPES = [
   { value: "other",     label: "Other" },
 ];
 
-/** How often a plan bills. Only `monthly` is picked up by the monthly run. */
+/**
+ * How often a plan bills. Every cadence is picked up by the billing run — a
+ * quarterly plan counts in three-month steps from its own start date, so one
+ * starting in February bills Feb, May, Aug, Nov.
+ */
 export const CADENCES = [
   { value: "monthly",   label: "Every month" },
   { value: "quarterly", label: "Every 3 months" },
@@ -167,6 +171,31 @@ export function upiLink({ upiId, upiName, amount, note } = {}) {
   return `upi://pay?${params.toString()}`;
 }
 
+/**
+ * A day of the month as an ordinal — 1 → "1st", 22 → "22nd". Used for the
+ * per-fee due day, which is a day rather than a date: the fee is due on the
+ * 10th of whichever month the bill covers.
+ */
+export function ordinalDay(day) {
+  const n = Number(day);
+  if (!Number.isInteger(n) || n < 1 || n > 31) return "";
+  // 11th, 12th, 13th are the exceptions to the 1st/2nd/3rd pattern.
+  const suffix = (n % 100 >= 11 && n % 100 <= 13) ? "th"
+    : ["th", "st", "nd", "rd"][n % 10] || "th";
+  return `${n}${suffix}`;
+}
+
+/** The due-day options a fee plan or the school default can offer. */
+export const DUE_DAY_OPTIONS = [
+  { value: "0", label: "Follow the invoice's due date" },
+  // Capped at 28: a 29th, 30th or 31st never arrives in February, so a fee due
+  // then would never actually fall due that month.
+  ...Array.from({ length: 28 }, (_, i) => ({
+    value: String(i + 1),
+    label: `The ${ordinalDay(i + 1)} of the month`,
+  })),
+];
+
 /** Why generation skipped a child, in words. */
 export const SKIP_REASONS = {
   inactive:         "No longer enrolled",
@@ -176,6 +205,7 @@ export const SKIP_REASONS = {
 export default {
   FEE_TYPES, CADENCES, PAYMENT_MODES, MODES_NEEDING_REFERENCE, REFERENCE_LABEL,
   INVOICE_STATUSES, INVOICE_STATUS_OPTIONS, AGING_BUCKETS, SKIP_REASONS,
+  DUE_DAY_OPTIONS,
   labelFor, inr, prettyDate, prettyPeriod, currentPeriod, todayLocal,
-  recentPeriods, upiLink,
+  recentPeriods, upiLink, ordinalDay,
 };

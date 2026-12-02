@@ -400,6 +400,7 @@ export default function InvoiceDetail() {
               <tr>
                 <th scope="col">What</th>
                 <th scope="col">Type</th>
+                <th scope="col">Due</th>
                 <th scope="col" className="yd-num">Amount</th>
               </tr>
             </thead>
@@ -408,6 +409,14 @@ export default function InvoiceDetail() {
                 <tr key={line.lineId}>
                   <td>{line.label}</td>
                   <td><Badge variant="neutral">{labelFor(line.feeType)}</Badge></td>
+                  {/* A fee whose plan sets its own due day shows that date.
+                      The rest follow the invoice, and say so rather than
+                      repeating the same date on every row. */}
+                  <td>
+                    {line.dueDate
+                      ? prettyDate(line.dueDate)
+                      : <span className="yd-invoice-lines__muted">With the invoice</span>}
+                  </td>
                   <td className="yd-num">{inr(line.amount)}</td>
                 </tr>
               ))}
@@ -419,6 +428,7 @@ export default function InvoiceDetail() {
                     {" "}Credit note — {adj.reason}
                   </td>
                   <td><Badge variant="warn">Credit</Badge></td>
+                  <td aria-hidden="true" />
                   <td className="yd-num">{inr(adj.amount)}</td>
                 </tr>
               ))}
@@ -426,20 +436,20 @@ export default function InvoiceDetail() {
             <tfoot>
               {invoice.adjustments.length > 0 && (
                 <tr>
-                  <td colSpan={2}>Charged</td>
+                  <td colSpan={3}>Charged</td>
                   <td className="yd-num">{inr(invoice.subtotal)}</td>
                 </tr>
               )}
               <tr className="yd-invoice-lines__total">
-                <td colSpan={2}>Total owed</td>
+                <td colSpan={3}>Total owed</td>
                 <td className="yd-num">{inr(invoice.totalAmount)}</td>
               </tr>
               <tr>
-                <td colSpan={2}>Paid</td>
+                <td colSpan={3}>Paid</td>
                 <td className="yd-num">{inr(invoice.paidAmount)}</td>
               </tr>
               <tr className="yd-invoice-lines__balance">
-                <td colSpan={2}>Balance</td>
+                <td colSpan={3}>Balance</td>
                 <td className="yd-num">{inr(invoice.balance)}</td>
               </tr>
             </tfoot>
