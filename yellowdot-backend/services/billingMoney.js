@@ -126,6 +126,36 @@ function periodEnd(period) {
 }
 
 /**
+ * The day `dayOfMonth` falls on inside a "YYYY-MM" period, as "YYYY-MM-DD".
+ *
+ * 0 (or anything outside 1-28) means "no particular day", which resolves to
+ * the last day of the month — the behaviour every invoice had before fees
+ * could carry a due day of their own, so a plan or a school that sets nothing
+ * bills exactly as it did before.
+ *
+ * 28 is the ceiling for the same reason it is everywhere else in this module:
+ * a 29th, 30th or 31st silently never arrives in February, and a due date that
+ * never arrives is a fee that is never chased.
+ */
+function dueDateInPeriod(period, dayOfMonth) {
+  const end = periodEnd(period);               // also validates the period
+  const day = Number(dayOfMonth);
+  if (!Number.isInteger(day) || day < 1 || day > 28) return end;
+  return `${period}-${String(day).padStart(2, "0")}`;
+}
+
+/**
+ * The earliest of a set of "YYYY-MM-DD" dates, ignoring blanks and anything
+ * malformed. "" when none of them is a date.
+ *
+ * ISO dates sort correctly as strings, so this is a string compare rather than
+ * Date arithmetic — no parsing, and no timezone to get wrong.
+ */
+function earliestDate(...dates) {
+  return dates.flat().filter(isISODate).sort()[0] || "";
+}
+
+/**
  * The status an invoice has, derived from its own numbers every time it is
  * written — never stored independently of them, so it cannot drift from
  * paidAmount the way the pre-deletion module's did.
@@ -253,6 +283,7 @@ module.exports = {
   money, toPaise, fromPaise,
   sumMoney, addMoney, subtractMoney, equalMoney,
   localDate, today, periodOf, periodEnd, isPeriod, isISODate,
+  dueDateInPeriod, earliestDate,
   statusFor, INVOICE_STATUSES, agingBucket, collectionRate,
   CADENCE_MONTHS, monthsBetween, cadenceDueInPeriod,
 };

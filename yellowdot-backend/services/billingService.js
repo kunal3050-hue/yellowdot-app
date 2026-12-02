@@ -68,6 +68,7 @@ const { directImageUrl } = require("../utils/directImageUrl");
 const {
   money, sumMoney, addMoney, subtractMoney,
   today, periodOf, periodEnd, isPeriod, isISODate,
+  dueDateInPeriod, earliestDate,
   statusFor, agingBucket, collectionRate, cadenceDueInPeriod,
 } = M;
 
@@ -141,6 +142,9 @@ function toPlan(snap) {
     studentIds:    Array.isArray(d.studentIds) ? d.studentIds : [],
     effectiveFrom: d.effectiveFrom || "",
     effectiveTo:   d.effectiveTo   || "",
+    // Day of the month THIS fee is due by. 0 means "whenever the invoice is
+    // due" — the school-wide day, or the end of the month. See _buildInvoice.
+    dueDayOfMonth: Number(d.dueDayOfMonth) || 0,
     active:        d.active !== false,
     notes:         d.notes         || "",
     schoolId:      d.schoolId      || "",
@@ -178,6 +182,10 @@ function toInvoice(snap) {
       label:   l.label   || "",
       feeType: l.feeType || "other",
       amount:  money(l.amount),
+      // When this one fee is due, if its plan sets a day of its own. "" means
+      // it follows the invoice's own due date, which is what every line
+      // written before per-fee due dates existed does.
+      dueDate: l.dueDate || "",
     })),
     adjustments: (Array.isArray(d.adjustments) ? d.adjustments : []).map(a => ({
       adjustmentId: a.adjustmentId || "",
@@ -359,6 +367,29 @@ function _validatePlanInput(data, { partial = false } = {}) {
     throw invalid("The end date cannot be before the start date.");
   }
 
+  // The day of the month THIS fee is due by — daycare on the 10th while
+  // tuition follows the school's usual day. It does not change when the
+  // invoice is RAISED (that is one run per month, school-wide) and it does not
+  // split the bill: all of a child's fees stay on one itemised invoice. It
+  // only changes the date the family is told to pay by.
+  //
+  // 0 means "follow the invoice", which is how every plan behaved before this
+  // field existed, so an untouched plan bills exactly as it did.
+  if (data.dueDayOfMonth !== undefined && data.dueDayOfMonth !== null && data.dueDayOfMonth !== "") {
+    const day = Number(data.dueDayOfMonth);
+    if (!Number.isInteger(day) || day < 0 || day > 28) {
+      throw invalid(
+        "The due day must be a whole number from 1 to 28, or 0 to follow the invoice's due date. " +
+        "A 29th, 30th or 31st never arrives in February.",
+      );
+    }
+    out.dueDayOfMonth = day;
+  } else if (data.dueDayOfMonth !== undefined) {
+    // Explicitly cleared in a form — an empty box means "follow the invoice",
+    // not "leave whatever was there".
+    out.dueDayOfMonth = 0;
+  }
+
   if (data.notes  !== undefined) out.notes  = String(data.notes || "").slice(0, 500);
   if (data.active !== undefined) out.active = Boolean(data.active);
 
@@ -380,6 +411,7 @@ async function createPlan(data = {}, ctx = {}) {
     studentIds:    fields.studentIds    || [],
     effectiveFrom: fields.effectiveFrom || "",
     effectiveTo:   fields.effectiveTo   || "",
+    dueDayOfMonth: fields.dueDayOfMonth || 0,
     active:        fields.active !== false,
     notes:         fields.notes || "",
     schoolId, centerId,
@@ -470,8 +502,11 @@ async function deactivatePlan(planId, ctx = {}) {
  * default from that plan — but an explicit amount always wins, because a
  * prorated first month is a real case and should not require inventing a
  * one-off plan for one child.
+ *
+ * `period` is needed to place a plan's `dueDayOfMonth` on the calendar: "the
+ * 10th" is only a date once you know which month's bill this is.
  */
-async function _normaliseLines(rawLines, { schoolId, plans = null }) {
+async function _normaliseLines(rawLines, { schoolId, plans = null, period = null }) {
   if (!Array.isArray(rawLines) || rawLines.length === 0) {
     throw invalid("An invoice needs at least one line.");
   }
@@ -501,7 +536,13 @@ async function _normaliseLines(rawLines, { schoolId, plans = null }) {
     const amount = money(hasOwnAmount ? raw.amount : plan?.amount);
     if (amount <= 0) throw invalid(`Line ${i + 1} needs an amount greater than zero.`);
 
-    return { lineId: `L${i + 1}`, planId, label, feeType, amount };
+    // A per-fee due date, if the plan sets one and we know the month. Left ""
+    // otherwise, which means the line follows the invoice's own due date.
+    const dueDate = (period && plan?.dueDayOfMonth)
+      ? dueDateInPeriod(period, plan.dueDayOfMonth)
+      : "";
+
+    return { lineId: `L${i + 1}`, planId, label, feeType, amount, dueDate };
   });
 }
 
@@ -586,6 +627,25 @@ async function _loadStudent(studentId, schoolId) {
  * The sequence read and all three writes happen in one transaction, so two
  * concurrent raises cannot take the same invoice number and a failed raise
  * cannot leave a gap in the run.
+ *
+ * ── Where the invoice's due date comes from ───────────────────────────────────
+ * The invoice carries ONE due date, because that is what drives its status,
+ * its aging bucket and whether anyone chases it. A line may now carry an
+ * earlier date of its own (its plan sets `dueDayOfMonth`), so the invoice is
+ * due on the EARLIEST date any of its fees is due:
+ *
+ *   tuition due end of month + daycare due on the 10th  →  invoice due the 10th
+ *
+ * Earliest rather than latest, because the invoice-level date answers "when is
+ * money first owed on this bill?". Taking the latest would show a bill as
+ * Pending while a fee printed on it was already two weeks late, which is the
+ * kind of quietly wrong number this module exists to avoid. The cost is the
+ * opposite overstatement — a bill reads Overdue while only its earliest line
+ * is — which the line-by-line due dates on the invoice make visible rather
+ * than hiding.
+ *
+ * A per-fee date can only pull the date EARLIER, never later: a plan cannot
+ * push a fee past the school's own due day by setting a later one.
  */
 async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, notes, generatedBy }, ctx) {
   const { schoolId, centerId, actorUserId } = ctx;
@@ -593,10 +653,14 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
   const ref    = invCol().doc();
   const seqKey = `fee-invoice-${schoolId}-${ym}`;
 
+  const effectiveDue = earliestDate(dueDate, lines.map(l => l.dueDate)) || dueDate;
+
   const doc = await db.runTransaction(async (tx) => {
     const seq = await _nextSeq(tx, seqKey, 4);
 
-    const computed = _recompute({ lines, adjustments: [], paidAmount: 0, dueDate, voided: false });
+    const computed = _recompute({
+      lines, adjustments: [], paidAmount: 0, dueDate: effectiveDue, voided: false,
+    });
 
     const invoice = {
       invoiceId:     ref.id,
@@ -607,7 +671,7 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
       class:         student.class       || "",
       period,
       invoiceDate,
-      dueDate,
+      dueDate:       effectiveDue,
       lines,
       adjustments: [],
       ...computed,
@@ -644,19 +708,38 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
   return toInvoice(doc);
 }
 
+/**
+ * The due date an invoice gets when the caller does not name one: the school's
+ * own due day placed in this month, or the end of the month when it has not
+ * set one.
+ *
+ * `settings.dueDayOfMonth` was stored and validated from the start but read by
+ * nothing, so every invoice was quietly due on the last day of the month
+ * whatever the school had configured. This is where it starts meaning
+ * something. It defaults to 0, and 0 is month-end, so nothing changes for a
+ * school that never set it.
+ */
+async function _defaultDueDate(period, schoolId) {
+  const settings = await getSettings({ schoolId });
+  return dueDateInPeriod(period, settings.dueDayOfMonth);
+}
+
 async function createInvoice(data = {}, ctx = {}) {
   const { schoolId = SCHOOL_ID, centerId = "", actorUserId = "system" } = ctx;
 
   const student = await _loadStudent(data.studentId, schoolId);
-  const lines   = await _normaliseLines(data.lines, { schoolId });
 
   const period = String(data.period || periodOf()).trim();
   if (!isPeriod(period)) throw invalid("period must be a YYYY-MM month.");
 
+  // Lines are normalised after the period is known, so a line drawn from a
+  // plan with its own due day can be placed on this month's calendar.
+  const lines = await _normaliseLines(data.lines, { schoolId, period });
+
   const invoiceDate = String(data.invoiceDate || today()).trim();
   if (!isISODate(invoiceDate)) throw invalid("invoiceDate must be a YYYY-MM-DD date.");
 
-  const dueDate = String(data.dueDate || periodEnd(period)).trim();
+  const dueDate = String(data.dueDate || await _defaultDueDate(period, schoolId)).trim();
   if (!isISODate(dueDate)) throw invalid("dueDate must be a YYYY-MM-DD date.");
   if (dueDate < invoiceDate) throw invalid("dueDate cannot be before invoiceDate.");
 
@@ -684,7 +767,7 @@ async function generateForPeriod({
 } = {}) {
   if (!isPeriod(period)) throw invalid("period must be a YYYY-MM month.");
 
-  const due = String(dueDate || periodEnd(period)).trim();
+  const due = String(dueDate || await _defaultDueDate(period, schoolId)).trim();
   if (!isISODate(due)) throw invalid("dueDate must be a YYYY-MM-DD date.");
 
   const [plans, stuSnap, existing] = await Promise.all([
@@ -759,6 +842,9 @@ async function generateForPeriod({
       lines: matching.map((p, i) => ({
         lineId: `L${i + 1}`, planId: p.planId, label: p.name,
         feeType: p.feeType, amount: p.amount,
+        // A fee with its own due day carries that date; the rest follow the
+        // invoice. _buildInvoice takes the earliest of them as the invoice's.
+        dueDate: p.dueDayOfMonth ? dueDateInPeriod(period, p.dueDayOfMonth) : "",
       })),
     });
   }
@@ -795,8 +881,12 @@ async function generateForPeriod({
         studentId:   p.student.studentId,
         studentName: p.student.studentName,
         class:       p.student.class,
-        lines:       p.lines.map(l => ({ label: l.label, amount: l.amount })),
+        lines:       p.lines.map(l => ({ label: l.label, amount: l.amount, dueDate: l.dueDate })),
         amount:      sumMoney(p.lines, "amount"),
+        // What this child's bill will actually be due on, which is earlier
+        // than the run's date when one of their fees sets its own day. Shown
+        // in the dry run so the date is visible before anything is raised.
+        dueDate:     earliestDate(due, p.lines.map(l => l.dueDate)) || due,
       })),
       createdCount: 0,
       created: [],

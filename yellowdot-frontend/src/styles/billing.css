@@ -326,6 +326,10 @@
 
 .yd-invoice-lines__adjustment td { color: var(--yd-warning); }
 
+/* "With the invoice" on a line that sets no due day of its own — present, but
+   quieter than the dates it sits beside. */
+.yd-invoice-lines__muted { color: var(--yd-text-muted); }
+
 .yd-invoice-lines tfoot td {
   padding: 7px 8px;
   border-bottom: none;

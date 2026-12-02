@@ -58,7 +58,10 @@ export default function InvoiceDocumentView({ invoiceId, onLoaded }) {
 
   const rows = [
     ...(invoice.lines || []).map(line => ({
-      key: line.lineId, label: line.label, sub: line.feeType,
+      key: line.lineId, label: line.label,
+      // A fee due before the rest of the bill says so on the printed copy —
+      // the family reads this one, not the screen.
+      sub: line.dueDate ? `${line.feeType} · due ${prettyDate(line.dueDate)}` : line.feeType,
       price: inr(line.amount), qty: 1, total: inr(line.amount),
     })),
     ...(invoice.adjustments || []).map(adj => ({

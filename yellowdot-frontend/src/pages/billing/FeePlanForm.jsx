@@ -29,11 +29,14 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import billingService from "../../services/billingService";
 import studentService from "../../services/studentService";
-import { FEE_TYPES, CADENCES, inr, todayLocal } from "./billingMeta";
+import {
+  FEE_TYPES, CADENCES, DUE_DAY_OPTIONS, inr, todayLocal, ordinalDay,
+} from "./billingMeta";
 
 const BLANK = {
   name: "", feeType: "tuition", amount: "", cadence: "monthly",
-  classes: "", studentIds: [], effectiveFrom: todayLocal(), effectiveTo: "", notes: "",
+  classes: "", studentIds: [], effectiveFrom: todayLocal(), effectiveTo: "",
+  dueDayOfMonth: "0", notes: "",
 };
 
 export default function FeePlanForm() {
@@ -78,6 +81,7 @@ export default function FeePlanForm() {
         studentIds:    plan.studentIds || [],
         effectiveFrom: plan.effectiveFrom || "",
         effectiveTo:   plan.effectiveTo || "",
+        dueDayOfMonth: String(plan.dueDayOfMonth ?? 0),
         notes:         plan.notes || "",
       });
     } catch (err) {
@@ -132,6 +136,7 @@ export default function FeePlanForm() {
       studentIds:    form.studentIds,
       effectiveFrom: form.effectiveFrom,
       effectiveTo:   form.effectiveTo,
+      dueDayOfMonth: Number(form.dueDayOfMonth) || 0,
       notes:         form.notes,
     };
     try {
@@ -178,6 +183,8 @@ export default function FeePlanForm() {
   // plan written before that rule can still be edited without inventing one.
   const valid = form.name.trim() && Number(form.amount) > 0 && (isEdit || form.effectiveFrom);
 
+  const dueDay = Number(form.dueDayOfMonth) || 0;
+
   return (
     <PageShell
       header={
@@ -217,11 +224,27 @@ export default function FeePlanForm() {
                 options={FEE_TYPES}
               />
             </Field>
-            <Field label="How often" required hint="Only monthly plans are picked up by the monthly run">
+            <Field
+              label="How often"
+              required
+              hint="Counted from the start date below — a 3-monthly plan starting in February bills Feb, May, Aug, Nov"
+            >
               <Select
                 value={form.cadence}
                 onChange={(e) => set({ cadence: e.target.value })}
                 options={CADENCES}
+              />
+            </Field>
+            <Field
+              label="Due on"
+              hint={dueDay > 0
+                ? `Families are asked to pay this fee by the ${ordinalDay(dueDay)}. The bill still goes out once a month with every other fee on it.`
+                : "Optional — this fee is due whenever the invoice is due. Set a day to ask for it earlier."}
+            >
+              <Select
+                value={form.dueDayOfMonth}
+                onChange={(e) => set({ dueDayOfMonth: e.target.value })}
+                options={DUE_DAY_OPTIONS}
               />
             </Field>
           </FormGrid>

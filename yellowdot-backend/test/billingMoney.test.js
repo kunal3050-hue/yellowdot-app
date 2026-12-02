@@ -293,3 +293,39 @@ test("an unrecognised cadence never bills", () => {
   assert.equal(v.due, false);
   assert.equal(v.reason, "unknown_cadence");
 });
+
+// ── Per-fee due dates ────────────────────────────────────────────────────────
+
+test("a due day lands on that day of the period's own month", () => {
+  assert.equal(M.dueDateInPeriod("2026-06", 10), "2026-06-10");
+  assert.equal(M.dueDateInPeriod("2026-06", 1),  "2026-06-01");
+  assert.equal(M.dueDateInPeriod("2026-06", 28), "2026-06-28");
+});
+
+test("0 means no particular day, which is the end of the month", () => {
+  // The behaviour every invoice had before fees could carry a due day, so a
+  // plan or a school that sets nothing must bill exactly as it did.
+  assert.equal(M.dueDateInPeriod("2026-06", 0), "2026-06-30");
+  assert.equal(M.dueDateInPeriod("2026-02", 0), "2026-02-28");
+  assert.equal(M.dueDateInPeriod("2024-02", 0), "2024-02-29", "a leap February");
+});
+
+test("a due day past 28 falls back to month-end rather than never arriving", () => {
+  // The whole reason for the cap: a fee due on the 30th would have no due date
+  // at all in February, so it would never fall due and never be chased.
+  for (const day of [29, 30, 31, -1, 2.5, null, undefined, "tenth"]) {
+    assert.equal(M.dueDateInPeriod("2026-02", day), "2026-02-28", `day ${day}`);
+  }
+});
+
+test("a due day still refuses a malformed period", () => {
+  assert.throws(() => M.dueDateInPeriod("2026-6", 10), /not a YYYY-MM period/);
+});
+
+test("earliestDate picks the first real date and ignores the rest", () => {
+  assert.equal(M.earliestDate("2026-06-30", ["2026-06-10", ""]), "2026-06-10");
+  assert.equal(M.earliestDate("2026-06-10", ["2026-06-30"]), "2026-06-10");
+  assert.equal(M.earliestDate("", [""]), "", "nothing to pick");
+  assert.equal(M.earliestDate("2026-06-30", ["not-a-date", null, 7]), "2026-06-30",
+    "a malformed entry must not win by sorting before a real one");
+});

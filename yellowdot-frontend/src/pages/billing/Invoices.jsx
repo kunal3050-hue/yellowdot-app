@@ -37,6 +37,15 @@ import {
 function RunPreview({ preview, onConfirm, onCancel, busy }) {
   const nothingToDo = preview.plannedCount === 0;
 
+  // The run's own due date is only what the bills get when no fee asks for its
+  // money sooner. A plan with its own due day pulls a child's invoice earlier,
+  // so the preview must say the date the invoices will ACTUALLY carry — the
+  // run-level date alone would promise the end of the month for bills that
+  // fall due on the 10th.
+  const dueDates = [...new Set(preview.planned.map(p => p.dueDate).filter(Boolean))].sort();
+  const earliestDue = dueDates[0] || preview.dueDate;
+  const mixedDueDates = dueDates.length > 1;
+
   return (
     <div className="yd-run-preview">
       <div className="yd-run-preview__headline">
@@ -53,7 +62,10 @@ function RunPreview({ preview, onConfirm, onCancel, busy }) {
       </div>
 
       <p className="yd-run-preview__meta">
-        For {prettyPeriod(preview.period)}, due {prettyDate(preview.dueDate)}.
+        For {prettyPeriod(preview.period)}, due{" "}
+        {mixedDueDates
+          ? `from ${prettyDate(earliestDue)} — fee plans set their own due dates`
+          : prettyDate(earliestDue)}.
         {" "}Nothing has been written yet.
       </p>
 
@@ -66,6 +78,10 @@ function RunPreview({ preview, onConfirm, onCancel, busy }) {
                 <span className="yd-run-preview__name">{p.studentName || p.studentId}</span>
                 <span className="yd-run-preview__lines">
                   {p.lines.map(l => l.label).join(" + ")}
+                  {/* Only when this child's bill is due earlier than the rest
+                      of the run — repeating the same date on every row would
+                      say nothing. */}
+                  {mixedDueDates && p.dueDate && ` · due ${prettyDate(p.dueDate)}`}
                 </span>
                 <span className="yd-run-preview__amount">{inr(p.amount)}</span>
               </li>
@@ -341,7 +357,7 @@ export default function Invoices() {
         ) : (
           <>
             <p className="yd-modal-lede">
-              Every active child whose class matches an active monthly fee plan gets one
+              Every active child whose class matches a fee plan due this month gets one
               itemised invoice. A child already invoiced for the month is skipped, so
               running this twice never double-bills.
             </p>
@@ -353,7 +369,10 @@ export default function Invoices() {
                   options={recentPeriods(12)}
                 />
               </Field>
-              <Field label="Due date" hint="Defaults to the last day of the month">
+              <Field
+                label="Due date"
+                hint="Leave blank to use the school's own due day. A fee plan with its own due date still pulls that child's bill earlier."
+              >
                 <Input
                   type="date"
                   value={runDueDate}

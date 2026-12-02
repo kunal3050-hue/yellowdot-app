@@ -36,7 +36,7 @@
 const { db } = require("../firebaseAdmin");
 const billing = require("./billingService");
 const audit   = require("./billingAuditService");
-const { periodOf, today, periodEnd } = require("./billingMoney");
+const { today } = require("./billingMoney");
 
 const SCHOOL_ID  = process.env.SCHOOL_ID || "yd-main";
 const TICK_MS    = 60 * 60 * 1000;          // hourly
@@ -92,11 +92,15 @@ async function runIfDue({ schoolId = SCHOOL_ID, asOf = today(), force = false } 
     return { ran: false, reason: "already_ran_this_period", period };
   }
 
+  // No dueDate: generateForPeriod resolves the school's own due day (and the
+  // per-fee due dates on each plan) itself. Passing periodEnd() here used to
+  // override `settings.dueDayOfMonth` before anything could read it, so an
+  // automatic run always billed to the last day of the month whatever the
+  // school had set.
   const result = await billing.generateForPeriod({
     schoolId,
     actorUserId: "billing-scheduler",
     period,
-    dueDate: periodEnd(period),
   });
 
   await _recordRun(schoolId, period, result);
