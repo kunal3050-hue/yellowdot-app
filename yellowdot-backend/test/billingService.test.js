@@ -1020,6 +1020,91 @@ test("generation never crosses into another school's children", () => withFakeDb
   assert.equal((await billing.listInvoices({ schoolId: CTX.schoolId }))[0].studentId, "YD001");
 }));
 
+// ── Cadence: every plan type generates ───────────────────────────────────────
+// The regression these close: generateForPeriod filtered to
+// cadence === "monthly", so a termly or one-time plan sat in the catalogue
+// reading "in use" and never produced a single invoice. The existing cadence
+// test only proved those plans did NOT bill — which was indistinguishable from
+// the bug.
+
+test("a termly plan DOES bill in a term month", () => withFakeDb(async (fake) => {
+  seedStudent(fake, "YD001");
+  await createPlan({
+    name: "Term activity fee", feeType: "activity", amount: 1200,
+    cadence: "termly", effectiveFrom: "2026-03-01",
+  });
+
+  // March + 4 months = July; the run is for 2026-07.
+  const run = await billing.generateForPeriod({
+    ...CTX, period: "2026-07", dueDate: "2026-07-31",
+  });
+
+  assert.equal(run.createdCount, 1);
+  const inv = (await billing.listInvoices({ schoolId: CTX.schoolId }))[0];
+  assert.deepEqual(inv.lines.map(l => l.label), ["Term activity fee"]);
+}));
+
+test("a quarterly plan bills on its own cycle, not the calendar quarter",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001");
+    await createPlan({
+      name: "Transport", feeType: "transport", amount: 900,
+      cadence: "quarterly", effectiveFrom: "2026-02-01",
+    });
+
+    const may = await billing.generateForPeriod({ ...CTX, period: "2026-05", dueDate: "2026-05-31" });
+    assert.equal(may.createdCount, 1, "Feb + 3 = May");
+
+    const june = await billing.generateForPeriod({ ...CTX, period: "2026-06", dueDate: "2026-06-30" });
+    assert.equal(june.createdCount, 0, "not a quarter month for this plan");
+  }));
+
+test("a one-time plan bills once and never again", () => withFakeDb(async (fake) => {
+  seedStudent(fake, "YD001");
+  await createPlan({
+    name: "Admission fee", feeType: "admission", amount: 9000,
+    cadence: "one_time", effectiveFrom: "2026-04-10",
+  });
+
+  const april = await billing.generateForPeriod({ ...CTX, period: "2026-04", dueDate: "2026-04-30" });
+  assert.equal(april.createdCount, 1);
+
+  const may = await billing.generateForPeriod({ ...CTX, period: "2026-05", dueDate: "2026-05-31" });
+  assert.equal(may.createdCount, 0);
+}));
+
+test("a run reports the active plans that are NOT billing, and why",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001");
+    await createPlan({ name: "Tuition",   feeType: "tuition",   amount: 5000, effectiveFrom: "2026-01-01" });
+    await createPlan({ name: "Transport", feeType: "transport", amount: 900,
+      cadence: "quarterly", effectiveFrom: "2026-02-01" });
+    await createPlan({ name: "Next year", feeType: "other", amount: 400, effectiveFrom: "2027-04-01" });
+
+    const run = await billing.generateForPeriod({ ...CTX, period: "2026-06", dueDate: "2026-06-30", dryRun: true });
+
+    // Tuition bills; the other two do not, and the run says why rather than
+    // leaving someone to work it out from the catalogue.
+    const byName = Object.fromEntries(run.plansNotDue.map(p => [p.name, p.reason]));
+    assert.deepEqual(byName, { Transport: "not_this_period", "Next year": "not_started" });
+    assert.equal(run.plannedCount, 1);
+  }));
+
+test("mixed cadences land on ONE invoice when they coincide", () => withFakeDb(async (fake) => {
+  seedStudent(fake, "YD001");
+  await createPlan({ name: "Tuition", feeType: "tuition", amount: 5000, effectiveFrom: "2026-01-01" });
+  await createPlan({ name: "Term fee", feeType: "activity", amount: 1200,
+    cadence: "termly", effectiveFrom: "2026-01-01" });
+
+  // Jan + 4 = May, so both are due that month.
+  const run = await billing.generateForPeriod({ ...CTX, period: "2026-05", dueDate: "2026-05-31" });
+  assert.equal(run.createdCount, 1, "one invoice, not one per cadence");
+
+  const inv = (await billing.listInvoices({ schoolId: CTX.schoolId }))[0];
+  assert.deepEqual(inv.lines.map(l => l.label).sort(), ["Term fee", "Tuition"]);
+  assert.equal(inv.totalAmount, 6200);
+}));
+
 // ── Audit trail ──────────────────────────────────────────────────────────────
 
 test("every mutation leaves an audit row naming the actor and the amounts", () => withFakeDb(async (fake) => {

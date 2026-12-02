@@ -23,10 +23,25 @@ export const FEE_TYPES = [
 
 /** How often a plan bills. Only `monthly` is picked up by the monthly run. */
 export const CADENCES = [
-  { value: "monthly",  label: "Every month" },
-  { value: "termly",   label: "Each term" },
-  { value: "one_time", label: "One time" },
+  { value: "monthly",   label: "Every month" },
+  { value: "quarterly", label: "Every 3 months" },
+  { value: "termly",    label: "Each term (4 months)" },
+  { value: "one_time",  label: "One time" },
 ];
+
+/**
+ * Why a plan is not billing in a given month, as the run reports it.
+ * Non-monthly cadences count from the plan's own start date, so "every three
+ * months" for a plan starting in February means Feb, May, Aug, Nov — which is
+ * worth saying rather than leaving someone to work out from the catalogue.
+ */
+export const NOT_DUE_REASONS = {
+  not_this_period:  "Not due this month",
+  not_started:      "Starts later",
+  already_due_once: "One-time fee, already billed",
+  no_start_date:    "No start date — add one so it can be scheduled",
+  unknown_cadence:  "Unrecognised billing cycle",
+};
 
 /** How money arrived. Mirrors the backend's PAYMENT_MODES exactly. */
 export const PAYMENT_MODES = [
