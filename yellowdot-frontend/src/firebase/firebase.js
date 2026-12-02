@@ -15,7 +15,7 @@ const env = import.meta.env;
 // Opt-in via VITE_USE_FIREBASE_EMULATOR=true (set by `npm run dev:local`).
 // The project id is forced to a `demo-` prefix, which Firebase treats as
 // offline-only: even a misconfigured emulator host cannot reach production.
-const USE_EMULATOR = env.VITE_USE_FIREBASE_EMULATOR === "true";
+export const USE_EMULATOR = env.VITE_USE_FIREBASE_EMULATOR === "true";
 const EMULATOR_PROJECT = env.VITE_FIREBASE_PROJECT_ID || "demo-kueboxs";
 
 // Mirrors the backend's emulatorGuard: emulator mode is only ever allowed on a

@@ -1,0 +1,59 @@
+{
+  "slug": "daily-care",
+  "module": "Daily Care",
+  "signInAs": "Principal",
+  "hook": "Every preschool runs on things nobody writes down.",
+  "closing": "KUE BOXS Care",
+  "subClosing": "Run the whole day in one place",
+  "caption": "Attendance, naps, meals, nappies, the gate — every preschool tracks these, and most track them on paper that nobody can find by Friday.\n\nKUE BOXS Care logs the lot as it happens, so a parent's \"how was her day?\" has a real answer.\n\n#preschool #daycare #earlyyears #preschoolowner #daycareowner #childcarebusiness #schoolmanagement #edtech #montessori #playschool",
+  "scenes": [
+    {
+      "path": "/attendance",
+      "wait": "h1",
+      "caption": "Attendance, marked once",
+      "sub": "Present, absent, late — and who is still inside",
+      "hold": 2600,
+      "scroll": 420
+    },
+    {
+      "path": "/child-presence",
+      "wait": "h1",
+      "caption": "The gate, live",
+      "sub": "Every check-in and pickup, as it happens",
+      "hold": 2600,
+      "scroll": 420
+    },
+    {
+      "path": "/nap-tracker",
+      "wait": "h1",
+      "caption": "Naps, actually logged",
+      "sub": "Start a timer, not a sticky note",
+      "hold": 2600,
+      "scroll": 380
+    },
+    {
+      "path": "/food-menu",
+      "wait": "h1",
+      "caption": "This week's menu",
+      "sub": "Planned once, visible to every parent",
+      "hold": 2400,
+      "scroll": 360
+    },
+    {
+      "path": "/food-consumption",
+      "wait": "h1",
+      "caption": "Who ate what",
+      "sub": "The question every parent asks at pickup",
+      "hold": 2400,
+      "scroll": 360
+    },
+    {
+      "path": "/care-hygiene",
+      "wait": "h1",
+      "caption": "Nappies and hygiene",
+      "sub": "Logged in seconds, by the person who did it",
+      "hold": 2400,
+      "scroll": 360
+    }
+  ]
+}
