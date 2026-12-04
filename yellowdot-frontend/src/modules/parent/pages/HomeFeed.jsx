@@ -159,8 +159,10 @@ export default function HomeFeed() {
       {/* ── What we owe ─────────────────────────────────────────────── */}
       {/* Above the highlights on purpose. A bill the family has to act on
           outranks a holiday six weeks away, and this is the one thing on the
-          screen that costs them money. Renders nothing when nothing is owed. */}
-      <OutstandingFeesCard activeChildId={activeId} childCount={children.length} />
+          screen that costs them money. Renders nothing when nothing is owed.
+          Takes no props: the figure covers the whole family, so it does not
+          depend on which child the feed is showing. */}
+      <OutstandingFeesCard />
 
       {/* ── Smart Highlights carousel ───────────────────────────────── */}
       {!loading && highlights.length > 0 && (

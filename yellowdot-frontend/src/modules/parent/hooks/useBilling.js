@@ -1,9 +1,13 @@
 /**
  * useBilling — what this family owes and what they have paid.
  *
- * Takes no studentId. The server resolves which child this is from the
- * parent's own link and ignores anything in the query, so there is nothing
- * here for a caller to get wrong. Returns { data, loading, error, reload }.
+ * Takes no studentId. The server resolves EVERY child linked to the account
+ * from the parent's own email link and ignores anything in the query, so there
+ * is nothing here for a caller to get wrong — and nothing a caller could pass
+ * that would widen what comes back.
+ *
+ * `data.summary` is the family roll-up; `data.children` is the per-child
+ * breakdown, one entry each. Returns { data, loading, error, reload }.
  */
 
 import { useCallback, useEffect, useState } from "react";
