@@ -11,23 +11,60 @@
  * causing getToken() to fail. Using one file eliminates the conflict.
  */
 
-// ── 1. Workbox Precaching ──────────────────────────────────────────
+// ── 1. Lifecycle and caching ───────────────────────────────────────
+// Take over immediately, without Workbox. workbox.core.skipWaiting() needs the
+// CDN import below to have succeeded; these two listeners are plain service
+// worker API and cannot fail. The distinction matters: if a new worker installs
+// but does not claim the page, the worker already on the device keeps serving
+// its cached shell and the deploy stays invisible. Claiming the page is the one
+// thing that has to work even when everything else here does not.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
 importScripts("https://storage.googleapis.com/workbox-cdn/releases/7.0.0/workbox-sw.js");
 
-workbox.core.skipWaiting();
-workbox.core.clientsClaim();
+// ── Caching, which must never be able to kill this worker ─────────
+// Everything Workbox does here is wrapped. A service worker is all-or-nothing:
+// an exception at the top level fails `install`, the registration is rejected,
+// and *every* feature in this file dies with it — including the FCM handlers
+// four screens rely on. Worse, a worker already installed on a phone stays
+// active and keeps serving its own cached copy of index.html, so the device is
+// pinned to that build and no later deploy can ever replace it. That is not a
+// hypothetical: it is what shipped, and what made a deployed change invisible
+// on a real phone. Caching is a nicety; push and a reachable deploy are not.
+try {
+  // VitePWA replaces self.__WB_MANIFEST with the actual precache manifest at build time.
+  workbox.precaching.precacheAndRoute(self.__WB_MANIFEST || []);
+  workbox.precaching.cleanupOutdatedCaches();
 
-// VitePWA replaces self.__WB_MANIFEST with the actual precache manifest at build time.
-workbox.precaching.precacheAndRoute(self.__WB_MANIFEST || []);
-workbox.precaching.cleanupOutdatedCaches();
+  // ── SPA navigation: network first, cache only as a fallback ──────
+  // Firebase Hosting rewrites every route to /index.html and serves it
+  // `no-cache`, so one request resolves any route and the network is always
+  // the source of truth. Asking for /index.html explicitly rather than the
+  // navigated URL keeps one entry in the cache instead of one per route.
+  //
+  // This used to be createHandlerBoundToURL("/index.html"), which reads the
+  // precache cache-first. That has two failure modes this does not: it throws
+  // outright when index.html is missing from the manifest, and when it works
+  // it serves whatever shell was precached, so a deploy stays invisible until
+  // the worker itself happens to update. The shell is ~2 KB over the wire;
+  // fetching it is not a cost worth a stale app for.
+  const shell = new workbox.strategies.NetworkFirst({
+    cacheName: "app-shell-v1",
+    networkTimeoutSeconds: 4,
+    plugins: [new workbox.cacheableResponse.CacheableResponsePlugin({ statuses: [200] })],
+  });
 
-// SPA navigation fallback — serve index.html for all nav requests except API / Firebase internals
-workbox.routing.registerRoute(
-  new workbox.routing.NavigationRoute(
-    workbox.precaching.createHandlerBoundToURL("/index.html"),
-    { denylist: [/^\/__/, /\/api\//] }
-  )
-);
+  workbox.routing.registerRoute(
+    new workbox.routing.NavigationRoute(
+      ({ event }) => shell.handle({ event, request: new Request("/index.html") }),
+      { denylist: [/^\/__/, /\/api\//] }
+    )
+  );
+} catch (err) {
+  // Left uncaught this would take push notifications down too.
+  console.error("[firebase-messaging-sw] caching disabled:", err);
+}
 
 // Runtime: Firestore — network-first, 8s timeout
 workbox.routing.registerRoute(
