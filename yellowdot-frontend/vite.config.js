@@ -18,6 +18,21 @@ export default defineConfig({
       registerType: 'autoUpdate',
       selfDestroying: false,
 
+      // What goes in the precache manifest, stated rather than defaulted.
+      // workbox-build's default is **/*.{js,wasm,css,html}, which here means
+      // every lazy chunk — face-api, jspdf, charts, the HLS player — about 6 MB
+      // downloaded on a parent's phone the first time they open the app, to
+      // cache screens most of them never see. The hashed chunks are already
+      // served `immutable`, so the browser's own cache handles repeat loads.
+      // Only the shell and its stylesheet earn a place here.
+      //
+      // Stating it also means an empty manifest shows up as a build warning
+      // about these patterns, rather than silently shipping a worker with
+      // nothing in it — which is how this went unnoticed before.
+      injectManifest: {
+        globPatterns: ['index.html', 'assets/*.css'],
+      },
+
       // Assets to include in the precache manifest
       includeAssets: [
         'favicon.svg',
