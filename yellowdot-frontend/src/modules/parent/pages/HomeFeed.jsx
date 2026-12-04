@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../../contexts/AuthContext";
 import useParentProfile from "../hooks/useParentProfile";
 import useActivityFeed from "../hooks/useActivityFeed";
+import OutstandingFeesCard from "../components/OutstandingFeesCard";
 import { useActiveChild } from "../contexts/ActiveChildContext";
 import { colors, spacing, radius, shadows, typography, layout } from "../theme";
 
@@ -154,6 +155,12 @@ export default function HomeFeed() {
           active={activeId} onSelect={setActiveId}
         />
       )}
+
+      {/* ── What we owe ─────────────────────────────────────────────── */}
+      {/* Above the highlights on purpose. A bill the family has to act on
+          outranks a holiday six weeks away, and this is the one thing on the
+          screen that costs them money. Renders nothing when nothing is owed. */}
+      <OutstandingFeesCard activeChildId={activeId} childCount={children.length} />
 
       {/* ── Smart Highlights carousel ───────────────────────────────── */}
       {!loading && highlights.length > 0 && (
