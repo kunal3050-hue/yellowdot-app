@@ -5,7 +5,9 @@
  *
  * Attaches to req.user:
  *   userId, email, role, schoolId, centerId, centers[],
- *   name, photoUrl, permissions, student (parents only)
+ *   name, photoUrl, permissions,
+ *   students[] + student (parents only — the full set of linked children, and
+ *                the first of it; see _findLinkedStudents)
  *
  * Role resolution order:
  *   1. Firestore users/{uid}               → staff user (direct UID match)
@@ -18,9 +20,9 @@
  *   2. students collection                 → parent (fatherEmail / motherEmail)
  *   3. No match                            → role = "unknown", profileMissing = true
  *
- * A user document does not carry the parent↔child link — that lives only in the
- * students collection. So whenever paths 1 or 1b resolve role="parent", the link
- * is looked up and attached too (_attachLinkedStudent). Without it a parent who
+ * A user document does not carry the parent↔child links — those live only in the
+ * students collection. So whenever paths 1 or 1b resolve role="parent", the links
+ * are looked up and attached too (_attachLinkedStudent). Without them a parent who
  * happens to have a users doc authenticates fine but every child-scoped endpoint
  * denies them, because req.user.student is what those endpoints read.
  *
@@ -143,56 +145,85 @@ function _toStudentLink(snap) {
 }
 
 /**
- * Find the student record linked to a parent's email address.
- * fatherEmail first, then motherEmail — the order parent resolution has always
- * used. Returns the student document data, or null when no student carries it.
+ * Find EVERY student record linked to a parent's email address.
  *
- * This is the ONLY copy of the parent↔child lookup. Every path that can resolve
- * a parent goes through it, so a parent's child link cannot depend on which
- * branch happened to resolve their profile.
+ * fatherEmail matches first, then motherEmail — the order parent resolution has
+ * always used, so `[0]` is the same child this returned when it returned one.
+ * Returns an ordered, de-duplicated array; empty when no student carries the
+ * address.
+ *
+ * ── Why this is no longer limit(1) ────────────────────────────────────────────
+ * It used to take the first match and stop, which made `req.user.student` hold
+ * exactly ONE child — and `requireOwnChild` then 403'd any sibling and scoped
+ * every child-scoped endpoint to that one child. On a two-child account the
+ * billing endpoint reported one child's balance as the family's: a family owing
+ * ₹14,000 was shown ₹7,000. For money that is a correctness problem, not a
+ * presentation one.
+ *
+ * The other copy of this lookup — parentProfileService._findStudentIdsByEmail,
+ * which /api/parent/me and /api/parent/children resolve through — has read the
+ * full set from the start. That disagreement is why a family could see both
+ * children listed on the home screen above a balance covering one of them.
+ * Both lookups now resolve the same set in the same way: both email fields,
+ * de-duplicated, `studentId` falling back to the document id.
+ *
+ * This is the ONLY copy of the parent↔child lookup inside authMiddleware. Every
+ * path that can resolve a parent goes through it, so a parent's child links
+ * cannot depend on which branch happened to resolve their profile.
  */
-async function _findLinkedStudent(email) {
-  if (!email) return null;
+async function _findLinkedStudents(email) {
+  if (!email) return [];
 
-  const fatherSnap = await db.collection("students")
-    .where("fatherEmail", "==", email)
-    .limit(1)
-    .get();
+  // Both queries always run now, where the father match used to short-circuit
+  // the mother one. That is the point: a family's two children are commonly
+  // linked through different fields, and one parent may be father on one record
+  // and mother on another.
+  const [fatherSnap, motherSnap] = await Promise.all([
+    db.collection("students").where("fatherEmail", "==", email).get(),
+    db.collection("students").where("motherEmail", "==", email).get(),
+  ]);
 
-  if (!fatherSnap.empty) {
-    const doc = _toStudentLink(fatherSnap.docs[0]);
-    console.log(`[AUTH-DEBUG] Parent match via fatherEmail — studentId=${doc.studentId}`);
-    return doc;
+  // Insertion order is the resolution order, and the Map drops the duplicate a
+  // record carrying the address in BOTH fields would otherwise produce.
+  const byId = new Map();
+  for (const snap of [...fatherSnap.docs, ...motherSnap.docs]) {
+    const doc = _toStudentLink(snap);
+    if (doc.studentId && !byId.has(doc.studentId)) byId.set(doc.studentId, doc);
   }
 
-  const motherSnap = await db.collection("students")
-    .where("motherEmail", "==", email)
-    .limit(1)
-    .get();
-
-  if (!motherSnap.empty) {
-    const doc = _toStudentLink(motherSnap.docs[0]);
-    console.log(`[AUTH-DEBUG] Parent match via motherEmail — studentId=${doc.studentId}`);
-    return doc;
+  const linked = [...byId.values()];
+  if (linked.length > 0) {
+    console.log(
+      `[AUTH-DEBUG] Parent match — ${linked.length} linked child(ren):` +
+      ` ${linked.map(d => d.studentId).join(", ")}`,
+    );
   }
+  return linked;
+}
 
-  return null;
+/** The link shape req.user carries: an id and a name, nothing else. */
+function _toLinkSummary(d) {
+  return { studentId: d.studentId, studentName: d.studentName };
 }
 
 /**
- * Attach the child link to a parent whose profile came from a users document.
+ * Attach the child links to a parent whose profile came from a users document.
  *
- * Only ever ADDS `student`, and only for role="parent" — schoolId, centerId and
- * centers stay exactly what the user document said, because that document is
- * authoritative for tenant scoping on this path and always has been. A parent
- * with no matching student keeps student=undefined, so child-scoped endpoints
- * still fail closed.
+ * Only ever ADDS `students` and `student`, and only for role="parent" —
+ * schoolId, centerId and centers stay exactly what the user document said,
+ * because that document is authoritative for tenant scoping on this path and
+ * always has been. A parent with no matching student keeps both undefined, so
+ * child-scoped endpoints still fail closed.
+ *
+ * `students` is the full set; `student` is the first of it. Both are set
+ * together and `student` is kept because several endpoints read it, and because
+ * it is what decides the ONE child a request with no studentId is scoped to.
  */
 async function _attachLinkedStudent(user, email) {
   if (user.role !== "parent" || user.student) return;
 
-  const studentDoc = await _findLinkedStudent(email);
-  if (!studentDoc) {
+  const linked = await _findLinkedStudents(email);
+  if (linked.length === 0) {
     console.warn(
       `[AUTH-DEBUG] Parent profile users/${user.userId} has NO student linked to` +
       ` email=${email || "(none)"} — child-scoped endpoints will deny.`,
@@ -200,11 +231,12 @@ async function _attachLinkedStudent(user, email) {
     return;
   }
 
-  user.student = {
-    studentId:   studentDoc.studentId,
-    studentName: studentDoc.studentName,
-  };
-  console.log(`[AUTH-DEBUG] Child link attached — studentId=${studentDoc.studentId}`);
+  user.students = linked.map(_toLinkSummary);
+  user.student  = user.students[0];
+  console.log(
+    `[AUTH-DEBUG] Child links attached — ${user.students.length} child(ren),` +
+    ` primary studentId=${user.student.studentId}`,
+  );
 }
 
 // ── Middleware ─────────────────────────────────────────────────────
@@ -375,9 +407,14 @@ async function _authenticateOnly(req, res, next) {
     if (email) {
       // AUTH STEP 4 — parent lookup
       console.log(`[AUTH-DEBUG] AUTH STEP 4 — parent lookup for email=${email}`);
-      const studentDoc = await _findLinkedStudent(email);
+      const linkedStudents = await _findLinkedStudents(email);
 
-      if (studentDoc) {
+      if (linkedStudents.length > 0) {
+        // The first match stays the one tenant scoping is read from, exactly as
+        // when this lookup returned a single record. Siblings at another centre
+        // would be a data problem in the student records, not something to
+        // resolve by merging centre ids here.
+        const studentDoc     = linkedStudents[0];
         const resolvedCenter = studentDoc.centerId || studentDoc.center || "";
         req.user = {
           userId:    uid,
@@ -389,10 +426,8 @@ async function _authenticateOnly(req, res, next) {
           centers:   [resolvedCenter].filter(Boolean),
           name:      decoded.name    || "",
           photoUrl:  decoded.picture || "",
-          student:   {
-            studentId:   studentDoc.studentId,
-            studentName: studentDoc.studentName,
-          },
+          student:   _toLinkSummary(studentDoc),
+          students:  linkedStudents.map(_toLinkSummary),
           permissions: await roleSvc.getPermissionsForRole("parent", studentDoc.schoolId || DEFAULT_SCHOOL_ID),
         };
         return next();
@@ -520,9 +555,26 @@ function staffOnly(req, res, next) {
  * requireOwnChild — for parent-facing endpoints.
  * - Bypass roles pass through with no restriction.
  * - Non-parent roles (staff) receive a 403.
- * - Parent must have a linked student; if a studentId is present in
- *   params/query/body it must match the linked child.
- * Sets req.ownChildId = linkedStudentId so controllers can use it directly.
+ * - Parent must have at least one linked student; if a studentId is present in
+ *   params/query/body it must name ONE OF their own linked children.
+ *
+ * Sets both, so a controller can be either per-child or family-wide:
+ *   req.ownChildId  — the one child this request is scoped to. The requested id
+ *                     when a valid one was supplied, otherwise the primary link.
+ *   req.ownChildIds — every child linked to the account, primary first.
+ *
+ * ── What changed, and what deliberately did not ───────────────────────────────
+ * This used to read the single `req.user.student` and 403 every other id, which
+ * made a sibling unreachable and scoped family-wide figures to one child. The
+ * membership test replaces an equality test against ONE of the parent's own
+ * children with one against ALL of them — the id must still be a child of the
+ * caller's own account, resolved server-side from the caller's email. Nothing a
+ * client sends can add to that set, so this widens which of their own records a
+ * parent reaches and not whose.
+ *
+ * Bypass roles (developer, super_admin) still return above with BOTH fields
+ * unset, which several parent endpoints already depend on; a controller must
+ * keep treating an unset value as "no child resolved", not as "no children".
  */
 function requireOwnChild(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "Authentication required." });
@@ -535,29 +587,38 @@ function requireOwnChild(req, res, next) {
     });
   }
 
-  const linkedId = req.user.student?.studentId;
-  if (!linkedId) {
+  // `students` is the full set. `student` is the fallback for any req.user built
+  // before this middleware set both — a cached session, a hand-built fixture —
+  // so a parent is never locked out by the shape of their own link.
+  const linkedIds = (Array.isArray(req.user.students) && req.user.students.length
+    ? req.user.students.map(s => s?.studentId)
+    : [req.user.student?.studentId]
+  ).filter(Boolean);
+
+  if (linkedIds.length === 0) {
     return res.status(403).json({
       error: "No student linked to this parent account. Contact your administrator.",
       code:  "NO_LINKED_STUDENT",
     });
   }
 
-  // If a studentId was supplied, it must match the linked child
+  // If a studentId was supplied, it must be one of this account's own children
   const requestedId =
     req.params.studentId ||
     req.params.id        ||
     req.query.studentId  ||
     req.body?.studentId;
 
-  if (requestedId && requestedId !== linkedId) {
+  if (requestedId && !linkedIds.includes(requestedId)) {
     return res.status(403).json({
       error: "You can only access your own child's records.",
       code:  "CHILD_SCOPE_VIOLATION",
     });
   }
 
-  req.ownChildId = linkedId; // controllers read this instead of req.body/query
+  // controllers read these instead of req.body/query
+  req.ownChildId  = requestedId || linkedIds[0];
+  req.ownChildIds = linkedIds;
   next();
 }
 

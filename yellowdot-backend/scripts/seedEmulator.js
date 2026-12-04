@@ -304,11 +304,19 @@ function buildStudents() {
       schoolId: SCHOOL_ID, centerId: CENTER_ID,
       admissionDate: iso(daysAgo(200 + i)),
       active: true,
-      // The demo parent is linked to exactly one child, so the parent app has
-      // something to show. Without a student carrying this address, every
-      // child-scoped parent endpoint denies and the whole parent module can
-      // only be exercised by hand-editing fixtures.
+      // The demo parent is linked to TWO children, so the parent app has
+      // something to show AND the multi-child case is reachable locally.
+      // Without a student carrying this address, every child-scoped parent
+      // endpoint denies and the whole parent module can only be exercised by
+      // hand-editing fixtures.
+      //
+      // Two rather than one, and through DIFFERENT email fields, because the
+      // one-child seed hid a real defect: the parent↔child lookup took the
+      // first match and stopped, so a family's balance, journey and feed were
+      // all scoped to one child and the billing endpoint reported half of what
+      // a two-child family owed. Nothing local could show it.
       ...(i === 0 ? { motherEmail: "parent@demo.local" } : {}),
+      ...(i === 1 ? { fatherEmail: "parent@demo.local" } : {}),
     });
   }
   return students;
@@ -319,6 +327,60 @@ async function seedStudents(students) {
   for (const s of students) batch.set(db.collection("students").doc(s.id), s);
   await batch.commit();
   return students.length;
+}
+
+/**
+ * Fees for the demo parent's two children — a plan, a bill each, and one part
+ * payment.
+ *
+ * Seeded through billingService rather than written as documents, so the
+ * invoice and receipt numbering sequences, the settlement and the audit rows
+ * are the real ones. Writing the documents by hand would leave the counters
+ * behind the data, and the next invoice raised in the UI would collide.
+ *
+ * Deliberately uneven: one child owes their whole bill, the other has paid part
+ * of theirs. That is what makes the family total worth looking at — it is not
+ * either child's figure, and no per-child row on the Fees screen matches it.
+ */
+async function seedBilling(students) {
+  const billing = require("../services/billingService");
+  const ctx = { schoolId: SCHOOL_ID, centerId: CENTER_ID, actorUserId: "demo-accountant" };
+
+  // The children carrying the demo parent's address, in seed order.
+  const mine = students
+    .filter(s => s.motherEmail === "parent@demo.local" || s.fatherEmail === "parent@demo.local")
+    .map(s => s.studentId);
+  if (mine.length === 0) return { children: 0, invoices: 0 };
+
+  await billing.updateSettings({
+    schoolName: "KUE BOXS Demo Preschool",
+    upiId:      "demo@examplebank",   // not a real VPA; the QR encodes this verbatim
+    upiName:    "Demo Preschool",
+    dueDayOfMonth: 10,
+  }, ctx);
+
+  const period  = TODAY_ISO.slice(0, 7);
+  const dueDate = iso(new Date(TODAY.getFullYear(), TODAY.getMonth() + 1, 0));
+  const amounts = [7000, 5500];
+
+  let invoices = 0;
+  for (const [i, studentId] of mine.entries()) {
+    const invoice = await billing.createInvoice({
+      studentId, period, dueDate,
+      lines: [{ label: "Monthly tuition", feeType: "tuition", amount: amounts[i % amounts.length] }],
+    }, ctx);
+    invoices += 1;
+
+    // The second child has paid part of theirs, recorded at the front desk.
+    if (i === 1) {
+      await billing.recordPayment({
+        invoiceId: invoice.invoiceId, amount: 2500, paymentMode: "upi",
+        reference: "demo-upi-ref", paymentDate: iso(daysAgo(3)),
+      }, ctx);
+    }
+  }
+
+  return { children: mine.length, invoices };
 }
 
 /**
@@ -474,6 +536,7 @@ async function main() {
     incidents: await seedIncidents(students),
     dailyCare: await seedDailyCare(students),
     enquiries: await seedCrmEnquiries(),
+    billing:   await seedBilling(students),
   };
 
   console.log("✅ Seed complete\n");
@@ -485,6 +548,8 @@ async function main() {
   console.log(`   incidents       ${counts.incidents} unresolved → incident widget + task fire`);
   console.log(`   daily care      ${counts.dailyCare} children logged`);
   console.log(`   CRM enquiries   ${counts.enquiries} (no module consumes these yet)`);
+  console.log(`   fees            ${counts.billing.invoices} invoice(s) across ` +
+              `${counts.billing.children} linked child(ren) → parent home card + Fees tab`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
   console.log(`\n👥 Demo logins — password for ALL: ${DEMO_PASSWORD}`);

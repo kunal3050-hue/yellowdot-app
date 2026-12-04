@@ -311,6 +311,9 @@ function EmulatorSignIn({ onSubmit }) {
     ["teacher@demo.local",     "Teacher"],
     ["owner@demo.local",       "Owner"],
     ["super@demo.local",       "Super admin"],
+    // The demo parent is linked to two children, so this is the only local way
+    // to see the family-wide billing view the parent screens render.
+    ["parent@demo.local",      "Parent"],
   ];
   const [busy, setBusy] = useState("");
   const [err,  setErr]  = useState("");

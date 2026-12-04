@@ -1515,6 +1515,36 @@ async function getSummary({ schoolId = SCHOOL_ID, period, asOf = today() } = {})
 // ── Parent-facing ────────────────────────────────────────────────────────────
 
 /**
+ * What a set of bills and receipts adds up to.
+ *
+ * Shared by the per-child view and the family roll-up so the two can never
+ * disagree about what a number means: the family's `outstanding` is the same
+ * function of the same invoices, not a second opinion assembled from the
+ * children's summaries. Every total goes through sumMoney, so a family's
+ * balance is exact to the paise however many children it spans.
+ */
+function _summarise(invoices, payments) {
+  const overdue = invoices.filter(i => i.status === "Overdue");
+  const unpaid  = invoices.filter(i => i.balance > 0);
+  const nextDue = unpaid.map(i => i.dueDate).filter(Boolean).sort()[0] || "";
+
+  return {
+    outstanding:   sumMoney(invoices, "balance"),
+    paidToDate:    sumMoney(payments, "amount"),
+    billedToDate:  sumMoney(invoices, "totalAmount"),
+    overdueCount:  overdue.length,
+    overdueAmount: sumMoney(overdue, "balance"),
+    unpaidCount:   unpaid.length,
+    nextDueDate:   nextDue,
+  };
+}
+
+/** The school's payee details, as the parent app's QR code needs them. */
+function _payee(settings) {
+  return { upiId: settings.upiId, upiName: settings.upiName, schoolName: settings.schoolName };
+}
+
+/**
  * One child's own bills and receipts. The caller has already resolved which
  * child this is from the parent's own link (requireOwnChild) — this function
  * never takes a client-supplied studentId, which is what kept the deleted
@@ -1532,23 +1562,93 @@ async function getForStudent({ schoolId = SCHOOL_ID, studentId, asOf = today() }
     getSettings({ schoolId }),
   ]);
 
-  const overdue = invoices.filter(i => i.status === "Overdue");
-  const unpaid  = invoices.filter(i => i.balance > 0);
-  const nextDue = unpaid.map(i => i.dueDate).filter(Boolean).sort()[0] || "";
+  return {
+    asOf,
+    summary: _summarise(invoices, payments),
+    invoices, payments,
+    payee: _payee(settings),
+  };
+}
+
+/**
+ * Every bill and receipt for a WHOLE FAMILY — one entry per child, plus the
+ * roll-up of all of them.
+ *
+ * ── Why this exists ──────────────────────────────────────────────────────────
+ * getForStudent answers for one child, and the parent endpoint called it with
+ * the one child `requireOwnChild` happened to resolve. So a family with two
+ * enrolled children was shown one child's balance as what they owed: ₹7,000
+ * where ₹14,000 was due. The home screen's card and the Fees screen both read
+ * that one response, so both were wrong by a sibling.
+ *
+ * `studentIds` is resolved server-side from the caller's own email link
+ * (req.ownChildIds). Nothing a client sends reaches it — same rule as
+ * getForStudent, applied to a set.
+ *
+ * ── The response ─────────────────────────────────────────────────────────────
+ *   summary   the FAMILY roll-up: what the household owes in total. Same keys
+ *             getForStudent returns, and identical to it for a one-child
+ *             account, so the Fees screen reads one shape either way.
+ *   children  one entry per linked child, each `{ studentId, studentName,
+ *             summary, invoices, payments }` — the per-child shape, so a
+ *             multi-child family gets a breakdown rather than a merged pile.
+ *             Ordered as `studentIds` was, and a child with no bills at all
+ *             still gets an entry with zeroes rather than vanishing.
+ *   invoices
+ *   payments  the family's, flat and already sorted newest-first.
+ *   payee     the school's UPI details, read once however many children.
+ *
+ * ── One read, not one per child ──────────────────────────────────────────────
+ * listInvoices and listPayments each read the school's whole collection and
+ * narrow it in memory (no composite index, by design). Calling them per child
+ * would re-read every invoice in the school once per sibling, so the read
+ * happens once here and the partitioning is done below. A family therefore
+ * costs exactly what one child cost before.
+ */
+async function getForFamily({ schoolId = SCHOOL_ID, studentIds, asOf = today() } = {}) {
+  const ids = [...new Set(
+    (Array.isArray(studentIds) ? studentIds : [studentIds])
+      .map(id => String(id == null ? "" : id).trim())
+      .filter(Boolean),
+  )];
+  if (ids.length === 0) throw invalid("studentId is required.");
+
+  const [allInvoices, allPayments, settings] = await Promise.all([
+    listInvoices({ schoolId, includeVoid: false }),
+    listPayments({ schoolId, includeReversed: false }),
+    getSettings({ schoolId }),
+  ]);
+
+  // Both lists are already scoped to schoolId by the list functions; this is
+  // the student-level scoping, and it is a membership test against the
+  // server-resolved set rather than a filter built from the request.
+  const owned    = new Set(ids);
+  const invoices = allInvoices.filter(i => owned.has(i.studentId));
+  const payments = allPayments.filter(p => owned.has(p.studentId));
+
+  const children = ids.map((studentId) => {
+    const childInvoices = invoices.filter(i => i.studentId === studentId);
+    const childPayments = payments.filter(p => p.studentId === studentId);
+    return {
+      studentId,
+      // Read off the child's own billing documents, which carry the name they
+      // were raised against. A child with neither a bill nor a receipt has no
+      // name to read and no figures to label, so "" is honest.
+      studentName:
+        childInvoices.find(i => i.studentName)?.studentName ||
+        childPayments.find(p => p.studentName)?.studentName || "",
+      summary:  _summarise(childInvoices, childPayments),
+      invoices: childInvoices,
+      payments: childPayments,
+    };
+  });
 
   return {
     asOf,
-    summary: {
-      outstanding:   sumMoney(invoices, "balance"),
-      paidToDate:    sumMoney(payments, "amount"),
-      billedToDate:  sumMoney(invoices, "totalAmount"),
-      overdueCount:  overdue.length,
-      overdueAmount: sumMoney(overdue, "balance"),
-      unpaidCount:   unpaid.length,
-      nextDueDate:   nextDue,
-    },
+    summary: _summarise(invoices, payments),
+    children,
     invoices, payments,
-    payee: { upiId: settings.upiId, upiName: settings.upiName, schoolName: settings.schoolName },
+    payee: _payee(settings),
   };
 }
 
@@ -1664,6 +1764,7 @@ module.exports = {
   getOutstanding, getSummary,
   // parent
   getForStudent,
+  getForFamily,
   // settings
   getSettings, updateSettings, isUpiId,
   // internals, exported for tests
