@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Award, Printer } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import useSchoolBranding from "../../hooks/useSchoolBranding";
 import certificateService from "../../services/certificateService";
 import {
   PageShell, PageHeader, KpiRow, KpiCard, DataTable, Badge, Button, Modal, Input,
@@ -38,6 +39,7 @@ function printNow() {
 export default function CertificateRegister() {
   const navigate = useNavigate();
   const { canDo } = useAuth();
+  const branding = useSchoolBranding();
 
   const [rows,     setRows]     = useState([]);
   const [summary,  setSummary]  = useState(null);
@@ -262,7 +264,11 @@ export default function CertificateRegister() {
         {selected && (
           <>
             <div className="yd-cert-stage">
-              <CertificateDocument certificate={selected} />
+              <CertificateDocument
+                certificate={selected}
+                schoolName={branding.name}
+                schoolLogoUrl={branding.logoUrl}
+              />
             </div>
             <p style={{ marginTop: 12, marginBottom: 0, fontSize: 12, color: "var(--yd-text-muted)" }}>
               Printed at A4 landscape. To save a PDF instead, choose
@@ -308,7 +314,11 @@ export default function CertificateRegister() {
         />
       </Modal>
 
-      <CertificatePrintPortal certificates={printSet} />
+      <CertificatePrintPortal
+        certificates={printSet}
+        schoolName={branding.name}
+        schoolLogoUrl={branding.logoUrl}
+      />
     </PageShell>
   );
 }

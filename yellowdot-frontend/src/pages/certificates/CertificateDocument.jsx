@@ -13,7 +13,11 @@
 
 import { createPortal } from "react-dom";
 import { PLATFORM_NAME } from "../../config/environment";
-import { TYPE_BY_VALUE, formatAwardDate } from "./certificateMeta";
+import {
+  TYPE_BY_VALUE, TEMPLATES, ARTWORK_BY_TEMPLATE, formatAwardDate,
+} from "./certificateMeta";
+
+const TEMPLATE_VALUES = new Set(TEMPLATES.map(t => t.value));
 
 /**
  * The award seal — scalloped rosette with ribbon tails.
@@ -81,15 +85,31 @@ function PlayfulDecor() {
  * @prop {object} certificate  a saved record, or an unsaved draft of the same shape
  * @prop {string} schoolName   printed header; defaults to the platform name
  */
-export default function CertificateDocument({ certificate, schoolName = PLATFORM_NAME }) {
+/**
+ * @prop {object} certificate     a saved record, or an unsaved draft of the same shape
+ * @prop {string} schoolName      printed header — the SCHOOL's name, not the platform's
+ * @prop {string} schoolLogoUrl   optional logo, printed above the name
+ */
+export default function CertificateDocument({
+  certificate,
+  schoolName = PLATFORM_NAME,
+  schoolLogoUrl = "",
+}) {
   const c = certificate || {};
   const type = TYPE_BY_VALUE[c.type];
 
-  const template  = c.template === "playful" ? "playful" : "classic";
+  const template  = TEMPLATE_VALUES.has(c.template) ? c.template : "classic";
   const watermark = c.status === "draft" ? "draft" : c.status === "revoked" ? "revoked" : null;
+  const artwork   = ARTWORK_BY_TEMPLATE[template];
 
   return (
-    <div className={`yd-cert-sheet yd-cert-sheet--${template}`}>
+    <div
+      className={`yd-cert-sheet yd-cert-sheet--${template}`}
+      // Artwork-backed templates carry their decoration as a background image.
+      // Passed as a custom property rather than `background` so the stylesheet
+      // keeps control of sizing, and a template with no artwork is unaffected.
+      style={artwork ? { "--yd-cert-artwork": `url("${artwork}")` } : undefined}
+    >
       {watermark && (
         <div className={`yd-cert-watermark yd-cert-watermark--${watermark}`}>
           {watermark === "draft" ? "Draft" : "Revoked"}
@@ -97,6 +117,26 @@ export default function CertificateDocument({ certificate, schoolName = PLATFORM
       )}
 
       <div className="yd-cert-frame">
+        {(schoolLogoUrl || artwork) && (
+          // The slot is rendered for artwork templates even with no logo set,
+          // and keeps its height. The artwork reserves a band at the top for
+          // one; without the slot the whole text column slides up into it and
+          // every line lands a zone too high — which is exactly what the first
+          // preview did, because the demo school has no logo configured.
+          <div className="yd-cert-logo-slot">
+            {schoolLogoUrl && (
+              // onError hides a broken logo rather than leaving the browser's
+              // placeholder glyph in the middle of a certificate.
+              <img
+                className="yd-cert-logo"
+                src={schoolLogoUrl}
+                alt=""
+                aria-hidden="true"
+                onError={(e) => { e.currentTarget.style.display = "none"; }}
+              />
+            )}
+          </div>
+        )}
         <div className="yd-cert-school">{schoolName}</div>
         <div className="yd-cert-rule" />
 
@@ -158,7 +198,7 @@ export default function CertificateDocument({ certificate, schoolName = PLATFORM
  * Accepts an array so a bulk issue prints as one job, one page per child,
  * rather than asking staff to print thirty certificates one at a time.
  */
-export function CertificatePrintPortal({ certificates = [], schoolName }) {
+export function CertificatePrintPortal({ certificates = [], schoolName, schoolLogoUrl }) {
   if (!certificates.length) return null;
 
   return createPortal(
@@ -169,6 +209,7 @@ export function CertificatePrintPortal({ certificates = [], schoolName }) {
             key={c.certificateId || `${c.studentId}-${i}`}
             certificate={c}
             schoolName={schoolName}
+            schoolLogoUrl={schoolLogoUrl}
           />
         ))}
       </div>
