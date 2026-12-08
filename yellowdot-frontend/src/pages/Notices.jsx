@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import communicationService from "../services/communicationService";
+import { usePermissions } from "../platform/permissions/usePermissions";
 import academicsService from "../services/academicsService";
 
 const NOTICE_TYPES = ["General", "Academic", "Fees", "Transport", "Event", "Safety", "Urgent"];
@@ -164,7 +165,7 @@ function ClassMultiSelect({ classes, selectedIds, onChange }) {
 
 // ── NoticeCard ────────────────────────────────────────────────────────────────
 
-function NoticeCard({ notice, onEdit, onDelete, onPublish, classMap }) {
+function NoticeCard({ notice, onEdit, onDelete, onPublish, classMap, canWrite }) {
   const typeStyle   = TYPE_STYLE[notice.type]   || TYPE_STYLE["General"];
   const statusStyle = STATUS_STYLE[notice.status]|| STATUS_STYLE["draft"];
 
@@ -212,6 +213,7 @@ function NoticeCard({ notice, onEdit, onDelete, onPublish, classMap }) {
             </span>
           )}
         </div>
+        {canWrite && (
         <div className="flex items-center gap-1.5">
           {notice.status === "draft" && (
             <button onClick={() => onPublish(notice)} title="Publish"
@@ -234,6 +236,7 @@ function NoticeCard({ notice, onEdit, onDelete, onPublish, classMap }) {
             </svg>
           </button>
         </div>
+        )}
       </div>
     </div>
   );
@@ -428,7 +431,7 @@ function NoticeModal({ initial, onSave, onClose }) {
 
 // ── Empty state ───────────────────────────────────────────────────────────────
 
-function EmptyState({ tab, onAdd }) {
+function EmptyState({ tab, onAdd, canWrite }) {
   return (
     <div className="flex flex-col items-center justify-center py-24 text-center">
       <div className="w-20 h-20 rounded-3xl flex items-center justify-center mb-5"
@@ -443,13 +446,17 @@ function EmptyState({ tab, onAdd }) {
         {tab === "draft" ? "No drafts" : tab === "published" ? "Nothing published yet" : "No notices yet"}
       </p>
       <p className="text-[#a3957e] text-sm mt-1.5 max-w-[240px] mx-auto leading-relaxed">
-        Create formal circulars, fee reminders, and policy updates for parents.
+        {canWrite
+          ? "Create formal circulars, fee reminders, and policy updates for parents."
+          : "Formal circulars, fee reminders and policy updates appear here once they are posted."}
       </p>
-      <button onClick={onAdd}
-        className="mt-5 px-6 py-2.5 rounded-xl text-[#5a4010] font-semibold text-sm transition-all active:scale-95"
-        style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.28)" }}>
-        Create Notice
-      </button>
+      {canWrite && (
+        <button onClick={onAdd}
+          className="mt-5 px-6 py-2.5 rounded-xl text-[#5a4010] font-semibold text-sm transition-all active:scale-95"
+          style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.28)" }}>
+          Create Notice
+        </button>
+      )}
     </div>
   );
 }
@@ -459,6 +466,14 @@ function EmptyState({ tab, onAdd }) {
 const TABS = ["all", "draft", "published"];
 
 export default function Notices() {
+  const { can } = usePermissions();
+  // "notifications.create", not "notices.create": no live role document
+  // carries a notices key at all, so gating on the per-module capability
+  // would hide these controls from everyone, Admin included. Every role
+  // that can write a notice today holds notifications.create; Teacher,
+  // who holds view only, does not.
+  const canWrite = can("notifications.create");
+
   const [notices,    setNotices]    = useState([]);
   const [loading,    setLoading]    = useState(true);
   const [tab,        setTab]        = useState("all");
@@ -537,12 +552,14 @@ export default function Notices() {
                   placeholder="Search notices…"
                   className="pl-9 pr-4 py-2 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 w-44 placeholder-[#c4b090]"/>
               </div>
+              {canWrite && (
               <button onClick={() => setModal({ mode: "add", data: null })}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl text-[#5a4010] text-sm font-semibold transition-all active:scale-95"
                 style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 3px 10px rgba(212,170,31,0.28)" }}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 New Notice
               </button>
+              )}
             </div>
           </div>
 
@@ -593,12 +610,12 @@ export default function Notices() {
               ))}
             </div>
           ) : filtered.length === 0 ? (
-            <EmptyState tab={tab} onAdd={() => setModal({ mode: "add", data: null })} />
+            <EmptyState tab={tab} canWrite={canWrite} onAdd={() => setModal({ mode: "add", data: null })} />
           ) : (
             <div className="max-w-4xl columns-1 md:columns-2" style={{ columnGap: "1.25rem" }}>
               {filtered.map(n => (
                 <div key={n.id} className="mb-4 break-inside-avoid">
-                  <NoticeCard notice={n} classMap={classMap}
+                  <NoticeCard notice={n} classMap={classMap} canWrite={canWrite}
                     onEdit={n => setModal({ mode: "edit", data: n })}
                     onDelete={handleDelete}
                     onPublish={handlePublish}
@@ -612,6 +629,7 @@ export default function Notices() {
       </div>
 
       {/* Floating compose FAB */}
+      {canWrite && (
       <button
         onClick={() => setModal({ mode: "add", data: null })}
         title="Create notice"
@@ -623,6 +641,7 @@ export default function Notices() {
           <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
       </button>
+      )}
 
       {modal && (
         <NoticeModal

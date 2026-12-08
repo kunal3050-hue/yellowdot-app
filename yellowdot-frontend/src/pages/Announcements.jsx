@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import communicationService from "../services/communicationService";
+import { usePermissions } from "../platform/permissions/usePermissions";
 import academicsService from "../services/academicsService";
 
 const ANN_TYPES = ["General", "Emergency", "Celebration", "Reminder", "Activity Update", "Achievement"];
@@ -183,7 +184,7 @@ function QuickComposer({ onOpen }) {
 
 // ── AnnouncementCard ──────────────────────────────────────────────────────────
 
-function AnnouncementCard({ ann, onEdit, onDelete, classMap }) {
+function AnnouncementCard({ ann, onEdit, onDelete, classMap, canWrite }) {
   const typeStyle = TYPE_STYLE[ann.type] || TYPE_STYLE["General"];
   const emoji     = TYPE_EMOJI[ann.type] || "📢";
 
@@ -236,6 +237,7 @@ function AnnouncementCard({ ann, onEdit, onDelete, classMap }) {
           )}
         </div>
 
+        {canWrite && (
         <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
           <button onClick={() => onEdit(ann)} title="Edit"
             className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#f8f0d4] hover:bg-[#f0e4a0] text-[#8b7228] transition-all">
@@ -252,6 +254,7 @@ function AnnouncementCard({ ann, onEdit, onDelete, classMap }) {
             </svg>
           </button>
         </div>
+        )}
       </div>
     </div>
   );
@@ -426,7 +429,7 @@ function AnnouncementModal({ initial, onSave, onClose }) {
 
 // ── Empty state ───────────────────────────────────────────────────────────────
 
-function EmptyState({ onAdd }) {
+function EmptyState({ onAdd, canWrite }) {
   return (
     <div className="flex flex-col items-center justify-center py-24 text-center">
       <div className="w-20 h-20 rounded-3xl flex items-center justify-center mb-5"
@@ -437,13 +440,17 @@ function EmptyState({ onAdd }) {
       </div>
       <p className="text-lg font-bold text-[#2a1c06]">No announcements yet</p>
       <p className="text-[#a3957e] text-sm mt-1.5 max-w-[240px] mx-auto leading-relaxed">
-        Post quick updates, celebrations, and live news to the parent feed.
+        {canWrite
+          ? "Post quick updates, celebrations, and live news to the parent feed."
+          : "Updates, celebrations and news appear here once they are posted."}
       </p>
-      <button onClick={onAdd}
-        className="mt-5 px-6 py-2.5 rounded-xl text-[#5a4010] font-semibold text-sm transition-all active:scale-95"
-        style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.28)" }}>
-        Post First Announcement
-      </button>
+      {canWrite && (
+        <button onClick={onAdd}
+          className="mt-5 px-6 py-2.5 rounded-xl text-[#5a4010] font-semibold text-sm transition-all active:scale-95"
+          style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.28)" }}>
+          Post First Announcement
+        </button>
+      )}
     </div>
   );
 }
@@ -451,6 +458,11 @@ function EmptyState({ onAdd }) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function Announcements() {
+  const { can } = usePermissions();
+  // See Notices.jsx for why this is notifications.create and not
+  // announcements.create: no live role document carries an announcements key.
+  const canWrite = can("notifications.create");
+
   const [announcements, setAnnouncements] = useState([]);
   const [loading,       setLoading]       = useState(true);
   const [typeFilter,    setTypeFilter]    = useState("All");
@@ -519,12 +531,14 @@ export default function Announcements() {
                   placeholder="Search…"
                   className="pl-9 pr-4 py-2 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 w-40 placeholder-[#c4b090]"/>
               </div>
+              {canWrite && (
               <button onClick={() => setModal({ mode: "add", data: null })}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl text-[#5a4010] text-sm font-semibold transition-all active:scale-95"
                 style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 3px 10px rgba(212,170,31,0.28)" }}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 Post
               </button>
+              )}
             </div>
           </div>
 
@@ -544,7 +558,7 @@ export default function Announcements() {
 
         {/* Feed */}
         <div className="flex-1 overflow-auto px-6 md:px-10 py-5">
-          <QuickComposer onOpen={() => setModal({ mode: "add", data: null })} />
+          {canWrite && <QuickComposer onOpen={() => setModal({ mode: "add", data: null })} />}
           {loading ? (
             <div className="space-y-3 animate-pulse max-w-2xl">
               {[0,1,2].map(i => (
@@ -559,11 +573,11 @@ export default function Announcements() {
               ))}
             </div>
           ) : filtered.length === 0 ? (
-            <EmptyState onAdd={() => setModal({ mode: "add", data: null })} />
+            <EmptyState canWrite={canWrite} onAdd={() => setModal({ mode: "add", data: null })} />
           ) : (
             <div className="max-w-2xl space-y-3">
               {filtered.map(a => (
-                <AnnouncementCard key={a.id} ann={a} classMap={classMap}
+                <AnnouncementCard key={a.id} ann={a} classMap={classMap} canWrite={canWrite}
                   onEdit={a => setModal({ mode: "edit", data: a })}
                   onDelete={handleDelete}
                 />
