@@ -274,6 +274,44 @@ async function count(schoolId = SCHOOL_ID) {
   return all.length;
 }
 
+// ── Birthdays (minimal projection) ──────────────────────────────
+
+/**
+ * Every active staff member's birthday as { name, month, day } — nothing else.
+ *
+ * Deliberately NOT served off dashboardStats(): that returns headcounts, new
+ * joinings and work anniversaries, which is why it sits behind the
+ * "staff-dashboard" route key that teachers do not hold. A birthday card needs
+ * two fields, so those two fields get their own read that any signed-in staff
+ * member may call.
+ *
+ * The birth YEAR is never returned. Knowing a colleague turns 41 on Tuesday is
+ * not needed to wish them, and age is exactly the kind of thing that should not
+ * leak out of a permissioned staff record into a read open to everyone.
+ */
+async function upcomingBirthdays({ schoolId = SCHOOL_ID, centerId } = {}) {
+  const all = await getAll({ schoolId, centerId });
+  const out = [];
+
+  for (const s of all) {
+    // Same "active" test dashboardStats uses, so the two never disagree.
+    if (!s.active || s.employmentStatus !== "active") continue;
+    if (!s.dob) continue;
+
+    // Stored as YYYY-MM-DD, exactly as dashboardStats already parses it.
+    const parts = String(s.dob).split("-").map(Number);
+    const month = parts[1], day = parts[2];
+    if (!month || !day) continue;
+
+    const name = s.displayName || `${s.firstName || ""} ${s.lastName || ""}`.trim();
+    if (!name) continue;
+
+    out.push({ staffId: s.staffId, name, month, day });
+  }
+
+  return out;
+}
+
 // ── Dashboard aggregates (category-driven) ─────────────────────────
 
 async function dashboardStats({ schoolId = SCHOOL_ID, centerId } = {}) {
@@ -718,6 +756,7 @@ module.exports = {
   getByLinkedUserId,
   count,
   dashboardStats,
+  upcomingBirthdays,
   create,
   update,
   remove,

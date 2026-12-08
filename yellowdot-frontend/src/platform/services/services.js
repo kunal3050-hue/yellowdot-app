@@ -30,6 +30,7 @@ import securityService   from "../../services/securityService";
 import * as studentSvc   from "../../services/studentService";
 import * as incidentSvc  from "../../services/incidentService";
 import * as careSvc      from "../../services/careService";
+import staffService      from "../../services/staffService";
 
 export const attendance = defineService({
   id: "attendance",
@@ -50,6 +51,22 @@ export const students = defineService({
     // GET /students — raw envelope, so callers can tell failure from empty.
     listRaw: ({ search } = {}) => studentSvc.getStudentsRaw(search ? { search } : {}),
     list:    ({ search } = {}) => studentSvc.getStudents(search ? { search } : {}),
+  },
+});
+
+export const staff = defineService({
+  id: "staff_management",
+  capability: "staff_management.view",
+  reads: {
+    // GET /api/staff/birthdays — name + month/day only.
+    //
+    // The capability above is the service's baseline, and it is what a staff
+    // LIST read would need. This particular read is deliberately looser: the
+    // endpoint behind it carries no route key, so a teacher — who holds no
+    // staff permission at all — can still be told whose birthday is coming.
+    // That is safe only because the payload is two fields and no birth year;
+    // do not add a read here that returns whole staff records.
+    birthdays: () => staffService.birthdays(),
   },
 });
 
@@ -83,4 +100,4 @@ export const careHygiene = defineService({
   },
 });
 
-export default [attendance, students, pickup, incidents, careHygiene];
+export default [attendance, students, pickup, incidents, careHygiene, staff];
