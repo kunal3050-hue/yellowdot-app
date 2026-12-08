@@ -197,7 +197,7 @@ function ToastStack({ toasts, onDismiss }) {
 function StatusBadge({ status }) {
   if (!status) return (
     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold
-                     bg-gray-100 text-gray-400 border border-gray-200">Not Marked</span>
+                     bg-yd-soft text-yd-text-3 border border-yd-border">Not Marked</span>
   );
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border
@@ -210,24 +210,26 @@ function StatusBadge({ status }) {
 // ═══════════════════════════════════════════════════════════════════
 function Sidebar({ view, setView, date, setDate, cls, setCls, batch, setBatch, summary, summaryLoading }) {
   const statItems = [
-    { label:"Total",   val:summary.total,     bg:"bg-yd-bg            text-yd-text"    },
-    { label:"Present", val:summary.present,   bg:"bg-yd-success-soft  text-yd-success" },
-    { label:"Absent",  val:summary.absent,    bg:"bg-yd-danger-soft   text-yd-danger"  },
-    { label:"Late",    val:summary.late,      bg:"bg-yd-warn-soft     text-yd-warn"    },
-    { label:"Inside",  val:summary.inside,    bg:"bg-yd-info-soft     text-yd-info"    },
-    { label:"Via QR",  val:summary.qrScanned, bg:"bg-yd-yellow-soft   text-yd-navy"   },
+    // The tint used to fill each tile - six hues stacked in the rail, beside a
+    // register that already colour-codes every row. It rides on the figure now.
+    { label:"Total",   val:summary.total,     bg:"text-yd-text"     },
+    { label:"Present", val:summary.present,   bg:"text-yd-success"  },
+    { label:"Absent",  val:summary.absent,    bg:"text-yd-danger"   },
+    { label:"Late",    val:summary.late,      bg:"text-yd-warn"     },
+    { label:"Inside",  val:summary.inside,    bg:"text-yd-info"     },
+    { label:"Via QR",  val:summary.qrScanned, bg:"text-yd-charcoal" },
   ];
   return (
-    <div className="w-[230px] flex-shrink-0 bg-white border-r border-gray-100 flex flex-col h-full shadow-lg">
+    <div className="w-[230px] flex-shrink-0 bg-white border-r border-yd-soft flex flex-col h-full shadow-lg">
 
       {/* Nav */}
-      <div className="p-3 border-b border-gray-100 flex-shrink-0">
-        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1 mb-1.5">Views</p>
+      <div className="p-3 border-b border-yd-soft flex-shrink-0">
+        <p className="text-[10px] font-bold text-yd-text-3 uppercase tracking-widest px-1 mb-1.5">Views</p>
         <nav className="space-y-0.5">
           {VIEWS.map(v => (
             <button key={v} onClick={() => setView(v)}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold transition-all
-                ${view === v ? "bg-yd-yellow text-yd-navy shadow-yd" : "text-gray-600 hover:bg-gray-50"}`}>
+                ${view === v ? "bg-yd-yellow text-yd-navy shadow-yd" : "text-yd-text-2 hover:bg-yd-soft"}`}>
               <span>{VIEW_META[v].icon}</span>{VIEW_META[v].label}
             </button>
           ))}
@@ -235,22 +237,22 @@ function Sidebar({ view, setView, date, setDate, cls, setCls, batch, setBatch, s
       </div>
 
       {/* Filters */}
-      <div className="p-3 border-b border-gray-100 flex-shrink-0 space-y-2">
-        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">Filters</p>
+      <div className="p-3 border-b border-yd-soft flex-shrink-0 space-y-2">
+        <p className="text-[10px] font-bold text-yd-text-3 uppercase tracking-widest px-1">Filters</p>
         <div>
-          <label className="block text-[10px] font-semibold text-gray-500 mb-1">Date</label>
+          <label className="block text-[10px] font-semibold text-yd-text-2 mb-1">Date</label>
           <input type="date" value={date} onChange={e => setDate(e.target.value)}
             className="yd-input text-xs"/>
         </div>
         <div>
-          <label className="block text-[10px] font-semibold text-gray-500 mb-1">Class</label>
+          <label className="block text-[10px] font-semibold text-yd-text-2 mb-1">Class</label>
           <select value={cls} onChange={e => { setCls(e.target.value); setBatch(""); }}
             className="yd-input text-xs">
             {CLASS_LIST.map(c => <option key={c}>{c}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-[10px] font-semibold text-gray-500 mb-1">Batch</label>
+          <label className="block text-[10px] font-semibold text-yd-text-2 mb-1">Batch</label>
           <select value={batch} onChange={e => setBatch(e.target.value)}
             className="yd-input text-xs">
             {(BATCH_OPTIONS_FOR[cls] || BATCH_OPTIONS_FOR.All).map(b => (
@@ -262,15 +264,15 @@ function Sidebar({ view, setView, date, setDate, cls, setCls, batch, setBatch, s
 
       {/* Live stats */}
       <div className="p-3 flex-1 overflow-y-auto">
-        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1 mb-2">Live Stats</p>
+        <p className="text-[10px] font-bold text-yd-text-3 uppercase tracking-widest px-1 mb-2">Live Stats</p>
         {summaryLoading ? (
           <div className="grid grid-cols-2 gap-1.5">
-            {[...Array(6)].map((_,i) => <div key={i} className="h-11 rounded-xl bg-gray-100 animate-pulse"/>)}
+            {[...Array(6)].map((_,i) => <div key={i} className="h-11 rounded-xl bg-yd-soft animate-pulse"/>)}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-1.5">
             {statItems.map(({ label, val, bg }) => (
-              <div key={label} className={`rounded-xl p-2 ${bg}`}>
+              <div key={label} className={`rounded-xl p-2 bg-yd-surface border border-yd-border ${bg}`}>
                 <p className="text-[10px] font-bold opacity-60">{label}</p>
                 <p className="text-xl font-black leading-none">{val ?? 0}</p>
               </div>
@@ -293,7 +295,7 @@ function StudentRow({ student, entry, saving, onMark, onCheckOut, canMark = true
   const inside   = !!(checkIn && !checkOut && status !== "Absent");
 
   return (
-    <tr className="border-b border-gray-50 hover:bg-yd-yellow-pale transition-colors">
+    <tr className="border-b border-yd-soft hover:bg-yd-yellow-pale transition-colors">
       <td className="px-4 py-2.5">
         <div className="flex items-center gap-2.5">
           <div className={`w-8 h-8 rounded-xl bg-gradient-to-br ${avatarGradient(student.name)}
@@ -301,13 +303,13 @@ function StudentRow({ student, entry, saving, onMark, onCheckOut, canMark = true
             {initials(student.name)}
           </div>
           <div>
-            <p className="text-sm font-bold text-gray-800 leading-tight">{student.name}</p>
-            <p className="text-[10px] text-gray-400">{student.id}</p>
+            <p className="text-sm font-bold text-yd-charcoal leading-tight">{student.name}</p>
+            <p className="text-[10px] text-yd-text-3">{student.id}</p>
           </div>
         </div>
       </td>
       <td className="px-3 py-2.5">
-        <span className="text-xs font-semibold text-gray-500">{student.class}</span>
+        <span className="text-xs font-semibold text-yd-text-2">{student.class}</span>
       </td>
       <td className="px-3 py-2.5">
         <div className="flex items-center gap-1">
@@ -316,7 +318,7 @@ function StudentRow({ student, entry, saving, onMark, onCheckOut, canMark = true
               className={`text-[11px] font-bold px-2.5 py-1 rounded-lg transition-all border
                 ${status === s
                   ? `${STATUS_BTN[s]} shadow-sm scale-105 border-transparent`
-                  : "bg-gray-50 text-gray-400 border-gray-200 hover:border-gray-300 hover:text-gray-600"}
+                  : "bg-yd-soft text-yd-text-3 border-yd-border hover:border-yd-border-light hover:text-yd-text-2"}
                 ${(saving || !canMark) ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}>
               {s}
             </button>
@@ -325,31 +327,31 @@ function StudentRow({ student, entry, saving, onMark, onCheckOut, canMark = true
       </td>
       <td className="px-3 py-2.5">
         {checkIn
-          ? <span className="text-xs font-semibold text-emerald-600">{fmtClock(entry?.date, checkIn)}</span>
-          : <span className="text-xs text-gray-300">—</span>}
+          ? <span className="text-xs font-semibold text-yd-success">{fmtClock(entry?.date, checkIn)}</span>
+          : <span className="text-xs text-yd-border-light">—</span>}
       </td>
       <td className="px-3 py-2.5">
         {checkOut ? (
-          <span className="text-xs font-semibold text-rose-600">{fmtClock(entry?.date, checkOut)}</span>
+          <span className="text-xs font-semibold text-yd-danger">{fmtClock(entry?.date, checkOut)}</span>
         ) : inside ? (
           <button onClick={() => onCheckOut(entry)}
-            className="text-[10px] font-bold px-2 py-1 bg-yd-danger-soft text-yd-danger border border-yd-danger-border rounded-yd-sm hover:bg-yd-danger-border transition-colors">
+            className="text-[10px] font-bold px-2 py-1 bg-yd-soft text-yd-text-2 border border-yd-border rounded-yd-sm hover:bg-yd-border transition-colors">
             Check Out
           </button>
-        ) : <span className="text-xs text-gray-300">—</span>}
+        ) : <span className="text-xs text-yd-border-light">—</span>}
       </td>
       <td className="px-3 py-2.5">
         {method && (
           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full
-            ${method === "QR" ? "bg-purple-100 text-purple-600" : "bg-gray-100 text-gray-500"}`}>
+            ${method === "QR" ? "bg-yd-info-soft text-yd-info" : "bg-yd-soft text-yd-text-2"}`}>
             {method}
           </span>
         )}
       </td>
       <td className="px-3 py-2.5">
         {inside && (
-          <span className="text-[10px] font-bold text-blue-600 flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"/>Inside
+          <span className="text-[10px] font-bold text-yd-info flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-yd-info animate-pulse"/>Inside
           </span>
         )}
       </td>
@@ -368,19 +370,19 @@ function BatchGroupCard({ group, entryMap, onMark, onCheckOut, saving, canMark }
     : 0;
 
   return (
-    <div className="border border-gray-100 rounded-2xl bg-white shadow-sm overflow-hidden">
+    <div className="border border-yd-soft rounded-2xl bg-white shadow-sm overflow-hidden">
       <button
         onClick={() => setExpanded(e => !e)}
         className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-yd-yellow-pale transition-colors text-left"
       >
         <div className="flex items-center gap-2.5">
           <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
-            group.present > 0 ? "bg-yd-success" : "bg-gray-300"
+            group.present > 0 ? "bg-yd-success" : "bg-yd-border-light"
           }`}/>
-          <span className="font-bold text-gray-800 text-sm">
+          <span className="font-bold text-yd-charcoal text-sm">
             {group.code ? group.code : "No Batch Assigned"}
           </span>
-          <span className="text-xs text-gray-400">{group.students.length} students</span>
+          <span className="text-xs text-yd-text-3">{group.students.length} students</span>
           {group.code && totalMarked === group.students.length && (
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-yd-success-soft text-yd-success border border-yd-success-border">
               Complete
@@ -399,24 +401,24 @@ function BatchGroupCard({ group, entryMap, onMark, onCheckOut, saving, canMark }
               <span className="text-xs font-bold text-yd-warn">{group.late} Late</span>
             )}
             {group.unmarked > 0 && (
-              <span className="text-xs font-bold text-gray-400">{group.unmarked} Unmarked</span>
+              <span className="text-xs font-bold text-yd-text-3">{group.unmarked} Unmarked</span>
             )}
             {totalMarked > 0 && (
-              <span className="text-[10px] text-gray-400">{pct}% rate</span>
+              <span className="text-[10px] text-yd-text-3">{pct}% rate</span>
             )}
           </div>
-          <span className="text-gray-400 text-xs font-bold">{expanded ? "▲" : "▼"}</span>
+          <span className="text-yd-text-3 text-xs font-bold">{expanded ? "▲" : "▼"}</span>
         </div>
       </button>
 
       {expanded && (
-        <div className="border-t border-gray-100">
+        <div className="border-t border-yd-soft">
           {group.students.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-6">No students in this batch.</p>
+            <p className="text-sm text-yd-text-3 text-center py-6">No students in this batch.</p>
           ) : (
             <table className="w-full">
-              <thead className="bg-gray-50">
-                <tr className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+              <thead className="bg-yd-soft">
+                <tr className="text-[10px] font-bold text-yd-text-2 uppercase tracking-wider">
                   {["Student","Class","Status","Check-In","Check-Out","Method","Live"].map(h => (
                     <th key={h} className="text-left px-4 py-2">{h}</th>
                   ))}
@@ -619,8 +621,8 @@ function DashboardView({ date, cls, activeBatch, summary, toast, canMark = true,
 
   if (loading) return (
     <div className="flex-1 p-6 space-y-2 animate-pulse">
-      <div className="h-8 bg-gray-100 rounded-2xl w-64 mb-4"/>
-      {[...Array(10)].map((_,i) => <div key={i} className="h-11 bg-gray-50 rounded-xl"/>)}
+      <div className="h-8 bg-yd-soft rounded-2xl w-64 mb-4"/>
+      {[...Array(10)].map((_,i) => <div key={i} className="h-11 bg-yd-soft rounded-xl"/>)}
     </div>
   );
 
@@ -628,10 +630,10 @@ function DashboardView({ date, cls, activeBatch, summary, toast, canMark = true,
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
 
       {/* Sub-header — always visible */}
-      <div className="flex-shrink-0 bg-white border-b border-gray-100 px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex-shrink-0 bg-white border-b border-yd-soft px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-black text-yd-navy">Attendance Dashboard</h2>
-          <p className="text-xs text-gray-400">{todayLabel()} · {students.length} students · {marked} marked</p>
+          <p className="text-xs text-yd-text-3">{todayLabel()} · {students.length} students · {marked} marked</p>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           {[
@@ -642,20 +644,20 @@ function DashboardView({ date, cls, activeBatch, summary, toast, canMark = true,
           ].map(({ label, val, c }) => (
             <div key={label} className="flex items-center gap-1">
               <span className={`text-xl font-black ${c}`}>{val ?? 0}</span>
-              <span className="text-xs text-gray-400">{label}</span>
+              <span className="text-xs text-yd-text-3">{label}</span>
             </div>
           ))}
         </div>
       </div>
 
       {/* View mode toggle — always visible */}
-      <div className="flex-shrink-0 bg-white border-b border-gray-100 px-6 py-2 flex items-center gap-2">
+      <div className="flex-shrink-0 bg-white border-b border-yd-soft px-6 py-2 flex items-center gap-2">
         {[["all","All Students"],["byBatch","By Batch"]].map(([mode, label]) => (
           <button key={mode} onClick={() => setViewMode(mode)}
             className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-all
               ${viewMode === mode
                 ? "bg-yd-yellow text-yd-navy border-yd-yellow"
-                : "bg-white text-gray-500 border-gray-200 hover:border-gray-300"}`}>
+                : "bg-white text-yd-text-2 border-yd-border hover:border-yd-border-light"}`}>
             {label}
           </button>
         ))}
@@ -670,9 +672,9 @@ function DashboardView({ date, cls, activeBatch, summary, toast, canMark = true,
       {viewMode === "all" && (
         <>
           {/* Toolbar */}
-          <div className="flex-shrink-0 bg-white border-b border-gray-100 px-6 py-2 flex flex-wrap items-center gap-3">
+          <div className="flex-shrink-0 bg-white border-b border-yd-soft px-6 py-2 flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[160px] max-w-xs">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 text-sm">🔍</span>
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-yd-border-light text-sm">🔍</span>
               <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search student…"
                 className="yd-input text-xs pl-8"/>
             </div>
@@ -680,7 +682,7 @@ function DashboardView({ date, cls, activeBatch, summary, toast, canMark = true,
               {["All","Present","Absent","Late","Inside","Unmarked"].map(f => (
                 <button key={f} onClick={() => setFilter(f)}
                   className={`text-[11px] font-bold px-3 py-1 rounded-full border transition-all
-                    ${filter===f ? "bg-yd-yellow text-yd-navy border-yd-yellow" : "bg-white text-gray-500 border-gray-200 hover:border-gray-300"}`}>
+                    ${filter===f ? "bg-yd-yellow text-yd-navy border-yd-yellow" : "bg-white text-yd-text-2 border-yd-border hover:border-yd-border-light"}`}>
                   {f}
                 </button>
               ))}
@@ -699,8 +701,8 @@ function DashboardView({ date, cls, activeBatch, summary, toast, canMark = true,
             {displayStudents.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 text-center">
                 <div className="text-5xl mb-4">{filter==="Unmarked"?"🎉":"🔍"}</div>
-                <p className="font-bold text-gray-700">{filter==="Unmarked"?"All students marked!":filter==="All"?"No students found":`No ${filter.toLowerCase()} students`}</p>
-                {filter !== "All" && <p className="text-sm text-gray-400 mt-1">Change filter to see more.</p>}
+                <p className="font-bold text-yd-text">{filter==="Unmarked"?"All students marked!":filter==="All"?"No students found":`No ${filter.toLowerCase()} students`}</p>
+                {filter !== "All" && <p className="text-sm text-yd-text-3 mt-1">Change filter to see more.</p>}
               </div>
             ) : (
               <table className="w-full">
@@ -737,13 +739,13 @@ function DashboardView({ date, cls, activeBatch, summary, toast, canMark = true,
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {loading ? (
             <div className="space-y-3 animate-pulse">
-              {[...Array(3)].map((_,i) => <div key={i} className="h-16 bg-gray-50 rounded-2xl"/>)}
+              {[...Array(3)].map((_,i) => <div key={i} className="h-16 bg-yd-soft rounded-2xl"/>)}
             </div>
           ) : students.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-center">
               <div className="text-5xl mb-3">🔍</div>
-              <p className="font-bold text-gray-700">No students found</p>
-              <p className="text-sm text-gray-400 mt-1">Adjust the class or date filter.</p>
+              <p className="font-bold text-yd-text">No students found</p>
+              <p className="text-sm text-yd-text-3 mt-1">Adjust the class or date filter.</p>
             </div>
           ) : (
             batchGroups.map(group => (
@@ -853,8 +855,8 @@ function QRScannerView({ toast }) {
   const resultColor = {
     "check-in":  "border-yd-success bg-yd-success-soft",
     "check-out": "border-yd-danger  bg-yd-danger-soft",
-    "already-done": "border-gray-300    bg-gray-50",
-    "error":        "border-red-400     bg-red-50",
+    "already-done": "border-yd-border-light    bg-yd-soft",
+    "error":        "border-red-400     bg-yd-danger-soft",
   };
   const actionIcon = { "check-in":"✅","check-out":"👋","already-done":"ℹ️","error":"❌" };
 
@@ -865,10 +867,10 @@ function QRScannerView({ toast }) {
       <div className="flex-1 flex flex-col items-center p-6 overflow-y-auto bg-gray-950">
         <div className="w-full max-w-sm">
           <h2 className="text-2xl font-black text-white mb-1">QR Scanner</h2>
-          <p className="text-gray-400 text-sm mb-5">Point camera at student QR to check in or out.</p>
+          <p className="text-yd-text-3 text-sm mb-5">Point camera at student QR to check in or out.</p>
 
           {/* Camera box */}
-          <div className="relative w-full aspect-square rounded-3xl overflow-hidden bg-black border-2 border-gray-700 shadow-2xl">
+          <div className="relative w-full aspect-square rounded-3xl overflow-hidden bg-black border-2 border-yd-text shadow-2xl">
             <div id="qr-camera-viewport" className="w-full h-full"/>
 
             {/* Scanning frame */}
@@ -888,7 +890,7 @@ function QRScannerView({ toast }) {
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
                 <div className="text-6xl mb-4">📷</div>
                 <p className="text-white font-bold">Camera Off</p>
-                <p className="text-gray-400 text-sm mt-1">Press Start Scanner</p>
+                <p className="text-yd-text-3 text-sm mt-1">Press Start Scanner</p>
               </div>
             )}
             {camError && (
@@ -915,7 +917,7 @@ function QRScannerView({ toast }) {
               </button>
             ) : (
               <button onClick={stopScanner}
-                className="w-full bg-red-500 hover:bg-red-600 text-white font-black py-3.5
+                className="w-full bg-yd-danger hover:bg-yd-danger text-white font-black py-3.5
                            rounded-2xl text-sm transition-all active:scale-95">
                 ■ Stop Scanner
               </button>
@@ -924,16 +926,16 @@ function QRScannerView({ toast }) {
 
           {/* Last result */}
           {lastResult && (
-            <div className={`mt-4 rounded-2xl border-2 p-4 ${resultColor[lastResult.action] || "border-gray-200 bg-gray-50"}`}>
+            <div className={`mt-4 rounded-2xl border-2 p-4 ${resultColor[lastResult.action] || "border-yd-border bg-yd-soft"}`}>
               <div className="flex items-start gap-3">
                 <span className="text-2xl">{actionIcon[lastResult.action] || "ℹ️"}</span>
                 <div>
-                  <p className="font-bold text-gray-800 text-sm">{lastResult.message}</p>
+                  <p className="font-bold text-yd-charcoal text-sm">{lastResult.message}</p>
                   {lastResult.student && (
-                    <p className="text-xs text-gray-500 mt-0.5">{lastResult.student.name} · {lastResult.student.class}</p>
+                    <p className="text-xs text-yd-text-2 mt-0.5">{lastResult.student.name} · {lastResult.student.class}</p>
                   )}
                   {lastResult.entry?.checkIn && (
-                    <p className="text-xs text-gray-500">In: {fmtClock(lastResult.entry.date, lastResult.entry.checkIn)}{lastResult.entry.checkOut ? ` · Out: ${fmtClock(lastResult.entry.date, lastResult.entry.checkOut)}` : ""}</p>
+                    <p className="text-xs text-yd-text-2">In: {fmtClock(lastResult.entry.date, lastResult.entry.checkIn)}{lastResult.entry.checkOut ? ` · Out: ${fmtClock(lastResult.entry.date, lastResult.entry.checkOut)}` : ""}</p>
                   )}
                 </div>
               </div>
@@ -943,28 +945,28 @@ function QRScannerView({ toast }) {
       </div>
 
       {/* Recent scans */}
-      <div className="w-full lg:w-[280px] flex-shrink-0 bg-white border-l border-gray-100 flex flex-col">
-        <div className="px-4 py-3 border-b border-gray-100">
-          <h3 className="font-bold text-gray-800 text-sm">Recent Scans</h3>
-          <p className="text-xs text-gray-400">{recentScans.length} this session</p>
+      <div className="w-full lg:w-[280px] flex-shrink-0 bg-white border-l border-yd-soft flex flex-col">
+        <div className="px-4 py-3 border-b border-yd-soft">
+          <h3 className="font-bold text-yd-charcoal text-sm">Recent Scans</h3>
+          <p className="text-xs text-yd-text-3">{recentScans.length} this session</p>
         </div>
         <div className="flex-1 overflow-y-auto divide-y divide-gray-50">
           {recentScans.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center px-4">
               <div className="text-3xl mb-2">📋</div>
-              <p className="text-gray-400 text-sm font-medium">No scans yet</p>
-              <p className="text-gray-300 text-xs mt-1">Start scanner to begin</p>
+              <p className="text-yd-text-3 text-sm font-medium">No scans yet</p>
+              <p className="text-yd-border-light text-xs mt-1">Start scanner to begin</p>
             </div>
           ) : recentScans.map((scan, i) => (
             <div key={i} className="px-4 py-3 flex items-start gap-3">
               <span className="text-lg mt-0.5">{actionIcon[scan.action] || "ℹ️"}</span>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-gray-800 truncate">{scan.student?.name || "Unknown"}</p>
-                <p className="text-[11px] text-gray-400">{scan.student?.class} · {
+                <p className="text-sm font-bold text-yd-charcoal truncate">{scan.student?.name || "Unknown"}</p>
+                <p className="text-[11px] text-yd-text-3">{scan.student?.class} · {
                   scan.action==="check-in" ? "Checked In" : scan.action==="check-out" ? "Checked Out" : "No change"
                 }</p>
               </div>
-              <span className="text-[10px] text-gray-400 flex-shrink-0">{scan.scannedAt}</span>
+              <span className="text-[10px] text-yd-text-3 flex-shrink-0">{scan.scannedAt}</span>
             </div>
           ))}
         </div>
@@ -1009,19 +1011,19 @@ function StudentQRView({ cls }) {
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-      <div className="flex-shrink-0 bg-white border-b border-gray-100 px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex-shrink-0 bg-white border-b border-yd-soft px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-black text-yd-navy">Student QR Codes</h2>
-          <p className="text-xs text-gray-400">{displayed.length} students · Click to download PNG</p>
+          <p className="text-xs text-yd-text-3">{displayed.length} students · Click to download PNG</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-300 text-xs">🔍</span>
+            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-yd-border-light text-xs">🔍</span>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search…"
-              className="pl-7 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg w-36 focus:outline-none"/>
+              className="pl-7 pr-3 py-1.5 text-xs border border-yd-border rounded-lg w-36 focus:outline-none"/>
           </div>
           <select value={filterCls} onChange={e => setFilterCls(e.target.value)}
-            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none">
+            className="text-xs border border-yd-border rounded-lg px-2 py-1.5 focus:outline-none">
             {CLASS_LIST.map(c => <option key={c}>{c}</option>)}
           </select>
         </div>
@@ -1030,25 +1032,25 @@ function StudentQRView({ cls }) {
       <div className="flex-1 overflow-y-auto p-5">
         {loading ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {[...Array(12)].map((_,i) => <div key={i} className="rounded-2xl bg-gray-100 h-52 animate-pulse"/>)}
+            {[...Array(12)].map((_,i) => <div key={i} className="rounded-2xl bg-yd-soft h-52 animate-pulse"/>)}
           </div>
         ) : displayed.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <div className="text-5xl mb-3">🎫</div>
-            <p className="font-bold text-gray-700">No students found</p>
-            <p className="text-sm text-gray-400 mt-1">Try a different class or search.</p>
+            <p className="font-bold text-yd-text">No students found</p>
+            <p className="text-sm text-yd-text-3 mt-1">Try a different class or search.</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {displayed.map(s => (
               <div key={s.id} onClick={() => downloadQR(s.id, s.name)}
-                className="group bg-white rounded-2xl border border-gray-100 shadow-sm
+                className="group bg-white rounded-2xl border border-yd-soft shadow-sm
                            hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer
                            overflow-hidden flex flex-col items-center p-3 gap-2">
-                <span className="self-start text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
+                <span className="self-start text-[10px] font-bold px-2 py-0.5 rounded-full bg-yd-soft text-yd-text-2">
                   {s.class}
                 </span>
-                <div className="p-1.5 bg-white rounded-xl border border-gray-100">
+                <div className="p-1.5 bg-white rounded-xl border border-yd-soft">
                   <QRCodeCanvas
                     id={`qr-canvas-${s.id}`}
                     value={`YD-${s.id}`}
@@ -1059,10 +1061,10 @@ function StudentQRView({ cls }) {
                   />
                 </div>
                 <div className="text-center">
-                  <p className="text-xs font-bold text-gray-800 leading-tight">{s.name}</p>
-                  <p className="text-[10px] text-gray-400">{s.id}</p>
+                  <p className="text-xs font-bold text-yd-charcoal leading-tight">{s.name}</p>
+                  <p className="text-[10px] text-yd-text-3">{s.id}</p>
                 </div>
-                <p className="text-[10px] text-gray-300 group-hover:text-yd-navy font-semibold transition-colors">
+                <p className="text-[10px] text-yd-border-light group-hover:text-yd-navy font-semibold transition-colors">
                   ⬇ Download
                 </p>
               </div>
@@ -1118,45 +1120,45 @@ function HistoryView({ cls }) {
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-      <div className="flex-shrink-0 bg-white border-b border-gray-100 px-6 py-3 space-y-3">
+      <div className="flex-shrink-0 bg-white border-b border-yd-soft px-6 py-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-black text-yd-navy">Attendance History</h2>
-            <p className="text-xs text-gray-400">{stats.total} records</p>
+            <p className="text-xs text-yd-text-3">{stats.total} records</p>
           </div>
           <div className="flex gap-4">
             {[{l:"Present",v:stats.present,c:"text-yd-success"},{l:"Absent",v:stats.absent,c:"text-yd-danger"},{l:"Late",v:stats.late,c:"text-yd-warn"}].map(({ l, v, c }) => (
-              <div key={l} className="text-center"><p className={`text-xl font-black ${c}`}>{v}</p><p className="text-[10px] text-gray-400">{l}</p></div>
+              <div key={l} className="text-center"><p className={`text-xl font-black ${c}`}>{v}</p><p className="text-[10px] text-yd-text-3">{l}</p></div>
             ))}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {[["From", from, setFrom], ["To", to, setTo]].map(([label, val, setter]) => (
             <div key={label} className="flex items-center gap-1.5">
-              <span className="text-xs text-gray-500 font-semibold">{label}</span>
+              <span className="text-xs text-yd-text-2 font-semibold">{label}</span>
               <input type="date" value={val} onChange={e => setter(e.target.value)}
-                className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-900/20"/>
+                className="text-xs border border-yd-border rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-900/20"/>
             </div>
           ))}
           <select value={filterCls} onChange={e => setFilterCls(e.target.value)}
-            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none">
+            className="text-xs border border-yd-border rounded-lg px-2 py-1.5 focus:outline-none">
             {CLASS_LIST.map(c => <option key={c}>{c}</option>)}
           </select>
           <input value={studentId} onChange={e => setStudentId(e.target.value)} placeholder="Student ID (optional)"
-            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none w-44"/>
+            className="text-xs border border-yd-border rounded-lg px-2.5 py-1.5 focus:outline-none w-44"/>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">
         {loading ? (
           <div className="p-6 space-y-2 animate-pulse">
-            {[...Array(10)].map((_,i) => <div key={i} className="h-10 bg-gray-50 rounded-xl"/>)}
+            {[...Array(10)].map((_,i) => <div key={i} className="h-10 bg-yd-soft rounded-xl"/>)}
           </div>
         ) : entries.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <div className="text-5xl mb-3">📭</div>
-            <p className="font-bold text-gray-700">No records found</p>
-            <p className="text-sm text-gray-400 mt-1">Try a different date range or filter.</p>
+            <p className="font-bold text-yd-text">No records found</p>
+            <p className="text-sm text-yd-text-3 mt-1">Try a different date range or filter.</p>
           </div>
         ) : (
           <table className="w-full text-sm">
@@ -1169,24 +1171,24 @@ function HistoryView({ cls }) {
             </thead>
             <tbody>
               {entries.map(e => (
-                <tr key={e.entryId} className="border-b border-gray-50 hover:bg-yd-yellow-pale transition-colors">
-                  <td className="px-4 py-2.5 text-xs font-semibold text-gray-600">{e.date}</td>
+                <tr key={e.entryId} className="border-b border-yd-soft hover:bg-yd-yellow-pale transition-colors">
+                  <td className="px-4 py-2.5 text-xs font-semibold text-yd-text-2">{e.date}</td>
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2">
                       <div className={`w-6 h-6 rounded-lg bg-gradient-to-br ${avatarGradient(e.studentName)}
                                        flex items-center justify-center text-white text-[10px] font-black`}>
                         {initials(e.studentName)}
                       </div>
-                      <span className="text-xs font-semibold text-gray-800">{e.studentName}</span>
+                      <span className="text-xs font-semibold text-yd-charcoal">{e.studentName}</span>
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-gray-500">{e.class}</td>
+                  <td className="px-4 py-2.5 text-xs text-yd-text-2">{e.class}</td>
                   <td className="px-4 py-2.5"><StatusBadge status={e.status}/></td>
-                  <td className="px-4 py-2.5 text-xs text-emerald-600 font-semibold">{e.checkIn ? fmtClock(e.date, e.checkIn) : "—"}</td>
-                  <td className="px-4 py-2.5 text-xs text-rose-600 font-semibold">{e.checkOut ? fmtClock(e.date, e.checkOut) : "—"}</td>
+                  <td className="px-4 py-2.5 text-xs text-yd-success font-semibold">{e.checkIn ? fmtClock(e.date, e.checkIn) : "—"}</td>
+                  <td className="px-4 py-2.5 text-xs text-yd-danger font-semibold">{e.checkOut ? fmtClock(e.date, e.checkOut) : "—"}</td>
                   <td className="px-4 py-2.5">
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full
-                      ${e.attendanceMethod==="QR" ? "bg-purple-100 text-purple-600" : "bg-gray-100 text-gray-500"}`}>
+                      ${e.attendanceMethod==="QR" ? "bg-yd-info-soft text-yd-info" : "bg-yd-soft text-yd-text-2"}`}>
                       {e.attendanceMethod || "—"}
                     </span>
                   </td>
