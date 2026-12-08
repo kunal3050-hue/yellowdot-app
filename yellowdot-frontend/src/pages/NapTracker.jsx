@@ -241,7 +241,10 @@ function pad2(n)     { return String(n).padStart(2, "0"); }
 function liveDuration(startIso) {
   if (!startIso) return { h:0, m:0, s:0, totalMinutes:0, display:"00:00:00", displayHM:"Just started", justStarted:true };
   let ms = new Date(startIso).getTime();
-  if (isNaN(ms)) ms = new Date(`${new Date().toISOString().slice(0,10)}T${startIso}`).getTime();
+  // The fallback for a bare time of day. Those are stored in UTC, so the "Z"
+  // matters more here than anywhere: without it the start is read 5.5 hours
+  // early and every running nap is reported five and a half hours long.
+  if (isNaN(ms)) ms = new Date(`${new Date().toISOString().slice(0,10)}T${startIso}Z`).getTime();
   if (isNaN(ms)) return { h:0, m:0, s:0, totalMinutes:0, display:"00:00:00", displayHM:"Just started", justStarted:true };
   const diff = Math.max(0, Date.now() - ms);
   const sec  = Math.floor(diff / 1000);
