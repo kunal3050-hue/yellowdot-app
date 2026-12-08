@@ -63,8 +63,6 @@ function daysUntilDate(month, day, today) {
  */
 const untilLabel = days => `${days}d`;
 
-const money = n => `₹${Number(n || 0).toLocaleString("en-IN")}`;
-
 // ── Attendance ────────────────────────────────────────────────────────────────
 export const attendanceToday = defineWidget({
   id: "attendance-today",
