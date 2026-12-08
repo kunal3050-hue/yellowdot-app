@@ -33,9 +33,14 @@ export const noticesModule = defineModule({
   label: "Notices",
   icon: "Bell",
   category: "communications",
+  // Stays "notifications.view". roleService.SYSTEM_ROLES grants Teacher
+  // notices.view and would make that the better gate, but NO live role doc
+  // carries a notices key at all — only notifications — so re-pointing it
+  // would take Notices away from Admin and Centre Admin in production.
   capability: "notifications.view",
   actions: ["view", "create", "edit", "delete"],
   keywords: ["notice", "circular", "bulletin"],
+  surfaces: { care: { order: 60, roles: { teacher: 60, admin: 60 } } },
   routes: [
     {
       path: "/notices", routeKey: "notices", label: "Notices", icon: "Bell",
@@ -51,9 +56,11 @@ export const announcementsModule = defineModule({
   label: "Announcements",
   icon: "Megaphone",
   category: "communications",
+  // Stays "notifications.view", for the same reason as notices above.
   capability: "notifications.view",
   actions: ["view", "create", "edit", "delete"],
   keywords: ["announcement", "broadcast", "message", "alert"],
+  surfaces: { care: { order: 65, roles: { teacher: 65, admin: 65 } } },
   routes: [
     {
       path: "/announcements", routeKey: "announcements", label: "Announcements", icon: "Megaphone",
