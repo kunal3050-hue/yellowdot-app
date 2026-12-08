@@ -24,6 +24,7 @@ import { Html5Qrcode }   from "html5-qrcode";
 import attendanceService from "../services/attendanceService";
 import { api } from "../services/authService";
 import { useAuth }       from "../contexts/AuthContext";
+import { schoolToday } from "../utils/schoolDate";
 
 // ── Constants ─────────────────────────────────────────────────────
 const VIEWS          = ["dashboard", "scanner", "qrcards", "history"];
@@ -90,7 +91,7 @@ const VIEW_META = {
 };
 
 // ── Date helpers ──────────────────────────────────────────────────
-function todayISO()  { return new Date().toISOString().slice(0, 10); }
+function todayISO()  { return schoolToday(); }
 
 // Attendance check-in/out are stored as UTC wall-clock strings ("HH:MM:SS").
 // Combine with the record's ISO date and render in the school timezone (IST).

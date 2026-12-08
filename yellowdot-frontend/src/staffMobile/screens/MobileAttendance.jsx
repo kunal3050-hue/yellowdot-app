@@ -22,8 +22,9 @@ import { ChevronLeft, Check, X, Clock3 } from "lucide-react";
 import { colors, spacing, radius, shadows, typography, layout } from "../../theme/staffMobile";
 import attendanceService from "../../services/attendanceService";
 import { getStudents } from "../../services/studentService";
+import { schoolToday } from "../../utils/schoolDate";
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => schoolToday();
 
 // Same fmtClock as pages/Attendance.jsx: checkIn/checkOut are UTC wall-clock
 // strings ("HH:MM:SS") combined with the entry's date, except when they're

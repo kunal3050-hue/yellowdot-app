@@ -12,11 +12,15 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { schoolToday } = require("../utils/schoolDate");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const col       = () => db.collection("attendance");
 const nowISO    = () => new Date().toISOString();
-const todayISO  = () => new Date().toISOString().slice(0, 10);
+// The school's day, not UTC's. Before this, a mark made between midnight
+// and 05:30 IST landed on the previous day's register - and the entryId
+// embeds the date, so it landed in the previous day's DOCUMENT.
+const todayISO  = () => schoolToday();
 const timeStr   = () => new Date().toISOString().slice(11, 19); // always UTC — admin fmtClock() appends "Z" when parsing
 
 // ── Date / entryId helpers (exported for testing) ──────────────────

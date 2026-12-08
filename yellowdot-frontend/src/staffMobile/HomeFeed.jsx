@@ -33,8 +33,9 @@ import { ROLE_LABELS } from "../config/permissions";
 import communicationService from "../services/communicationService";
 import FeedCard from "./components/FeedCard";
 import ActivityTimeline from "./components/ActivityTimeline";
+import { schoolToday } from "../utils/schoolDate";
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => schoolToday();
 
 function greeting() {
   const h = new Date().getHours();

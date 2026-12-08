@@ -25,9 +25,12 @@ import { useAuth } from "../../contexts/AuthContext";
 import attendanceService from "../../services/attendanceService";
 import { getCareHistory } from "../../services/careService";
 import { getIncidents } from "../../services/incidentService";
+import { schoolToday, schoolDaysAgo } from "../../utils/schoolDate";
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
-const yesterdayISO = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+// The school's day. The UTC date names yesterday until 05:30 IST, which
+// asked the server for the previous day's register.
+const todayISO = () => schoolToday();
+const yesterdayISO = () => schoolDaysAgo(1);
 
 function fmtTime(iso) {
   const d = new Date(iso);
@@ -62,7 +65,11 @@ function attendanceInstant(e) {
 }
 
 function dayBucket(iso) {
-  const day = (iso || "").slice(0, 10);
+  // Converted, not sliced. Slicing takes the UTC date out of the timestamp,
+  // which for anything logged before 05:30 IST is the day before - so a row
+  // from this morning would file itself under "Yesterday".
+  const d = new Date(iso);
+  const day = isNaN(d.getTime()) ? (iso || "").slice(0, 10) : schoolToday(d);
   if (day === todayISO()) return "Today";
   if (day === yesterdayISO()) return "Yesterday";
   return "Earlier this week";

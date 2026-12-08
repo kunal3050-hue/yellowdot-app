@@ -13,6 +13,7 @@
  */
 
 const svc        = require("../services/attendanceService");
+const { schoolToday } = require("../utils/schoolDate");
 const studentSvc = require("../services/studentService");
 const QRCode     = require("qrcode");
 const notif      = require("../services/notificationService");
@@ -46,7 +47,7 @@ async function getAttendance(req, res) {
     const { schoolId, centerId } = resolveCtx(req);
     const bypassCenter = ["developer", "super_admin", "admin"].includes(req.user?.role);
     const { date, class: cls } = req.query;
-    const targetDate = date || new Date().toISOString().slice(0, 10);
+    const targetDate = date || schoolToday();
     const result = await svc.getAttendance({
       date: targetDate,
       class: cls || undefined,
@@ -143,7 +144,7 @@ async function getSummary(req, res) {
     const { schoolId, centerId } = resolveCtx(req);
     const bypassCenter = ["developer", "super_admin", "admin"].includes(req.user?.role);
     const { date, class: cls } = req.query;
-    const targetDate   = date || new Date().toISOString().slice(0, 10);
+    const targetDate   = date || schoolToday();
     const resolvedCId  = bypassCenter ? undefined : centerId;
 
     const summary = await svc.getAttendanceSummary(targetDate, { schoolId, centerId: resolvedCId });
@@ -179,7 +180,7 @@ async function getInsideNow(req, res) {
     const { schoolId, centerId } = resolveCtx(req);
     const bypassCenter = ["developer", "super_admin", "admin"].includes(req.user?.role);
     const { date, class: cls } = req.query;
-    const targetDate = date || new Date().toISOString().slice(0, 10);
+    const targetDate = date || schoolToday();
     let inside = await svc.getStudentsInside(targetDate, {
       schoolId,
       centerId: bypassCenter ? undefined : centerId,
