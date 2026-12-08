@@ -28,6 +28,41 @@ function parseDOB(dob) {
   return isNaN(d) ? null : d;
 }
 
+/**
+ * "12 Dec" — the holiday card's date style, minus the year. Built on a leap
+ * year so 29 Feb formats as itself rather than rolling into March.
+ */
+const fmtMonthDay = (month, day) =>
+  new Date(2000, month, day).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+/**
+ * A staff birthday is marked, a child's is not. Without this the card would
+ * read as if a teacher were one of the children — the two lists are merged by
+ * date, so there is otherwise nothing to tell them apart.
+ */
+const label = e => (e.staff ? `${e.name} (Staff)` : e.name);
+
+/**
+ * Whole days from today until the next occurrence of this DOB — 0 when it is
+ * today. The birth year is ignored: a DOB's "next occurrence" is this year's
+ * anniversary, or next year's once this year's has passed. Both sides are
+ * local midnight, so the result never drifts with the time of day.
+ */
+function daysUntilDate(month, day, today) {
+  const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  let next = new Date(t.getFullYear(), month, day);
+  if (next < t) next = new Date(t.getFullYear() + 1, month, day);
+  return Math.round((next - t) / 86400000);
+}
+
+/**
+ * "3d" — the countdown, short enough for the stat/meta slot. It goes there
+ * rather than into the subtitle because the subtitle is a single ellipsised
+ * line: a long child name would otherwise push the countdown out of view,
+ * losing the one thing the card is there to say.
+ */
+const untilLabel = days => `${days}d`;
+
 const money = n => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 // ── Attendance ────────────────────────────────────────────────────────────────
@@ -133,12 +168,23 @@ export const pickupPending = defineWidget({
 
 
 // ── Birthdays ─────────────────────────────────────────────────────────────────
-// Derived client-side from the student list already fetched by the attendance
-// widget — deduped by the Service Registry, so this costs no extra request.
+// Children come from the student list the attendance widget already fetches —
+// deduped by the Service Registry, so that half costs no extra request.
+//
+// Shows today's birthdays when there are any; otherwise names whoever is next
+// (2026-12-08, by request), so the card carries the same "what is coming"
+// information the Holiday card does instead of a dead "None today".
+//
+// Staff were added alongside children on the same date. They need a second
+// read because staff DOBs are not in the student list, and they could not come
+// off /api/staff/dashboard: that sits behind "staff-dashboard", which teachers
+// do not hold, so the card would have been children-only for exactly the
+// people who look at it most. Hence /api/staff/birthdays — name and calendar
+// day, no birth year, no route key.
 export const birthdaysToday = defineWidget({
   id: "birthdays-today",
   title: "Birthdays",
-  description: "Children celebrating today",
+  description: "Children and staff celebrating today, and who is next",
   icon: Cake,
   moduleId: "students",
   capability: "students.view",
@@ -148,24 +194,57 @@ export const birthdaysToday = defineWidget({
   refreshInterval: null,     // a birthday does not change during a session
   layouts: ["stat"],
   reads: {
-    students: { service: "students", read: "listRaw" },
+    students: { service: "students",         read: "listRaw"  },
+    // Staff birthdays come from their own open read, so a teacher sees them
+    // too. If it fails the engine isolates it and select() still gets
+    // students — the card degrades to children only, it does not break.
+    staff:    { service: "staff_management", read: "birthdays" },
   },
-  select: ({ students }) => {
+  select: ({ students, staff }) => {
     const list = asStudents(students);
-    if (!list.length) return { value: "—", sub: "Not available" };
+    const staffList = Array.isArray(staff?.staff) ? staff.staff : [];
+    if (!list.length && !staffList.length) return { value: "—", sub: "Not available" };
+
     const today = new Date();
-    const names = list
-      .filter(s => {
-        const dob = parseDOB(s.DOB);
-        return dob && dob.getMonth() === today.getMonth() && dob.getDate() === today.getDate();
-      })
-      .map(s => s.name || s.studentName || s.fullName)
-      .filter(Boolean);
+
+    // Children: DOB is a full date, so month/day come off a parsed Date.
+    const fromStudents = list
+      .map(s => ({ name: s.name || s.studentName || s.fullName, dob: parseDOB(s.DOB), staff: false }))
+      .filter(e => e.name && e.dob)
+      .map(e => ({ ...e, month: e.dob.getMonth(), day: e.dob.getDate() }));
+
+    // Staff: the endpoint sends month/day only (1-based month, no birth year).
+    const fromStaff = staffList
+      .filter(e => e.name && e.month && e.day)
+      .map(e => ({ name: e.name, month: e.month - 1, day: e.day, staff: true }));
+
+    const dated = [...fromStudents, ...fromStaff]
+      .map(e => ({ ...e, days: daysUntilDate(e.month, e.day, today) }));
+    if (!dated.length) return { value: "—", sub: "Not available" };
+
+    const todays = dated.filter(e => e.days === 0).map(label);
+    if (todays.length) {
+      return {
+        value: String(todays.length),
+        sub:   todays.slice(0, 2).join(", ") + (todays.length > 2 ? ` +${todays.length - 2}` : ""),
+        tone:  "good",
+      };
+    }
+
+    // Nobody today, so name who is next — the same thing the Holiday card does
+    // rather than showing a bare "None today". Nearest upcoming only: never
+    // past, never more than one, mirroring NextHoliday in staffMobile/HomeFeed.
+    const next = dated.filter(e => e.days > 0).sort((a, b) => a.days - b.days)[0];
+    if (!next) return { value: "0", sub: "None today", tone: "neutral" };
+
+    // Several people can share a date; the card names one and counts the rest.
+    const sharing = dated.filter(e => e.days === next.days).length;
+    const who = sharing > 1 ? `${label(next)} +${sharing - 1}` : label(next);
+
     return {
-      value: String(names.length),
-      sub:   names.length ? names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : "")
-                          : "None today",
-      tone:  names.length ? "good" : "neutral",
+      value: untilLabel(next.days),
+      sub:   `Next: ${who} · ${fmtMonthDay(next.month, next.day)}`,
+      tone:  "neutral",
     };
   },
   emptyState: "No students enrolled yet",

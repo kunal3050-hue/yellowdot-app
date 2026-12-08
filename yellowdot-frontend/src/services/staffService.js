@@ -30,6 +30,13 @@ const staffService = {
     return api.get("/api/staff/recent-activity", { params: { limit } }).then(r => r.data);
   },
 
+  // Name + calendar day of each active staff member's birthday. Unlike
+  // dashboard() this is open to any signed-in staff member, so widgets can
+  // show whose birthday is next without needing "staff-dashboard".
+  birthdays() {
+    return api.get("/api/staff/birthdays").then(r => r.data);
+  },
+
   // ── Self ───────────────────────────────────────────────────────────
 
   getSelf() {

@@ -80,6 +80,21 @@ async function dashboard(req, res) {
   }
 }
 
+/**
+ * Name + calendar day only, for the Birthdays card. Open to any signed-in
+ * staff member by design — see staffService.upcomingBirthdays for why this is
+ * not folded into the permissioned dashboard read.
+ */
+async function birthdays(req, res) {
+  try {
+    const { schoolId, centerId } = _ctx(req);
+    const staff = await staffSvc.upcomingBirthdays({ schoolId, centerId });
+    res.json({ success: true, staff });
+  } catch (err) {
+    _err(res, "GET /api/staff/birthdays", err);
+  }
+}
+
 async function recentActivity(req, res) {
   try {
     const { schoolId } = _ctx(req);
@@ -445,7 +460,7 @@ async function restoreStaff(req, res) {
 }
 
 module.exports = {
-  list, count, dashboard, recentActivity,
+  list, count, dashboard, recentActivity, birthdays,
   getSelf, getOne, getTimeline,
   create, update, remove,
   invite, linkUser, unlinkUser, setUserDisabled,

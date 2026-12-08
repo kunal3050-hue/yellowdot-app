@@ -5,6 +5,7 @@
  * GET    /api/staff/recent-activity    Recent timeline events across all staff
  * GET    /api/staff/count              Total staff (active)
  * GET    /api/staff/me                 Current logged-in user's own staff record (if linked)
+ * GET    /api/staff/birthdays          Staff birthdays (name + day only, any staff)
  * GET    /api/staff                    List staff (filters via querystring)
  * GET    /api/staff/:staffId           Single staff record
  * GET    /api/staff/:staffId/timeline  Per-staff activity timeline
@@ -15,7 +16,7 @@
  * Permission routing:
  *   • Dashboard / list / count / mutations → "staff-management" route key
  *     (admin, center_owner, center_admin, super_admin, developer)
- *   • Self profile (GET /me) → any authenticated staff member
+ *   • Self profile (GET /me) and birthdays → any authenticated staff member
  *   • Individual profile (GET /:staffId) → managers OR self (controller-checked)
  */
 
@@ -35,6 +36,10 @@ router.get("/api/staff/dashboard",        ...canSeeDash, ctrl.dashboard);
 router.get("/api/staff/recent-activity",  ...canSeeDash, ctrl.recentActivity);
 router.get("/api/staff/count",            ...canSeeDash, ctrl.count);
 router.get("/api/staff/me",               authenticate, staffOnly, ctrl.getSelf);
+// Birthdays: name + calendar day only, no route key — every signed-in staff
+// member may see whose birthday is coming, which the permissioned dashboard
+// read above cannot serve because teachers do not hold "staff-dashboard".
+router.get("/api/staff/birthdays",        authenticate, staffOnly, ctrl.birthdays);
 
 router.get("/api/staff",                  ...canManage, ctrl.list);
 router.post("/api/staff",                 ...canManage, ctrl.create);
