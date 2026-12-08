@@ -11,6 +11,9 @@
 const { db } = require("../firebaseAdmin");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
+const attendanceService = require("./attendanceService");
+const { schoolToday }   = require("../utils/schoolDate");
+
 const col = () => db.collection("parentAttendance");
 
 function nowISO() { return new Date().toISOString(); }
@@ -36,6 +39,11 @@ function docToEntry(snap) {
     center:           d.centerId         || d.center || "",
     createdAt:        d.createdAt        || "",
     updatedAt:        d.updatedAt        || "",
+    // Whether this event reached the attendance register. Carried through the
+    // API on purpose: a sync failure only visible in a server log is the same
+    // silent drift that let the two records disagree for months.
+    registerSynced:    d.registerSynced === undefined ? null : d.registerSynced,
+    registerSyncError: d.registerSyncError || "",
   };
 }
 
@@ -84,7 +92,73 @@ async function record(data, { schoolId = SCHOOL_ID, centerId = "", actorUserId =
     updatedBy:        actorUserId,
   };
   await col().doc(entryId).set(doc);
-  return docToEntry({ id: entryId, data: () => doc });
+
+  // ── Stamp the register ────────────────────────────────────────────
+  // The gate log and the register answered the same question separately and
+  // never agreed. The parent app reads ONLY the register
+  // (parentAttendanceViewService: "it does NOT create a parallel attendance
+  // system"), so a child checked in at the gate showed up to their family as
+  // NotMarked, with 0% for the month.
+  //
+  // This collection keeps its own job - who brought the child, through which
+  // gate, with the selfie and GPS - but it is no longer a second answer to
+  // "was she here today". That answer lives in `attendance`, and the gate
+  // now writes it.
+  const registerSync = await syncRegister(doc, { schoolId, actorUserId });
+
+  return docToEntry({ id: entryId, data: () => ({ ...doc, ...registerSync }) });
+}
+
+/**
+ * Mirror one gate event onto the attendance register.
+ *
+ * Deliberately after the gate write and deliberately non-fatal. The gate
+ * event is the safeguarding record - who took the child - and losing it
+ * because the register was briefly unavailable would be the worse failure.
+ *
+ * But a silent miss is how the two drifted apart in the first place, so a
+ * failure is recorded ON the event as `registerSynced: false` with the
+ * reason, where it can be seen and repaired, rather than only logged.
+ */
+async function syncRegister(doc, { schoolId, actorUserId }) {
+  const action = String(doc.action || "").toLowerCase();
+  const isIn   = action.includes("in");
+  const isOut  = action.includes("out");
+  if (!isIn && !isOut) return {};
+  if (!doc.studentId) return {};
+
+  try {
+    if (isIn) {
+      await attendanceService.markAttendance({
+        studentId:   doc.studentId,
+        studentName: doc.studentName,
+        status:      "Present",
+        date:        doc.date,
+        centerId:    doc.centerId,
+        center:      doc.center,
+        method:      doc.attendanceMethod || "Gate",
+        markedBy:    actorUserId,
+        schoolId,
+      });
+    } else {
+      await attendanceService.checkOut(
+        attendanceService.buildEntryId(doc.date, doc.studentId),
+      );
+    }
+    const synced = { registerSynced: true, registerSyncedAt: nowISO() };
+    await col().doc(doc.entryId).update(synced);
+    return synced;
+  } catch (err) {
+    console.error(
+      `[parentAttendance] gate event ${doc.entryId} did not reach the register: ${err.message}`,
+    );
+    const failed = {
+      registerSynced: false,
+      registerSyncError: String(err.message || err).slice(0, 300),
+    };
+    try { await col().doc(doc.entryId).update(failed); } catch { /* the event itself stands */ }
+    return failed;
+  }
 }
 
 module.exports = { getAll, record };
