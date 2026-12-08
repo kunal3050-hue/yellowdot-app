@@ -66,13 +66,13 @@ function initials(name = "") {
 // the same one (deterministic hash of their name), so colors stay
 // consistent across visits rather than looking random.
 const AVATAR_GRADIENTS = [
-  ["#FDE68A", "#FBBF24"], // warm yellow
+  ["var(--yd-yellow-light)", "#FBBF24"], // warm yellow
   ["#BFDBFE", "#60A5FA"], // sky blue
   ["#FBCFE8", "#F472B6"], // pink
   ["#C7D2FE", "#818CF8"], // indigo
   ["#BBF7D0", "#34D399"], // mint
-  ["#FED7AA", "#FB923C"], // peach
-  ["#DDD6FE", "#A78BFA"], // lavender
+  ["var(--yd-warning-soft)", "#FB923C"], // peach
+  ["#DDD6FE", "var(--yd-info)"], // lavender
   ["#99F6E4", "#2DD4BF"], // teal
 ];
 function hashStr(s) {
@@ -751,7 +751,7 @@ export default function ChildPresence() {
         .cp-actbtn:disabled { opacity:0.55; cursor:not-allowed; }
 
         .cp-headbtn   { transition:background 0.15s ease, transform 0.15s ease; }
-        .cp-headbtn:hover { background:#E5E7EB !important; }
+        .cp-headbtn:hover { background:var(--yd-border) !important; }
         .cp-headbtn:active { transform:translateY(1px); }
 
         .cp-btn       { transition:filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease; }
@@ -760,28 +760,28 @@ export default function ChildPresence() {
         .cp-btn:disabled { cursor:not-allowed; }
 
         .cp-closebtn  { transition:background 0.15s ease, color 0.15s ease; }
-        .cp-closebtn:hover { background:#E5E7EB !important; color:#111827 !important; }
+        .cp-closebtn:hover { background:var(--yd-border) !important; color:var(--yd-charcoal) !important; }
 
         .cp-searchclear { transition:background 0.15s ease; }
-        .cp-searchclear:hover { background:#D1D5DB !important; }
+        .cp-searchclear:hover { background:var(--yd-border-light) !important; }
 
         .cp-fab, .cp-fabaction { transition:transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; }
         .cp-fab:hover     { filter:brightness(0.96); box-shadow:0 6px 24px rgba(0,0,0,0.22); }
         .cp-fabaction:hover { transform:scale(1.08); }
-        .cp-fab:focus-visible, .cp-fabaction:focus-visible { outline:2px solid #F4C400; outline-offset:3px; }
+        .cp-fab:focus-visible, .cp-fabaction:focus-visible { outline:2px solid var(--yd-yellow); outline-offset:3px; }
 
         .cp-prow      { transition:background 0.15s ease; }
-        .cp-prow:hover   { background:#F1F5F9 !important; }
+        .cp-prow:hover   { background:var(--yd-soft) !important; }
         .cp-morebtn   { transition:background 0.15s ease, color 0.15s ease; }
-        .cp-morebtn:hover { background:#F3F4F6 !important; color:#374151 !important; }
+        .cp-morebtn:hover { background:var(--yd-soft) !important; color:var(--yd-text) !important; }
 
-        .cp-chip:hover:not([aria-pressed="true"]) { border-color:#D1D5DB; background:#F3F4F6 !important; }
+        .cp-chip:hover:not([aria-pressed="true"]) { border-color:var(--yd-border-light); background:var(--yd-soft) !important; }
         .cp-chip:active { transform:translateY(1px); }
 
         .cp-search    { transition:border-color 0.15s ease, box-shadow 0.15s ease; }
-        .cp-search:focus { border-color:#F4C400 !important; box-shadow:0 0 0 3px rgba(244,196,0,0.18); background:#FFFFFF !important; }
+        .cp-search:focus { border-color:var(--yd-yellow) !important; box-shadow:0 0 0 3px rgba(244,196,0,0.18); background:var(--yd-surface) !important; }
         .cp-select    { transition:border-color 0.15s ease; }
-        .cp-select:focus { border-color:#F4C400 !important; box-shadow:0 0 0 3px rgba(244,196,0,0.18); }
+        .cp-select:focus { border-color:var(--yd-yellow) !important; box-shadow:0 0 0 3px rgba(244,196,0,0.18); }
 
         /* Focus-visible rings for keyboard navigation across all interactive elements */
         .cp-actbtn:focus-visible,
@@ -793,7 +793,7 @@ export default function ChildPresence() {
         .cp-btn:focus-visible,
         .cp-closebtn:focus-visible,
         .cp-searchclear:focus-visible {
-          outline:2px solid #F4C400 !important;
+          outline:2px solid var(--yd-yellow) !important;
           outline-offset:2px;
         }
 
@@ -846,10 +846,10 @@ export default function ChildPresence() {
               {scanResult && (
                 <div style={{
                   ...S.scanRes,
-                  background: scanResult.action === "check-in"  ? "#D1FAE5"
-                            : scanResult.action === "check-out" ? "#FEE2E2" : "#F3F4F6",
-                  color: scanResult.action === "check-in"  ? "#065F46"
-                       : scanResult.action === "check-out" ? "#991B1B" : "#374151",
+                  background: scanResult.action === "check-in"  ? "var(--yd-success-soft)"
+                            : scanResult.action === "check-out" ? "var(--yd-danger-soft)" : "var(--yd-soft)",
+                  color: scanResult.action === "check-in"  ? "var(--yd-success)"
+                       : scanResult.action === "check-out" ? "var(--yd-danger)" : "var(--yd-text)",
                 }}>
                   {scanResult.action === "check-in"     ? "✓ Arrived"
                  : scanResult.action === "check-out"    ? "✓ Picked Up"
@@ -864,19 +864,19 @@ export default function ChildPresence() {
         {/* ── Live Dashboard ───────────────────────────────────────────────── */}
         <div className="cp-dash" style={S.dash}>
           <DashCard
-            icon="🟢" label="Present" n={counts.present} color="#065F46" bg="#D1FAE5"
+            icon="🟢" label="Present" n={counts.present} color="var(--yd-success)" bg="var(--yd-success-soft)"
             sub={counts.total ? `${Math.round((counts.present / counts.total) * 100)}% attendance today` : "No students yet"}
           />
-          <DashCard icon="🟡" label="Not Arrived" n={counts.notArrived} color="#92400E" bg="#FEF3C7" sub="Awaiting arrival" />
-          <DashCard icon="🔵" label="Picked Up"   n={counts.pickedUp}   color="#374151" bg="#F3F4F6" sub="Already home" />
+          <DashCard icon="🟡" label="Not Arrived" n={counts.notArrived} color="var(--yd-warning)" bg="var(--yd-warning-soft)" sub="Awaiting arrival" />
+          <DashCard icon="🔵" label="Picked Up"   n={counts.pickedUp}   color="var(--yd-text)" bg="var(--yd-soft)" sub="Already home" />
           <DashCard
             icon="⏳" label="Pending Approval"
             n={counts.pendingApproval}
-            color="#5B21B6" bg="#EDE9FE"
+            color="var(--yd-info)" bg="var(--yd-info-soft)"
             sub={counts.pendingApproval > 0 ? `${counts.pendingApproval} awaiting pickup` : "All caught up"}
             pulse={counts.pendingApproval > 0}
           />
-          <DashCard icon="👥" label="Total Students" n={counts.total} color="#1E3A5F" bg="#E0F2FE" sub="Enrolled today" />
+          <DashCard icon="👥" label="Total Students" n={counts.total} color="var(--yd-text)" bg="var(--yd-soft)" sub="Enrolled today" />
         </div>
 
         {/* ── Activity Timeline ────────────────────────────────────────────── */}
@@ -889,11 +889,11 @@ export default function ChildPresence() {
               <IcoActivity size={15} />
               <span style={{ flex: 1, textAlign: "left" }}>Activity Feed</span>
               {!feedOpen && activityFeed[0] && (
-                <span style={{ fontSize: 12, color: "#9CA3AF", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 240 }}>
+                <span style={{ fontSize: 12, color: "var(--yd-text-muted)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 240 }}>
                   {fmtTime(activityFeed[0].time)} · {activityFeed[0].name} {activityFeed[0].action}
                 </span>
               )}
-              <span style={{ fontSize: 11, color: "#9CA3AF", marginLeft: 8, flexShrink: 0 }}>
+              <span style={{ fontSize: 11, color: "var(--yd-text-muted)", marginLeft: 8, flexShrink: 0 }}>
                 {feedOpen ? "▲" : "▼"}
               </span>
             </button>
@@ -902,15 +902,15 @@ export default function ChildPresence() {
                 {activityFeed.map((ev, i) => (
                   <div key={i} style={S.tlRow}>
                     <div style={S.tlIconCol}>
-                      <div style={{ ...S.tlDot, background: ev.isIn ? "#10B981" : "#9CA3AF" }} aria-hidden="true">
+                      <div style={{ ...S.tlDot, background: ev.isIn ? "var(--yd-success)" : "var(--yd-text-muted)" }} aria-hidden="true">
                         {ev.isIn ? <IcoArrowIn /> : <IcoArrowOut />}
                       </div>
                       {i !== activityFeed.length - 1 && <div style={S.tlLine} />}
                     </div>
                     <div style={S.tlBodyCol}>
                       <span style={S.tlText}>
-                        <strong style={{ color: "#111827" }}>{ev.name}</strong>{" "}
-                        <span style={{ color: "#6B7280" }}>{ev.action}</span>
+                        <strong style={{ color: "var(--yd-charcoal)" }}>{ev.name}</strong>{" "}
+                        <span style={{ color: "var(--yd-text-soft)" }}>{ev.action}</span>
                       </span>
                       <span style={S.tlTime}>{fmtTime(ev.time)}</span>
                     </div>
@@ -942,7 +942,7 @@ export default function ChildPresence() {
                   ...S.chipBtn,
                   ...(active ? S.chipBtnActive : {}),
                   ...(tab.key === "PENDING_APPROVAL" && counts.pendingApproval > 0 && !active
-                    ? { borderColor: "#A78BFA", color: "#5B21B6" } : {}),
+                    ? { borderColor: "var(--yd-info)", color: "var(--yd-info)" } : {}),
                 }}
               >
                 {Icon && <Icon size={12} />}
@@ -993,7 +993,7 @@ export default function ChildPresence() {
 
         {/* Result count line */}
         {!loading && !dataError && (
-          <p style={{ fontSize: 12, color: "#9CA3AF", marginBottom: 12, marginTop: -4 }}>
+          <p style={{ fontSize: 12, color: "var(--yd-text-muted)", marginBottom: 12, marginTop: -4 }}>
             {filtered.length === students.length
               ? `${students.length} students`
               : `${filtered.length} of ${students.length} students`}
@@ -1090,8 +1090,8 @@ export default function ChildPresence() {
       {toast && (
         <div style={{
           ...S.toast,
-          background: toast.type === "error" ? "#EF4444"
-                    : toast.type === "warn"  ? "#F59E0B" : "#10B981",
+          background: toast.type === "error" ? "var(--yd-danger)"
+                    : toast.type === "warn"  ? "#F59E0B" : "var(--yd-success)",
         }}>
           {toast.msg}
         </div>
@@ -1109,7 +1109,11 @@ function DashCard({ icon, label, n, color, bg, sub, pulse }) {
       aria-label={`${label}: ${n}${sub ? `, ${sub}` : ""}`}
       style={{
         ...S.dashCard,
-        background: `linear-gradient(155deg, ${bg} 0%, #FFFFFF 145%)`,
+        // Was a per-card pastel gradient. Five of them side by side, each a
+        // different hue, made the top of the page shout in five directions at
+        // once. One surface, one border; the colour stays on the number.
+        background: "var(--yd-surface)",
+        border: "1px solid var(--yd-border)",
         outline: pulse ? `2px solid ${color}` : "none",
         outlineOffset: 2,
       }}
@@ -1187,7 +1191,7 @@ function StudentCard({ stu, detail, busy, approvedRequest, pendingRequest, moreO
               <MoreItem icon="👤" label="View Student"       onClick={() => onMoreAction("view")} />
               <MoreItem icon="📋" label="Attendance History" onClick={() => onMoreAction("attHist")} />
               <MoreItem icon="🚗" label="Pickup History"     onClick={() => onMoreAction("pickHist")} />
-              <div style={{ height: 1, background: "#F3F4F6", margin: "4px 0" }} />
+              <div style={{ height: 1, background: "var(--yd-soft)", margin: "4px 0" }} />
               <MoreItem icon="🚨" label="Emergency Pickup"   onClick={() => onMoreAction("emergency")} red />
               {status === "CHECKED_IN" && (
                 <MoreItem icon="✓"  label="Manual Checkout"  onClick={() => onMoreAction("checkout")} />
@@ -1204,7 +1208,7 @@ function StudentCard({ stu, detail, busy, approvedRequest, pendingRequest, moreO
       <div style={{ flex: 1, marginBottom: 14 }}>
         {hasApproval && (
           <span style={S.cardNote}>
-            <IcoCheckCircle size={13} color="#10B981" />
+            <IcoCheckCircle size={13} color="var(--yd-success)" />
             Approved — {approvedRequest.personName || "Unknown"}{approvedRequest.deviceAuthenticated ? " · 🔒" : ""}
           </span>
         )}
@@ -1224,19 +1228,19 @@ function StudentCard({ stu, detail, busy, approvedRequest, pendingRequest, moreO
         {busy ? (
           <div style={{ display: "flex", justifyContent: "center", padding: "14px 0" }}><Spin size={22} /></div>
         ) : hasApproval ? (
-          <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "#059669", boxShadow: "0 4px 14px rgba(5,150,105,0.3)" }} onClick={onRelease} aria-label={`Release ${name}`}>
+          <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "var(--yd-success)" }} onClick={onRelease} aria-label={`Release ${name}`}>
             <IcoCheckCircle size={19} /> Release Child
           </button>
         ) : canIn ? (
-          <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "#059669", boxShadow: "0 4px 14px rgba(5,150,105,0.3)" }} onClick={onCheckIn} aria-label={`Check in ${name}`}>
+          <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "var(--yd-success)" }} onClick={onCheckIn} aria-label={`Check in ${name}`}>
             <IcoCheckCircle size={19} /> Check In
           </button>
         ) : canOut ? (
-          <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "#B45309", boxShadow: "0 4px 14px rgba(180,83,9,0.28)" }} onClick={onCheckOut} aria-label={`Start pickup for ${name}`}>
+          <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "var(--yd-warning)" }} onClick={onCheckOut} aria-label={`Start pickup for ${name}`}>
             <IcoLogOut size={19} /> Pick Up
           </button>
         ) : (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, color: "#D1D5DB", fontSize: 12.5, padding: "16px 0" }} aria-disabled="true">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, color: "var(--yd-border-light)", fontSize: 12.5, padding: "16px 0" }} aria-disabled="true">
             Picked up{subText ? ` · ${subText}` : ""}
           </div>
         )}
@@ -1250,7 +1254,7 @@ function MoreItem({ icon, label, onClick, red }) {
   return (
     <button
       className="cp-prow"
-      style={{ ...S.moreItem, color: red ? "#DC2626" : "#374151" }}
+      style={{ ...S.moreItem, color: red ? "var(--yd-danger)" : "var(--yd-text)" }}
       onClick={onClick}
     >
       <span style={{ fontSize: 14, width: 18, textAlign: "center" }}>{icon}</span>
@@ -1268,10 +1272,10 @@ function MoreItem({ icon, label, onClick, red }) {
 // FAB is the right pattern for a high-frequency reception/gate screen.
 function SpeedDialFAB({ open, onToggle, onScanBadge, onManualCheckIn, onVisitorEntry, onEmergencyPickup }) {
   const actions = [
-    { label: "Scan Badge",       color: "#111827", onClick: onScanBadge,       icon: <IcoQr size={18} /> },
-    { label: "Manual Check In",  color: "#059669", onClick: onManualCheckIn,   icon: <span style={{ fontSize: 16 }}>✓</span> },
+    { label: "Scan Badge",       color: "var(--yd-charcoal)", onClick: onScanBadge,       icon: <IcoQr size={18} /> },
+    { label: "Manual Check In",  color: "var(--yd-success)", onClick: onManualCheckIn,   icon: <span style={{ fontSize: 16 }}>✓</span> },
     { label: "Visitor Entry",    color: "#0284C7", onClick: onVisitorEntry,    icon: <span style={{ fontSize: 16 }}>👤</span> },
-    { label: "Emergency Pickup", color: "#DC2626", onClick: onEmergencyPickup, icon: <span style={{ fontSize: 16 }}>🚨</span> },
+    { label: "Emergency Pickup", color: "var(--yd-danger)", onClick: onEmergencyPickup, icon: <span style={{ fontSize: 16 }}>🚨</span> },
   ];
   return (
     <div style={S.fabWrap} onClick={e => e.stopPropagation()}>
@@ -1303,8 +1307,8 @@ function SpeedDialFAB({ open, onToggle, onScanBadge, onManualCheckIn, onVisitorE
         className="cp-fab"
         style={{
           ...S.fab,
-          background: open ? "#1F2937" : "#F4C400",
-          color:      open ? "#FFFFFF"  : "#111827",
+          background: open ? "var(--yd-charcoal)" : "var(--yd-yellow)",
+          color:      open ? "var(--yd-surface)"  : "var(--yd-charcoal)",
         }}
         onClick={onToggle}
         aria-label={open ? "Close menu" : "Quick actions"}
@@ -1367,8 +1371,8 @@ function CheckoutModal({
                     <span style={S.chev}>›</span>
                   </button>
                 ))}
-                <button style={{ ...S.pRow, background: "#FFF7ED", borderColor: "#FED7AA" }} onClick={onStartCamera}>
-                  <div style={{ ...S.pFallback, background: "#FED7AA", color: "#C2410C", fontSize: 20 }}>?</div>
+                <button style={{ ...S.pRow, background: "var(--yd-warning-soft)", borderColor: "var(--yd-warning-soft)" }} onClick={onStartCamera}>
+                  <div style={{ ...S.pFallback, background: "var(--yd-warning-soft)", color: "#C2410C", fontSize: 20 }}>?</div>
                   <div style={S.pInfo}>
                     <span style={S.pName}>Unknown Person</span>
                     <span style={S.pRel}>Photograph &amp; send to parent for approval</span>
@@ -1435,7 +1439,7 @@ function CheckoutModal({
             <p style={{ ...S.mSub, maxWidth: 320, margin: "8px auto 0" }}>
               The parent has been notified. Ask the person to wait.
             </p>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, margin: "16px 0 4px", color: "#6B7280", fontSize: 13 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, margin: "16px 0 4px", color: "var(--yd-text-soft)", fontSize: 13 }}>
               <Spin size={16} />
               <span>Waiting for parent response…</span>
             </div>
@@ -1449,7 +1453,7 @@ function CheckoutModal({
         {step === "approved" && (
           <div style={{ textAlign: "center", padding: "8px 0" }}>
             <div style={{ fontSize: 52, marginBottom: 10 }}>✅</div>
-            <h2 style={{ ...S.mTitle, color: "#065F46" }}>Parent Approved</h2>
+            <h2 style={{ ...S.mTitle, color: "var(--yd-success)" }}>Parent Approved</h2>
             <p style={{ ...S.mSub, maxWidth: 300, margin: "8px auto 16px" }}>
               The parent has approved this pickup. You may release {name}.
             </p>
@@ -1458,7 +1462,7 @@ function CheckoutModal({
             )}
             <button
               className="cp-btn"
-              style={{ ...S.btn, ...S.btnDark, width: "100%", marginTop: 16, background: "#10B981", boxShadow: "0 4px 14px rgba(16,185,129,0.35)", opacity: sending ? 0.6 : 1 }}
+              style={{ ...S.btn, ...S.btnDark, width: "100%", marginTop: 16, background: "var(--yd-success)", boxShadow: "0 4px 14px rgba(16,185,129,0.35)", opacity: sending ? 0.6 : 1 }}
               onClick={onRelease}
               disabled={sending}
             >
@@ -1471,7 +1475,7 @@ function CheckoutModal({
         {step === "rejected" && (
           <div style={{ textAlign: "center", padding: "8px 0" }}>
             <div style={{ fontSize: 52, marginBottom: 10 }}>🚫</div>
-            <h2 style={{ ...S.mTitle, color: "#991B1B" }}>Parent Rejected</h2>
+            <h2 style={{ ...S.mTitle, color: "var(--yd-danger)" }}>Parent Rejected</h2>
             <p style={{ ...S.mSub, maxWidth: 300, margin: "8px auto 16px" }}>
               The parent has rejected this pickup request. Do not release {name}.
             </p>
@@ -1517,7 +1521,7 @@ function IcoRefresh() {
 function IcoArrowIn() {
   return (
     <svg width={11} height={11} viewBox="0 0 24 24" fill="none"
-      stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      stroke="var(--yd-surface)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="19 12 12 19 5 12"/><line x1="12" y1="19" x2="12" y2="5"/>
     </svg>
   );
@@ -1526,7 +1530,7 @@ function IcoArrowIn() {
 function IcoArrowOut() {
   return (
     <svg width={11} height={11} viewBox="0 0 24 24" fill="none"
-      stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      stroke="var(--yd-surface)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="5 12 12 5 19 12"/><line x1="12" y1="5" x2="12" y2="19"/>
     </svg>
   );
@@ -1609,8 +1613,8 @@ function Spin({ size = 24 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none"
       style={{ animation: "cp-spn 0.8s linear infinite", flexShrink: 0 }}>
-      <circle cx="16" cy="16" r="12" stroke="#E5E7EB" strokeWidth="3"/>
-      <path d="M16 4a12 12 0 0 1 12 12" stroke="#F4C400" strokeWidth="3" strokeLinecap="round"/>
+      <circle cx="16" cy="16" r="12" stroke="var(--yd-border)" strokeWidth="3"/>
+      <path d="M16 4a12 12 0 0 1 12 12" stroke="var(--yd-yellow)" strokeWidth="3" strokeLinecap="round"/>
     </svg>
   );
 }
@@ -1626,10 +1630,10 @@ const S = {
 
   // Header
   hdr:      { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 20, flexWrap: "wrap" },
-  greeting: { fontSize: 13, fontWeight: 700, color: "#B45309", margin: 0, letterSpacing: "0.01em" },
-  title:    { fontSize: 28, fontWeight: 800, color: "#111827", margin: 0, letterSpacing: "-0.5px", lineHeight: 1.15 },
-  subtitle: { fontSize: 13.5, color: "#6B7280", margin: "6px 0 0", maxWidth: 440, lineHeight: 1.5 },
-  dateStr:  { fontSize: 12.5, color: "#9CA3AF", fontWeight: 600 },
+  greeting: { fontSize: 13, fontWeight: 700, color: "var(--yd-warning)", margin: 0, letterSpacing: "0.01em" },
+  title:    { fontSize: 28, fontWeight: 800, color: "var(--yd-charcoal)", margin: 0, letterSpacing: "-0.5px", lineHeight: 1.15 },
+  subtitle: { fontSize: 13.5, color: "var(--yd-text-soft)", margin: "6px 0 0", maxWidth: 440, lineHeight: 1.5 },
+  dateStr:  { fontSize: 12.5, color: "var(--yd-text-muted)", fontWeight: 600 },
 
   // Dashboard
   dash:     { display: "flex", gap: 14, marginBottom: 20, flexWrap: "wrap" },
@@ -1642,29 +1646,29 @@ const S = {
   },
 
   // Activity timeline
-  timeline:   { background: "#FAFAFA", border: "1px solid #E5E7EB", borderRadius: 14, marginBottom: 14, overflow: "hidden" },
-  tlToggle:   { display: "flex", alignItems: "center", gap: 7, padding: "12px 14px", width: "100%", border: "none", background: "transparent", cursor: "pointer", fontSize: 13, fontWeight: 700, color: "#374151" },
+  timeline:   { background: "var(--yd-bg-sunken)", border: "1px solid var(--yd-border)", borderRadius: 14, marginBottom: 14, overflow: "hidden" },
+  tlToggle:   { display: "flex", alignItems: "center", gap: 7, padding: "12px 14px", width: "100%", border: "none", background: "transparent", cursor: "pointer", fontSize: 13, fontWeight: 700, color: "var(--yd-text)" },
   tlBody:     { padding: "2px 14px 14px", display: "flex", flexDirection: "column", gap: 0, maxHeight: 320, overflowY: "auto" },
   tlRow:      { display: "flex", alignItems: "flex-start", gap: 12, padding: "7px 0" },
   tlIconCol:  { display: "flex", flexDirection: "column", alignItems: "center", width: 20, flexShrink: 0 },
-  tlLine:     { width: 2, flex: 1, minHeight: 10, background: "#E5E7EB", marginTop: 2 },
+  tlLine:     { width: 2, flex: 1, minHeight: 10, background: "var(--yd-border)", marginTop: 2 },
   tlDot:      { width: 20, height: 20, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "0 0 0 3px #FAFAFA" },
   tlBodyCol:  { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flex: 1, minWidth: 0, paddingTop: 1 },
-  tlTime:     { fontSize: 11.5, color: "#9CA3AF", fontWeight: 600, flexShrink: 0, whiteSpace: "nowrap" },
-  tlText:     { fontSize: 13, color: "#374151", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 },
+  tlTime:     { fontSize: 11.5, color: "var(--yd-text-muted)", fontWeight: 600, flexShrink: 0, whiteSpace: "nowrap" },
+  tlText:     { fontSize: 13, color: "var(--yd-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 },
 
   // Filter chips — fixed height so every chip lines up regardless of label/count
-  chipBtn:       { height: 32, padding: "0 14px", borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1.5px solid #E5E7EB", background: "#FAFAFA", color: "#374151", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 7, transition: "background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease" },
-  chipBtnActive: { background: "#111827", color: "#FFFFFF", border: "1.5px solid #111827", boxShadow: "0 2px 8px rgba(17,24,39,0.22)" },
+  chipBtn:       { height: 32, padding: "0 14px", borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1.5px solid var(--yd-border)", background: "var(--yd-bg-sunken)", color: "var(--yd-text)", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 7, transition: "background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease" },
+  chipBtnActive: { background: "var(--yd-charcoal)", color: "var(--yd-surface)", border: "1.5px solid var(--yd-charcoal)", boxShadow: "0 2px 8px rgba(17,24,39,0.22)" },
 
   // Search / filters row — inputs share one height token (42px) with the KPI/button scale
   filters:     { display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap" },
   searchWrap:  { position: "relative", flex: "1 1 240px", display: "flex", alignItems: "center" },
-  searchIcon:  { position: "absolute", left: 13, display: "flex", color: "#9CA3AF", pointerEvents: "none" },
-  searchIn:    { width: "100%", height: 42, padding: "0 40px 0 36px", border: "1.5px solid #E5E7EB", borderRadius: 10, fontSize: 14, color: "#111827", outline: "none", background: "#FAFAFA", boxSizing: "border-box" },
-  searchClear: { position: "absolute", right: 9, display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, borderRadius: "50%", border: "none", background: "#E5E7EB", color: "#6B7280", cursor: "pointer" },
-  searchHint:  { position: "absolute", right: 12, fontSize: 11, fontWeight: 700, color: "#9CA3AF", background: "#EEF0F2", border: "1px solid #E5E7EB", borderRadius: 5, padding: "1px 6px", pointerEvents: "none" },
-  classIn:     { height: 42, padding: "0 14px", border: "1.5px solid #E5E7EB", borderRadius: 10, fontSize: 14, color: "#374151", outline: "none", background: "#FAFAFA", cursor: "pointer", boxSizing: "border-box" },
+  searchIcon:  { position: "absolute", left: 13, display: "flex", color: "var(--yd-text-muted)", pointerEvents: "none" },
+  searchIn:    { width: "100%", height: 42, padding: "0 40px 0 36px", border: "1.5px solid var(--yd-border)", borderRadius: 10, fontSize: 14, color: "var(--yd-charcoal)", outline: "none", background: "var(--yd-bg-sunken)", boxSizing: "border-box" },
+  searchClear: { position: "absolute", right: 9, display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, borderRadius: "50%", border: "none", background: "var(--yd-border)", color: "var(--yd-text-soft)", cursor: "pointer" },
+  searchHint:  { position: "absolute", right: 12, fontSize: 11, fontWeight: 700, color: "var(--yd-text-muted)", background: "#EEF0F2", border: "1px solid var(--yd-border)", borderRadius: 5, padding: "1px 6px", pointerEvents: "none" },
+  classIn:     { height: 42, padding: "0 14px", border: "1.5px solid var(--yd-border)", borderRadius: 10, fontSize: 14, color: "var(--yd-text)", outline: "none", background: "var(--yd-bg-sunken)", cursor: "pointer", boxSizing: "border-box" },
 
   // Card grid
   grid: { display: "grid", gridTemplateColumns: "1fr", gap: 14, paddingBottom: 8 },
@@ -1672,21 +1676,23 @@ const S = {
   // Student card — profile-card feel: soft float, minimal chrome, avatar-led
   card: {
     display: "flex", flexDirection: "column", padding: "20px 20px 18px",
-    background: "#FFFFFF", border: "1px solid #F1F2F4", borderRadius: 20,
-    minHeight: 216,
-    boxShadow: "0 2px 10px rgba(17,24,39,0.045)",
+    background: "var(--yd-surface)", border: "1px solid var(--yd-border)", borderRadius: 20,
+    // Was a fixed 216, which left a band of empty card between the name and
+    // the action on every child with nothing else to show.
+    minHeight: 168,
+    boxShadow: "var(--yd-elevation-small)",
   },
   cardPhoto: { width: 64, height: 64, borderRadius: "50%", objectFit: "cover", flexShrink: 0, boxShadow: "0 0 0 1px rgba(17,24,39,0.04)" },
   cardAva:   { width: 64, height: 64, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "0 0 0 1px rgba(17,24,39,0.04)" },
-  avaText:   { fontSize: 20, fontWeight: 800, color: "#FFFFFF", textShadow: "0 1px 2px rgba(0,0,0,0.12)" },
-  cardName:  { fontSize: 16.5, fontWeight: 800, color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 175, letterSpacing: "-0.01em" },
-  cardMeta:  { fontSize: 12.5, color: "#9CA3AF", marginTop: 3, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  cardMetaDot: { color: "#D1D5DB" },
-  cardSub:   { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: "#9CA3AF", fontWeight: 500 },
+  avaText:   { fontSize: 20, fontWeight: 800, color: "var(--yd-surface)", textShadow: "0 1px 2px rgba(0,0,0,0.12)" },
+  cardName:  { fontSize: 16.5, fontWeight: 800, color: "var(--yd-charcoal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 175, letterSpacing: "-0.01em" },
+  cardMeta:  { fontSize: 12.5, color: "var(--yd-text-muted)", marginTop: 3, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  cardMetaDot: { color: "var(--yd-border-light)" },
+  cardSub:   { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: "var(--yd-text-muted)", fontWeight: 500 },
 
   // Small caption line inside a card (e.g. "Arrived 8:14am", "Waiting on parent") —
   // deliberately NOT a colored pill; the filter chips own status communication now
-  cardNote: { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "#8B93A1", fontWeight: 600 },
+  cardNote: { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--yd-text-muted)", fontWeight: 600 },
 
   // Badge — fixed height (22px) so every status pill matches regardless of icon/label
   badge: { display: "inline-flex", alignItems: "center", gap: 6, height: 22, padding: "0 10px", borderRadius: 20, fontSize: 11.5, fontWeight: 700, whiteSpace: "nowrap", letterSpacing: "0.01em" },
@@ -1696,62 +1702,65 @@ const S = {
   cardBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", height: 44, borderRadius: 10, fontSize: 13.5, fontWeight: 700, cursor: "pointer", border: "none", textAlign: "center" },
 
   // Hero action — the strongest visual element on the card (Check In / Release / Pick Up)
-  heroBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", height: 52, borderRadius: 14, fontSize: 14.5, fontWeight: 800, cursor: "pointer", border: "none", color: "#FFFFFF", textAlign: "center", letterSpacing: "-0.01em" },
+  // Was 52px tall at weight 800. Eight of them in a grid read as a wall of
+  // colour rather than eight actions; this is the height and weight the rest
+  // of the app uses.
+  heroBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", height: 44, borderRadius: 12, fontSize: 13.5, fontWeight: 700, cursor: "pointer", border: "none", color: "var(--yd-surface)", textAlign: "center", letterSpacing: "-0.01em" },
 
   // Empty state — replaces a blank grid when a filter matches nothing
   emptyState: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "64px 20px", gap: 10 },
   emptyIcon:  { fontSize: 40, lineHeight: 1 },
-  emptyText:  { fontSize: 14.5, fontWeight: 600, color: "#8B93A1", margin: 0 },
+  emptyText:  { fontSize: 14.5, fontWeight: 600, color: "var(--yd-text-muted)", margin: 0 },
 
   // ⋮ menu
-  moreBtn:  { background: "transparent", border: "none", cursor: "pointer", padding: "3px 7px", fontSize: 18, color: "#9CA3AF", lineHeight: 1, borderRadius: 6 },
-  moreMenu: { position: "absolute", top: "calc(100% + 4px)", right: 0, background: "#FFFFFF", border: "1.5px solid #E5E7EB", borderRadius: 12, padding: "6px 0", minWidth: 188, zIndex: 200, boxShadow: "0 8px 32px rgba(0,0,0,0.13)", animation: `cp-pop 0.15s ${SPRING} both` },
+  moreBtn:  { background: "transparent", border: "none", cursor: "pointer", padding: "3px 7px", fontSize: 18, color: "var(--yd-text-muted)", lineHeight: 1, borderRadius: 6 },
+  moreMenu: { position: "absolute", top: "calc(100% + 4px)", right: 0, background: "var(--yd-surface)", border: "1.5px solid var(--yd-border)", borderRadius: 12, padding: "6px 0", minWidth: 188, zIndex: 200, boxShadow: "0 8px 32px rgba(0,0,0,0.13)", animation: `cp-pop 0.15s ${SPRING} both` },
   moreItem: { display: "flex", alignItems: "center", gap: 10, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", width: "100%", border: "none", background: "transparent", textAlign: "left" },
 
   // Buttons
   btn:        { display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "9px 16px", borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: "pointer", border: "none", userSelect: "none" },
-  btnGhost:   { background: "#F3F4F6", color: "#374151", border: "1.5px solid #E5E7EB" },
-  btnDark:    { background: "#111827", color: "#FFFFFF" },
+  btnGhost:   { background: "var(--yd-soft)", color: "var(--yd-text)", border: "1.5px solid var(--yd-border)" },
+  btnDark:    { background: "var(--yd-charcoal)", color: "var(--yd-surface)" },
 
   // QR scanner panel
-  scanPanel:   { background: "#111827", borderRadius: 16, marginBottom: 16, overflow: "hidden", animation: `cp-in 0.25s ${SPRING} both` },
+  scanPanel:   { background: "var(--yd-charcoal)", borderRadius: 16, marginBottom: 16, overflow: "hidden", animation: `cp-in 0.25s ${SPRING} both` },
   scanInner:   { padding: "18px 20px", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 },
-  scanHint:    { color: "#6B7280", fontSize: 12 },
+  scanHint:    { color: "var(--yd-text-soft)", fontSize: 12 },
   scanViewport:{ width: "100%", maxWidth: 320, minHeight: 200, borderRadius: 10, overflow: "hidden" },
   scanRes:     { padding: "10px 16px", borderRadius: 10, fontSize: 13, fontWeight: 600, width: "100%", maxWidth: 320, boxSizing: "border-box" },
-  scanErrTxt:  { color: "#FCA5A5", fontSize: 13 },
+  scanErrTxt:  { color: "var(--yd-danger-soft)", fontSize: 13 },
 
   // Speed Dial FAB
   fabWrap: { position: "fixed", bottom: 24, right: 24, display: "flex", flexDirection: "column", alignItems: "flex-end", zIndex: 300 },
   fab:     { width: 56, height: 56, borderRadius: "50%", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 20px rgba(0,0,0,0.18)", transition: "background 0.2s" },
-  fabAction:{ width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 12px rgba(0,0,0,0.2)" },
-  fabLabel: { background: "rgba(17,24,39,0.82)", color: "#FFFFFF", borderRadius: 8, padding: "5px 12px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", backdropFilter: "blur(4px)" },
+  fabAction:{ width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer", color: "var(--yd-surface)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 12px rgba(0,0,0,0.2)" },
+  fabLabel: { background: "rgba(17,24,39,0.82)", color: "var(--yd-surface)", borderRadius: 8, padding: "5px 12px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", backdropFilter: "blur(4px)" },
 
   // Checkout modal
   overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 },
-  modal:   { background: "#FFFFFF", borderRadius: 20, padding: "28px 24px", width: "100%", maxWidth: 460, display: "flex", flexDirection: "column", gap: 14, maxHeight: "88vh", overflowY: "auto", position: "relative", animation: `cp-in 0.25s ${SPRING} both` },
-  closeBtn:{ position: "absolute", top: 16, right: 16, background: "#F3F4F6", border: "none", borderRadius: "50%", width: 28, height: 28, cursor: "pointer", fontSize: 14, color: "#6B7280", display: "flex", alignItems: "center", justifyContent: "center" },
-  mTitle:  { fontSize: 18, fontWeight: 800, color: "#111827", margin: 0 },
-  mSub:    { fontSize: 13, color: "#6B7280", margin: 0, lineHeight: 1.55 },
+  modal:   { background: "var(--yd-surface)", borderRadius: 20, padding: "28px 24px", width: "100%", maxWidth: 460, display: "flex", flexDirection: "column", gap: 14, maxHeight: "88vh", overflowY: "auto", position: "relative", animation: `cp-in 0.25s ${SPRING} both` },
+  closeBtn:{ position: "absolute", top: 16, right: 16, background: "var(--yd-soft)", border: "none", borderRadius: "50%", width: 28, height: 28, cursor: "pointer", fontSize: 14, color: "var(--yd-text-soft)", display: "flex", alignItems: "center", justifyContent: "center" },
+  mTitle:  { fontSize: 18, fontWeight: 800, color: "var(--yd-charcoal)", margin: 0 },
+  mSub:    { fontSize: 13, color: "var(--yd-text-soft)", margin: 0, lineHeight: 1.55 },
   pList:   { display: "flex", flexDirection: "column", gap: 8 },
-  pRow:    { display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", background: "#F9FAFB", border: "1.5px solid #E5E7EB", borderRadius: 12, cursor: "pointer", width: "100%", textAlign: "left" },
+  pRow:    { display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", background: "#F9FAFB", border: "1.5px solid var(--yd-border)", borderRadius: 12, cursor: "pointer", width: "100%", textAlign: "left" },
   pPhoto:  { width: 80, height: 80, borderRadius: 10, objectFit: "cover", flexShrink: 0 },
-  pFallback:{ width: 80, height: 80, borderRadius: 10, background: "#FEF9C3", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, fontWeight: 800, color: "#92400E", flexShrink: 0 },
+  pFallback:{ width: 80, height: 80, borderRadius: 10, background: "var(--yd-yellow-pale)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, fontWeight: 800, color: "var(--yd-warning)", flexShrink: 0 },
   pInfo:   { flex: 1, display: "flex", flexDirection: "column", gap: 2 },
-  pName:   { fontSize: 14, fontWeight: 700, color: "#111827" },
-  pRel:    { fontSize: 12, color: "#9CA3AF" },
-  emerTag: { fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 20, background: "#FEF3C7", color: "#92400E" },
-  chev:    { fontSize: 22, color: "#D1D5DB", flexShrink: 0, lineHeight: 1 },
+  pName:   { fontSize: 14, fontWeight: 700, color: "var(--yd-charcoal)" },
+  pRel:    { fontSize: 12, color: "var(--yd-text-muted)" },
+  emerTag: { fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 20, background: "var(--yd-warning-soft)", color: "var(--yd-warning)" },
+  chev:    { fontSize: 22, color: "var(--yd-border-light)", flexShrink: 0, lineHeight: 1 },
   videoBox:{ width: "100%", background: "#000", borderRadius: 12, overflow: "hidden", minHeight: 220 },
   video:   { width: "100%", display: "block" },
   capImg:  { width: "100%", borderRadius: 12, display: "block", maxHeight: 240, objectFit: "cover" },
-  label:   { fontSize: 12, fontWeight: 700, color: "#374151" },
-  inp:     { width: "100%", padding: "10px 12px", border: "1.5px solid #E5E7EB", borderRadius: 10, fontSize: 14, color: "#111827", outline: "none", background: "#FAFAFA", boxSizing: "border-box" },
+  label:   { fontSize: 12, fontWeight: 700, color: "var(--yd-text)" },
+  inp:     { width: "100%", padding: "10px 12px", border: "1.5px solid var(--yd-border)", borderRadius: 10, fontSize: 14, color: "var(--yd-charcoal)", outline: "none", background: "var(--yd-bg-sunken)", boxSizing: "border-box" },
 
   // States
   centered: { display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "48px 0" },
-  muted:    { fontSize: 13, color: "#9CA3AF", margin: 0, textAlign: "center" },
+  muted:    { fontSize: 13, color: "var(--yd-text-muted)", margin: 0, textAlign: "center" },
 
   // Toast
-  toast: { position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", padding: "10px 22px", borderRadius: 30, color: "#FFFFFF", fontSize: 14, fontWeight: 600, zIndex: 2000, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", whiteSpace: "nowrap", animation: `cp-in 0.2s ${SPRING} both` },
+  toast: { position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", padding: "10px 22px", borderRadius: 30, color: "var(--yd-surface)", fontSize: 14, fontWeight: 600, zIndex: 2000, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", whiteSpace: "nowrap", animation: `cp-in 0.2s ${SPRING} both` },
 };
