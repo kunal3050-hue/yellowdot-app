@@ -18,6 +18,7 @@ import parentAttendanceService    from "../services/parentAttendanceService";
 import pickupAuthorizationService from "../services/pickupAuthorizationService";
 import pickupHistoryService       from "../services/pickupHistoryService";
 import securityService            from "../services/securityService";
+import attendanceService         from "../services/attendanceService";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -152,6 +153,7 @@ export default function ChildPresence() {
   // ── Core data ──────────────────────────────────────────────────────────────
   const [students,         setStudents]         = useState([]);
   const [records,          setRecords]          = useState([]);   // today's parentAttendance records
+  const [register,         setRegister]         = useState([]);   // today's attendance register
   const [approvedRequests, setApprovedRequests] = useState([]);   // pickup requests: approved by parent
   const [pendingRequests,  setPendingRequests]  = useState([]);   // pickup requests: awaiting parent
   const [loading,          setLoading]          = useState(true);
@@ -230,11 +232,15 @@ export default function ChildPresence() {
     setLoading(true);
     setDataError(null);
     try {
-      const [stuRes, recRes, reqRes, pendRes] = await Promise.all([
+      const [stuRes, recRes, reqRes, pendRes, attRes] = await Promise.all([
         api.get("/students"),
         parentAttendanceService.getRecords({ date: todayIso() }),
         securityService.getPickupRequests({ status: "approved" }).catch(() => ({ requests: [] })),
         securityService.getPickupRequests({ status: "pending"  }).catch(() => ({ requests: [] })),
+        // The register. This screen used to answer "is she here?" from gate
+        // events alone, so a child marked Present on the Attendance page still
+        // read as Not Arrived here, and the two screens disagreed all day.
+        attendanceService.getAttendance({ date: todayIso() }).catch(() => ({ entries: [] })),
       ]);
       if (!mountedRef.current) return;
       const raw    = Array.isArray(stuRes.data) ? stuRes.data : [];
@@ -243,6 +249,7 @@ export default function ChildPresence() {
                    : (recRes.records || recRes.entries || recRes.data || []);
       setStudents(active);
       setRecords(recs);
+      setRegister(attRes?.entries || attRes || []);
       setApprovedRequests(reqRes.requests || []);
       setPendingRequests(pendRes.requests || []);
     } catch {
@@ -308,9 +315,25 @@ export default function ChildPresence() {
     return map;
   }, [pendingRequests]);
 
+  /** Register rows by student, so a mark made on the Attendance page counts here. */
+  const registerMap = useMemo(() => {
+    const map = new Map();
+    for (const e of register) { if (e.studentId) map.set(e.studentId, e); }
+    return map;
+  }, [register]);
+
   function getStatusDetail(sid) {
     const recs = statusMap.get(sid) || [];
-    if (!recs.length) return { status: "NOT_ARRIVED", time: null, collector: null };
+    if (!recs.length) {
+      // No gate event. The register still knows: a teacher may have marked the
+      // child Present on the Attendance page, which is the same fact.
+      const reg = registerMap.get(sid);
+      if (reg?.checkOut) return { status: "CHECKED_OUT", time: reg.checkOutAt || null, collector: null };
+      if (reg?.status === "Present" || reg?.status === "Late" || reg?.checkIn) {
+        return { status: "CHECKED_IN", time: reg.checkInAt || null, collector: null };
+      }
+      return { status: "NOT_ARRIVED", time: null, collector: null };
+    }
     const latest = recs.reduce((a, b) =>
       new Date(a.timestamp || a.createdAt || 0) >= new Date(b.timestamp || b.createdAt || 0) ? a : b
     );
