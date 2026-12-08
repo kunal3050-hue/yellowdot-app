@@ -250,7 +250,10 @@ export default function LiveDashboard() {
     const items = [];
     (inside?.students || []).forEach((s, i) => {
       if (!s.checkIn) return;
-      const parsed = new Date(`${todayISO()}T${s.checkIn}`).getTime();
+      // checkIn is a bare UTC time of day (attendanceService.timeStr), so the
+      // "Z" is not optional: without it this reads as local and lands 5.5
+      // hours early, which then sorts and displays wrongly.
+      const parsed = new Date(`${todayISO()}T${s.checkIn}Z`).getTime();
       items.push({
         id: `checkin-${s.studentId || s.id || i}`,
         type: "attendance",

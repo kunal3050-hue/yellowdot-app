@@ -31,7 +31,34 @@ const yesterdayISO = () => new Date(Date.now() - 86400000).toISOString().slice(0
 
 function fmtTime(iso) {
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+  // Pinned to the school's timezone rather than the device's, so a teacher
+  // whose phone is set to another zone - or travelling - reads the same clock
+  // as the office does on the desktop page.
+  return isNaN(d.getTime())
+    ? ""
+    : d.toLocaleTimeString("en-IN", {
+        timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true,
+      });
+}
+
+/**
+ * When an attendance entry actually happened.
+ *
+ * attendanceService stores `checkIn` as a bare UTC time of day -
+ * `timeStr() = new Date().toISOString().slice(11, 19)` - and the whole app is
+ * expected to append "Z" when parsing it. This did not, so "09:59 IST" was
+ * stitched into "2026-12-08T04:29:00", read as local, and shown as 04:29 am:
+ * every time in the teacher's activity list was 5 hours 30 minutes early.
+ *
+ * `checkInAt` is the same instant as a full ISO timestamp, which cannot be
+ * misread, so it is preferred where present; the stitched value is the
+ * fallback for older rows that predate it.
+ */
+function attendanceInstant(e) {
+  if (e.checkInAt) return e.checkInAt;
+  if (!e.checkIn) return `${e.date}T00:00:00Z`;
+  // Already a full timestamp on some rows - leave it alone.
+  return /\d{4}-\d{2}-\d{2}T/.test(e.checkIn) ? e.checkIn : `${e.date}T${e.checkIn}Z`;
 }
 
 function dayBucket(iso) {
@@ -51,7 +78,11 @@ async function loadAttendance(can) {
       tone: "good",
       title: `${e.studentName} marked ${e.status}`,
       subtitle: e.class,
-      timestamp: e.checkIn ? `${e.date}T${e.checkIn}` : `${e.date}T00:00`,
+      timestamp: attendanceInstant(e),
+      // Absent: there is a day but no moment. Sort by the day, print
+      // nothing - the old code printed midnight UTC as "05:30 am",
+      // a time at which nothing happened.
+      timeless: !e.checkIn && !e.checkInAt,
     }));
   } catch {
     return [];
@@ -121,7 +152,9 @@ function Row({ item }) {
           </div>
         )}
       </div>
-      <span style={{ ...typography.meta, color: colors.text.faint, flexShrink: 0 }}>{fmtTime(item.timestamp)}</span>
+      <span style={{ ...typography.meta, color: colors.text.faint, flexShrink: 0 }}>
+        {item.timeless ? "" : fmtTime(item.timestamp)}
+      </span>
     </div>
   );
 }
