@@ -1783,3 +1783,6 @@
   .yd-iab-card { flex-wrap: wrap; }
   .yd-iab-card-btn { width: 100%; }
 }
+
+/* Staff area tab strip (components/staff/StaffSectionTabs.jsx) */
+.yd-staff-tabs { margin-bottom: var(--yd-space-4); }

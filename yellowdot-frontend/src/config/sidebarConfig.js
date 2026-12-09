@@ -19,6 +19,7 @@
  */
 
 import { ROUTES } from "./permissions";
+import { sectionMatchPaths } from "./staffSections";
 
 // ── Badge types ───────────────────────────────────────────────────────────────
 // Items can carry a static badge or a dynamic badge key resolved at runtime.
@@ -129,105 +130,22 @@ export const SIDEBAR_GROUPS = [
     ],
   },
 
-  // ── Staff Management (Phase 1) ────────────────────────────────────────────
+  // ── Staff ──────────────────────────────────────────────────────────────────
+  // One entry per area. The pages inside an area (Today, Calendar, Reports,
+  // Leave Types, Salary Structures, KPIs…) are tabs on that area's pages —
+  // see config/staffSections.js. This section used to list all 30 pages.
   {
     id:          "staff_management",
     label:       "Staff",
     collapsible: true,
     defaultOpen: true,
     items: [
-      {
-        id:       "staff_dashboard",
-        label:    "Staff Overview",
-        path:     "/staff/dashboard",
-        routeKey: ROUTES.STAFF_DASHBOARD,
-        icon:     "Home",
-      },
-      {
-        id:         "staff_employees",
-        label:      "Employees",
-        path:       "/staff/employees",
-        routeKey:   ROUTES.STAFF_MANAGEMENT,
-        icon:       "UserCheck",
-        matchPaths: ["/staff/employees/"],
-      },
-      {
-        id:       "staff_departments",
-        label:    "Departments",
-        path:     "/staff/departments",
-        routeKey: ROUTES.DEPARTMENTS,
-        icon:     "Building2",
-      },
-      {
-        id:       "staff_designations",
-        label:    "Designations",
-        path:     "/staff/designations",
-        routeKey: ROUTES.DESIGNATIONS,
-        icon:     "BookOpen",
-      },
-      {
-        id:       "attendance_dashboard",
-        label:    "Attendance Overview",
-        path:     "/staff/attendance",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
-        icon:     "CheckSquare",
-        exact:    true,
-      },
-      {
-        id:       "attendance_today",
-        label:    "Today",
-        path:     "/staff/attendance/today",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
-        icon:     "UserCheck",
-      },
-      {
-        id:       "attendance_calendar",
-        label:    "Attendance Calendar",
-        path:     "/staff/attendance/calendar",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
-        icon:     "CalendarDays",
-      },
-      {
-        id:       "attendance_history",
-        label:    "Attendance History",
-        path:     "/staff/attendance/history",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
-        icon:     "History",
-      },
-      {
-        id:       "attendance_reports",
-        label:    "Attendance Reports",
-        path:     "/staff/attendance/reports",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
-        icon:     "BarChart2",
-      },
-      {
-        id:       "staff_shifts",
-        label:    "Shifts",
-        path:     "/staff/shifts",
-        routeKey: ROUTES.STAFF_SHIFTS,
-        icon:     "Moon",
-      },
-      { id: "leave_dashboard", label: "Leave Overview",    path: "/staff/leave",            routeKey: ROUTES.STAFF_LEAVE,        icon: "Heart", exact: true },
-      { id: "leave_apply",     label: "Apply Leave",  path: "/staff/leave/apply",      routeKey: ROUTES.STAFF_LEAVE,        icon: "CheckSquare" },
-      { id: "leave_approvals", label: "Approvals",    path: "/staff/leave/approvals",  routeKey: ROUTES.STAFF_LEAVE,        icon: "UserCheck" },
-      { id: "leave_calendar",  label: "Leave Calendar",     path: "/staff/leave/calendar",   routeKey: ROUTES.STAFF_LEAVE,        icon: "CalendarDays" },
-      { id: "leave_reports",   label: "Leave Reports",      path: "/staff/leave/reports",    routeKey: ROUTES.STAFF_LEAVE,        icon: "BarChart2" },
-      { id: "leave_types",     label: "Leave Types",  path: "/staff/leave/types",      routeKey: ROUTES.STAFF_LEAVE_TYPES,  icon: "BookOpen" },
-      { id: "payroll_dashboard",  label: "Payroll Overview",     path: "/staff/payroll",            routeKey: ROUTES.STAFF_PAYROLL,         icon: "CreditCard", exact: true },
-      { id: "payroll_run",        label: "Run Payroll",   path: "/staff/payroll/run",        routeKey: ROUTES.STAFF_PAYROLL_PROCESS, icon: "FileText" },
-      { id: "payroll_staff",      label: "Staff Salaries",path: "/staff/payroll/staff",      routeKey: ROUTES.STAFF_PAYROLL_PROCESS, icon: "Users" },
-      { id: "payroll_structures", label: "Structures",    path: "/staff/payroll/structures", routeKey: ROUTES.STAFF_PAYROLL_PROCESS, icon: "Layers" },
-      { id: "payroll_components", label: "Components",    path: "/staff/payroll/components", routeKey: ROUTES.STAFF_PAYROLL_PROCESS, icon: "Grid" },
-      { id: "payroll_history",    label: "Payroll History",       path: "/staff/payroll/history",    routeKey: ROUTES.STAFF_PAYROLL,         icon: "History" },
-      { id: "payroll_bank",       label: "Bank Report",   path: "/staff/payroll/bank",       routeKey: ROUTES.STAFF_PAYROLL,         icon: "BarChart2" },
-      { id: "perf_dashboard", label: "Performance Overview",       path: "/staff/performance",           routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "BarChart2", exact: true },
-      { id: "perf_reviews",   label: "Reviews",         path: "/staff/performance/reviews",   routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "FileText" },
-      { id: "perf_goals",     label: "Goals",           path: "/staff/performance/goals",     routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "CheckSquare" },
-      { id: "perf_feedback",  label: "Parent Feedback", path: "/staff/performance/feedback",  routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "Megaphone" },
-      { id: "perf_awards",    label: "Awards & Promotions", path: "/staff/performance/awards",routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "Heart" },
-      { id: "perf_timeline",  label: "Timeline & AI",   path: "/staff/performance/timeline",  routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "History" },
-      { id: "perf_kpis",      label: "KPIs",            path: "/staff/performance/kpis",      routeKey: ROUTES.STAFF_PERFORMANCE_MANAGE, icon: "Grid" },
+      { id: "staff_dashboard",      label: "Staff Overview", path: "/staff/dashboard",   routeKey: ROUTES.STAFF_DASHBOARD,   icon: "Home" },
+      { id: "staff_employees",      label: "Employees",      path: "/staff/employees",   routeKey: ROUTES.STAFF_MANAGEMENT,  icon: "UserCheck",    matchPaths: sectionMatchPaths("employees") },
+      { id: "attendance_dashboard", label: "Attendance",     path: "/staff/attendance",  routeKey: ROUTES.STAFF_ATTENDANCE,  icon: "CheckSquare",  matchPaths: sectionMatchPaths("attendance") },
+      { id: "leave_dashboard",      label: "Leave",          path: "/staff/leave",       routeKey: ROUTES.STAFF_LEAVE,       icon: "CalendarDays", matchPaths: sectionMatchPaths("leave") },
+      { id: "payroll_dashboard",    label: "Payroll",        path: "/staff/payroll",     routeKey: ROUTES.STAFF_PAYROLL,     icon: "CreditCard",   matchPaths: sectionMatchPaths("payroll") },
+      { id: "perf_dashboard",       label: "Performance",    path: "/staff/performance", routeKey: ROUTES.STAFF_PERFORMANCE, icon: "BarChart2",    matchPaths: sectionMatchPaths("performance") },
     ],
   },
 
