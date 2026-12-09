@@ -8,6 +8,13 @@ Format is loosely [Keep a Changelog](https://keepachangelog.com/); dates are `YY
 
 ## [Unreleased]
 
+### Changed
+- **Phase 2.6 — Roles & Permissions UI transformation (2026-12-09).** `src/pages/RolesPermissions.jsx` (2,270 lines, its own warm-ivory palette, no dark mode, six hand-rolled overlays) replaced by the folder module `src/pages/RolesPermissions/` built on PageShell/PageHeader/KpiRow, the canonical components, and tokens only — so the page matches the rest of the staff app and supports dark mode. The role dropdown became a persistent left rail; `window.confirm` became a real confirm dialog; the floating save island became a sticky save bar. No business logic, API contract, permission or backend behaviour changed. Lint errors fell 258 → 242; backend suite 684/684. Record: `docs/roles-permissions-redesign/PHASE2_ROLES_PERMISSIONS.md`.
+- **Fixed (app-wide):** `styles/mobile.css` reset the padding that `.yd-input-has-left` / `.yd-input-has-right` rely on, so every `Input` with an icon drew it on top of its own placeholder at mobile widths.
+
+### Known issue
+- `.btn-primary` colours its label with `--yd-black`, which the `.dark` token block flips to `#FFFFFF` while the yellow fill stays `#F4C400` — every primary button is white-on-yellow in dark mode. One-line fix in `styles/components.css`, deliberately left for a design-system pass since it touches every page.
+
 ### Security
 - Security Hardening Phase Completion Report produced after M16: all 10 Critical findings and all 5 tenant-isolation-shaped High findings across the whole program (M2–M16) are now closed. 9 infrastructure/hardening-shaped Highs from the original 2026-07-13 audit remain open and out of this program's scope. See `docs/production-ops/31_SECURITY_HARDENING_PHASE_COMPLETION_REPORT.md`, `29_SECURITY_COVERAGE_MATRIX.md`, `30_PRODUCTION_READINESS_REPORT_V2.md`.
 

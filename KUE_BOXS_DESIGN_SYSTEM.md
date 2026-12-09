@@ -303,6 +303,7 @@ With the v2 component library complete, work now proceeds module-by-module, appl
 - **Phase 2.3 — Staff:** Employees, Departments, Designations, Attendance, Leave, Payroll.
 - **Phase 2.4 — Parents:** Parent List, Parent Profile, Communication, PTM, Incidents.
 - **Phase 2.5 — Fees:** Invoices, Payments, Billing, Reports.
+- **Phase 2.6 — Roles & Permissions (2026-12-09):** the permission matrix, role rail, Advanced and Activity tabs, New Role drawer and the dialogs around them, rebuilt from one 2,270-line file with its own private palette (and no dark mode) onto PageShell/PageHeader/KpiRow, the canonical components and tokens only. Record, including the §20 items: [docs/roles-permissions-redesign/PHASE2_ROLES_PERMISSIONS.md](docs/roles-permissions-redesign/PHASE2_ROLES_PERMISSIONS.md).
 
 Visual target: the polish level of Linear, Stripe Dashboard, Notion, Vercel, Slack, and Figma, kept approachable for preschool administrators. Only presentation, layout, navigation, responsiveness, consistency, accessibility, and usability change — never business logic, APIs, or permissions.
 

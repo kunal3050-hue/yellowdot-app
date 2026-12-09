@@ -29,6 +29,48 @@ const { db } = require("../firebaseAdmin");
 const col    = () => db.collection("roles");
 const nowISO = () => new Date().toISOString();
 
+// ── Audit trail ───────────────────────────────────────────────────────────────
+// Every writer of a role doc — this service, and the one-off RBAC scripts in
+// scripts/ — records what it did here, so the Activity tab in the Roles UI is
+// the whole story and not just the subset of changes that happened to be made
+// through the UI. Scripts call this directly (see scripts/grantBillingRbac.js).
+//
+// Never throws: a failed audit write must not roll back a permission change
+// that already landed. It does warn, because a silent failure here used to be
+// indistinguishable from "nothing ever happened".
+const AUDIT_COLLECTION = "permissionAuditLogs";
+
+async function writeAuditLog({ roleId, schoolId, action, actorId, changes = [], timestamp }) {
+  const entry = {
+    roleId,
+    schoolId,
+    action,
+    actorId:   actorId || "system",
+    timestamp: timestamp || nowISO(),
+  };
+  if (Array.isArray(changes) && changes.length) entry.changes = changes;
+
+  try {
+    await db.collection(AUDIT_COLLECTION).add(entry);
+    return { ok: true };
+  } catch (err) {
+    console.warn(`[roleService] audit write failed (${action} on ${roleId}):`, err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+// Which modules actually differ between two permission maps. Used so a
+// PERMISSIONS_UPDATED entry names the modules that moved instead of leaving
+// the reader to diff two 95-key objects by eye.
+function changedModules(before = {}, after = {}) {
+  const ids = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  const out = [];
+  for (const id of ids) {
+    if (JSON.stringify(before?.[id] ?? null) !== JSON.stringify(after?.[id] ?? null)) out.push(id);
+  }
+  return out.sort();
+}
+
 const STATIC_ROLE_PERMS = {
   developer:    ["*"],
   super_admin:  ["*"],
@@ -565,6 +607,15 @@ async function create(data, actorId, schoolId) {
   };
 
   await ref.set(doc);
+
+  await writeAuditLog({
+    roleId:    ref.id,
+    schoolId,
+    action:    "ROLE_CREATED",
+    actorId,
+    timestamp: now,
+  });
+
   return doc;
 }
 
@@ -585,17 +636,14 @@ async function update(roleId, data, actorId) {
 
   await ref.update(patch);
 
-  // Log audit entry
-  try {
-    await db.collection("permissionAuditLogs").add({
-      roleId,
-      schoolId:   snap.data().schoolId,
-      action:     "ROLE_UPDATED",
-      changes:    Object.keys(patch).filter(k => k !== "updatedAt" && k !== "updatedBy"),
-      actorId,
-      timestamp:  patch.updatedAt,
-    });
-  } catch { /* non-fatal */ }
+  await writeAuditLog({
+    roleId,
+    schoolId:  snap.data().schoolId,
+    action:    "ROLE_UPDATED",
+    changes:   Object.keys(patch).filter(k => k !== "updatedAt" && k !== "updatedBy"),
+    actorId,
+    timestamp: patch.updatedAt,
+  });
 
   invalidateCache(roleId, snap.data().schoolId);
   return { ...snap.data(), ...patch, roleId };
@@ -610,16 +658,14 @@ async function updatePermissions(roleId, permissions, actorId) {
   const patch = { permissions, updatedAt: now, updatedBy: actorId };
   await ref.update(patch);
 
-  // Audit log
-  try {
-    await db.collection("permissionAuditLogs").add({
-      roleId,
-      schoolId:   snap.data().schoolId,
-      action:     "PERMISSIONS_UPDATED",
-      actorId,
-      timestamp:  now,
-    });
-  } catch { /* non-fatal */ }
+  await writeAuditLog({
+    roleId,
+    schoolId:  snap.data().schoolId,
+    action:    "PERMISSIONS_UPDATED",
+    changes:   changedModules(snap.data().permissions || {}, permissions),
+    actorId,
+    timestamp: now,
+  });
 
   invalidateCache(roleId, snap.data().schoolId);
   return { ...snap.data(), ...patch, roleId };
@@ -636,22 +682,19 @@ async function remove(roleId, actorId) {
 
   await ref.delete();
 
-  try {
-    await db.collection("permissionAuditLogs").add({
-      roleId,
-      schoolId: doc.schoolId,
-      action:   "ROLE_DELETED",
-      actorId,
-      timestamp: nowISO(),
-    });
-  } catch { /* non-fatal */ }
+  await writeAuditLog({
+    roleId,
+    schoolId: doc.schoolId,
+    action:   "ROLE_DELETED",
+    actorId,
+  });
 
   invalidateCache(roleId, doc.schoolId);
   return true;
 }
 
 async function getAuditLogs(roleId, schoolId, limit = 50) {
-  const snap = await db.collection("permissionAuditLogs")
+  const snap = await db.collection(AUDIT_COLLECTION)
     .where("roleId", "==", roleId)
     .where("schoolId", "==", schoolId)
     .orderBy("timestamp", "desc")
@@ -675,4 +718,5 @@ module.exports = {
   deriveRouteKeys,
   SYSTEM_ROLES,
   getAuditLogs,
+  writeAuditLog,
 };
