@@ -272,7 +272,12 @@ export default function StaffProfile() {
             <LoginTab
               staffId={staffId}
               data={data}
-              onChange={(patch) => setData(prev => ({ ...prev, ...patch }))}
+              // Login actions are already saved server-side: patch the saved
+              // copy too, or the page would claim unsaved changes.
+              onChange={(patch) => {
+                setData(prev => ({ ...prev, ...patch }));
+                setOriginal(prev => ({ ...prev, ...patch }));
+              }}
               canManage={canManage}
             />
           )}
@@ -369,6 +374,20 @@ function OverviewTab({ data, setField, onPhotoChange, user, isCreating }) {
 // ── Tab: Employment ─────────────────────────────────────────────────
 
 function EmploymentTab({ data, setField, selectDepartment, selectDesignation, departments, designations }) {
+  const [roles, setRoles] = useState([]);
+  useEffect(() => {
+    staffService.assignableRoles()
+      .then(r => setRoles(r?.roles || []))
+      .catch(() => setRoles([]));
+  }, []);
+  // Keep a stored role that is not in the list (e.g. an old free-text value)
+  // visible rather than silently showing "none".
+  const roleOptions = [
+    ...roles.map(r => ({ value: r.id, label: r.name })),
+    ...(data.role && !roles.some(r => r.id === data.role) && roles.length
+      ? [{ value: data.role, label: `${data.role} (not assignable)` }] : []),
+  ];
+
   const desigOptions = designations
     .filter(d => !data.departmentId || !d.departmentId || d.departmentId === data.departmentId)
     .map(d => ({
@@ -399,7 +418,7 @@ function EmploymentTab({ data, setField, selectDepartment, selectDesignation, de
             placeholder="Select department"
           />
         </Field>
-        <Field label="Designation">
+        <Field label="Designation" hint="Job title, for HR and payroll.">
           <Select
             value={data.designationId}
             onChange={(v) => selectDesignation(v)}
@@ -412,8 +431,13 @@ function EmploymentTab({ data, setField, selectDepartment, selectDesignation, de
             {data.category ? labelForCategory(data.category) : "(set by designation)"}
           </div>
         </Field>
-        <Field label="Role (system)">
-          <Input value={data.role} onChange={(v) => setField("role", v)} placeholder="e.g. teacher, accountant" />
+        <Field label="Access role" hint="What they can open in the app once they have a login. Each role's access is set on Roles & Permissions.">
+          <Select
+            value={data.role}
+            onChange={(v) => setField("role", v)}
+            options={roleOptions}
+            placeholder="No access role"
+          />
         </Field>
         <Field label="Reporting Manager">
           <Input value={data.reportingManager} onChange={(v) => setField("reportingManager", v)} placeholder="Manager's name" />
@@ -578,6 +602,15 @@ function LoginTab({ staffId, data, onChange, canManage }) {
   const [error, setError]         = useState("");
   const [resetLink, setResetLink] = useState("");
   const [linkUid, setLinkUid]     = useState("");
+  const [logins, setLogins]       = useState([]);
+
+  const canLink = canManage && data.loginStatus === "not_linked";
+  useEffect(() => {
+    if (!canLink) return;
+    staffService.linkableLogins()
+      .then(r => setLogins(r?.logins || []))
+      .catch(() => setLogins([]));
+  }, [canLink]);
 
   async function doInvite() {
     if (!data.email) { setError("Set the employee's email on the Overview tab first."); return; }
@@ -600,7 +633,7 @@ function LoginTab({ staffId, data, onChange, canManage }) {
 
   async function doLink() {
     const uid = linkUid.trim();
-    if (!uid) { setError("Enter a Firebase UID."); return; }
+    if (!uid) { setError("Choose a login to link."); return; }
     setBusy(true); setError("");
     try {
       const res = await staffService.linkUser(staffId, uid);
@@ -608,6 +641,7 @@ function LoginTab({ staffId, data, onChange, canManage }) {
         onChange({
           linkedUserId: res.staff.linkedUserId,
           loginStatus:  res.staff.loginStatus,
+          role:         res.staff.role,   // filled from the login when it was blank
         });
         setLinkUid("");
       }
@@ -691,15 +725,19 @@ function LoginTab({ staffId, data, onChange, canManage }) {
           {data.loginStatus === "not_linked" && (
             <>
               <Button variant="primary" size="sm" onClick={doInvite} loading={busy}>Invite Employee</Button>
-              <div style={{ display: "flex", gap: 6 }}>
-                <input
-                  value={linkUid}
-                  onChange={(e) => setLinkUid(e.target.value)}
-                  placeholder="Firebase UID to link"
-                  className="yd-input"
-                  style={{ minWidth: 240 }}
-                />
-                <Button variant="outline" size="sm" onClick={doLink} disabled={busy}>Link Existing</Button>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <div style={{ minWidth: 280 }}>
+                  <Select
+                    value={linkUid}
+                    onChange={setLinkUid}
+                    options={logins.map(l => ({
+                      value: l.uid,
+                      label: `${l.name || l.email}${l.name && l.email ? ` · ${l.email}` : ""}${l.role ? ` (${l.role})` : ""}`,
+                    }))}
+                    placeholder={logins.length ? "Choose an existing login" : "No unlinked logins in this school"}
+                  />
+                </div>
+                <Button variant="outline" size="sm" onClick={doLink} disabled={busy || !linkUid}>Link Existing</Button>
               </div>
             </>
           )}
