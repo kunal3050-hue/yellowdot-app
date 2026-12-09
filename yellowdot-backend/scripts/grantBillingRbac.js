@@ -190,6 +190,20 @@ async function run() {
     // Re-read, so what is reported is what the database actually holds.
     const after = (await ref.get()).data() || {};
     console.log(`  ✓ GRANT ${p.roleId.padEnd(14)} billing: ${fmt((after.permissions || {})[MODULE])}`);
+
+    // The Roles UI reads its Activity tab from permissionAuditLogs. A script
+    // that writes a role doc without this leaves a change that is invisible
+    // there forever, which is exactly how the billing grant of 24 Nov 2026
+    // ended up unrecorded.
+    const audit = await roleSvc.writeAuditLog({
+      roleId:    p.roleId,
+      schoolId:  SCHOOL_ID,
+      action:    "PERMISSIONS_UPDATED",
+      changes:   [MODULE],
+      actorId:   ACTOR,
+      timestamp: now,
+    });
+    if (!audit.ok) console.log(`    ⚠ audit entry NOT written for ${p.roleId}: ${audit.error}`);
   }
 
   console.log("\n✅ Done. Granted billing on", plan.length, "role(s).");

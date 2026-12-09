@@ -1,0 +1,503 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Roles & Permissions — Phase 2 UI transformation
+   ───────────────────────────────────────────────────────────────────────
+   Every value here is a design token. The page this replaced carried its
+   own private palette (warm ivory #F8F7F2, amber #f59e0b, hand-rolled
+   shadows) which is why it read as a different product next to the rest of
+   the staff app — and why it had no dark mode. Tokens give both for free.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Layout: role rail + workspace ──────────────────────────────────── */
+.yd-rp {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: var(--yd-space-5);
+  align-items: start;
+  height: 100%;
+}
+
+.yd-rp-rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--yd-space-2);
+  max-height: 100%;
+  min-height: 0;
+}
+
+.yd-rp-rail-scroll {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 2px;
+}
+
+.yd-rp-rail-group {
+  font-size: var(--yd-font-size-xs);
+  font-weight: var(--yd-weight-semi);
+  letter-spacing: var(--yd-tracking-wider);
+  text-transform: uppercase;
+  color: var(--yd-text-soft);
+  padding: var(--yd-space-3) var(--yd-space-2) var(--yd-space-1);
+}
+
+/* ── A role in the rail ─────────────────────────────────────────────── */
+.yd-rp-role {
+  display: flex;
+  align-items: center;
+  gap: var(--yd-space-3);
+  width: 100%;
+  padding: var(--yd-space-2) var(--yd-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--yd-radius-button);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background var(--yd-duration-fast) var(--yd-ease),
+              border-color var(--yd-duration-fast) var(--yd-ease);
+}
+.yd-rp-role:hover { background: var(--yd-soft); }
+.yd-rp-role:focus-visible {
+  outline: 2px solid var(--yd-yellow);
+  outline-offset: 1px;
+}
+.yd-rp-role.is-active {
+  background: var(--yd-soft);
+  border-color: var(--yd-border);
+}
+.yd-rp-role.is-inactive { opacity: 0.55; }
+
+.yd-rp-role-name {
+  font-size: var(--yd-font-size-base);
+  font-weight: var(--yd-weight-medium);
+  color: var(--yd-text);
+  line-height: var(--yd-leading-snug);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.yd-rp-role.is-active .yd-rp-role-name { font-weight: var(--yd-weight-semi); }
+
+.yd-rp-role-meta {
+  font-size: var(--yd-font-size-xs);
+  color: var(--yd-text-soft);
+  letter-spacing: var(--yd-tracking-wide);
+}
+
+/* The colour dot a role carries. Inline style supplies the hue (it is
+   per-role data, not a theme value); everything else is tokenised. */
+.yd-rp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--yd-radius-full);
+  flex-shrink: 0;
+}
+
+/* ── Workspace ──────────────────────────────────────────────────────── */
+.yd-rp-work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--yd-space-4);
+  min-width: 0;
+  min-height: 0;
+}
+
+.yd-rp-workbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--yd-space-4);
+  border-bottom: 1px solid var(--yd-border);
+  flex-wrap: wrap;
+}
+
+.yd-rp-workbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--yd-space-2);
+  padding-bottom: var(--yd-space-2);
+}
+
+/* ── Permission matrix ──────────────────────────────────────────────── */
+.yd-rp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: var(--yd-space-5);
+  align-items: start;
+}
+
+.yd-rp-cat + .yd-rp-cat { margin-top: var(--yd-space-4); }
+
+.yd-rp-cat-head {
+  display: flex;
+  align-items: center;
+  gap: var(--yd-space-3);
+  width: 100%;
+  padding: var(--yd-space-3) var(--yd-space-4);
+  background: var(--yd-bg-sunken);
+  border: 1px solid var(--yd-border);
+  border-radius: var(--yd-radius-card) var(--yd-radius-card) 0 0;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+.yd-rp-cat-head:focus-visible {
+  outline: 2px solid var(--yd-yellow);
+  outline-offset: -2px;
+}
+
+.yd-rp-cat-title {
+  font-size: var(--yd-font-size-xs);
+  font-weight: var(--yd-weight-bold);
+  letter-spacing: var(--yd-tracking-wider);
+  text-transform: uppercase;
+  color: var(--yd-text-soft);
+}
+
+.yd-rp-cat-count {
+  font-size: var(--yd-font-size-sm);
+  color: var(--yd-text-soft);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.yd-rp-cat-body {
+  border: 1px solid var(--yd-border);
+  border-top: none;
+  border-radius: 0 0 var(--yd-radius-card) var(--yd-radius-card);
+  background: var(--yd-surface);
+  overflow: hidden;
+}
+
+.yd-rp-mod {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--yd-space-2) var(--yd-space-4);
+  padding: var(--yd-space-3) var(--yd-space-4);
+  transition: background var(--yd-duration-fast) var(--yd-ease);
+}
+.yd-rp-mod + .yd-rp-mod { border-top: 1px solid var(--yd-border-light); }
+.yd-rp-mod:hover { background: var(--yd-soft); }
+
+/* 240px is the point below which a two-line module description starts
+   breaking mid-word; past it the chips wrap to their own line instead. */
+.yd-rp-mod-label { min-width: 0; flex: 1 1 240px; }
+
+.yd-rp-mod-name {
+  font-size: var(--yd-font-size-base);
+  font-weight: var(--yd-weight-medium);
+  color: var(--yd-text);
+  display: flex;
+  align-items: center;
+  gap: var(--yd-space-2);
+}
+
+.yd-rp-mod-desc {
+  font-size: var(--yd-font-size-sm);
+  color: var(--yd-text-soft);
+  margin: 2px 0 0;
+  line-height: var(--yd-leading-snug);
+}
+
+/* ── Action chips ───────────────────────────────────────────────────── */
+.yd-rp-actions {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--yd-space-1);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.yd-rp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 var(--yd-space-3);
+  border: 1px solid var(--yd-border);
+  border-radius: var(--yd-radius-full);
+  background: var(--yd-surface);
+  color: var(--yd-text-soft);
+  font-family: inherit;
+  font-size: var(--yd-font-size-sm);
+  font-weight: var(--yd-weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--yd-duration-fast) var(--yd-ease),
+              border-color var(--yd-duration-fast) var(--yd-ease),
+              color var(--yd-duration-fast) var(--yd-ease);
+}
+.yd-rp-chip:hover:not(:disabled) {
+  border-color: var(--yd-text-muted);
+  color: var(--yd-text);
+}
+.yd-rp-chip:focus-visible {
+  outline: 2px solid var(--yd-yellow);
+  outline-offset: 1px;
+}
+.yd-rp-chip.is-on {
+  background: var(--yd-yellow-light);
+  border-color: var(--yd-yellow);
+  /* --yd-navy, not --yd-text or --yd-black: both flip to white in dark mode,
+     and this fill stays pale yellow in both themes. */
+  color: var(--yd-navy);
+  font-weight: var(--yd-weight-semi);
+}
+.yd-rp-chip:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Risk dot inside a chip: the colour carries meaning, so it is a semantic
+   token, never a decorative hue. */
+.yd-rp-risk {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--yd-radius-full);
+  flex-shrink: 0;
+}
+.yd-rp-risk.safe      { background: var(--yd-success); }
+.yd-rp-risk.sensitive { background: var(--yd-warning); }
+.yd-rp-risk.critical  { background: var(--yd-danger); }
+
+.yd-rp-chip-all {
+  min-height: 28px;
+  padding: 0 var(--yd-space-3);
+  border: 1px dashed var(--yd-border);
+  border-radius: var(--yd-radius-full);
+  background: transparent;
+  color: var(--yd-text-soft);
+  font-family: inherit;
+  font-size: var(--yd-font-size-sm);
+  cursor: pointer;
+}
+.yd-rp-chip-all:hover { color: var(--yd-text); border-color: var(--yd-text-muted); }
+.yd-rp-chip-all:focus-visible { outline: 2px solid var(--yd-yellow); outline-offset: 1px; }
+
+/* ── Inspector rail ─────────────────────────────────────────────────── */
+.yd-rp-inspect {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--yd-space-3);
+}
+
+.yd-rp-stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--yd-space-3);
+  padding: var(--yd-space-2) 0;
+}
+.yd-rp-stat + .yd-rp-stat { border-top: 1px solid var(--yd-border-light); }
+
+.yd-rp-stat-label {
+  font-size: var(--yd-font-size-sm);
+  color: var(--yd-text-soft);
+}
+.yd-rp-stat-value {
+  font-size: var(--yd-font-size-md);
+  font-weight: var(--yd-weight-semi);
+  color: var(--yd-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.yd-rp-prev-group {
+  font-size: var(--yd-font-size-xs);
+  font-weight: var(--yd-weight-semi);
+  letter-spacing: var(--yd-tracking-wider);
+  text-transform: uppercase;
+  color: var(--yd-text-soft);
+  margin: var(--yd-space-3) 0 var(--yd-space-1);
+}
+
+.yd-rp-prev-item {
+  display: flex;
+  align-items: center;
+  gap: var(--yd-space-2);
+  font-size: var(--yd-font-size-sm);
+  color: var(--yd-text-soft);
+  padding: 3px 0;
+}
+.yd-rp-prev-item.is-off { color: var(--yd-text-muted); opacity: 0.6; }
+
+.yd-rp-prev-dot {
+  width: 5px; height: 5px; border-radius: var(--yd-radius-full);
+  background: var(--yd-yellow); flex-shrink: 0;
+}
+.yd-rp-prev-item.is-off .yd-rp-prev-dot { background: var(--yd-border); }
+
+/* ── Save bar ───────────────────────────────────────────────────────── */
+.yd-rp-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--yd-z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--yd-space-3);
+  padding: var(--yd-space-3) var(--yd-space-4);
+  margin-top: var(--yd-space-4);
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-border);
+  border-radius: var(--yd-radius-card);
+  box-shadow: var(--yd-elevation-medium);
+}
+
+.yd-rp-savebar-text {
+  font-size: var(--yd-font-size-base);
+  color: var(--yd-text-soft);
+  margin-right: auto;
+}
+
+/* ── Activity timeline ──────────────────────────────────────────────── */
+.yd-rp-event {
+  display: flex;
+  gap: var(--yd-space-3);
+  padding: var(--yd-space-3) 0;
+}
+.yd-rp-event + .yd-rp-event { border-top: 1px solid var(--yd-border-light); }
+
+.yd-rp-event-title {
+  display: flex;
+  align-items: center;
+  gap: var(--yd-space-2);
+  flex-wrap: wrap;
+  font-size: var(--yd-font-size-base);
+  font-weight: var(--yd-weight-medium);
+  color: var(--yd-text);
+  margin: 0;
+}
+
+.yd-rp-event-meta {
+  font-size: var(--yd-font-size-sm);
+  color: var(--yd-text-soft);
+  margin: 3px 0 0;
+}
+
+.yd-rp-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yd-space-1);
+  margin-top: var(--yd-space-2);
+}
+
+/* ── Capability list (Advanced) ─────────────────────────────────────── */
+.yd-rp-cap {
+  display: flex;
+  align-items: center;
+  gap: var(--yd-space-3);
+  padding: var(--yd-space-2) 0;
+}
+.yd-rp-cap + .yd-rp-cap { border-top: 1px solid var(--yd-border-light); }
+
+.yd-rp-cap-mark {
+  width: 18px; height: 18px; flex-shrink: 0;
+  border-radius: var(--yd-radius-xs);
+  border: 1px solid var(--yd-border);
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--yd-white);
+  font-size: var(--yd-font-size-xs);
+  font-weight: var(--yd-weight-bold);
+}
+.yd-rp-cap-mark.is-on {
+  background: var(--yd-success);
+  border-color: var(--yd-success);
+}
+
+.yd-rp-cap-label { font-size: var(--yd-font-size-base); color: var(--yd-text); }
+.yd-rp-cap.is-off .yd-rp-cap-label { color: var(--yd-text-muted); }
+
+.yd-rp-cap-via {
+  margin-left: auto;
+  font-size: var(--yd-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--yd-tracking-wider);
+  color: var(--yd-text-soft);
+  white-space: nowrap;
+}
+
+/* ── Forms inside the drawer ────────────────────────────────────────── */
+.yd-rp-field { display: flex; flex-direction: column; gap: 6px; }
+.yd-rp-field-label {
+  font-size: var(--yd-font-size-sm);
+  font-weight: var(--yd-weight-medium);
+  color: var(--yd-text-soft);
+}
+
+.yd-rp-swatches { display: flex; flex-wrap: wrap; gap: var(--yd-space-2); }
+.yd-rp-swatch {
+  width: 24px; height: 24px; border-radius: var(--yd-radius-full);
+  border: 2px solid transparent; cursor: pointer; padding: 0;
+}
+.yd-rp-swatch.is-on { border-color: var(--yd-text); }
+.yd-rp-swatch:focus-visible { outline: 2px solid var(--yd-yellow); outline-offset: 2px; }
+.yd-rp-swatch:disabled { cursor: not-allowed; opacity: 0.5; }
+
+.yd-rp-template {
+  display: flex; flex-direction: column; gap: 4px;
+  width: 100%; padding: var(--yd-space-3) var(--yd-space-4);
+  border: 1px solid var(--yd-border);
+  border-radius: var(--yd-radius-button);
+  background: var(--yd-surface);
+  cursor: pointer; text-align: left; font-family: inherit;
+  transition: border-color var(--yd-duration-fast) var(--yd-ease),
+              background var(--yd-duration-fast) var(--yd-ease);
+}
+.yd-rp-template:hover { background: var(--yd-soft); border-color: var(--yd-text-muted); }
+.yd-rp-template:focus-visible { outline: 2px solid var(--yd-yellow); outline-offset: 1px; }
+
+/* ── Toast ──────────────────────────────────────────────────────────── */
+.yd-rp-toasts {
+  position: fixed;
+  bottom: var(--yd-space-6);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--yd-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--yd-space-2);
+  align-items: center;
+}
+
+.yd-rp-toast {
+  display: flex; align-items: center; gap: var(--yd-space-2);
+  padding: var(--yd-space-3) var(--yd-space-4);
+  border-radius: var(--yd-radius-button);
+  background: var(--yd-navy);
+  color: var(--yd-white);
+  font-size: var(--yd-font-size-base);
+  box-shadow: var(--yd-elevation-large);
+}
+.yd-rp-toast.is-err { background: var(--yd-danger); }
+
+/* ── Responsive ─────────────────────────────────────────────────────── */
+@media (max-width: 1180px) {
+  .yd-rp-split { grid-template-columns: minmax(0, 1fr); }
+  .yd-rp-inspect { position: static; }
+}
+
+@media (max-width: 900px) {
+  .yd-rp { grid-template-columns: minmax(0, 1fr); }
+  .yd-rp-rail { position: static; max-height: none; }
+  .yd-rp-rail-scroll { flex-direction: row; overflow-x: auto; padding-bottom: var(--yd-space-2); }
+  .yd-rp-rail-group { display: none; }
+  .yd-rp-role { width: auto; flex-shrink: 0; }
+  /* nowrap matters here: a column flex container that also wraps lays its
+     items out in multiple columns, which left tall empty gaps in each row. */
+  .yd-rp-mod { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--yd-space-2); }
+  .yd-rp-mod-label, .yd-rp-actions { flex: 0 0 auto; }
+  .yd-rp-actions { justify-content: flex-start; }
+}
+
+/* Touch targets stay ≥ 36px on coarse pointers, per design principle 4. */
+@media (pointer: coarse) {
+  .yd-rp-chip, .yd-rp-chip-all { min-height: 36px; }
+  .yd-rp-role { padding: var(--yd-space-3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yd-rp-role, .yd-rp-chip, .yd-rp-mod, .yd-rp-template { transition: none; }
+}
