@@ -165,7 +165,7 @@ export const staffPayrollModule = defineModule({
   routes: [
     { path: "/staff/payroll",         routeKey: "staff-payroll", label: "Payroll", icon: "CreditCard",
       nav: [{ category: "staff_management", order: 170, matchPaths: sectionMatchPaths("payroll") }] },
-    { path: "/staff/payroll/history", routeKey: "staff-payroll", label: "Payroll History", icon: "History" },
+    { path: "/staff/payroll/history", routeKey: "staff-payroll", label: "Payslips", icon: "History" },
     { path: "/staff/payroll/bank",    routeKey: "staff-payroll", label: "Bank Report", icon: "BarChart2" },
   ],
 });

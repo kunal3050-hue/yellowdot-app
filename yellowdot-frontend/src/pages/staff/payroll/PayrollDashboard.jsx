@@ -36,15 +36,9 @@ export default function PayrollDashboard() {
     <PageShell
       header={
         <PageHeader
-          title="Dashboard"
+          title="Payroll"
           tag="Payroll"
           primaryAction={{ label: "Process Payroll", onClick: () => navigate("/staff/payroll/run") }}
-          secondaryActions={[
-            { key: "staff", label: "Staff Salaries", onClick: () => navigate("/staff/payroll/staff") },
-            { key: "structures", label: "Structures", onClick: () => navigate("/staff/payroll/structures") },
-            { key: "components", label: "Components", onClick: () => navigate("/staff/payroll/components") },
-            { key: "bank", label: "Bank Report", onClick: () => navigate("/staff/payroll/bank") },
-          ]}
         />
       }
       kpis={

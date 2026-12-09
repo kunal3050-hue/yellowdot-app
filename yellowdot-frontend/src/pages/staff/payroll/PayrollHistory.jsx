@@ -58,7 +58,7 @@ export default function PayrollHistory() {
     <PageShell
       header={
         <PageHeader
-          title="History"
+          title="Payslips"
           tag="Payroll"
           subtitle={`${payslips.length} payslip${payslips.length === 1 ? "" : "s"}`}
           actions={

@@ -48,11 +48,12 @@ export const STAFF_SECTIONS = [
   {
     id: "payroll",
     tabs: [
-      { path: "/staff/payroll",            label: "Overview",    routeKey: ROUTES.STAFF_PAYROLL },
-      { path: "/staff/payroll/run",        label: "Run Payroll", routeKey: ROUTES.STAFF_PAYROLL_PROCESS },
-      { path: "/staff/payroll/staff",      label: "Salaries",    routeKey: ROUTES.STAFF_PAYROLL_PROCESS },
-      { path: "/staff/payroll/history",    label: "History",     routeKey: ROUTES.STAFF_PAYROLL },
-      { path: "/staff/payroll/bank",       label: "Bank Report", routeKey: ROUTES.STAFF_PAYROLL },
+      // Bank Report belongs to one run, so it opens from that run's page
+      // ("Bank Report" button) and shows under the Run Payroll tab.
+      { path: "/staff/payroll",            label: "Overview",       routeKey: ROUTES.STAFF_PAYROLL },
+      { path: "/staff/payroll/run",        label: "Run Payroll",    routeKey: ROUTES.STAFF_PAYROLL_PROCESS, match: ["/staff/payroll/bank"] },
+      { path: "/staff/payroll/history",    label: "Payslips",       routeKey: ROUTES.STAFF_PAYROLL },
+      { path: "/staff/payroll/staff",      label: "Staff Salaries", routeKey: ROUTES.STAFF_PAYROLL_PROCESS },
       { path: "/staff/payroll/structures", label: "Structures",  routeKey: ROUTES.STAFF_PAYROLL_PROCESS },
       { path: "/staff/payroll/components", label: "Components",  routeKey: ROUTES.STAFF_PAYROLL_PROCESS },
     ],
