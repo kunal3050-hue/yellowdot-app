@@ -81,6 +81,17 @@
 }
 .yd-rp-role.is-active .yd-rp-role-name { font-weight: var(--yd-weight-semi); }
 
+/* The role ID (e.g. center_admin): what logins, staff records and scripts store. */
+.yd-rp-role-code {
+  display: block;
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: var(--yd-font-size-xs);
+  color: var(--yd-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .yd-rp-role-meta {
   font-size: var(--yd-font-size-xs);
   color: var(--yd-text-soft);

@@ -26,6 +26,7 @@ function RoleButton({ role, active, onSelect }) {
       <span className="yd-rp-dot" style={{ background: role.color || "var(--yd-neutral)" }} aria-hidden="true" />
       <span style={{ minWidth: 0, flex: 1 }}>
         <span className="yd-rp-role-name">{role.name}</span>
+        <span className="yd-rp-role-code" title="Role ID">{role.roleId}</span>
         <span className="yd-rp-role-meta" style={{ display: "block" }}>
           {granted} {granted === 1 ? "permission" : "permissions"}
           {role.usersCount ? ` · ${role.usersCount} staff` : ""}
@@ -42,7 +43,7 @@ export default function RoleRail({ roles, selectedId, onSelect }) {
   const { system, custom } = useMemo(() => {
     const q = query.trim().toLowerCase();
     const match = roles.filter(r =>
-      !q || r.name?.toLowerCase().includes(q) || r.description?.toLowerCase().includes(q));
+      !q || r.name?.toLowerCase().includes(q) || r.roleId?.toLowerCase().includes(q) || r.description?.toLowerCase().includes(q));
     return {
       system: match.filter(r => r.isSystem),
       custom: match.filter(r => !r.isSystem),

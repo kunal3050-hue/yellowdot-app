@@ -345,6 +345,12 @@ function OverviewTab({ data, setField, onPhotoChange, user, isCreating }) {
         </FormGrid>
       </FormSection>
 
+      <FormSection title="Role">
+        <FormGrid cols={2}>
+          <RolePicker value={data.role} onChange={(v) => setField("role", v)} />
+        </FormGrid>
+      </FormSection>
+
       <FormSection title="Contact">
         <FormGrid cols={2}>
           <Field label="Mobile">
@@ -373,7 +379,12 @@ function OverviewTab({ data, setField, onPhotoChange, user, isCreating }) {
 
 // ── Tab: Employment ─────────────────────────────────────────────────
 
-function EmploymentTab({ data, setField, selectDepartment, selectDesignation, departments, designations }) {
+/**
+ * The role this person holds: the list on Roles & Permissions, so a role
+ * created or renamed there shows up here without any code change. Parent,
+ * Super Admin and switched-off roles are left out by the server.
+ */
+function RolePicker({ value, onChange }) {
   const [roles, setRoles] = useState([]);
   useEffect(() => {
     staffService.assignableRoles()
@@ -384,9 +395,17 @@ function EmploymentTab({ data, setField, selectDepartment, selectDesignation, de
   // visible rather than silently showing "none".
   const roleOptions = [
     ...roles.map(r => ({ value: r.id, label: r.custom ? `${r.name} (based on ${r.baseName})` : r.name })),
-    ...(data.role && !roles.some(r => r.id === data.role) && roles.length
-      ? [{ value: data.role, label: `${data.role} (not assignable)` }] : []),
+    ...(value && !roles.some(r => r.id === value) && roles.length
+      ? [{ value, label: `${value} (not assignable)` }] : []),
   ];
+  return (
+    <Field label="Role" hint="Decides what they can open once they have a login. Add or change roles on Roles & Permissions.">
+      <Select value={value} onChange={onChange} options={roleOptions} placeholder="Select role" />
+    </Field>
+  );
+}
+
+function EmploymentTab({ data, setField, selectDepartment, selectDesignation, departments, designations }) {
 
   const desigOptions = designations
     .filter(d => !data.departmentId || !d.departmentId || d.departmentId === data.departmentId)
@@ -430,14 +449,6 @@ function EmploymentTab({ data, setField, selectDepartment, selectDesignation, de
           <div className="yd-input" style={{ display: "flex", alignItems: "center", background: "var(--yd-soft)", color: "var(--yd-text-soft)" }}>
             {data.category ? labelForCategory(data.category) : "(set by designation)"}
           </div>
-        </Field>
-        <Field label="Access role" hint="What they can open in the app once they have a login. Each role's access is set on Roles & Permissions.">
-          <Select
-            value={data.role}
-            onChange={(v) => setField("role", v)}
-            options={roleOptions}
-            placeholder="No access role"
-          />
         </Field>
         <Field label="Reporting Manager">
           <Input value={data.reportingManager} onChange={(v) => setField("reportingManager", v)} placeholder="Manager's name" />

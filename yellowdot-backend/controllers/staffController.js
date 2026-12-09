@@ -488,7 +488,9 @@ async function assignableRoles(req, res) {
     const custom = docs
       .filter(d => !d.isSystem && d.isActive !== false && roleSvc.BASE_ROLES.includes(d.baseRole))
       .map(d => ({ id: d.roleId, name: d.name || d.roleId, custom: true, baseRole: d.baseRole, baseName: nameOf(d.baseRole) }));
-    const roles = [...builtIn, ...custom];
+    // Same order as the Roles & Permissions list: built-in by name, then custom.
+    const byName = (x, y) => x.name.localeCompare(y.name);
+    const roles = [...builtIn.sort(byName), ...custom.sort(byName)];
     res.json({ success: true, roles });
   } catch (err) {
     _err(res, "GET /api/staff/assignable-roles", err);
