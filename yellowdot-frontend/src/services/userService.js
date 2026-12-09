@@ -66,7 +66,7 @@ const userService = {
    * Backend creates the Firebase Auth account and Firestore document.
    * Returns the full response so callers can access tempPassword, note, etc.
    * @param {{ name, email, mobile?, role, centers?, status? }} data
-   * @returns {{ user, tempPassword?, note? }}
+   * @returns {{ user, tempPassword?, passwordResetSent?, note? }}
    */
   create(data) {
     return api.post(BASE, data)
@@ -95,13 +95,8 @@ const userService = {
   },
 
   /**
-   * Mail the user a link that lets them set their own password.
-   *
-   * The link goes to the account's own address and is never returned here —
-   * it is a single-use credential, and holding it is enough to sign in as
-   * that user. Resolves to { sent, email, reason? }: `sent: false` with a
-   * `reason` means mail is switched off in that environment and nothing was
-   * delivered, which is a 200, not a failure.
+   * Trigger a password-reset email for the user.
+   * Backend generates a Firebase password-reset link.
    */
   resetPassword(userId) {
     return api

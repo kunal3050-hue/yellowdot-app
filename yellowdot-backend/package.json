@@ -24,12 +24,10 @@
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
-    "express-rate-limit": "^8.7.5",
     "firebase-admin": "^14.5.1",
-    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "node-cron": "^4.2.1",
-    "nodemailer": "^10.6.5",
+    "nodemailer": "^7.0.9",
     "pdfkit": "^0.18.0",
     "qrcode": "^1.5.4"
   },
