@@ -7,6 +7,8 @@ const PORT = process.env.PORT || 5000;
 
 const express = require("express");
 const cors    = require("cors");
+const helmet  = require("helmet");
+const { apiLimiter, credentialGuard } = require("./middleware/rateLimits");
 const app     = express();
 
 // ── Trust proxy — what req.ip is allowed to believe ─────────────────
@@ -47,6 +49,32 @@ const TRUST_PROXY = resolveTrustProxy(process.env.TRUST_PROXY);
 app.set("trust proxy", TRUST_PROXY);
 console.log(`[trust-proxy] req.ip trusts: ${JSON.stringify(TRUST_PROXY)}`);
 
+// ── Security headers ────────────────────────────────────────────────
+//
+// Helmet's defaults, unmodified. On a JSON API most of them are cheap
+// insurance rather than load bearing, and two are worth naming:
+//
+//   Strict-Transport-Security  the one that does real work here. Caddy
+//                             terminates TLS in front of this process, so the
+//                             header is what stops a client ever trying port
+//                             80 again.
+//   X-Content-Type-Options    nosniff, so a JSON error body carrying
+//                             attacker-supplied text can never be rendered as
+//                             HTML by a browser that guessed.
+//
+// Cross-Origin-Resource-Policy: same-origin is left on deliberately. Nothing
+// loads a response from this API as a subresource — the frontend speaks to it
+// only over fetch/XHR with CORS, and the one direct URL it builds
+// (/api/payslips/:id/pdf) is opened as a top-level navigation, which CORP does
+// not govern. Checked before enabling rather than assumed.
+//
+// The default CSP is kept as-is instead of being tightened to
+// `default-src 'none'`, which is the usual advice for an API. The difference is
+// unobservable for JSON, and this process also streams a PDF; a CSP whose
+// effect on a browser's built-in PDF viewer has not been tested in a browser
+// is not an improvement worth shipping blind.
+app.use(helmet());
+
 // CORS — restrict to known frontend origins in production
 const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || "http://localhost:5173,http://localhost:3000")
   .split(",").map(o => o.trim());
@@ -59,6 +87,15 @@ app.use(cors({
   },
   credentials: true,
 }));
+
+// ── Rate limits ─────────────────────────────────────────────────────
+//
+// Before express.json(), so a flood is refused without first buying 5 MB of
+// body parsing per request, and after cors(), so the 429 carries the CORS
+// headers a browser needs to read it. See middleware/rateLimits.js for why the
+// ceilings are sized for a building rather than a browser.
+app.use(apiLimiter);
+app.use(credentialGuard);
 app.use(express.json({ limit: "5mb" })); // Allow photo base64 uploads
 
 // ── Version probe (PUBLIC) ──────────────────────────────────────────
