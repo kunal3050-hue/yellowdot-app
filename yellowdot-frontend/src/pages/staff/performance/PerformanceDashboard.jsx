@@ -1,9 +1,13 @@
 /**
- * PerformanceDashboard.jsx — KPI tiles + jump links + recent awards/promotions
+ * PerformanceDashboard.jsx — KPI tiles + recent awards/promotions.
+ * The other Performance pages are tabs above this one (StaffSectionTabs), so
+ * this page no longer repeats them as buttons.
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useAuth } from "../../../contexts/AuthContext";
+import { ROUTES } from "../../../config/permissions";
 import performanceService from "../../../services/performanceService";
 import { T } from "./_shared";
 
@@ -21,7 +25,15 @@ function Stat({ label, value, sub, accent = T.gold, onClick }) {
   );
 }
 
+// School-wide figures are for performance managers only (the API refuses
+// anyone else). Everyone else lands on their own reviews.
 export default function PerformanceDashboard() {
+  const { can } = useAuth();
+  if (!can(ROUTES.STAFF_PERFORMANCE_MANAGE)) return <Navigate to="/staff/performance/reviews" replace />;
+  return <PerformanceOverview />;
+}
+
+function PerformanceOverview() {
   const navigate = useNavigate();
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);
@@ -44,14 +56,7 @@ export default function PerformanceDashboard() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
         <div>
           <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance Management</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>Dashboard</h1>
-        </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button onClick={() => navigate("/staff/performance/reviews")}  style={btn(T.gold, "#1E1E1E")}>Reviews</button>
-          <button onClick={() => navigate("/staff/performance/goals")}    style={btn(T.surface, T.text, T.border)}>Goals</button>
-          <button onClick={() => navigate("/staff/performance/feedback")} style={btn(T.surface, T.text, T.border)}>Parent Feedback</button>
-          <button onClick={() => navigate("/staff/performance/awards")}   style={btn(T.surface, T.text, T.border)}>Awards & Promotions</button>
-          <button onClick={() => navigate("/staff/performance/kpis")}     style={btn(T.surface, T.text, T.border)}>KPIs</button>
+          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>Performance</h1>
         </div>
       </div>
 
@@ -105,4 +110,3 @@ function Row({ title, subtitle, right }) {
 }
 
 const errorBox = { background: T.redLight, color: T.red, border: `1px solid ${T.red}33`, borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 13 };
-function btn(bg, color, border) { return { background: bg, color, border: border ? `1px solid ${border}` : "none", borderRadius: 10, padding: "10px 16px", fontWeight: 600, fontSize: 13, cursor: "pointer" }; }

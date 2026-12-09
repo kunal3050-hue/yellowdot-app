@@ -63,12 +63,14 @@ export const STAFF_SECTIONS = [
   {
     id: "performance",
     tabs: [
-      { path: "/staff/performance",          label: "Overview",        routeKey: ROUTES.STAFF_PERFORMANCE },
+      // Overview, Parent Feedback and Timeline are school-wide or quote parents,
+      // so they need the manager key; others see their own Reviews/Goals/Awards.
+      { path: "/staff/performance",          label: "Overview",        routeKey: ROUTES.STAFF_PERFORMANCE_MANAGE },
       { path: "/staff/performance/reviews",  label: "Reviews",         routeKey: ROUTES.STAFF_PERFORMANCE },
       { path: "/staff/performance/goals",    label: "Goals",           routeKey: ROUTES.STAFF_PERFORMANCE },
-      { path: "/staff/performance/feedback", label: "Parent Feedback", routeKey: ROUTES.STAFF_PERFORMANCE },
-      { path: "/staff/performance/awards",   label: "Awards",          routeKey: ROUTES.STAFF_PERFORMANCE },
-      { path: "/staff/performance/timeline", label: "Timeline & AI",   routeKey: ROUTES.STAFF_PERFORMANCE },
+      { path: "/staff/performance/feedback", label: "Parent Feedback", routeKey: ROUTES.STAFF_PERFORMANCE_MANAGE },
+      { path: "/staff/performance/awards",   label: "Awards & Promotions", routeKey: ROUTES.STAFF_PERFORMANCE },
+      { path: "/staff/performance/timeline", label: "Timeline & AI",   routeKey: ROUTES.STAFF_PERFORMANCE_MANAGE },
       { path: "/staff/performance/kpis",     label: "KPIs",            routeKey: ROUTES.STAFF_PERFORMANCE_MANAGE },
     ],
   },

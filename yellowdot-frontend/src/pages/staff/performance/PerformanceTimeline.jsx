@@ -61,7 +61,7 @@ export default function PerformanceTimeline() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <div>
           <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>Timeline & AI Summary</h1>
+          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>Timeline & AI</h1>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <select value={staffId} onChange={(e) => selectStaff(e.target.value)} style={inp}>
