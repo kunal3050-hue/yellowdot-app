@@ -131,6 +131,14 @@ async function seedUsersAndStaff() {
     if (u.role !== "parent") {
       batch.set(db.collection("staff").doc(u.uid), {
         staffId: u.uid, userId: u.uid, name: u.name, email: u.email, role: u.role,
+        // linkedUserId is what self-service (my payslips, my leave, ...) and
+        // the Employees -> login role sync look up. userId above is not read
+        // by anything; without this every demo employee was an orphan.
+        linkedUserId: u.uid, loginStatus: "active",
+        // The HR record's own name and status fields — `name` alone left every
+        // demo employee nameless ("?") and in Draft on the Employees page.
+        firstName: u.name.split(" ")[0], lastName: u.name.split(" ").slice(1).join(" "),
+        displayName: u.name, employmentStatus: "active",
         schoolId: SCHOOL_ID, centerId: CENTER_ID,
         departmentId: u.role === "accountant" ? "dept-finance" : "dept-academic",
         // The principal manages everyone — gives `team` scope something real to
