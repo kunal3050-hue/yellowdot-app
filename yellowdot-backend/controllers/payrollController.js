@@ -34,7 +34,7 @@ async function _canSeePayslip(req, p) {
   if (!p || !checkTenantAccess(req, p).allowed) return false;
   if (_managesPayroll(req)) return true;
   const ctx = _ctx(req);
-  const own = await staffSvc.getByLinkedUserId(ctx.actorUserId, ctx.schoolId);
+  const own = await staffSvc.getForUser(req.user, ctx.schoolId);
   return !!own && own.staffId === p.staffId;
 }
 
@@ -237,7 +237,7 @@ async function getPayslip(req, res) {
 async function myPayslips(req, res) {
   try {
     const ctx = _ctx(req);
-    const staff = await staffSvc.getByLinkedUserId(ctx.actorUserId, ctx.schoolId);
+    const staff = await staffSvc.getForUser(req.user, ctx.schoolId);
     if (!staff) return res.status(404).json({ success: false, error: "No staff record linked to your login." });
     const rows = await svc.myPayslips({ schoolId: ctx.schoolId, staffId: staff.staffId });
     res.json({ success: true, payslips: rows, staff });

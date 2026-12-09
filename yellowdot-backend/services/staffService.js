@@ -269,6 +269,34 @@ async function getByLinkedUserId(userId, schoolId = SCHOOL_ID) {
   return docToStaff(q.docs[0]);
 }
 
+/**
+ * The staff record of the person making a request.
+ *
+ * A Google sign-in can arrive on a mirror login (users/{googleUid} with
+ * aliasOf pointing at the original profile), while the staff record is linked
+ * to the original. Looking up by req.user.userId alone therefore missed, and
+ * every self-service page (my payslips, my reviews, my leave, check-in)
+ * answered "no staff record linked". Match either id: accountId (the original)
+ * and userId (in case a record was linked to the mirror itself).
+ */
+async function getForUser(user, schoolId = SCHOOL_ID) {
+  if (!user) return null;
+  const ids = [...new Set([user.accountId, user.userId].filter(Boolean))];
+  if (!ids.length) return null;
+  const q = await col()
+    .where("schoolId", "==", schoolId)
+    .where("linkedUserId", "in", ids)
+    .limit(1).get();
+  if (q.empty) return null;
+  return docToStaff(q.docs[0]);
+}
+
+/** Whether a staff record is linked to this caller's login (or its mirror). */
+function isLinkedTo(staff, user) {
+  if (!staff || !staff.linkedUserId || !user) return false;
+  return staff.linkedUserId === user.accountId || staff.linkedUserId === user.userId;
+}
+
 async function count(schoolId = SCHOOL_ID) {
   const all = await getAll({ schoolId });
   return all.length;
@@ -754,6 +782,8 @@ module.exports = {
   getAll,
   getOne,
   getByLinkedUserId,
+  getForUser,
+  isLinkedTo,
   count,
   dashboardStats,
   upcomingBirthdays,

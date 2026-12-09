@@ -35,7 +35,7 @@ function _managesPerformance(req) {
 async function _scope(req) {
   if (_managesPerformance(req)) return { manager: true };
   const ctx = _ctx(req);
-  const own = await staffSvc.getByLinkedUserId(ctx.actorUserId, ctx.schoolId);
+  const own = await staffSvc.getForUser(req.user, ctx.schoolId);
   return own ? { manager: false, staffId: own.staffId } : null;
 }
 

@@ -110,7 +110,7 @@ test("/api/payslips/me is open to a teacher and returns only their own", async (
   const layer = findRouteLayer("/api/payslips/me", "get");
   let askedFor = null;
   await withStubs([
-    [staffSvc, "getByLinkedUserId", async () => ({ staffId: "s-teacher" })],
+    [staffSvc, "getForUser", async () => ({ staffId: "s-teacher" })],
     [svc,      "myPayslips",        async ({ staffId }) => { askedFor = staffId; return []; }],
   ], async () => {
     const { res } = await runChain(layer, reqFor(TEACHER));
@@ -128,7 +128,7 @@ for (const path of ["/api/payslips/:id"]) {
   test(`GET ${path}: owner and manager see it, another teacher gets 404`, async () => {
     const layer = findRouteLayer(path, "get");
     await withStubs([
-      [staffSvc, "getByLinkedUserId", async () => ({ staffId: "s-teacher" })],
+      [staffSvc, "getForUser", async () => ({ staffId: "s-teacher" })],
       [svc,      "getPayslip",        async (id) => (id === "p-own" ? OWN : OTHER)],
     ], async () => {
       const own = await runChain(layer, reqFor(TEACHER, { params: { id: "p-own" } }));
@@ -146,7 +146,7 @@ for (const path of ["/api/payslips/:id"]) {
 test("GET /api/payslips/:id/pdf refuses a colleague's payslip before rendering", async () => {
   const layer = findRouteLayer("/api/payslips/:id/pdf", "get");
   await withStubs([
-    [staffSvc, "getByLinkedUserId", async () => ({ staffId: "s-teacher" })],
+    [staffSvc, "getForUser", async () => ({ staffId: "s-teacher" })],
     [svc,      "getPayslip",        async () => OTHER],
   ], async () => {
     const { res } = await runChain(layer, reqFor(TEACHER, { params: { id: "p-other" } }));
@@ -158,7 +158,7 @@ test("GET /api/payslips/:id/pdf refuses a colleague's payslip before rendering",
 test("a teacher with no linked staff record sees no payslip", async () => {
   const layer = findRouteLayer("/api/payslips/:id", "get");
   await withStubs([
-    [staffSvc, "getByLinkedUserId", async () => null],
+    [staffSvc, "getForUser", async () => null],
     [svc,      "getPayslip",        async () => OWN],
   ], async () => {
     const { res } = await runChain(layer, reqFor(TEACHER, { params: { id: "p-own" } }));

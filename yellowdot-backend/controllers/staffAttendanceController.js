@@ -101,7 +101,7 @@ async function selfCheckIn(req, res) {
   // Logged-in user checks themselves in via /me
   try {
     const ctx = _ctx(req);
-    const staff = await staffSvc.getByLinkedUserId(ctx.actorUserId, ctx.schoolId);
+    const staff = await staffSvc.getForUser(req.user, ctx.schoolId);
     if (!staff) return res.status(404).json({ success: false, error: "No staff record linked to your login account." });
     const row = await svc.checkIn({ ...ctx, staffId: staff.staffId, source: "self", location: req.body?.location || "" });
     res.json({ success: true, attendance: row });
@@ -111,7 +111,7 @@ async function selfCheckIn(req, res) {
 async function selfCheckOut(req, res) {
   try {
     const ctx = _ctx(req);
-    const staff = await staffSvc.getByLinkedUserId(ctx.actorUserId, ctx.schoolId);
+    const staff = await staffSvc.getForUser(req.user, ctx.schoolId);
     if (!staff) return res.status(404).json({ success: false, error: "No staff record linked to your login account." });
     const row = await svc.checkOut({ ...ctx, staffId: staff.staffId, source: "self" });
     res.json({ success: true, attendance: row });

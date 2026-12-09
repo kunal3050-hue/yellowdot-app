@@ -66,7 +66,7 @@ async function withStubs(stubs, fn) {
   finally { for (const [obj, name, orig] of saved) obj[name] = orig; }
 }
 
-const linkedAsTeacher = [staffSvc, "getByLinkedUserId", async () => ({ staffId: "s-teacher" })];
+const linkedAsTeacher = [staffSvc, "getForUser", async () => ({ staffId: "s-teacher" })];
 
 // ── 1. Manager-only reads ────────────────────────────────────────────────────
 
@@ -143,7 +143,7 @@ test("a teacher never sees their own draft reviews in the list", async () => {
 });
 
 test("a teacher with no linked staff record gets 404, not the school", async () => {
-  await withStubs([[staffSvc, "getByLinkedUserId", async () => null], [svc, "listGoals", async () => { throw new Error("must not query"); }]], async () => {
+  await withStubs([[staffSvc, "getForUser", async () => null], [svc, "listGoals", async () => { throw new Error("must not query"); }]], async () => {
     const { res } = await runChain(layerFor("/api/performance-goals"), reqFor(TEACHER));
     assert.equal(res._status, 404);
   });

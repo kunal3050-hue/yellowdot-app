@@ -48,7 +48,14 @@ const { enforceTenant, attachTenantStatus } = require("./tenantMiddleware");
  * Build req.user from a Firestore user document snapshot/data + the decoded token.
  * Logs any missing critical fields so they appear clearly in server logs.
  */
-async function _buildUserFromDoc(uid, docData, decoded) {
+async function _buildUserFromDoc(uid, docData, decoded, accountId = "") {
+  // accountId is the login this request really belongs to. It differs from
+  // uid only for a Google-UID mirror (see the email fallback below): the mirror
+  // has its own uid, but staff records, invites and links all point at the
+  // ORIGINAL profile. Anything that asks "which employee is this caller?" must
+  // use accountId, or a person who signs in with Google has no staff record.
+  const _accountId = accountId || docData.aliasOf || uid;
+
   const missingFields = [];
   if (!docData.role)                      missingFields.push("role");
   if (!docData.schoolId)                  missingFields.push("schoolId");
@@ -78,6 +85,7 @@ async function _buildUserFromDoc(uid, docData, decoded) {
     );
     return {
       userId:    uid,
+      accountId: _accountId,
       email:     decoded.email || docData.email || "",
       role:      "unknown",
       schoolId:  _schoolId,
@@ -101,6 +109,7 @@ async function _buildUserFromDoc(uid, docData, decoded) {
 
   return {
     userId:    uid,
+    accountId: _accountId,
     email:     decoded.email || docData.email || "",
     role:      _role,
     schoolId:  _schoolId,
@@ -263,7 +272,7 @@ async function _authenticateOnly(req, res, next) {
         );
 
         // Build req.user using the matched profile data but the CURRENT uid
-        req.user = await _buildUserFromDoc(uid, matchedData, decoded);
+        req.user = await _buildUserFromDoc(uid, matchedData, decoded, originalUid);
         await _attachLinkedStudent(req.user, email);
 
         // Write a mirror profile for the Google UID so future sign-ins hit the

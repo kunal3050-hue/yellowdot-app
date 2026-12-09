@@ -83,8 +83,8 @@ async function listBalances(req, res) {
 
 async function myBalances(req, res) {
   try {
-    const { schoolId, actorUserId } = _ctx(req);
-    const staff = await staffSvc.getByLinkedUserId(actorUserId, schoolId);
+    const { schoolId } = _ctx(req);
+    const staff = await staffSvc.getForUser(req.user, schoolId);
     if (!staff) return res.status(404).json({ success: false, error: "No staff record linked to your login." });
     const year = req.query.year || new Date().getFullYear();
     const rows = await svc.getBalancesForStaff({ schoolId, staffId: staff.staffId, year });
@@ -117,7 +117,7 @@ async function createRequest(req, res) {
     let staffId = req.body?.staffId;
     // Self-apply support: if no staffId provided, look up via linked user
     if (!staffId) {
-      const staff = await staffSvc.getByLinkedUserId(ctx.actorUserId, ctx.schoolId);
+      const staff = await staffSvc.getForUser(req.user, ctx.schoolId);
       if (!staff) return res.status(400).json({ success: false, error: "staffId is required (or link this user to a staff record)." });
       staffId = staff.staffId;
     }

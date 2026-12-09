@@ -110,8 +110,8 @@ async function recentActivity(req, res) {
 
 async function getSelf(req, res) {
   try {
-    const { schoolId, actorUserId } = _ctx(req);
-    const staff = await staffSvc.getByLinkedUserId(actorUserId, schoolId);
+    const { schoolId } = _ctx(req);
+    const staff = await staffSvc.getForUser(req.user, schoolId);
     if (!staff) return res.json({ success: true, staff: null });
     res.json({ success: true, staff });
   } catch (err) {
@@ -129,7 +129,7 @@ async function getOne(req, res) {
     }
 
     // Teachers may only view their own profile via this route.
-    const isSelf      = staff.linkedUserId && staff.linkedUserId === req.user.userId;
+    const isSelf      = staffSvc.isLinkedTo(staff, req.user);
     const canViewAll  = ["developer","super_admin","admin","center_owner","center_admin"].includes(req.user.role);
     if (!isSelf && !canViewAll) {
       return res.status(403).json({ success: false, error: "You may only view your own profile." });
