@@ -84,7 +84,7 @@ router.post("/api/roles", authorize(...MANAGE_ROLES), async (req, res) => {
     res.status(201).json({ success: true, role });
   } catch (err) {
     console.error("[POST /api/roles]", err.message);
-    res.status(500).json({ success: false, error: err.message || "Failed to create role." });
+    res.status(err.code === "VALIDATION" ? 400 : 500).json({ success: false, error: err.message || "Failed to create role." });
   }
 });
 
@@ -98,7 +98,7 @@ router.put("/api/roles/:roleId", authorize(...MANAGE_ROLES), async (req, res) =>
     res.json({ success: true, role });
   } catch (err) {
     console.error("[PUT /api/roles/:roleId]", err.message);
-    res.status(500).json({ success: false, error: err.message || "Failed to update role." });
+    res.status(err.code === "VALIDATION" ? 400 : 500).json({ success: false, error: err.message || "Failed to update role." });
   }
 });
 

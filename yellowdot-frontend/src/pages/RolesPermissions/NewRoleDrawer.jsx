@@ -17,6 +17,7 @@ import {
   normalizePermissions,
 } from "../../config/rbacConfig";
 import { Drawer, Button, Input, Select, Badge } from "../../components/ui";
+import { BASE_ROLES, BASE_ROLE_HINT, defaultBaseFor } from "./baseRoles";
 
 const HOME_ROUTES = [
   { value: "/",                     label: "Dashboard" },
@@ -28,7 +29,7 @@ const HOME_ROUTES = [
 
 const BLANK = {
   name: "", description: "", color: ROLE_COLOR_PRESETS[0].hex,
-  cloneFrom: "", staffCategory: "", homeRoute: "/", _templatePerms: null,
+  cloneFrom: "", staffCategory: "", homeRoute: "/", _templatePerms: null, baseRole: "",
 };
 
 export default function NewRoleDrawer({ isOpen, roles, onClose, onCreated }) {
@@ -49,12 +50,14 @@ export default function NewRoleDrawer({ isOpen, roles, onClose, onCreated }) {
       staffCategory:  t.category,
       homeRoute:      t.homeRoute,
       _templatePerms: t.permissions,
+      baseRole:       BASE_ROLES.some(b => b.value === t.id) ? t.id : "",
     }));
     setStep(1);
   };
 
   const create = async () => {
     if (!form.name.trim()) { setError("Role name is required."); return; }
+    if (!form.baseRole) { setError("Choose which built-in role this is based on."); return; }
     setSaving(true);
     setError("");
     try {
@@ -71,6 +74,7 @@ export default function NewRoleDrawer({ isOpen, roles, onClose, onCreated }) {
         color:         form.color,
         homeRoute:     form.homeRoute,
         staffCategory: form.staffCategory,
+        baseRole:      form.baseRole,
         permissions,
       });
       onCreated(role);
@@ -127,7 +131,7 @@ export default function NewRoleDrawer({ isOpen, roles, onClose, onCreated }) {
                   key={r.roleId}
                   type="button"
                   className="yd-rp-template"
-                  onClick={() => { setForm(f => ({ ...f, cloneFrom: r.roleId, name: `${r.name} (copy)`, color: r.color || f.color })); setStep(1); }}
+                  onClick={() => { setForm(f => ({ ...f, cloneFrom: r.roleId, name: `${r.name} (copy)`, color: r.color || f.color, baseRole: defaultBaseFor(r) })); setStep(1); }}
                 >
                   <span style={{ display: "flex", alignItems: "center", gap: "var(--yd-space-2)" }}>
                     <span className="yd-rp-dot" style={{ background: r.color || "var(--yd-neutral)" }} aria-hidden="true" />
@@ -153,6 +157,15 @@ export default function NewRoleDrawer({ isOpen, roles, onClose, onCreated }) {
             autoFocus
             placeholder="e.g. Front Desk Lead"
             onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+          />
+
+          <Select
+            label="Based on"
+            value={form.baseRole}
+            placeholder="Choose a built-in role"
+            options={BASE_ROLES}
+            hint={BASE_ROLE_HINT}
+            onChange={e => setForm(f => ({ ...f, baseRole: e.target.value }))}
           />
 
           <Input

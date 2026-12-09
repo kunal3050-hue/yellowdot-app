@@ -8,7 +8,8 @@ import { useState, useMemo } from "react";
 import roleService from "../../services/roleService";
 import { SIDEBAR_GROUPS } from "../../config/sidebarConfig";
 import { deriveRouteKeysFromPermissions } from "../../config/rbacConfig";
-import { Modal, Button, Input, Badge } from "../../components/ui";
+import { Modal, Button, Input, Select, Badge } from "../../components/ui";
+import { BASE_ROLES, BASE_ROLE_HINT, defaultBaseFor } from "./baseRoles";
 
 /* ── Sidebar preview ───────────────────────────────────────────────── */
 export function SidebarPreviewModal({ role, isOpen, onClose }) {
@@ -60,12 +61,14 @@ export function SidebarPreviewModal({ role, isOpen, onClose }) {
 /* ── Duplicate a role ──────────────────────────────────────────────── */
 export function CloneModal({ role, isOpen, onClose, onCreated, toast }) {
   const [name, setName]     = useState(`${role.name} (copy)`);
+  const [baseRole, setBaseRole] = useState(defaultBaseFor(role));
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState("");
 
   const submit = async () => {
     const trimmed = name.trim();
     if (!trimmed) { setError("Give the new role a name."); return; }
+    if (!baseRole) { setError("Choose which built-in role the copy is based on."); return; }
     setSaving(true);
     setError("");
     try {
@@ -75,6 +78,7 @@ export function CloneModal({ role, isOpen, onClose, onCreated, toast }) {
         color:       role.color,
         homeRoute:   role.homeRoute || "/",
         permissions: role.permissions || {},
+        baseRole,
       });
       onCreated(res.role);
       toast.show(`"${trimmed}" created.`);
@@ -110,6 +114,16 @@ export function CloneModal({ role, isOpen, onClose, onCreated, toast }) {
         onChange={e => setName(e.target.value)}
         onKeyDown={e => { if (e.key === "Enter") submit(); }}
       />
+      <div style={{ marginTop: "var(--yd-space-3)" }}>
+        <Select
+          label="Based on"
+          value={baseRole}
+          placeholder="Choose a built-in role"
+          options={BASE_ROLES}
+          hint={BASE_ROLE_HINT}
+          onChange={e => setBaseRole(e.target.value)}
+        />
+      </div>
       <div className="yd-rp-chips-row" style={{ marginTop: "var(--yd-space-3)" }}>
         <Badge variant="neutral">Custom role</Badge>
         <Badge variant="neutral">Permissions copied</Badge>

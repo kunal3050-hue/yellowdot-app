@@ -12,6 +12,7 @@ import roleService from "../../services/roleService";
 import academicsService from "../../services/academicsService";
 import { ROLE_COLOR_PRESETS } from "../../config/rbacConfig";
 import { Card, Button, Input, Select, Badge, SectionHeader } from "../../components/ui";
+import { BASE_ROLES, BASE_ROLE_HINT, baseRoleLabel } from "./baseRoles";
 
 const HOME_ROUTES = [
   { value: "/",                     label: "Dashboard" },
@@ -115,6 +116,32 @@ export default function AdvancedPanel({ role, onUpdate, onDelete }) {
             />
           )}
         </div>
+
+        {!role.isSystem && (
+          <div className="yd-rp-field" style={{ marginBottom: "var(--yd-space-4)" }}>
+            <span className="yd-rp-field-label">Based on</span>
+            {role.baseRole ? (
+              <p style={{ margin: 0, display: "flex", alignItems: "center", gap: "var(--yd-space-2)" }}>
+                <span style={{ color: "var(--yd-text)" }}>{baseRoleLabel(role.baseRole)}</span>
+                <Badge variant="neutral"><Lock size={9} style={{ marginRight: 4 }} />Fixed</Badge>
+              </p>
+            ) : (
+              <>
+                {/* Roles made before base roles existed: set it once to make the role assignable. */}
+                <Select
+                  value=""
+                  placeholder="Choose a built-in role"
+                  options={BASE_ROLES}
+                  onChange={e => { if (e.target.value) onUpdate({ baseRole: e.target.value }); }}
+                  style={{ maxWidth: 280 }}
+                />
+                <p className="yd-rp-mod-desc" style={{ marginTop: "var(--yd-space-2)" }}>
+                  This role can't be given to anyone until it has a base role. {BASE_ROLE_HINT}
+                </p>
+              </>
+            )}
+          </div>
+        )}
 
         <div className="yd-rp-field" style={{ marginBottom: "var(--yd-space-4)" }}>
           <span className="yd-rp-field-label">Colour</span>

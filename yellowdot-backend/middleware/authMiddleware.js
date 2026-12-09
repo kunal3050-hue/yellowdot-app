@@ -101,6 +101,9 @@ async function _buildUserFromDoc(uid, docData, decoded, accountId = "") {
   }
 
   const _role = docData.role;
+  // A custom role is held as role = its built-in base plus roleId = the
+  // custom role; permissions come from the custom role (roleService.getLoginAccess).
+  const _access = await roleSvc.getLoginAccess(_role, docData.roleId || "", _schoolId);
 
   console.log(
     `[AUTH-DEBUG] Profile resolved — uid=${uid}` +
@@ -119,8 +122,9 @@ async function _buildUserFromDoc(uid, docData, decoded, accountId = "") {
                : (docData.center ? [docData.center] : []),
     name:      docData.name    || decoded.name    || "",
     photoUrl:  docData.photoUrl || decoded.picture || "",
-    permissions: await roleSvc.getPermissionsForRole(_role, _schoolId),
-    roleMatrix:  await roleSvc.getRoleMatrix(_role, _schoolId),
+    roleId:      _access.roleId,
+    permissions: _access.permissions,
+    roleMatrix:  _access.roleMatrix,
   };
 }
 

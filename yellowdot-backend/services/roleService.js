@@ -241,6 +241,7 @@ function _cacheKey(roleId, schoolId) { return `${schoolId}:${roleId}`; }
 
 function invalidateCache(roleId, schoolId) {
   _cache.delete(_cacheKey(roleId, schoolId));
+  _customMeta.delete(`${schoolId}:${roleId}`);
 }
 
 // ── Internal: fetch role data from Firestore and populate cache ───────────────
@@ -277,6 +278,7 @@ async function _fetchAndCache(roleId, schoolId) {
 // ── Invalidate cache for all roles (used after bulk permission updates) ───────
 function invalidateCacheAll() {
   _cache.clear();
+  _customMeta.clear();
 }
 
 // ── Permission resolution for auth middleware ─────────────────────────────────
@@ -584,6 +586,7 @@ async function getOne(roleId) {
 }
 
 async function create(data, actorId, schoolId) {
+  if (!BASE_ROLES.has(data.baseRole)) throw _validation("Choose which built-in role this role is based on.");
   const ref = col().doc(); // auto-ID for custom roles
   const now = nowISO();
 
@@ -595,6 +598,7 @@ async function create(data, actorId, schoolId) {
     color:        data.color || "#6366f1",
     isSystem:     false,
     isActive:     true,
+    baseRole:     data.baseRole,
     homeRoute:    data.homeRoute || "/",
     permissions:  data.permissions || {},
     centerAccess: Array.isArray(data.centerAccess) ? data.centerAccess : [],
@@ -633,6 +637,15 @@ async function update(roleId, data, actorId) {
   if (data.homeRoute   !== undefined) patch.homeRoute   = data.homeRoute;
   if (data.centerAccess !== undefined) patch.centerAccess = data.centerAccess;
   if (data.classAccess  !== undefined) patch.classAccess  = data.classAccess;
+  if (data.baseRole !== undefined && data.baseRole !== snap.data().baseRole) {
+    // Set once. Logins store the base role next to the custom role id, and
+    // getLoginAccess only honours a custom role whose base still matches —
+    // changing it would silently cut off everyone who holds the role.
+    if (snap.data().isSystem)        throw _validation("Built-in roles have no base role.");
+    if (snap.data().baseRole)        throw _validation("A role's base role cannot be changed once set.");
+    if (!BASE_ROLES.has(data.baseRole)) throw _validation("Choose a valid built-in role.");
+    patch.baseRole = data.baseRole;
+  }
 
   await ref.update(patch);
 
@@ -679,6 +692,15 @@ async function remove(roleId, actorId) {
   const doc = snap.data();
   if (doc.isSystem) throw new Error("System roles cannot be deleted.");
   if (doc.usersCount > 0) throw new Error("Reassign all users before deleting this role.");
+  // usersCount is never maintained, so check the real holders: a login whose
+  // custom role vanished would fail closed to no access at all.
+  const [logins, staff] = await Promise.all([
+    db.collection("users").where("roleId", "==", roleId).limit(1).get(),
+    db.collection("staff").where("role", "==", roleId).get(),
+  ]);
+  if (!logins.empty || staff.docs.some(d => !d.data().deletedAt)) {
+    throw new Error("Reassign all staff before deleting this role.");
+  }
 
   await ref.delete();
 
@@ -691,6 +713,82 @@ async function remove(roleId, actorId) {
 
   invalidateCache(roleId, doc.schoolId);
   return true;
+}
+
+// ── Custom roles assigned to people ───────────────────────────────────────────
+//
+// A custom role is "based on" one built-in staff role. A login that holds it
+// stores both: role = the base (every authorize("admin", ...) check, the
+// firestore.rules role checks and ROLE_HOME keep working unchanged) and
+// roleId = the custom role (permissions and the matrix come from it).
+
+const BASE_ROLES = new Set(["admin", "center_owner", "center_admin", "teacher", "accountant", "reception"]);
+
+function _validation(message) {
+  const e = new Error(message);
+  e.code = "VALIDATION";
+  return e;
+}
+
+/**
+ * The role an employee may be given: a built-in staff role, or an active
+ * custom role of this school with a valid base. null for anything else.
+ */
+async function resolveAssignable(roleId, schoolId) {
+  if (!roleId) return null;
+  if (BASE_ROLES.has(roleId)) return { roleId, baseRole: roleId, custom: false };
+  const snap = await col().doc(roleId).get();
+  if (!snap.exists) return null;
+  const d = snap.data();
+  if (d.isSystem || d.schoolId !== schoolId || d.isActive === false || !BASE_ROLES.has(d.baseRole)) return null;
+  return { roleId, baseRole: d.baseRole, custom: true, name: d.name || "" };
+}
+
+const _customMeta = new Map();   // `${schoolId}:${roleId}` -> { usable, baseRole, exp }
+
+/**
+ * Permissions and matrix for a login holding role (+ optional custom roleId).
+ *
+ * The custom role is honoured only if it is a non-system role document of the
+ * login's own school whose baseRole equals the login's role. Anything else —
+ * a roleId naming a built-in role, another school's role, a deleted role, a
+ * mismatched base — is refused with NO permissions rather than falling back
+ * to the base role: a stray roleId must never widen or quietly change access.
+ * Archived custom roles keep working for the people who already hold them.
+ */
+async function getLoginAccess(role, roleId, schoolId) {
+  const plain = !roleId || roleId === role || role === "developer" || role === "super_admin" || role === "parent";
+  if (plain) {
+    return {
+      roleId:      role,
+      permissions: await getPermissionsForRole(role, schoolId),
+      roleMatrix:  await getRoleMatrix(role, schoolId),
+    };
+  }
+  const key = `${schoolId}:${roleId}`;
+  let meta = _customMeta.get(key);
+  if (!meta || Date.now() > meta.exp) {
+    const snap = await col().doc(roleId).get().catch(() => null);
+    const d = snap && snap.exists ? snap.data() : null;
+    // Cache facts about the role, not a verdict: the base-role check below
+    // depends on the caller, and caching "ok" for one login would wave
+    // through another login whose role does not match.
+    meta = {
+      usable:   !!d && !d.isSystem && d.schoolId === schoolId,
+      baseRole: d ? d.baseRole || "" : "",
+      exp:      Date.now() + 60_000,
+    };
+    _customMeta.set(key, meta);
+  }
+  if (!meta.usable || meta.baseRole !== role) {
+    console.warn(`[roleService] login holds custom role ${roleId} that does not resolve for role=${role} school=${schoolId} — no permissions`);
+    return { roleId, permissions: [], roleMatrix: {} };
+  }
+  return {
+    roleId,
+    permissions: await getPermissionsForRole(roleId, schoolId),
+    roleMatrix:  await getRoleMatrix(roleId, schoolId),
+  };
 }
 
 async function getAuditLogs(roleId, schoolId, limit = 50) {
@@ -713,6 +811,9 @@ module.exports = {
   seedDefaultRoles,
   getPermissionsForRole,
   getRoleMatrix,
+  getLoginAccess,
+  resolveAssignable,
+  BASE_ROLES: [...BASE_ROLES],
   invalidateCache,
   invalidateCacheAll,
   deriveRouteKeys,

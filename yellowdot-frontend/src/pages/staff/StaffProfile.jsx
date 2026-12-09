@@ -383,7 +383,7 @@ function EmploymentTab({ data, setField, selectDepartment, selectDesignation, de
   // Keep a stored role that is not in the list (e.g. an old free-text value)
   // visible rather than silently showing "none".
   const roleOptions = [
-    ...roles.map(r => ({ value: r.id, label: r.name })),
+    ...roles.map(r => ({ value: r.id, label: r.custom ? `${r.name} (based on ${r.baseName})` : r.name })),
     ...(data.role && !roles.some(r => r.id === data.role) && roles.length
       ? [{ value: data.role, label: `${data.role} (not assignable)` }] : []),
   ];

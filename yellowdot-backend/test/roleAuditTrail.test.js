@@ -32,7 +32,7 @@ async function auditFor(roleId) {
 
 async function newRole(name = "Audited") {
   const role = await roleSvc.create(
-    { name, permissions: { billing: { view: true } } },
+    { name, baseRole: "teacher", permissions: { billing: { view: true } } },
     `${RUN}-actor`,
     SCHOOL,
   );

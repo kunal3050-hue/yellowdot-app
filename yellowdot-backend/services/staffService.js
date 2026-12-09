@@ -29,6 +29,19 @@
 const { db }      = require("../firebaseAdmin");
 const timelineSvc = require("./employeeTimelineService");
 const { _resolveAssignableRole } = require("./userService");
+const roleSvc     = require("./roleService");
+
+/**
+ * The role to store on an employee: a built-in assignable role, or a custom
+ * role of this school that can be assigned (roleService.resolveAssignable).
+ * Anything else — including developer / super_admin — is stored as "".
+ */
+async function _resolveStaffRole(role, schoolId) {
+  const builtIn = _resolveAssignableRole(role, "");
+  if (builtIn) return builtIn;
+  const custom = await roleSvc.resolveAssignable(role, schoolId);
+  return custom && custom.custom ? custom.roleId : "";
+}
 
 const SCHOOL_ID  = process.env.SCHOOL_ID || "yd-main";
 const col        = () => db.collection("staff");
@@ -484,7 +497,7 @@ async function create(data, { schoolId = SCHOOL_ID, tenantId, actorUserId = "sys
     designationId:      _norm(data.designationId)     || "",
     designationName:    _norm(data.designationName)   || "",
     category,
-    role:               _resolveAssignableRole(_norm(data.role), ""),
+    role:               await _resolveStaffRole(_norm(data.role), schoolId),
     reportingManagerId: _norm(data.reportingManagerId)|| "",
     reportingManager:   _norm(data.reportingManager)  || "",
     assignedClassrooms: classrooms,
@@ -583,7 +596,7 @@ async function update(staffId, data, { actorUserId = "system" } = {}) {
   // Never let this field resolve to a bypass role (developer/super_admin) —
   // it's later read by staffController's invite() flow to set a real
   // users/{uid} Firestore role, so it must go through the same cap.
-  if (updates.role !== undefined) updates.role = _resolveAssignableRole(updates.role, "");
+  if (updates.role !== undefined) updates.role = await _resolveStaffRole(updates.role, existing.schoolId);
 
   if (data.email !== undefined) updates.email = (_norm(data.email) || "").toLowerCase();
   if (data.active !== undefined) updates.active = Boolean(data.active);

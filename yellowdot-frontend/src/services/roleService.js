@@ -54,6 +54,7 @@ const roleService = {
       color:       color || source.color,
       permissions: source.permissions || {},
       homeRoute:   source.homeRoute   || "/",
+      baseRole:    source.isSystem ? source.roleId : source.baseRole,
     });
   },
 
