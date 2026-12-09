@@ -20,7 +20,6 @@ const svc      = require("../services/userService");
 const { auth } = require("../firebaseAdmin");
 const { authenticate, authorize, staffOnly } = require("../middleware/authMiddleware");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
-const accountMail = require("../services/accountMailService");
 
 /**
  * Generate a random temporary password that satisfies Firebase's
@@ -176,19 +175,15 @@ router.post("/api/users", authorize(...MANAGE_ROLES), async (req, res) => {
       req.user.userId
     );
 
-    // ── 5. No password-reset link is generated here ──────────────────────
-    //
-    // This endpoint used to generate one, write it to the log in full, and
-    // then use it for nothing but a `passwordResetSent` boolean that no caller
-    // ever read. The URL carries a single-use oobCode: whoever reads it can
-    // set this account's password and sign in as its owner. The backend runs
-    // as a container, so "the log" is `docker logs` on the VPS — retained,
-    // greppable, and readable by anyone with shell there.
-    //
-    // Nothing needed the link. Onboarding here is the temporary password
-    // returned below, which the admin shares with the person deliberately.
-    // The account can also be given a setup link afterwards, by mail, via
-    // POST /api/users/:userId/reset-password.
+    // ── 5. Generate password-reset link so user can set their own password ──
+    let resetLink = null;
+    try {
+      resetLink = await auth.generatePasswordResetLink(cleanEmail);
+      console.log(`[POST /api/users] Password reset link for ${cleanEmail}:\n  ${resetLink}`);
+      // TODO: send via email service (SendGrid, Resend, nodemailer, etc.)
+    } catch (e) {
+      console.warn(`[POST /api/users] Could not generate password reset link: ${e.message}`);
+    }
 
     res.status(201).json({
       success: true,
@@ -196,6 +191,7 @@ router.post("/api/users", authorize(...MANAGE_ROLES), async (req, res) => {
       // Return setup info only for newly created auth accounts
       ...(isNewAuthUser && {
         tempPassword,
+        passwordResetSent: !!resetLink,
         note: `Temporary password set. Share it with ${cleanName} and ask them to reset it on first login.`,
       }),
     });
@@ -263,23 +259,10 @@ router.post("/api/users/:userId/reactivate", authorize(...MANAGE_ROLES), async (
 
 // ── POST /api/users/:userId/reset-password ────────────────────────
 //
-// Mails the user a link that lets them set their own password.
-//
-// This used to generate the link, write it to the log in full, and tell the
-// caller "Link logged server-side" — so the only way to use this endpoint was
-// to read `docker logs` on the VPS, and the oobCode inside the URL sat there
-// afterwards for anyone else who could. The link is a credential: holding it
-// is enough to set the account's password and sign in as its owner.
-//
-// It now goes to the account's own address over SMTP, which is what the old
-// `// TODO: send via email service` meant. accountMailService explains why the
-// link is not logged, redirected or echoed back in the response.
-//
-// The three outcomes are reported apart, because an admin needs to know which
-// one happened: mailed (200 sent:true), mail is off in this environment
-// (200 sent:false with the reason — the request did nothing, which is not an
-// error), or the send failed (502). A single "success: true" for all three is
-// how an admin ends up waiting for mail that was never going to arrive.
+// Generates a Firebase password-reset link for the user's email.
+// In production this should be piped through an email service.
+// For now the link is logged server-side and the email address returned
+// so the caller knows it succeeded.
 
 router.post("/api/users/:userId/reset-password", authorize(...ADMIN_ROLES), async (req, res) => {
   try {
@@ -290,37 +273,13 @@ router.post("/api/users/:userId/reset-password", authorize(...ADMIN_ROLES), asyn
     if (!email) return res.status(400).json({ success: false, error: "User has no email address on record." });
 
     const resetLink = await auth.generatePasswordResetLink(email);
-    const result = await accountMail.sendPasswordSetupLink({
-      to:   email,
-      name: user.name || "",
-      link: resetLink,
-    });
+    // TODO: send via email service
+    console.log(`[POST /api/users/:userId/reset-password] Reset link for ${email}:\n  ${resetLink}`);
 
-    // Never log `resetLink`, and never put it in the response. Both are how it
-    // leaked before, and an admin resetting someone else's password has no
-    // need to hold that person's credential.
-    if (result.sent) {
-      console.log(`[POST /api/users/:userId/reset-password] setup link mailed to ${email}`);
-      return res.json({ success: true, sent: true, email, message: `Password setup link sent to ${email}.` });
-    }
-
-    if (result.skipped) {
-      console.warn(`[POST /api/users/:userId/reset-password] not mailed to ${email} — ${result.reason}`);
-      return res.json({
-        success: true,
-        sent:    false,
-        email,
-        reason:  result.reason,
-        message: `No mail was sent: ${result.reason}`,
-      });
-    }
-
-    console.error(`[POST /api/users/:userId/reset-password] send failed for ${email}: ${result.error}`);
-    return res.status(502).json({
-      success: false,
-      sent:    false,
+    res.json({
+      success: true,
+      message: `Password reset link generated for ${email}. Link logged server-side.`,
       email,
-      error:   "Could not send the password setup email.",
     });
   } catch (err) {
     console.error("[POST /api/users/:userId/reset-password]", err.message);

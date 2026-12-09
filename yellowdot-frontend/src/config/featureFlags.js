@@ -38,16 +38,12 @@ export const FLAGS = {
   // ── Approved for production rollout (2026-08-17) ──────────────────────────
   DAILY_CARE:         true,
 
-  // ── Approved for production rollout (2026-12-09) ──────────────────────────
-  // Child Journey already declared its Care tile for Teacher; the flag was the
-  // only thing keeping it out of production.
-  CHILD_JOURNEY:      true,
-
   // ── In development — Yellow Dot only ─────────────────────────────────────
   // Flip to `true` when approved for production rollout.
   HIGHLIGHTS:         isPreProduction,
   LIVE_DASHBOARD:     isPreProduction,
   STUDENT_REPORTS_V2: isPreProduction,
+  CHILD_JOURNEY:      isPreProduction,
 
   // ── Coming soon — not yet built ───────────────────────────────────────────
   MESSAGING:          false,
@@ -61,8 +57,8 @@ export const FLAGS = {
 export const FLAG_GROUPS = {
   production: ['STUDENTS', 'ATTENDANCE', 'NOTIFICATIONS',
                'GATE_MANAGEMENT', 'PARENT_PORTAL', 'FAMILY_MODULE', 'CHILD_PRESENCE', 'PICKUP_REQUEST',
-               'DAILY_CARE', 'CHILD_JOURNEY'],
-  staging:    ['HIGHLIGHTS', 'LIVE_DASHBOARD', 'STUDENT_REPORTS_V2'],
+               'DAILY_CARE'],
+  staging:    ['HIGHLIGHTS', 'LIVE_DASHBOARD', 'STUDENT_REPORTS_V2', 'CHILD_JOURNEY'],
   planned:    ['MESSAGING', 'TIMETABLE', 'PAYROLL'],
 };
 
