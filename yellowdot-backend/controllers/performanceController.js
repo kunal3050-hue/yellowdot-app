@@ -3,7 +3,9 @@
  */
 
 const svc = require("../services/performanceService");
+const staffSvc = require("../services/staffService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { isBypassRole } = require("../config/permissionsBackend");
 
 function _ctx(req) {
   return {
@@ -13,6 +15,32 @@ function _ctx(req) {
     actorUserId: req.user?.userId   || "system",
     actorName:   req.user?.name     || req.user?.email || "Reviewer",
   };
+}
+
+// ── Self-service scoping ─────────────────────────────────────────
+// staff-performance (VIEW) is the self-service key. A manager (holding
+// staff-performance-manage) reads the whole school; anyone else reads only
+// their own records, and never a draft review. See performanceRoutes.js.
+
+function _managesPerformance(req) {
+  if (isBypassRole(req.user?.role)) return true;
+  const perms = req.user?.permissions || [];
+  return perms.includes("*") || perms.includes("staff-performance-manage");
+}
+
+/**
+ * { manager: true } for managers; { manager: false, staffId } for anyone with
+ * a linked staff record; null otherwise (the caller answers 404).
+ */
+async function _scope(req) {
+  if (_managesPerformance(req)) return { manager: true };
+  const ctx = _ctx(req);
+  const own = await staffSvc.getByLinkedUserId(ctx.actorUserId, ctx.schoolId);
+  return own ? { manager: false, staffId: own.staffId } : null;
+}
+
+function _noStaff(res) {
+  return res.status(404).json({ success: false, error: "No staff record linked to your login." });
 }
 
 function _err(res, route, err) {
@@ -52,11 +80,25 @@ async function removeKpi(req, res) {
 
 // ── Reviews ──────────────────────────────────────────────────────
 async function listReviews(req, res) {
-  try { const { schoolId } = _ctx(req); const { staffId, period, status } = req.query; const rows = await svc.listReviews({ schoolId, staffId, period, status }); res.json({ success: true, reviews: rows }); }
+  try {
+    const scope = await _scope(req); if (!scope) return _noStaff(res);
+    const { schoolId } = _ctx(req); const { period, status } = req.query;
+    const staffId = scope.manager ? req.query.staffId : scope.staffId;
+    let rows = await svc.listReviews({ schoolId, staffId, period, status });
+    if (!scope.manager) rows = rows.filter(r => r.status !== "draft");
+    res.json({ success: true, reviews: rows });
+  }
   catch (err) { _err(res, "GET /api/performance-reviews", err); }
 }
 async function getReview(req, res) {
-  try { const r = await svc.getReview(req.params.id); if (!r || !checkTenantAccess(req, r).allowed) return res.status(404).json({ success: false, error: "Review not found." }); res.json({ success: true, review: r }); }
+  try {
+    const r = await svc.getReview(req.params.id);
+    const notFound = () => res.status(404).json({ success: false, error: "Review not found." });
+    if (!r || !checkTenantAccess(req, r).allowed) return notFound();
+    const scope = await _scope(req);
+    if (!scope || (!scope.manager && (r.staffId !== scope.staffId || r.status === "draft"))) return notFound();
+    res.json({ success: true, review: r });
+  }
   catch (err) { _err(res, "GET /api/performance-reviews/:id", err); }
 }
 async function upsertReview(req, res) {
@@ -80,7 +122,13 @@ async function removeReview(req, res) {
 
 // ── Goals ────────────────────────────────────────────────────────
 async function listGoals(req, res) {
-  try { const { schoolId } = _ctx(req); const { staffId, status, period } = req.query; const rows = await svc.listGoals({ schoolId, staffId, status, period }); res.json({ success: true, goals: rows }); }
+  try {
+    const scope = await _scope(req); if (!scope) return _noStaff(res);
+    const { schoolId } = _ctx(req); const { status, period } = req.query;
+    const staffId = scope.manager ? req.query.staffId : scope.staffId;
+    const rows = await svc.listGoals({ schoolId, staffId, status, period });
+    res.json({ success: true, goals: rows });
+  }
   catch (err) { _err(res, "GET /api/performance-goals", err); }
 }
 async function upsertGoal(req, res) {
@@ -126,7 +174,12 @@ async function feedbackSummary(req, res) {
 
 // ── Promotions / Awards ──────────────────────────────────────────
 async function listPromotions(req, res) {
-  try { const { schoolId } = _ctx(req); const rows = await svc.listPromotions({ schoolId, staffId: req.query.staffId }); res.json({ success: true, promotions: rows }); }
+  try {
+    const scope = await _scope(req); if (!scope) return _noStaff(res);
+    const { schoolId } = _ctx(req);
+    const rows = await svc.listPromotions({ schoolId, staffId: scope.manager ? req.query.staffId : scope.staffId });
+    res.json({ success: true, promotions: rows });
+  }
   catch (err) { _err(res, "GET /api/staff-promotions", err); }
 }
 async function createPromotion(req, res) {
@@ -143,7 +196,12 @@ async function removePromotion(req, res) {
 }
 
 async function listAwards(req, res) {
-  try { const { schoolId } = _ctx(req); const rows = await svc.listAwards({ schoolId, staffId: req.query.staffId }); res.json({ success: true, awards: rows }); }
+  try {
+    const scope = await _scope(req); if (!scope) return _noStaff(res);
+    const { schoolId } = _ctx(req);
+    const rows = await svc.listAwards({ schoolId, staffId: scope.manager ? req.query.staffId : scope.staffId });
+    res.json({ success: true, awards: rows });
+  }
   catch (err) { _err(res, "GET /api/staff-awards", err); }
 }
 async function createAward(req, res) {
