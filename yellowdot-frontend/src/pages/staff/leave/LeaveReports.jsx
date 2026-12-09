@@ -57,7 +57,7 @@ export default function LeaveReports() {
     <PageShell
       header={
         <PageHeader
-          title="Annual Report"
+          title="Leave Report"
           tag="Leave Management"
           actions={
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--yd-text-soft)" }}>

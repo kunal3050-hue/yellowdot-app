@@ -36,9 +36,10 @@ export const STAFF_SECTIONS = [
   {
     id: "leave",
     tabs: [
-      { path: "/staff/leave",           label: "Overview",    routeKey: ROUTES.STAFF_LEAVE },
-      { path: "/staff/leave/apply",     label: "Apply",       routeKey: ROUTES.STAFF_LEAVE },
-      { path: "/staff/leave/approvals", label: "Approvals",   routeKey: ROUTES.STAFF_LEAVE },
+      // Apply is a form reached from the "Apply Leave" button, not a tab; it
+      // shows under Overview, which is where that button lives.
+      { path: "/staff/leave",           label: "Overview",    routeKey: ROUTES.STAFF_LEAVE, match: ["/staff/leave/apply"] },
+      { path: "/staff/leave/approvals", label: "Requests",    routeKey: ROUTES.STAFF_LEAVE },
       { path: "/staff/leave/calendar",  label: "Calendar",    routeKey: ROUTES.STAFF_LEAVE },
       { path: "/staff/leave/reports",   label: "Reports",     routeKey: ROUTES.STAFF_LEAVE },
       { path: "/staff/leave/types",     label: "Leave Types", routeKey: ROUTES.STAFF_LEAVE_TYPES },

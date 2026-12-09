@@ -107,7 +107,7 @@ export default function LeaveApply() {
         <PageHeader
           title="Apply Leave"
           tag="Leave Management"
-          backLabel="Back to Dashboard"
+          backLabel="Back to Leave"
           onBack={() => navigate("/staff/leave")}
         />
       }

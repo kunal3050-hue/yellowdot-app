@@ -4,7 +4,7 @@
  * PageHeader + DataTable + StatusBadge. Same leaveService calls/semantics.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import leaveService from "../../../services/leaveService";
 import { PageShell, PageHeader, DataTable, Button, Select } from "../../../components/ui";
 
@@ -17,6 +17,7 @@ const STATUS_OPTIONS = [
 ];
 
 export default function LeaveApprovals() {
+  const navigate      = useNavigate();
   const [sp]          = useSearchParams();
   const focusId       = sp.get("focus");
   const [rows, setRows] = useState([]);
@@ -101,9 +102,10 @@ export default function LeaveApprovals() {
     <PageShell
       header={
         <PageHeader
-          title="Approvals"
+          title="Leave Requests"
           tag="Leave Management"
           subtitle={`${rows.length} request${rows.length === 1 ? "" : "s"}`}
+          primaryAction={{ label: "Apply Leave", onClick: () => navigate("/staff/leave/apply") }}
         />
       }
     >

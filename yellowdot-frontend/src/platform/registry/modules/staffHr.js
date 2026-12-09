@@ -133,7 +133,7 @@ export const staffLeaveModule = defineModule({
       nav: [{ category: "staff_management", order: 110, matchPaths: sectionMatchPaths("leave") }] },
     { path: "/staff/leave/apply",     routeKey: "staff-leave", label: "Apply Leave", icon: "CheckSquare",
       capability: "staff_management.create" },
-    { path: "/staff/leave/approvals", routeKey: "staff-leave", label: "Approvals", icon: "UserCheck",
+    { path: "/staff/leave/approvals", routeKey: "staff-leave", label: "Leave Requests", icon: "UserCheck",
       capability: "staff_management.approve" },
     { path: "/staff/leave/calendar",  routeKey: "staff-leave", label: "Leave Calendar", icon: "CalendarDays" },
     { path: "/staff/leave/reports",   routeKey: "staff-leave", label: "Leave Reports", icon: "BarChart2" },
