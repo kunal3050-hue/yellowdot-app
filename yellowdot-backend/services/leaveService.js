@@ -493,8 +493,8 @@ async function calendarFeed({ schoolId = SCHOOL_ID, fromDate, toDate, centerId }
   return { leaves: approved, holidays };
 }
 
-async function dashboard({ schoolId = SCHOOL_ID, centerId }) {
-  const all = await listRequests({ schoolId, centerId });
+async function dashboard({ schoolId = SCHOOL_ID, centerId, staffId }) {
+  const all = await listRequests({ schoolId, centerId, staffId });
   const today = new Date().toISOString().slice(0, 10);
   let pending = 0, approvedThisMonth = 0, onLeaveToday = 0;
   const monthStart = today.slice(0, 7) + "-01";

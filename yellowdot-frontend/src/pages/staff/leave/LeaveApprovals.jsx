@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import leaveService from "../../../services/leaveService";
+import useCanRoute from "../../../hooks/useCanRoute";
+import { ROUTES } from "../../../config/permissions";
 import { PageShell, PageHeader, DataTable, Button, Select } from "../../../components/ui";
 
 const STATUS_OPTIONS = [
@@ -18,6 +20,8 @@ const STATUS_OPTIONS = [
 
 export default function LeaveApprovals() {
   const navigate      = useNavigate();
+  // Approvers see everyone's requests; everyone else sees and cancels their own.
+  const approver      = useCanRoute(ROUTES.STAFF_LEAVE_APPROVE);
   const [sp]          = useSearchParams();
   const focusId       = sp.get("focus");
   const [rows, setRows] = useState([]);
@@ -90,19 +94,19 @@ export default function LeaveApprovals() {
       key: "actions", label: "", type: "actions", width: 190, hideable: false,
       actions: (row) => row.status === "pending" ? (
         <div style={{ display: "flex", gap: 4 }} onClick={e => e.stopPropagation()}>
-          <Button size="xs" variant="ghost" disabled={busyId === row.requestId} onClick={() => decide(row.requestId, "approve")}>Approve</Button>
-          <Button size="xs" variant="ghost" disabled={busyId === row.requestId} onClick={() => decide(row.requestId, "reject")}>Reject</Button>
+          {approver && <Button size="xs" variant="ghost" disabled={busyId === row.requestId} onClick={() => decide(row.requestId, "approve")}>Approve</Button>}
+          {approver && <Button size="xs" variant="ghost" disabled={busyId === row.requestId} onClick={() => decide(row.requestId, "reject")}>Reject</Button>}
           <Button size="xs" variant="ghost" disabled={busyId === row.requestId} onClick={() => cancel(row.requestId)}>Cancel</Button>
         </div>
       ) : null,
     },
-  ], [busyId]);
+  ], [busyId, approver]);
 
   return (
     <PageShell
       header={
         <PageHeader
-          title="Leave Requests"
+          title={approver ? "Leave Requests" : "My Leave Requests"}
           tag="Leave Management"
           subtitle={`${rows.length} request${rows.length === 1 ? "" : "s"}`}
           primaryAction={{ label: "Apply Leave", onClick: () => navigate("/staff/leave/apply") }}

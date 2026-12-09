@@ -8,6 +8,7 @@
  */
 import { useState, useEffect } from "react";
 import { Lock } from "lucide-react";
+import { Link } from "react-router-dom";
 import roleService from "../../services/roleService";
 import academicsService from "../../services/academicsService";
 import { ROLE_COLOR_PRESETS } from "../../config/rbacConfig";
@@ -67,6 +68,48 @@ function FinancialControls({ roleId }) {
           “permission” line follows its module on the Permissions tab.
         </p>
       )}
+    </Card>
+  );
+}
+
+/* ── Who holds the role ────────────────────────────────────────────── */
+// Read from employee records, the same place a person's role is set.
+const LOGIN_LABEL = { active: "Can sign in", invitation_sent: "Invited", disabled: "Sign-in off", not_linked: "No login" };
+
+function MembersCard({ roleId }) {
+  const [state, setState] = useState({ roleId: null, members: [], failed: false });
+
+  useEffect(() => {
+    let live = true;
+    roleService.getMembers(roleId)
+      .then(r => { if (live) setState({ roleId, members: r?.members || [], failed: false }); })
+      .catch(() => { if (live) setState({ roleId, members: [], failed: true }); });
+    return () => { live = false; };
+  }, [roleId]);
+
+  const loading = state.roleId !== roleId;
+  const { members, failed } = state;
+
+  return (
+    <Card padding="16px 18px">
+      <SectionHeader
+        title="People with this role"
+        description="Give someone a role on their page under Employees."
+      />
+      {loading && <p className="yd-rp-mod-desc">Loading…</p>}
+      {!loading && failed && <p className="yd-rp-mod-desc">Could not load the people with this role.</p>}
+      {!loading && !failed && members.length === 0 && <p className="yd-rp-mod-desc">Nobody has this role yet.</p>}
+      {!loading && !failed && members.map(m => (
+        <div key={m.staffId} className="yd-rp-stat">
+          <span className="yd-rp-stat-label">
+            <Link to={`/staff/employees/${encodeURIComponent(m.staffId)}`}>{m.name || m.email || m.staffId}</Link>
+            {m.email && m.name ? <span style={{ marginLeft: 6, color: "var(--yd-text-muted)" }}>{m.email}</span> : null}
+          </span>
+          <span className="yd-rp-stat-value" style={{ fontSize: "var(--yd-font-size-sm)", fontWeight: "normal" }}>
+            {LOGIN_LABEL[m.loginStatus] || m.loginStatus}
+          </span>
+        </div>
+      ))}
     </Card>
   );
 }
@@ -173,6 +216,8 @@ export default function AdvancedPanel({ role, onUpdate, onDelete }) {
           </div>
         )}
       </Card>
+
+      <MembersCard roleId={role.roleId} />
 
       {/* ── Landing page ── */}
       <Card padding="16px 18px">

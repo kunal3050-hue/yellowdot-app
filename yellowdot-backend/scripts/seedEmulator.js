@@ -25,6 +25,7 @@ const { assertEmulatorOnly } = require("../platform/devEnv/emulatorGuard");
 const guard = assertEmulatorOnly("seedEmulator.js");
 
 const { db, auth } = require("../firebaseAdmin");
+const { withHrDefaults } = require("../config/hrRoleDefaults");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "demo-school";
 const TENANT_ID = SCHOOL_ID;
@@ -244,7 +245,8 @@ async function seedRoles() {
   for (const [roleId, def] of Object.entries(ROLES)) {
     batch.set(db.collection("roles").doc(roleId), {
       roleId, name: def.name, schoolId: SCHOOL_ID, isSystem: true,
-      permissions: def.permissions, updatedAt: new Date().toISOString(),
+      // Staff HR defaults come from the same table as roleService.SYSTEM_ROLES.
+      permissions: withHrDefaults(roleId, def.permissions), updatedAt: new Date().toISOString(),
     });
   }
   await batch.commit();

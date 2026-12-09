@@ -25,6 +25,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { withHrDefaults } = require("../config/hrRoleDefaults");
 
 const col    = () => db.collection("roles");
 const nowISO = () => new Date().toISOString();
@@ -537,6 +538,10 @@ const SYSTEM_ROLES = [
   },
 ];
 
+// Default Staff HR access (config/hrRoleDefaults.js) — kept in one place so
+// SYSTEM_ROLES, the emulator seed and the top-up script cannot drift apart.
+for (const r of SYSTEM_ROLES) r.permissions = withHrDefaults(r.roleId, r.permissions);
+
 // ── Seed default roles for a school ──────────────────────────────────────────
 async function seedDefaultRoles(schoolId) {
   const batch = db.batch();
@@ -715,6 +720,29 @@ async function remove(roleId, actorId) {
   return true;
 }
 
+// ── Who holds each role ───────────────────────────────────────────────────────
+//
+// usersCount on a role document was described as "maintained by userService"
+// but nothing ever wrote it, so every role showed 0 staff and the delete
+// safeguard keyed on it never fired. The count is now derived from the staff
+// records themselves (staff.role holds a built-in or custom role id), which is
+// also what decides each person's access via the Employees → login sync.
+
+/** Map of roleId -> [{ staffId, name, email, loginStatus }] for live employees. */
+async function staffByRole(schoolId) {
+  const snap = await db.collection("staff").where("schoolId", "==", schoolId).get();
+  const byRole = new Map();
+  for (const d of snap.docs) {
+    const s = d.data();
+    if (s.deletedAt || !s.role) continue;
+    const name = s.displayName || `${s.firstName || ""} ${s.lastName || ""}`.trim() || s.name || "";
+    const row = { staffId: d.id, name, email: s.email || "", loginStatus: s.loginStatus || "not_linked" };
+    byRole.set(s.role, [...(byRole.get(s.role) || []), row]);
+  }
+  for (const rows of byRole.values()) rows.sort((a, b) => a.name.localeCompare(b.name));
+  return byRole;
+}
+
 // ── Custom roles assigned to people ───────────────────────────────────────────
 //
 // A custom role is "based on" one built-in staff role. A login that holds it
@@ -813,6 +841,7 @@ module.exports = {
   getRoleMatrix,
   getLoginAccess,
   resolveAssignable,
+  staffByRole,
   BASE_ROLES: [...BASE_ROLES],
   invalidateCache,
   invalidateCacheAll,

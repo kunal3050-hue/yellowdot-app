@@ -41,6 +41,10 @@ router.get("/api/roles", authorize(...ADMIN_ROLES), async (req, res) => {
       roles = await svc.getAll(schoolId);
     }
 
+    // Live count from employee records; the stored usersCount was never kept.
+    const holders = await svc.staffByRole(schoolId);
+    roles = roles.map(r => ({ ...r, usersCount: (holders.get(r.roleId) || []).length }));
+
     res.json({ success: true, roles });
   } catch (err) {
     console.error("[GET /api/roles]", err.message);
@@ -67,6 +71,20 @@ router.get("/api/roles/:roleId", authorize(...ADMIN_ROLES), async (req, res) => 
     const role = await svc.getOne(req.params.roleId);
     if (!role || !checkTenantAccess(req, role).allowed) return res.status(404).json({ success: false, error: "Role not found." });
     res.json({ success: true, role });
+  } catch (err) {
+    console.error("[GET /api/roles/:roleId]", err.message);
+    res.status(500).json({ success: false, error: "Failed to fetch role." });
+  }
+});
+
+// ── GET /api/roles/:roleId/members ────────────────────────────────────────────
+// The employees holding this role, for the Roles & Permissions side panel.
+router.get("/api/roles/:roleId/members", authorize(...ADMIN_ROLES), async (req, res) => {
+  try {
+    const role = await svc.getOne(req.params.roleId);
+    if (!role || !checkTenantAccess(req, role).allowed) return res.status(404).json({ success: false, error: "Role not found." });
+    const holders = await svc.staffByRole(req.user.schoolId);
+    res.json({ success: true, members: holders.get(req.params.roleId) || [] });
   } catch (err) {
     console.error("[GET /api/roles/:roleId]", err.message);
     res.status(500).json({ success: false, error: "Failed to fetch role." });

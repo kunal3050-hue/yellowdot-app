@@ -25,11 +25,11 @@ export const STAFF_SECTIONS = [
   {
     id: "attendance",
     tabs: [
-      { path: "/staff/attendance",          label: "Overview", routeKey: ROUTES.STAFF_ATTENDANCE },
-      { path: "/staff/attendance/today",    label: "Today",    routeKey: ROUTES.STAFF_ATTENDANCE },
+      { path: "/staff/attendance",          label: "Overview", routeKey: ROUTES.STAFF_ATTENDANCE_MANAGE },
+      { path: "/staff/attendance/today",    label: "Today",    routeKey: ROUTES.STAFF_ATTENDANCE_MANAGE },
       { path: "/staff/attendance/calendar", label: "Calendar", routeKey: ROUTES.STAFF_ATTENDANCE },
       { path: "/staff/attendance/history",  label: "History",  routeKey: ROUTES.STAFF_ATTENDANCE },
-      { path: "/staff/attendance/reports",  label: "Reports",  routeKey: ROUTES.STAFF_ATTENDANCE },
+      { path: "/staff/attendance/reports",  label: "Reports",  routeKey: ROUTES.STAFF_ATTENDANCE_MANAGE },
       { path: "/staff/shifts",              label: "Shifts",   routeKey: ROUTES.STAFF_SHIFTS },
     ],
   },
@@ -40,8 +40,8 @@ export const STAFF_SECTIONS = [
       // shows under Overview, which is where that button lives.
       { path: "/staff/leave",           label: "Overview",    routeKey: ROUTES.STAFF_LEAVE, match: ["/staff/leave/apply"] },
       { path: "/staff/leave/approvals", label: "Requests",    routeKey: ROUTES.STAFF_LEAVE },
-      { path: "/staff/leave/calendar",  label: "Calendar",    routeKey: ROUTES.STAFF_LEAVE },
-      { path: "/staff/leave/reports",   label: "Reports",     routeKey: ROUTES.STAFF_LEAVE },
+      { path: "/staff/leave/calendar",  label: "Calendar",    routeKey: ROUTES.STAFF_LEAVE_APPROVE },
+      { path: "/staff/leave/reports",   label: "Reports",     routeKey: ROUTES.STAFF_LEAVE_APPROVE },
       { path: "/staff/leave/types",     label: "Leave Types", routeKey: ROUTES.STAFF_LEAVE_TYPES },
     ],
   },

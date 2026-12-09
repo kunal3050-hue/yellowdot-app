@@ -6,6 +6,17 @@ const svc       = require("../services/staffAttendanceService");
 const shiftSvc  = require("../services/staffShiftService");
 const staffSvc  = require("../services/staffService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { isBypassRole } = require("../config/permissionsBackend");
+
+// staff-attendance is the self-service key every built-in staff role holds.
+// Managers (staff-attendance-manage) see everyone; everyone else is pinned to
+// their own staff record. The school-wide views (today, dashboard, reports)
+// are manager-only at the route.
+function _managesAttendance(req) {
+  if (isBypassRole(req.user?.role)) return true;
+  const perms = req.user?.permissions || [];
+  return perms.includes("*") || perms.includes("staff-attendance-manage");
+}
 
 function _ctx(req) {
   return {
@@ -30,7 +41,13 @@ function _err(res, route, err) {
 async function list(req, res) {
   try {
     const { schoolId } = _ctx(req);
-    const { centerId, staffId, date, fromDate, toDate, status, includeDeleted } = req.query;
+    const { date, fromDate, toDate, status } = req.query;
+    let { centerId, staffId, includeDeleted } = req.query;
+    if (!_managesAttendance(req)) {
+      const own = await staffSvc.getForUser(req.user, schoolId);
+      if (!own) return res.status(404).json({ success: false, error: "No staff record linked to your login." });
+      staffId = own.staffId; centerId = ""; includeDeleted = undefined;
+    }
     const rows = await svc.getAll({ schoolId, centerId, staffId, date, fromDate, toDate, status, includeDeleted });
     res.json({ success: true, rows, total: rows.length });
   } catch (err) { _err(res, "GET /api/staff-attendance", err); }
@@ -58,6 +75,9 @@ async function staffMonth(req, res) {
     const { staffId } = req.params;
     const staff = await staffSvc.getOne(staffId);
     if (!staff || !checkTenantAccess(req, staff).allowed) {
+      return res.status(404).json({ success: false, error: "Staff member not found." });
+    }
+    if (!_managesAttendance(req) && !staffSvc.isLinkedTo(staff, req.user)) {
       return res.status(404).json({ success: false, error: "Staff member not found." });
     }
     const year  = Number(req.query.year)  || new Date().getFullYear();

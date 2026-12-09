@@ -165,7 +165,8 @@ test("leave: getRequest allows a same-school read", async () => {
   const orig = svc.getRequest;
   svc.getRequest = async () => ({ requestId: "LR3", schoolId: "school-A", staffId: "S1" });
 
-  const req = { params: { id: "LR3" }, user: { schoolId: "school-A" } };
+  // An approver: non-approvers only ever see their own requests (leaveAttendanceAccess.test.js).
+  const req = { params: { id: "LR3" }, user: { schoolId: "school-A", permissions: ["staff-leave-approve"] } };
   const res = mockRes();
   await ctrl.getRequest(req, res);
 
