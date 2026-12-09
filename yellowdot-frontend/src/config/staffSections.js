@@ -50,7 +50,9 @@ export const STAFF_SECTIONS = [
     tabs: [
       // Bank Report belongs to one run, so it opens from that run's page
       // ("Bank Report" button) and shows under the Run Payroll tab.
-      { path: "/staff/payroll",            label: "Overview",       routeKey: ROUTES.STAFF_PAYROLL },
+      // Overview is school-wide totals, so it needs the manager key. Someone
+      // holding only STAFF_PAYROLL (a teacher) is sent to their own payslips.
+      { path: "/staff/payroll",            label: "Overview",       routeKey: ROUTES.STAFF_PAYROLL_PROCESS },
       { path: "/staff/payroll/run",        label: "Run Payroll",    routeKey: ROUTES.STAFF_PAYROLL_PROCESS, match: ["/staff/payroll/bank"] },
       { path: "/staff/payroll/history",    label: "Payslips",       routeKey: ROUTES.STAFF_PAYROLL },
       { path: "/staff/payroll/staff",      label: "Staff Salaries", routeKey: ROUTES.STAFF_PAYROLL_PROCESS },

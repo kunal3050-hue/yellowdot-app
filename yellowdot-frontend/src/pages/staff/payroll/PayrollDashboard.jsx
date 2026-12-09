@@ -4,12 +4,22 @@
  * PageHeader + KpiRow + StatusBadge. Same payrollService.listRuns call.
  */
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useAuth } from "../../../contexts/AuthContext";
+import { ROUTES } from "../../../config/permissions";
 import payrollService from "../../../services/payrollService";
 import { PageShell, PageHeader, KpiRow, KpiCard, StatusBadge, SkeletonTable } from "../../../components/ui";
 import { inr, monthName } from "./_shared";
 
+// School-wide figures are for payroll managers only (the API refuses anyone
+// else). Everyone else lands on their own payslips.
 export default function PayrollDashboard() {
+  const { can } = useAuth();
+  if (!can(ROUTES.STAFF_PAYROLL_PROCESS)) return <Navigate to="/staff/payroll/history" replace />;
+  return <PayrollOverview />;
+}
+
+function PayrollOverview() {
   const navigate = useNavigate();
   const [runs, setRuns] = useState([]);
   const [loading, setLoading] = useState(true);
