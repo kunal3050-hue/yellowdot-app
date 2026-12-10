@@ -131,3 +131,68 @@ Run against the local stack (Firestore + Auth emulators on `demo-kueboxs`, API o
 2. **A design-system dark-mode bug, not fixed here.** `.btn-primary` uses `color: var(--yd-black)`, and `--yd-black` flips to `#FFFFFF` in the `.dark` block while the yellow fill stays `#F4C400`. Every primary button in the app is white-on-yellow in dark mode. The fix is one line in `styles/components.css` (`color: var(--yd-navy)`), but it touches every page, so it belongs to a design-system pass rather than to this module's redesign.
 
 Still open, unchanged by this work: the `SYSTEM — READ ONLY` framing on system roles sits beside an editable landing-page select and editable permission chips. That is a product decision about what a system role may change, not a visual one.
+
+---
+
+## 7. Follow-up — the access switch and the pending-change treatment
+
+Shipped after the first production review ("make it more modern, like a toggle on
+and off"). Two changes, one behavioural question settled first.
+
+### Why a switch here and not everywhere
+
+42 of the catalogue's 98 permissions are `view`, and `applyPermissionDependencies`
+already treats `view` as the master of its module: granting any verb grants view,
+revoking view revokes every verb. That rule used to fire invisibly. The row now
+leads with a switch bound to `view` in its own column, so "can this role open this
+page?" is a control you can read straight down the page, and the rule it obeys is
+on screen instead of behind it.
+
+The verbs stay chips. They are a multi-select, not a power switch, and five
+switches in a row would read as five independent systems. A granted chip now
+carries a tick as well as a fill, so state is not colour-only, and it is tinted by
+its own risk — a granted **Delete** is red-bordered, a granted **View** is not.
+A module whose only action is view is now just the switch.
+
+### Why the pending-change treatment came with it
+
+A switch implies the change has happened. On a page with a Save button it has not.
+So the page says what is pending, in four places:
+
+| Where | What it says |
+|---|---|
+| Changed row | yellow left accent, tinted background, `CHANGED` pill |
+| Category header | `N changed` — a collapsed category cannot hide an edit |
+| Save bar | `N permissions changed, not saved yet.` (was: "You have unsaved permission changes.") |
+| Role rail | `Unsaved` on the role being edited |
+
+The draft moved from `RoleWorkspace` up to the page for this, keyed by role id
+(`{ roleId, permissions }`), so a draft for another role simply does not apply.
+That is what resets the editor when you switch roles — no effect, no extra state.
+
+### The switch is now one component
+
+`components/ui/Switch.jsx`. The markup already existed as CSS-only `.yd-switch`
+used by a local `Toggle` in `Settings.jsx`; rather than write a second one, the
+rules moved to `styles/components.css` (plus a `:focus-visible` ring on the track
+and a reduced-motion block) and `Settings.jsx` now does `const Toggle = Switch;`,
+so no call site there changed and the app has one switch implementation.
+
+### Verified
+
+| Check | Result |
+|---|---|
+| Grant access, revoke access | ✅ switch, row accent, header count, save bar count, rail badge all agree |
+| Dependency made visible | ✅ revoking Students access cleared its granted **Delete**; KPI 12 → 10/98, pages visible 12 → 11 |
+| Risk on a granted verb | ✅ `✓ Delete` red-tinted beside yellow `Create`/`Edit` |
+| Discard | ✅ every pending marker clears, counts return |
+| Save | ✅ 274 → 275/588, bar and markers clear |
+| Dark mode | ✅ `CHANGED` and `Unsaved` are navy-on-yellow, not the flipped `--yd-black` |
+| Mobile 375px | ✅ switch stays on the name's line (grid, not wrapping flex); save-bar text takes its own line above the buttons |
+| Settings page | ✅ renders through the shared `Switch`, no console errors |
+| Build / lint budget | ✅ clean / 242 of 258 errors |
+
+Screenshots: `switch-light-pending.jpg`, `switch-dark-pending.jpg`,
+`switch-mobile-pending.jpg`.
+
+No backend file changed in this follow-up.

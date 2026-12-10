@@ -15,6 +15,7 @@ export { default as Skeleton, SkeletonTable, SkeletonCards, SkeletonTimeline, Sk
 /* ── Form ─────────────────────────────────────────────────────────── */
 export { default as Input         } from "./Input";
 export { default as Select        } from "./Select";
+export { default as Switch        } from "./Switch";
 export { default as FormSection,
          Field, FormGrid          } from "./FormSection";
 
