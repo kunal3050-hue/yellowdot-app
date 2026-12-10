@@ -9,6 +9,10 @@ Format is loosely [Keep a Changelog](https://keepachangelog.com/); dates are `YY
 ## [Unreleased]
 
 ### Changed
+- **Roles & Permissions — access switch and pending-change treatment.** Each module row now leads with a switch bound to its `view` permission, the control the dependency rules already treat as the module's master; the remaining verbs stay checkbox-style chips, now ticked when granted and tinted by their own risk. Unsaved edits are named rather than merely announced: a changed row carries an accent and a `CHANGED` pill, each category header counts its changed modules, the save bar counts the changed permissions, and the role rail marks the role being edited `Unsaved`.
+- **`components/ui/Switch.jsx`** — the switch that lived as CSS-only markup behind a local `Toggle` in `Settings.jsx` is now a shared component, with a focus ring and a reduced-motion rule. `Settings.jsx` keeps its call sites unchanged.
+
+### Changed
 - **Phase 2.6 — Roles & Permissions UI transformation (2026-12-09).** `src/pages/RolesPermissions.jsx` (2,270 lines, its own warm-ivory palette, no dark mode, six hand-rolled overlays) replaced by the folder module `src/pages/RolesPermissions/` built on PageShell/PageHeader/KpiRow, the canonical components, and tokens only — so the page matches the rest of the staff app and supports dark mode. The role dropdown became a persistent left rail; `window.confirm` became a real confirm dialog; the floating save island became a sticky save bar. No business logic, API contract, permission or backend behaviour changed. Lint errors fell 258 → 242; backend suite 684/684. Record: `docs/roles-permissions-redesign/PHASE2_ROLES_PERMISSIONS.md`.
 - **Fixed (app-wide):** `styles/mobile.css` reset the padding that `.yd-input-has-left` / `.yd-input-has-right` rely on, so every `Input` with an icon drew it on top of its own placeholder at mobile widths.
 

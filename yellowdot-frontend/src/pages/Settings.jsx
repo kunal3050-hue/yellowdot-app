@@ -12,7 +12,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { useToast } from "../components/ui";
+import { useToast, Switch } from "../components/ui";
 import settingsService, { DEFAULT_SETTINGS } from "../services/settingsService";
 import staffService from "../services/staffService";
 import { Link } from "react-router-dom";
@@ -87,20 +87,9 @@ const fromArr= (arr) => arr.join(",");
 // ══════════════════════════════════════════════════════════════════
 
 /** Animated toggle switch */
-function Toggle({ checked, onChange, disabled }) {
-  return (
-    <label className="yd-switch">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        disabled={disabled}
-      />
-      <span className="yd-switch-track" />
-      <span className="yd-switch-thumb" />
-    </label>
-  );
-}
+/* The switch itself now lives in components/ui/Switch.jsx — same markup,
+   same classes, one implementation for the whole app. */
+const Toggle = Switch;
 
 /** Single toggle row with label + optional subtitle */
 function ToggleRow({ label, sub, checked, onChange, disabled }) {

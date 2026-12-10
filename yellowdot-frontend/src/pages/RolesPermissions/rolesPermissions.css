@@ -92,6 +92,18 @@
   text-overflow: ellipsis;
 }
 
+.yd-rp-role-dirty {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: var(--yd-radius-full);
+  background: var(--yd-yellow);
+  color: var(--yd-navy);
+  font-size: var(--yd-font-size-xs);
+  font-weight: var(--yd-weight-semi);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .yd-rp-role-meta {
   font-size: var(--yd-font-size-xs);
   color: var(--yd-text-soft);
@@ -188,8 +200,54 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--yd-space-2) var(--yd-space-4);
-  padding: var(--yd-space-3) var(--yd-space-4);
-  transition: background var(--yd-duration-fast) var(--yd-ease);
+  /* The 3px left pad is the changed-row accent's lane: rows keep their
+     text aligned whether or not they carry one. */
+  padding: var(--yd-space-3) var(--yd-space-4) var(--yd-space-3) calc(var(--yd-space-4) - 3px);
+  border-left: 3px solid transparent;
+  transition: background var(--yd-duration-fast) var(--yd-ease),
+              border-color var(--yd-duration-fast) var(--yd-ease);
+}
+
+/* Pending: changed since the last save, and not written yet. */
+.yd-rp-mod.is-changed {
+  border-left-color: var(--yd-yellow);
+  background: var(--yd-yellow-light);
+}
+.dark .yd-rp-mod.is-changed { background: rgba(244, 196, 0, 0.07); }
+
+.yd-rp-mod-switch { margin-right: calc(var(--yd-space-1) * -1); }
+
+/* A module nobody can open: its verbs are moot, so they recede. The rules
+   enforce this anyway (revoking view revokes every verb), and the row says
+   so rather than leaving dead chips at full strength. */
+.yd-rp-mod.is-closed .yd-rp-mod-name,
+.yd-rp-mod.is-closed .yd-rp-mod-desc { color: var(--yd-text-soft); }
+.yd-rp-mod.is-closed .yd-rp-actions  { opacity: 0.55; }
+.yd-rp-mod.is-closed:hover .yd-rp-actions,
+.yd-rp-mod.is-closed:focus-within .yd-rp-actions { opacity: 1; }
+
+.yd-rp-mod-flag {
+  margin-left: var(--yd-space-2);
+  padding: 1px 7px;
+  border-radius: var(--yd-radius-full);
+  background: var(--yd-yellow);
+  color: var(--yd-navy);
+  font-size: var(--yd-font-size-xs);
+  font-weight: var(--yd-weight-semi);
+  letter-spacing: var(--yd-tracking-wide);
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.yd-rp-cat-changed {
+  padding: 2px 8px;
+  border-radius: var(--yd-radius-full);
+  background: var(--yd-yellow-light);
+  border: 1px solid var(--yd-yellow);
+  color: var(--yd-navy);
+  font-size: var(--yd-font-size-xs);
+  font-weight: var(--yd-weight-semi);
+  white-space: nowrap;
 }
 .yd-rp-mod + .yd-rp-mod { border-top: 1px solid var(--yd-border-light); }
 .yd-rp-mod:hover { background: var(--yd-soft); }
@@ -259,6 +317,19 @@
   color: var(--yd-navy);
   font-weight: var(--yd-weight-semi);
 }
+
+/* Risk reads on the granted chip, where it matters: a role that can delete
+   students should not look like a role that can view them. */
+.yd-rp-chip.is-on.risk-sensitive {
+  background: var(--yd-warning-soft);
+  border-color: var(--yd-warning);
+}
+.yd-rp-chip.is-on.risk-critical {
+  background: var(--yd-danger-soft);
+  border-color: var(--yd-danger);
+}
+.dark .yd-rp-chip.is-on.risk-sensitive,
+.dark .yd-rp-chip.is-on.risk-critical { color: var(--yd-text); }
 .yd-rp-chip:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* Risk dot inside a chip: the colour carries meaning, so it is a semantic
@@ -342,6 +413,9 @@
 .yd-rp-prev-item.is-off .yd-rp-prev-dot { background: var(--yd-border); }
 
 /* ── Save bar ───────────────────────────────────────────────────────── */
+/* While the save bar is up it must not cover the last module row. */
+.yd-rp-matrix.has-savebar { padding-bottom: var(--yd-space-2); }
+
 .yd-rp-savebar {
   position: sticky;
   bottom: 0;
@@ -498,8 +572,23 @@
   .yd-rp-role { width: auto; flex-shrink: 0; }
   /* nowrap matters here: a column flex container that also wraps lays its
      items out in multiple columns, which left tall empty gaps in each row. */
-  .yd-rp-mod { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--yd-space-2); }
-  .yd-rp-mod-label, .yd-rp-actions { flex: 0 0 auto; }
+  /* nowrap matters here: a column flex container that also wraps lays its
+     items out in multiple columns, which left tall empty gaps in each row.
+     The switch stays on the name's line via its own grid row. */
+  .yd-rp-mod {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--yd-space-2) var(--yd-space-3);
+    align-items: center;
+  }
+  /* The save bar's text was being squeezed into a five-line column by the
+     two buttons; give it the whole first line instead. */
+  .yd-rp-savebar { flex-wrap: wrap; }
+  .yd-rp-savebar-text { flex: 1 0 100%; margin-right: 0; }
+
+  .yd-rp-mod-switch { grid-row: 1; }
+  .yd-rp-mod-label  { grid-row: 1; }
+  .yd-rp-actions    { grid-column: 1 / -1; }
   .yd-rp-actions { justify-content: flex-start; }
 }
 

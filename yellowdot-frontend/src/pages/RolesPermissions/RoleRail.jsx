@@ -10,7 +10,7 @@ import { Lock, Search } from "lucide-react";
 import { Input } from "../../components/ui";
 import { countGrantedPermissions, normalizePermissions } from "../../config/rbacConfig";
 
-function RoleButton({ role, active, onSelect }) {
+function RoleButton({ role, active, dirty, onSelect }) {
   // Counted against the catalogue, exactly as the inspector counts it — a
   // raw count of the stored document includes flags for modules that no
   // longer exist, so the rail and the inspector would disagree.
@@ -32,12 +32,14 @@ function RoleButton({ role, active, onSelect }) {
           {role.usersCount ? ` · ${role.usersCount} staff` : ""}
         </span>
       </span>
-      {role.isSystem && <Lock size={11} aria-label="System role" style={{ color: "var(--yd-text-muted)", flexShrink: 0 }} />}
+      {dirty
+        ? <span className="yd-rp-role-dirty">Unsaved</span>
+        : role.isSystem && <Lock size={11} aria-label="System role" style={{ color: "var(--yd-text-muted)", flexShrink: 0 }} />}
     </button>
   );
 }
 
-export default function RoleRail({ roles, selectedId, onSelect }) {
+export default function RoleRail({ roles, selectedId, dirtyRoleId, onSelect }) {
   const [query, setQuery] = useState("");
 
   const { system, custom } = useMemo(() => {
@@ -63,12 +65,12 @@ export default function RoleRail({ roles, selectedId, onSelect }) {
       <div className="yd-rp-rail-scroll">
         {system.length > 0 && <p className="yd-rp-rail-group">System</p>}
         {system.map(r => (
-          <RoleButton key={r.roleId} role={r} active={r.roleId === selectedId} onSelect={onSelect} />
+          <RoleButton key={r.roleId} role={r} active={r.roleId === selectedId} dirty={r.roleId === dirtyRoleId} onSelect={onSelect} />
         ))}
 
         {custom.length > 0 && <p className="yd-rp-rail-group">Custom</p>}
         {custom.map(r => (
-          <RoleButton key={r.roleId} role={r} active={r.roleId === selectedId} onSelect={onSelect} />
+          <RoleButton key={r.roleId} role={r} active={r.roleId === selectedId} dirty={r.roleId === dirtyRoleId} onSelect={onSelect} />
         ))}
 
         {system.length === 0 && custom.length === 0 && (
