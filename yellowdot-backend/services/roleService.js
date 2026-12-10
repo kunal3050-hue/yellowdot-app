@@ -847,6 +847,9 @@ module.exports = {
   invalidateCacheAll,
   deriveRouteKeys,
   SYSTEM_ROLES,
+  // Read-only, for scripts/reportHiddenAccess.js.
+  STATIC_ROLE_PERMS,
+  MODULE_ROUTE_MAP,
   getAuditLogs,
   writeAuditLog,
 };
