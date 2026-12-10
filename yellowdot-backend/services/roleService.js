@@ -26,6 +26,7 @@
 
 const { db } = require("../firebaseAdmin");
 const { withHrDefaults } = require("../config/hrRoleDefaults");
+const { planVisibleAccess, applyVisibleAccess } = require("./accessVisibility");
 
 const col    = () => db.collection("roles");
 const nowISO = () => new Date().toISOString();
@@ -179,8 +180,18 @@ const MODULE_ROUTE_MAP = {
   parent_app:        ["parent-checkin"],
   documents:         [],
   communications:    ["holidays","notices","announcements"],
+  // Legacy: grants all four academics pages. Kept for older role documents;
+  // the Roles & Permissions page uses the three modules below instead.
   academics:         ["academics-classes","academics-batches",
                       "academics-teacher-allocation","academics-classroom-allocation"],
+  // The page's own academics modules (mirrors rbacConfig.js). Until these were
+  // added here, ticking them on the page granted nothing on the server.
+  classes_batches:     ["academics-classes","academics-batches"],
+  academic_allocation: ["academics-teacher-allocation","academics-classroom-allocation"],
+  student_enrollment:  ["academics-student-allocation"],
+  // Pages no module could grant before: only STATIC_ROLE_PERMS gave them.
+  qr_management:       ["qr-management"],
+  staff_checkout:      ["staff-checkout"],
   family_management: ["families"],
   // Closes the access-diff gap: these three modules were entirely absent from
   // this map, so deriveRouteKeys() could never emit their routeKeys for ANY
@@ -190,6 +201,8 @@ const MODULE_ROUTE_MAP = {
   incidents:          ["incidents"],
   care_hygiene:       ["care-hygiene"],
   observations:       ["child-journey"],
+  journey_media:      ["child-journey"],
+  artwork:            ["child-journey"],
   certificates:       ["certificates"],
   billing:            ["billing"],
   // Staff Management module — view grants dashboard + directory + dept/desig.
@@ -542,6 +555,17 @@ const SYSTEM_ROLES = [
 // SYSTEM_ROLES, the emulator seed and the top-up script cannot drift apart.
 for (const r of SYSTEM_ROLES) r.permissions = withHrDefaults(r.roleId, r.permissions);
 
+// Pages a built-in role has always had (STATIC_ROLE_PERMS) are ticked as
+// modules in its default permissions, so new schools see them on Roles &
+// Permissions and can switch them off. See services/accessVisibility.js.
+const VISIBLE_ACCESS_ROLES = new Set(["admin", "center_owner", "center_admin", "teacher", "accountant", "reception"]);
+function withVisibleAccess(roleId, permissions) {
+  if (!VISIBLE_ACCESS_ROLES.has(roleId)) return permissions;
+  const { add } = planVisibleAccess({ permissions, hiddenKeys: STATIC_ROLE_PERMS[roleId] || [], moduleRouteMap: MODULE_ROUTE_MAP });
+  return applyVisibleAccess(permissions, add);
+}
+for (const r of SYSTEM_ROLES) r.permissions = withVisibleAccess(r.roleId, r.permissions);
+
 // ── Seed default roles for a school ──────────────────────────────────────────
 async function seedDefaultRoles(schoolId) {
   const batch = db.batch();
@@ -847,7 +871,8 @@ module.exports = {
   invalidateCacheAll,
   deriveRouteKeys,
   SYSTEM_ROLES,
-  // Read-only, for scripts/reportHiddenAccess.js.
+  withVisibleAccess,
+  // Read-only, for scripts/reportHiddenAccess.js and makeAccessVisible.js.
   STATIC_ROLE_PERMS,
   MODULE_ROUTE_MAP,
   getAuditLogs,

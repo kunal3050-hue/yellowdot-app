@@ -26,6 +26,7 @@ const guard = assertEmulatorOnly("seedEmulator.js");
 
 const { db, auth } = require("../firebaseAdmin");
 const { withHrDefaults } = require("../config/hrRoleDefaults");
+const { withVisibleAccess } = require("../services/roleService");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "demo-school";
 const TENANT_ID = SCHOOL_ID;
@@ -246,7 +247,9 @@ async function seedRoles() {
     batch.set(db.collection("roles").doc(roleId), {
       roleId, name: def.name, schoolId: SCHOOL_ID, isSystem: true,
       // Staff HR defaults come from the same table as roleService.SYSTEM_ROLES.
-      permissions: withHrDefaults(roleId, def.permissions), updatedAt: new Date().toISOString(),
+      // Same defaults as roleService.SYSTEM_ROLES: HR access, then the pages
+      // built-in roles always had, ticked so they show on Roles & Permissions.
+      permissions: withVisibleAccess(roleId, withHrDefaults(roleId, def.permissions)), updatedAt: new Date().toISOString(),
     });
   }
   await batch.commit();
