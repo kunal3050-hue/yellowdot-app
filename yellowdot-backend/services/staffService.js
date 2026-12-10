@@ -63,6 +63,8 @@ const LOGIN_STATUSES = new Set([
 ]);
 
 const GENDERS         = new Set(["male", "female", "other", "prefer_not_to_say"]);
+// Background check before working with children.
+const POLICE_VERIFICATION = new Set(["not_started", "applied", "verified", "not_required"]);
 const MARITAL_STATUS  = new Set(["single", "married", "divorced", "widowed", "other"]);
 const BLOOD_GROUPS    = new Set(["A+","A-","B+","B-","AB+","AB-","O+","O-","Unknown"]);
 
@@ -112,8 +114,14 @@ function docToStaff(snap) {
     category:          d.category          || "",     // denormalised from designation
     role:              d.role              || "",
     reportingManagerId:d.reportingManagerId|| "",
+    reportingManagerStaffId: d.reportingManagerStaffId || "",
     reportingManager:  d.reportingManager  || "",
     assignedClassrooms:classrooms,
+    qualification:     d.qualification     || "",
+    policeVerification: {
+      status: d.policeVerification?.status || "not_started",
+      date:   d.policeVerification?.date   || "",
+    },
     employmentType:    d.employmentType    || "full_time",
     employmentStatus:  d.employmentStatus  || "draft",
 
@@ -165,6 +173,55 @@ async function _nextStaffId() {
 
 function _norm(v) {
   return typeof v === "string" ? v.trim() : v;
+}
+
+function _validationError(msg) {
+  const err = new Error(msg);
+  err.code = "VALIDATION";
+  return err;
+}
+
+/**
+ * Email and mobile shape. Checked on create, and on update only for a value
+ * that actually changed, so an older record with an odd number still saves.
+ */
+function _checkContact({ email, mobile }) {
+  const errors = [];
+  const e = (_norm(email) || "");
+  if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) errors.push("Enter a valid email address.");
+  const m = (_norm(mobile) || "");
+  if (m) {
+    const digits = m.replace(/\D/g, "");
+    if (/[^\d\s+()-]/.test(m) || digits.length < 10 || digits.length > 13) errors.push("Enter a valid mobile number.");
+  }
+  if (errors.length) throw _validationError(errors.join(" "));
+}
+
+/**
+ * The reporting manager, picked by employee. The "my team" scope
+ * (platform/scope/resolveScope.js) matches reportingManagerId against the
+ * manager's login uid, so that is stored too; a manager with no login yet
+ * has none and is still recorded by name and staff id.
+ */
+async function _resolveManager(managerStaffId, { schoolId, selfStaffId } = {}) {
+  const id = _norm(managerStaffId) || "";
+  if (!id) return { reportingManagerStaffId: "", reportingManagerId: "", reportingManager: "" };
+  if (selfStaffId && id === selfStaffId) throw _validationError("An employee cannot report to themselves.");
+  const snap = await col().doc(id).get();
+  const m = snap.exists ? snap.data() : null;
+  if (!m || m.deletedAt || m.schoolId !== schoolId) throw _validationError("Reporting manager not found.");
+  return {
+    reportingManagerStaffId: id,
+    reportingManagerId: m.linkedUserId || "",
+    reportingManager:   m.displayName || `${m.firstName || ""} ${m.lastName || ""}`.trim(),
+  };
+}
+
+function _policeVerification(input = {}, existing = {}) {
+  const status = input.status !== undefined ? input.status : (existing.status || "not_started");
+  if (!POLICE_VERIFICATION.has(status)) throw _validationError("Invalid police verification status.");
+  const date = input.date !== undefined ? (_norm(input.date) || "") : (existing.date || "");
+  return { status, date };
 }
 
 function _validate(data, { partial = false } = {}) {
@@ -445,6 +502,7 @@ async function _resolveCategory(designationId) {
 
 async function create(data, { schoolId = SCHOOL_ID, tenantId, actorUserId = "system" } = {}) {
   _validate(data);
+  _checkContact(data);
   await _assertNoDuplicate({
     schoolId,
     email:  (data.email || "").toLowerCase().trim(),
@@ -463,6 +521,9 @@ async function create(data, { schoolId = SCHOOL_ID, tenantId, actorUserId = "sys
     : (data.assignedClassroom ? [String(data.assignedClassroom).trim()].filter(Boolean) : []);
 
   const category = data.category || await _resolveCategory(data.designationId);
+  const manager  = data.reportingManagerStaffId !== undefined
+    ? await _resolveManager(data.reportingManagerStaffId, { schoolId })
+    : { reportingManagerStaffId: "", reportingManagerId: "", reportingManager: _norm(data.reportingManager) || "" };
 
   const doc = {
     staffId,
@@ -498,9 +559,10 @@ async function create(data, { schoolId = SCHOOL_ID, tenantId, actorUserId = "sys
     designationName:    _norm(data.designationName)   || "",
     category,
     role:               await _resolveStaffRole(_norm(data.role), schoolId),
-    reportingManagerId: _norm(data.reportingManagerId)|| "",
-    reportingManager:   _norm(data.reportingManager)  || "",
+    ...manager,
     assignedClassrooms: classrooms,
+    qualification:      _norm(data.qualification) || "",
+    policeVerification: _policeVerification(data.policeVerification || {}),
     employmentType:     data.employmentType   || "full_time",
     employmentStatus:   data.employmentStatus || "draft",
 
@@ -517,8 +579,10 @@ async function create(data, { schoolId = SCHOOL_ID, tenantId, actorUserId = "sys
       bankAccountLast4: (data.salary?.bankAccountLast4 || "").toString().slice(-4),
     },
 
-    linkedUserId:    _norm(data.linkedUserId) || "",
-    loginStatus:     data.loginStatus || "not_linked",
+    // A login is attached only through link/invite (staffController), which
+    // check the login is free and in this school; never from the form body.
+    linkedUserId:    "",
+    loginStatus:     "not_linked",
     invitedAt:       "",
     lastInviteEmail: "",
 
@@ -562,6 +626,11 @@ async function update(staffId, data, { actorUserId = "system" } = {}) {
 
   const existing = snap.data();
 
+  _checkContact({
+    email:  data.email  !== undefined && (data.email  || "").toLowerCase().trim() !== (existing.email  || "") ? data.email  : "",
+    mobile: data.mobile !== undefined && (data.mobile || "").trim()               !== (existing.mobile || "") ? data.mobile : "",
+  });
+
   // Duplicate prevention for email / mobile changes
   if (data.email !== undefined || data.mobile !== undefined) {
     await _assertNoDuplicate({
@@ -585,9 +654,12 @@ async function update(staffId, data, { actorUserId = "system" } = {}) {
     "photoUrl","photoStoragePath",
     "mobile","email","address","city","state","pincode",
     "joiningDate","confirmationDate","departmentId","departmentName","designationId","designationName",
-    "role","reportingManagerId","reportingManager",
-    "employmentType","employmentStatus","centerId","branch","linkedUserId","loginStatus",
+    "role","qualification",
+    "employmentType","employmentStatus","centerId","branch",
   ];
+  // Not here on purpose: linkedUserId / loginStatus change only through the
+  // link and invite endpoints, and the reporting manager only by employee
+  // (below), so its login uid can't be typed in.
 
   for (const k of SCALAR_FIELDS) {
     if (data[k] !== undefined && !IMMUTABLE_FIELDS.has(k)) updates[k] = _norm(data[k]);
@@ -617,6 +689,17 @@ async function update(staffId, data, { actorUserId = "system" } = {}) {
   }
 
   if (resolvedCategory !== undefined) updates.category = resolvedCategory;
+
+  if (data.reportingManagerStaffId !== undefined && data.reportingManagerStaffId !== (existing.reportingManagerStaffId || "")) {
+    Object.assign(updates, await _resolveManager(data.reportingManagerStaffId, {
+      schoolId: existing.schoolId, selfStaffId: existing.staffId || ref.id,
+    }));
+  }
+  if (data.policeVerification) {
+    updates.policeVerification = _policeVerification(data.policeVerification, existing.policeVerification || {});
+  }
+  // Branch is the centre; keep the older field in step when only centre moves.
+  if (data.centerId !== undefined && data.branch === undefined) updates.branch = _norm(data.centerId) || "";
 
   if (data.emergencyContact) {
     updates.emergencyContact = {

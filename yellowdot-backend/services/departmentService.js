@@ -44,7 +44,9 @@ async function getAll({ schoolId = SCHOOL_ID, tenantId, centerId, active } = {})
   }
 
   const snap = await col().where("schoolId", "==", schoolId).get();
-  let rows   = snap.docs.map(docToDept);
+  // Duplicates retired by scripts/dedupeMasterData.js stay stored (with
+  // mergedInto) so the merge can be undone, but are never listed.
+  let rows   = snap.docs.filter(d => !d.data().mergedInto).map(docToDept);
 
   if (centerId) rows = rows.filter(r => !r.centerId || r.centerId === centerId);
   if (active !== undefined) {
