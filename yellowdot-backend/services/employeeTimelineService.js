@@ -9,7 +9,8 @@
  * Event types (extensible):
  *   STAFF_CREATED, STAFF_UPDATED, STAFF_STATUS_CHANGED,
  *   DEPARTMENT_CHANGED, DESIGNATION_CHANGED,
- *   NOTE_ADDED, DOCUMENT_UPLOADED
+ *   NOTE_ADDED, DOCUMENT_UPLOADED, STAFF_DELETED, STAFF_RESTORED,
+ *   USER_INVITED, USER_ACCOUNT_LINKED, USER_UNLINKED, USER_DISABLED
  */
 
 const { db } = require("../firebaseAdmin");
@@ -57,7 +58,35 @@ async function getForStaff(staffId, { limit = 50 } = {}) {
   }
 }
 
+/**
+ * Adds the employee's current name and photo to each event, so a feed can
+ * say whose record changed. Only staff of the same school are read; an event
+ * whose employee is gone keeps no name.
+ */
+async function _withStaff(rows, schoolId) {
+  const ids = [...new Set(rows.map(r => r.staffId).filter(Boolean))];
+  if (!ids.length) return rows;
+  const byId = new Map();
+  try {
+    const snaps = await db.getAll(...ids.map(id => db.collection("staff").doc(id)));
+    for (const snap of snaps) {
+      if (!snap.exists) continue;
+      const d = snap.data();
+      if (d.schoolId && d.schoolId !== schoolId) continue;
+      const name = d.displayName || `${d.firstName || ""} ${d.lastName || ""}`.trim();
+      byId.set(snap.id, { staffName: name, staffPhotoUrl: d.photoUrl || "" });
+    }
+  } catch (err) {
+    console.warn("[employeeTimelineService] staff lookup failed:", err.message);
+  }
+  return rows.map(r => ({ ...r, staffName: "", staffPhotoUrl: "", ...(byId.get(r.staffId) || {}) }));
+}
+
 async function getRecent({ schoolId = SCHOOL_ID, limit = 20 } = {}) {
+  return _withStaff(await _recent({ schoolId, limit }), schoolId);
+}
+
+async function _recent({ schoolId, limit }) {
   try {
     const snap = await col()
       .where("schoolId", "==", schoolId)
