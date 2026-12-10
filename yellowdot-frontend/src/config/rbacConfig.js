@@ -151,6 +151,7 @@ export const PERMISSION_CATEGORIES = [
     icon:  "🎓",
     modules: [
       { id: "classes_batches",       label: "Classes & Batches",       actions: ["view"] },
+      { id: "academic_allocation",   label: "Teacher & Classroom Allocation", actions: ["view"] },
       { id: "student_enrollment",    label: "Student Enrollment",       actions: ["view"] },
     ],
   },
@@ -172,6 +173,8 @@ export const PERMISSION_CATEGORIES = [
     icon:  "🚨",
     modules: [
       { id: "incidents", label: "Incidents", actions: ["view", "create", "edit", "approve"] },
+      { id: "qr_management",  label: "QR Management",  actions: ["view"] },
+      { id: "staff_checkout", label: "Staff Checkout", actions: ["view"] },
     ],
   },
   {
@@ -233,8 +236,10 @@ const MODULE_ROUTE_MAP = {
   cctv:              ["cctv"],
   incidents:         ["incidents"],
   care_hygiene:      ["care-hygiene"],
-  classes_batches:   ["academics-classes", "academics-batches",
-                      "academics-teacher-allocation", "academics-classroom-allocation"],
+  qr_management:     ["qr-management"],
+  staff_checkout:    ["staff-checkout"],
+  classes_batches:   ["academics-classes", "academics-batches"],
+  academic_allocation: ["academics-teacher-allocation", "academics-classroom-allocation"],
   student_enrollment: ["academics-student-allocation"],
   notifications:     [],
   parent_app:        ["parent-checkin"],

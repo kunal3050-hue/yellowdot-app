@@ -70,14 +70,14 @@ export const qrManagementModule = defineModule({
   label: "QR Management",
   icon: "QrCode",
   category: "presence_safety",
-  capability: "pickup_auth.view",
+  capability: "qr_management.view",
   featureFlag: "GATE_MANAGEMENT",
   actions: ["view", "create", "manage"],
   keywords: ["qr", "code", "gate", "scan", "check-in code"],
   routes: [
     {
       path: "/qr-management", routeKey: "qr-management", label: "QR Management", icon: "QrCode",
-      capability: "pickup_auth.view",
+      capability: "qr_management.view",
       grid: { section: "security", label: "QR Management", icon: "QrCode",
               description: "Generate and print gate check-in QR codes." },
     },
@@ -89,13 +89,13 @@ export const staffCheckoutModule = defineModule({
   label: "Staff Checkout",
   icon: "DoorOpen",
   category: "presence_safety",
-  capability: "pickup_auth.view",
+  capability: "staff_checkout.view",
   featureFlag: "GATE_MANAGEMENT",
   actions: ["view", "mark"],
   keywords: ["staff checkout", "gate", "release", "handover"],
   routes: [
     { path: "/staff-checkout", routeKey: "staff-checkout", label: "Staff Checkout",
-      capability: "pickup_auth.view" },
+      capability: "staff_checkout.view" },
   ],
 });
 

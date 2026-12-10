@@ -52,7 +52,7 @@ export const academicsTeacherAllocationModule = defineModule({
   label: "Teacher Allocation",
   icon: "Briefcase",
   category: "academics",
-  capability: "classes_batches.view",
+  capability: "academic_allocation.view",
   actions: ["view"],
   keywords: ["teacher", "allocation", "assign teacher", "class teacher"],
   routes: [
@@ -71,7 +71,7 @@ export const academicsClassroomAllocationModule = defineModule({
   label: "Classroom Allocation",
   icon: "Grid",
   category: "academics",
-  capability: "classes_batches.view",
+  capability: "academic_allocation.view",
   actions: ["view"],
   keywords: ["classroom", "room", "allocation", "space"],
   routes: [
