@@ -743,9 +743,6 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            {/* Departments and Designations were removed; old links land on Employees. */}
-            <Route path="/staff/departments"  element={<Navigate to="/staff/employees" replace />} />
-            <Route path="/staff/designations" element={<Navigate to="/staff/employees" replace />} />
 
             {/* ── Staff Attendance (Phase 2) ─────────────────────────────── */}
             <Route path="/staff/attendance"          element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><StaffSection><AttendanceDashboard /></StaffSection></MainLayout></ProtectedRoute>} />

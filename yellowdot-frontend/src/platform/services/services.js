@@ -31,6 +31,7 @@ import * as studentSvc   from "../../services/studentService";
 import * as incidentSvc  from "../../services/incidentService";
 import * as careSvc      from "../../services/careService";
 import staffService      from "../../services/staffService";
+import leaveService      from "../../services/leaveService";
 
 export const attendance = defineService({
   id: "attendance",
@@ -100,4 +101,14 @@ export const careHygiene = defineService({
   },
 });
 
-export default [attendance, students, pickup, incidents, careHygiene, staff];
+export const staffLeave = defineService({
+  id: "staff_leave",
+  capability: "staff_leave_manage.view",
+  reads: {
+    // GET /api/leave-requests?status= — scoped server-side: approvers get the
+    // requests they may act on, everyone else only their own.
+    requests: ({ status } = {}) => leaveService.listRequests(status ? { status } : {}),
+  },
+});
+
+export default [attendance, students, pickup, incidents, careHygiene, staff, staffLeave];

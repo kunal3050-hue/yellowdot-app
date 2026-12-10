@@ -47,11 +47,13 @@ export function resolveCareModules({ can, isEnabled, level, role }) {
   return Object.values(MODULES_BY_ID)
     .filter(m => m.surfaces?.care)
     .filter(m => (m.featureFlag ? isEnabled(m.featureFlag) : true))
-    .filter(m => can(m.capability))
+    // surfaces.care.capability: a card may gate on a narrower permission than
+    // the module's own, e.g. the person's own leave rather than HR admin.
+    .filter(m => can(m.surfaces.care.capability ?? m.capability))
     .filter(m => {
       const minLevel = m.surfaces.care.minLevel ?? "self";
       if (minLevel === "self" || typeof level !== "function") return true;
-      return levelAtLeast(level(m.capability), minLevel);
+      return levelAtLeast(level(m.surfaces.care.capability ?? m.capability), minLevel);
     })
     .map(m => ({
       id: m.id,

@@ -144,6 +144,8 @@ function run() {
     const declared =
       new RegExp(`export\\s+(async\\s+)?function\\s+${method}\\b`).test(modSrc) ||
       new RegExp(`\\b${method}\\s*:`).test(modSrc) ||
+      // object method shorthand: `  listRequests(params = {}) { ... }`
+      new RegExp(`^\\s*(async\\s+)?${method}\\s*\\(`, "m").test(modSrc) ||
       new RegExp(`export\\s+const\\s+${method}\\b`).test(modSrc);
     if (!declared) {
       fail(`registry calls ${alias}.${method}() but services/${moduleName}.js does not export it`);

@@ -245,7 +245,7 @@ const MODULE_ROUTE_MAP = {
   artwork:           ["child-journey"],
   certificates:      ["certificates"],
   billing:           ["billing"],
-  staff_management:  ["staff-dashboard", "staff-management", "departments", "designations"],
+  staff_management:  ["staff-dashboard", "staff-management"],
   // Staff HR — split from staff_management, see PERMISSION_CATEGORIES comment.
   staff_attendance:         ["staff-attendance"],
   staff_attendance_manage:  ["staff-attendance-manage", "staff-shifts"],

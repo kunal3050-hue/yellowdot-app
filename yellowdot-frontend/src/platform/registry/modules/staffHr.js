@@ -51,6 +51,7 @@ export const staffEmployeesModule = defineModule({
   capability: "staff_management.view",
   actions: ["view", "create", "edit", "delete"],
   keywords: ["employee", "staff", "team", "directory", "hr"],
+  surfaces: { care: { order: 92, minLevel: "team", roles: { admin: 12 } } },
   routes: [
     {
       path: "/staff/employees", routeKey: "staff-management", label: "Employees", icon: "UserCheck",
@@ -69,15 +70,16 @@ export const staffAttendanceModule = defineModule({
   capability: "staff_management.view",
   actions: ["view", "mark", "edit", "export"],
   keywords: ["staff attendance", "check in", "check out", "shift", "roster", "timesheet"],
+  surfaces: { care: { order: 80, capability: "staff_attendance.view", roles: { admin: 14 } } },
   routes: [
     { path: "/staff/attendance",          routeKey: "staff-attendance", label: "Attendance", icon: "CheckSquare",
       nav: [{ category: "staff_management", order: 50, matchPaths: sectionMatchPaths("attendance") }],
       grid: { section: "staff", label: "Staff Attendance", icon: "UserCheck",
               description: "Staff check-in, check-out and shift tracking." } },
-    { path: "/staff/attendance/today",    routeKey: "staff-attendance", label: "Today", icon: "UserCheck" },
+    { path: "/staff/attendance/today",    routeKey: "staff-attendance-manage", label: "Today", icon: "UserCheck" },
     { path: "/staff/attendance/calendar", routeKey: "staff-attendance", label: "Attendance Calendar", icon: "CalendarDays" },
     { path: "/staff/attendance/history",  routeKey: "staff-attendance", label: "Attendance History", icon: "History" },
-    { path: "/staff/attendance/reports",  routeKey: "staff-attendance", label: "Attendance Reports", icon: "BarChart2" },
+    { path: "/staff/attendance/reports",  routeKey: "staff-attendance-manage", label: "Attendance Reports", icon: "BarChart2" },
   ],
 });
 
@@ -102,6 +104,7 @@ export const staffLeaveModule = defineModule({
   capability: "staff_management.view",
   actions: ["view", "create", "approve", "export"],
   keywords: ["leave", "absence", "holiday request", "time off", "approval"],
+  surfaces: { care: { order: 82, capability: "staff_leave.view", roles: { admin: 16 } } },
   routes: [
     { path: "/staff/leave",           routeKey: "staff-leave", label: "Leave", icon: "CalendarDays",
       nav: [{ category: "staff_management", order: 110, matchPaths: sectionMatchPaths("leave") }] },
@@ -109,8 +112,8 @@ export const staffLeaveModule = defineModule({
       capability: "staff_management.create" },
     { path: "/staff/leave/approvals", routeKey: "staff-leave", label: "Leave Requests", icon: "UserCheck",
       capability: "staff_management.approve" },
-    { path: "/staff/leave/calendar",  routeKey: "staff-leave", label: "Leave Calendar", icon: "CalendarDays" },
-    { path: "/staff/leave/reports",   routeKey: "staff-leave", label: "Leave Reports", icon: "BarChart2" },
+    { path: "/staff/leave/calendar",  routeKey: "staff-leave-approve", label: "Leave Calendar", icon: "CalendarDays" },
+    { path: "/staff/leave/reports",   routeKey: "staff-leave-approve", label: "Leave Reports", icon: "BarChart2" },
   ],
 });
 
@@ -136,6 +139,7 @@ export const staffPayrollModule = defineModule({
   featureFlag: "PAYROLL",
   actions: ["view", "export"],
   keywords: ["payroll", "salary", "payslip", "wages", "bank"],
+  surfaces: { care: { order: 86, capability: "staff_payroll.view", roles: { admin: 18 } } },
   routes: [
     { path: "/staff/payroll",         routeKey: "staff-payroll", label: "Payroll", icon: "CreditCard",
       nav: [{ category: "staff_management", order: 170, matchPaths: sectionMatchPaths("payroll") }] },
@@ -169,6 +173,7 @@ export const staffPerformanceModule = defineModule({
   capability: "staff_management.view",
   actions: ["view", "create", "edit"],
   keywords: ["performance", "review", "goal", "appraisal", "feedback", "award"],
+  surfaces: { care: { order: 88, capability: "staff_performance.view", roles: { admin: 20 } } },
   routes: [
     { path: "/staff/performance",          routeKey: "staff-performance", label: "Performance", icon: "BarChart2",
       nav: [{ category: "staff_management", order: 240, matchPaths: sectionMatchPaths("performance") }] },
