@@ -268,13 +268,12 @@ async function _fetchAndCache(roleId, schoolId) {
       const doc = snap.data();
       if (doc.schoolId === schoolId || doc.isSystem) {
         const matrix  = doc.permissions || {};
-        const derived = deriveRouteKeys(matrix);
-        // Union with static baseline: guarantees route keys added to STATIC_ROLE_PERMS
-        // propagate to users whose Firestore role doc predates the module addition.
-        // We only ever ADD permissions here — never subtract — so dynamic restrictions
-        // set via the Roles UI are preserved on every other key.
-        const baseline  = STATIC_ROLE_PERMS[roleId] || [];
-        const routeKeys = [...new Set([...derived, ...baseline])];
+        // The role document alone decides: what is ticked on Roles &
+        // Permissions is exactly what the role gets. STATIC_ROLE_PERMS used to
+        // be merged in here too, adding pages the page never showed and nobody
+        // could switch off; scripts/makeAccessVisible.js ticked those instead.
+        // It remains the fallback below when the document cannot be read.
+        const routeKeys = deriveRouteKeys(matrix);
         _cache.set(key, { routeKeys, matrix, exp: Date.now() + 60_000 });
         return { routeKeys, matrix };
       }

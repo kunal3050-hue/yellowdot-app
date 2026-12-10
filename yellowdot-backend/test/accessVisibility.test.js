@@ -46,3 +46,25 @@ test("teachers get Classes & Batches but not the allocation pages", () => {
   assert.ok(keys.has("academics-classes") && keys.has("academics-batches"));
   assert.ok(!keys.has("academics-teacher-allocation") && !keys.has("academics-classroom-allocation"));
 });
+
+test("the role document alone decides: an unticked module removes its page", async () => {
+  const { db } = require("../firebaseAdmin");
+  const S = "vis-school";
+  const id = "teacher";
+  const before = (await db.collection("roles").doc(id).get()).data();
+  try {
+    await db.collection("roles").doc(id).set({
+      roleId: id, schoolId: S, isSystem: true,
+      permissions: { dashboard: { view: true }, cctv: { view: false } },
+    });
+    roleSvc.invalidateCache(id, S);
+    const keys = await roleSvc.getPermissionsForRole(id, S);
+    assert.ok(keys.includes("dashboard"));
+    assert.ok(!keys.includes("cctv"), "CCTV used to come back from the hidden list");
+    assert.ok(!keys.includes("staff-checkout"));
+  } finally {
+    if (before) await db.collection("roles").doc(id).set(before);
+    else await db.collection("roles").doc(id).delete();
+    roleSvc.invalidateCache(id, S);
+  }
+});
