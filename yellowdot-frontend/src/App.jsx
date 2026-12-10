@@ -97,8 +97,6 @@ const Incidents           = lazy(() => import("./pages/Incidents"));
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
 const StaffDirectory      = lazy(() => import("./pages/staff/StaffDirectory"));
 const StaffProfilePage    = lazy(() => import("./pages/staff/StaffProfile"));
-const StaffDepartments    = lazy(() => import("./pages/staff/StaffDepartments"));
-const StaffDesignations   = lazy(() => import("./pages/staff/StaffDesignations"));
 // Phase 2 — Attendance
 const AttendanceDashboard = lazy(() => import("./pages/staff/attendance/AttendanceDashboard"));
 const AttendanceToday     = lazy(() => import("./pages/staff/attendance/AttendanceToday"));
@@ -745,22 +743,9 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/staff/departments"
-              element={
-                <ProtectedRoute routeKey="departments">
-                  <MainLayout><StaffSection><StaffDepartments /></StaffSection></MainLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/staff/designations"
-              element={
-                <ProtectedRoute routeKey="designations">
-                  <MainLayout><StaffSection><StaffDesignations /></StaffSection></MainLayout>
-                </ProtectedRoute>
-              }
-            />
+            {/* Departments and Designations were removed; old links land on Employees. */}
+            <Route path="/staff/departments"  element={<Navigate to="/staff/employees" replace />} />
+            <Route path="/staff/designations" element={<Navigate to="/staff/employees" replace />} />
 
             {/* ── Staff Attendance (Phase 2) ─────────────────────────────── */}
             <Route path="/staff/attendance"          element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><StaffSection><AttendanceDashboard /></StaffSection></MainLayout></ProtectedRoute>} />

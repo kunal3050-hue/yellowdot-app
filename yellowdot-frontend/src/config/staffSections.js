@@ -18,8 +18,6 @@ export const STAFF_SECTIONS = [
     id: "employees",
     tabs: [
       { path: "/staff/employees",    label: "Directory",    routeKey: ROUTES.STAFF_MANAGEMENT, match: ["/staff/employees/"] },
-      { path: "/staff/departments",  label: "Departments",  routeKey: ROUTES.DEPARTMENTS },
-      { path: "/staff/designations", label: "Designations", routeKey: ROUTES.DESIGNATIONS },
     ],
   },
   {

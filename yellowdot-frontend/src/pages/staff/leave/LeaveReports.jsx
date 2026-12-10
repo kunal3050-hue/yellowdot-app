@@ -48,7 +48,6 @@ export default function LeaveReports() {
         </div>
       ),
     },
-    { key: "departmentName", label: "Department", sortable: true, filterable: true, width: 140, render: (v) => v || "—" },
     { key: "totalDays", label: "Total Days", sortable: true, width: 100, render: (v) => <strong>{v}</strong> },
     ...codes.map(c => ({ key: c, label: c, sortable: true, width: 80 })),
   ], [codes]);
@@ -79,7 +78,7 @@ export default function LeaveReports() {
         data={flatRows}
         loading={loading}
         entityLabel="employees"
-        searchPlaceholder="Search employee, department…"
+        searchPlaceholder="Search employee…"
         exportFilename={`leave-report-${year}`}
         exportTitle={`Leave Report ${year}`}
         exportFormats={["csv", "excel", "print"]}

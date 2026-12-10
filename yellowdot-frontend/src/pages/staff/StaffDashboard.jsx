@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { UserPlus, Users, Building2, GraduationCap, Cake, Trophy } from "lucide-react";
+import { UserPlus, Users, Cake, Trophy } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import staffService from "../../services/staffService";
 import { PageShell, PageHeader, KpiRow, KpiCard, QuickActionCard, ActivityFeed, Card, Avatar } from "../../components/ui";
@@ -145,8 +145,6 @@ export default function StaffDashboard() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12, marginBottom: 24 }}>
         <QuickActionCard icon={<UserPlus size={20} />} title="Add Employee" description="Create a new staff record" onClick={() => navigate("/staff/employees/new")} />
         <QuickActionCard icon={<Users size={20} />} title="Employee Directory" description="Browse, search & manage staff" onClick={() => navigate("/staff/employees")} />
-        <QuickActionCard icon={<Building2 size={20} />} title="Departments" description="Manage org structure" onClick={() => navigate("/staff/departments")} />
-        <QuickActionCard icon={<GraduationCap size={20} />} title="Designations" description="Manage job titles & levels" onClick={() => navigate("/staff/designations")} />
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14, marginBottom: 24 }}>

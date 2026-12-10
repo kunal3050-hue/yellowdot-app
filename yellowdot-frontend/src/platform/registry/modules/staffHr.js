@@ -61,32 +61,6 @@ export const staffEmployeesModule = defineModule({
   ],
 });
 
-export const departmentsModule = defineModule({
-  id: "departments",
-  label: "Departments",
-  icon: "Building2",
-  category: "staff_management",
-  capability: "staff_management.view",
-  actions: ["view", "create", "edit", "delete"],
-  keywords: ["department", "team", "unit", "org"],
-  routes: [
-    { path: "/staff/departments", routeKey: "departments", label: "Departments", icon: "Building2" },
-  ],
-});
-
-export const designationsModule = defineModule({
-  id: "designations",
-  label: "Designations",
-  icon: "BookOpen",
-  category: "staff_management",
-  capability: "staff_management.view",
-  actions: ["view", "create", "edit", "delete"],
-  keywords: ["designation", "title", "role", "position", "grade"],
-  routes: [
-    { path: "/staff/designations", routeKey: "designations", label: "Designations", icon: "BookOpen" },
-  ],
-});
-
 export const staffAttendanceModule = defineModule({
   id: "staff_attendance",
   label: "Staff Attendance",
@@ -222,7 +196,7 @@ export const staffPerformanceManageModule = defineModule({
 });
 
 export default [
-  staffDashboardModule, staffEmployeesModule, departmentsModule, designationsModule,
+  staffDashboardModule, staffEmployeesModule,
   staffAttendanceModule, staffShiftsModule,
   staffLeaveModule, staffLeaveTypesModule,
   staffPayrollModule, staffPayrollProcessModule,

@@ -11,15 +11,12 @@
  * consolidate here, so the tabbed single-page pattern is kept (mirrors
  * StudentProfile's shell, not StudentWizard, since there's no natural
  * multi-step boundary in employee onboarding to justify a Wizard).
- * All staffService/departmentService/designationService calls unchanged.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import staffService, { STAFF_ENUMS } from "../../services/staffService";
-import departmentService from "../../services/departmentService";
-import designationService from "../../services/designationService";
 import PhotoUploader from "../../components/staff/PhotoUploader";
 import {
   PageShell, PageHeader, StatusBadge, Button, Tabs,
@@ -86,7 +83,6 @@ export default function StaffProfile() {
     : EMPTY);
   const [data, setData]               = useState(initial);
   const [sendInvite, setSendInvite]   = useState(false);
-  const [suggestedRole, setSuggestedRole] = useState("");
   const [notice, setNotice]           = useState("");
   // Create navigates from /new to the saved record without remounting, so
   // pick up the message it left each time the location changes.
@@ -97,20 +93,11 @@ export default function StaffProfile() {
   const [loading, setLoading]         = useState(!isCreating);
   const [saving, setSaving]           = useState(false);
   const [error, setError]             = useState("");
-  const [departments, setDepartments] = useState([]);
-  const [designations, setDesignations] = useState([]);
   const [timeline, setTimeline]       = useState([]);
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const [d, g] = await Promise.all([
-        departmentService.getAll({ active: true }),
-        designationService.getAll({ active: true }),
-      ]);
-      if (d?.success) setDepartments(d.departments || []);
-      if (g?.success) setDesignations(g.designations || []);
-
       if (!isCreating) {
         setLoading(true);
         const res = await staffService.getOne(staffId);
@@ -156,24 +143,7 @@ export default function StaffProfile() {
   function setNested(group, name, value) {
     setData(prev => ({ ...prev, [group]: { ...prev[group], [name]: value } }));
   }
-  function selectDepartment(deptId) {
-    const d = departments.find(x => x.deptId === deptId);
-    setData(prev => ({ ...prev, departmentId: deptId, departmentName: d?.name || "" }));
-  }
-  function selectDesignation(desigId) {
-    const d = designations.find(x => x.designationId === desigId);
-    // Suggest the matching role, but never overwrite one the user picked.
-    const hint = roleForDesignation(d?.name);
-    setData(prev => ({
-      ...prev,
-      designationId:   desigId,
-      designationName: d?.name || "",
-      category:        d?.category || prev.category,
-      ...(hint && (!prev.role || prev.role === suggestedRole) ? { role: hint } : {}),
-    }));
-    if (hint) setSuggestedRole(hint);
-  }
-
+  
   async function handleSave() {
     setError(""); setNotice("");
     const problems = [];
@@ -253,7 +223,6 @@ export default function StaffProfile() {
           subtitle={!isCreating && (
             <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span style={{ fontFamily: "ui-monospace, Cascadia Code, monospace", fontSize: 12 }}>{data.employeeCode}</span>
-              <span>{data.designationName || "—"}</span>
               <StatusBadge status={data.employmentStatus} />
               <StatusBadge status={data.loginStatus} />
               {data.deletedAt && <span style={{ color: "var(--yd-danger)", fontWeight: 700, fontSize: 12 }}>Soft-deleted</span>}
@@ -307,10 +276,6 @@ export default function StaffProfile() {
               setNested={setNested}
               isCreating={isCreating}
               user={user}
-              selectDepartment={selectDepartment}
-              selectDesignation={selectDesignation}
-              departments={departments}
-              designations={designations}
             />
           )}
           {!isCreating && tab === "documents"  && <DocumentsTab />}
@@ -459,22 +424,6 @@ function RolePicker({ value, onChange }) {
   );
 }
 
-/**
- * The role a designation usually gets, as a starting suggestion. Matched by
- * name since designations are per-school data; anything unmatched (e.g.
- * Caretaker, who may never sign in) suggests nothing.
- */
-function roleForDesignation(name = "") {
-  const n = name.toLowerCase();
-  if (!n) return "";
-  if (n.includes("principal")) return "admin";
-  if (n.includes("center head") || n.includes("centre head")) return "center_admin";
-  if (n.includes("teacher") || n.includes("coordinator")) return "teacher";
-  if (n.includes("reception")) return "reception";
-  if (n.includes("accountant")) return "accountant";
-  return "";
-}
-
 const POLICE_OPTIONS = [
   { value: "not_started",  label: "Not started" },
   { value: "applied",      label: "Applied" },
@@ -491,7 +440,7 @@ function ManagerPicker({ value, selfStaffId, legacyName, onChange }) {
       .catch(() => setStaff([]));
   }, [selfStaffId]);
   const options = staff
-    .map(s => ({ value: s.staffId, label: s.designationName ? `${s.displayName} · ${s.designationName}` : s.displayName }))
+    .map(s => ({ value: s.staffId, label: s.displayName }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return (
     <Field label="Reporting Manager" hint={!value && legacyName ? `Previously typed: ${legacyName}. Pick them from the list.` : "Their team leave and reviews go to this person."}>
@@ -500,17 +449,11 @@ function ManagerPicker({ value, selfStaffId, legacyName, onChange }) {
   );
 }
 
-function EmploymentTab({ data, setField, setNested, isCreating, user, selectDepartment, selectDesignation, departments, designations }) {
+function EmploymentTab({ data, setField, setNested, isCreating, user }) {
   // Centres this school uses, from the signed-in login. Shown only when there
   // is a real choice; a single-centre school just gets its centre.
   const centres = [...new Set([...(user?.centers || []), user?.centerId, data.centerId].filter(Boolean))];
 
-  const desigOptions = designations
-    .filter(d => !data.departmentId || !d.departmentId || d.departmentId === data.departmentId)
-    .map(d => ({
-      value: d.designationId,
-      label: d.category ? `${d.name} · ${labelForCategory(d.category)}` : d.name,
-    }));
 
   return (
     <>
@@ -529,22 +472,6 @@ function EmploymentTab({ data, setField, setNested, isCreating, user, selectDepa
             <Select value={data.centerId} onChange={(v) => setField("centerId", v)} options={centres.map(c => ({ value: c, label: c }))} placeholder="Select centre" />
           </Field>
         )}
-        <Field label="Department">
-          <Select
-            value={data.departmentId}
-            onChange={(v) => selectDepartment(v)}
-            options={departments.map(d => ({ value: d.deptId, label: d.name }))}
-            placeholder="Select department"
-          />
-        </Field>
-        <Field label="Designation" hint="Job title, for HR and payroll.">
-          <Select
-            value={data.designationId}
-            onChange={(v) => selectDesignation(v)}
-            options={desigOptions}
-            placeholder="Select designation"
-          />
-        </Field>
         <ManagerPicker
           value={data.reportingManagerStaffId}
           selfStaffId={data.staffId}
@@ -870,10 +797,6 @@ function TimelineTab({ events }) {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────
-
-function labelForCategory(id) {
-  return STAFF_ENUMS.categories.find(c => c.value === id)?.label || id;
-}
 
 function prettyEventType(type) {
   const map = {
