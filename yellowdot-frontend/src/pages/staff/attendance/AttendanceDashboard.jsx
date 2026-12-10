@@ -5,12 +5,20 @@
  * call/shape.
  */
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
+import useCanRoute from "../../../hooks/useCanRoute";
+import { ROUTES } from "../../../config/permissions";
 import staffAttendanceService from "../../../services/staffAttendanceService";
 import { PageShell, PageHeader, KpiRow, KpiCard, StatusBadge, SkeletonTable } from "../../../components/ui";
 import { fmtTime, fmtMins } from "./_shared";
 
+// The overview is school-wide; everyone else starts on their own calendar.
 export default function AttendanceDashboard() {
+  const manager = useCanRoute(ROUTES.STAFF_ATTENDANCE_MANAGE);
+  return manager ? <AttendanceOverview /> : <Navigate to="/staff/attendance/calendar" replace />;
+}
+
+function AttendanceOverview() {
   const navigate = useNavigate();
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);

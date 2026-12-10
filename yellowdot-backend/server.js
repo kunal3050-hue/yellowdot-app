@@ -484,33 +484,22 @@ app.get("/api/settings/users", authenticate, authorize("admin","center_admin","s
   }
 });
 
-app.post("/api/settings/users", authenticate, authorize("admin","super_admin","developer"), async (req, res) => {
-  try {
-    const { schoolId, actorUserId } = resolveContext(req);
-    const user = await settingsSvc.createUser(req.body || {}, { actorUserId });
-    res.json({ success: true, user });
-  } catch (e) {
-    if (e.code === "ROLE_NOT_ASSIGNABLE" || e.code === "DUPLICATE") {
-      return res.status(400).json({ error: e.message, field: e.field });
-    }
-    logRouteError("POST /api/settings/users", e);
-    res.status(500).json({ error: "Failed to create user", details: e.message });
-  }
+// Creating logins and changing their roles here is retired. These wrote only
+// to users/*: a person "invited" here had no employee record and no sign-in
+// account, and a role changed here never reached their employee record. The
+// Employees page (/api/staff/:id/invite, link-user, and PUT /api/staff/:id
+// for the role) is the one place for both. Answering 410 rather than removing
+// the routes keeps an old cached frontend from falling through to
+// /api/settings/:section below and writing a "users" settings section.
+const RETIRED_USERS_WRITE = {
+  error: "Logins and roles are managed on Employees now.",
+  code:  "MOVED_TO_EMPLOYEES",
+};
+app.post("/api/settings/users", authenticate, authorize("admin","super_admin","developer"), (req, res) => {
+  res.status(410).json(RETIRED_USERS_WRITE);
 });
-
-app.put("/api/settings/users/:id", authenticate, authorize("admin","super_admin","developer"), async (req, res) => {
-  try {
-    const { actorUserId } = resolveContext(req);
-    const user = await settingsSvc.updateUser(req.params.id, req.body || {}, { updatedBy: actorUserId });
-    if (!user) return res.status(404).json({ error: "User not found" });
-    res.json({ success: true, user });
-  } catch (e) {
-    if (e.code === "ROLE_NOT_ASSIGNABLE" || e.code === "DUPLICATE") {
-      return res.status(400).json({ error: e.message, field: e.field });
-    }
-    logRouteError(`PUT /api/settings/users/${req.params.id}`, e);
-    res.status(500).json({ error: "Failed to update user", details: e.message });
-  }
+app.put("/api/settings/users/:id", authenticate, authorize("admin","super_admin","developer"), (req, res) => {
+  res.status(410).json(RETIRED_USERS_WRITE);
 });
 
 app.get("/api/settings", authenticate, async (req, res) => {

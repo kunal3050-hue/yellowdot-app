@@ -12,11 +12,13 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { Modal, useToast } from "../components/ui";
+import { useToast } from "../components/ui";
 import settingsService, { DEFAULT_SETTINGS } from "../services/settingsService";
+import staffService from "../services/staffService";
+import { Link } from "react-router-dom";
 import QRManagement from "./QRManagement";
 import {
-  ROUTES, ROLE_LABELS, ROLE_HIERARCHY, ROLE_PERMISSIONS,
+  ROLE_LABELS,
   isBypassRole,
 } from "../config/permissions";
 import { APP_ENV, APP_NAME, APP_VERSION, PLATFORM_NAME, currentEnvMeta } from "../config/environment";
@@ -405,12 +407,17 @@ function AttendanceSection({ data, onSave, saving }) {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// SECTION 6 — USER MANAGEMENT
+// SECTION 6 — USER MANAGEMENT  (read-only; people are managed on Employees)
 // ══════════════════════════════════════════════════════════════════
+//
+// This used to be a second place to invite people and change roles. It wrote
+// only to logins (users/*): an invite made a profile with no employee record
+// (and no sign-in account), and a role changed here never reached the
+// employee, so the two drifted. Employees is now the one place a person, their
+// login and their role are managed; this list stays as an overview of who can
+// sign in, with a way to the employee behind each login.
 
-const MANAGEABLE_ROLES = ROLE_HIERARCHY.filter((r) => !["developer", "super_admin"].includes(r));
-
-function UserRow({ user, onRoleChange, onDeactivate }) {
+function UserRow({ user, staffId }) {
   const initials = (user.name || user.email || "?")
     .split(" ").map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
@@ -428,103 +435,55 @@ function UserRow({ user, onRoleChange, onDeactivate }) {
           </div>
         </div>
       </td>
-      <td>
-        <select
-          className="yd-usr-role-sel"
-          value={user.role}
-          onChange={(e) => onRoleChange(user.userId || user.id, e.target.value)}
-        >
-          {MANAGEABLE_ROLES.map((r) => (
-            <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-          ))}
-        </select>
-      </td>
-      <td style={{ color: "var(--yd-text-muted)", fontSize: 12 }}>
-        {user.center || user.centers?.[0] || "—"}
-      </td>
+      <td style={{ fontSize: 13 }}>{ROLE_LABELS[user.role] || user.role || "—"}</td>
       <td>
         <span className={`yd-usr-status ${user.status === "inactive" ? "inactive" : "active"}`}>
           {user.status === "inactive" ? "Inactive" : "Active"}
         </span>
       </td>
       <td>
-        <button
-          className={`yd-usr-action-btn${user.status === "inactive" ? " restore" : ""}`}
-          onClick={() => onDeactivate(user.userId || user.id, user.status)}
-        >
-          {user.status === "inactive" ? "Restore" : "Deactivate"}
-        </button>
+        {staffId
+          ? <Link className="yd-usr-action-btn" to={`/staff/employees/${encodeURIComponent(staffId)}`}>Open employee</Link>
+          : <span style={{ fontSize: 12, color: "var(--yd-text-muted)" }}>No employee linked</span>}
       </td>
     </tr>
   );
 }
 
-function UsersSection({ isBypass }) {
-  const { show: toast } = useToast();
-  const [users, setUsers]         = useState([]);
-  const [loading, setLoading]     = useState(true);
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviting, setInviting]   = useState(false);
-  const [form, setForm]           = useState({ name: "", email: "", role: "teacher", center: "" });
+function UsersSection() {
+  const [users, setUsers]     = useState([]);
+  const [staffByUid, setStaffByUid] = useState({});
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    settingsService.getUsers()
-      .then(setUsers)
-      .catch(() => setUsers([]))
-      .finally(() => setLoading(false));
+    Promise.all([
+      // The endpoint answers { success, users } — the old screen treated that
+      // object as the list, so it always showed "No staff users found".
+      settingsService.getUsers().then(r => r?.users || []).catch(() => []),
+      staffService.getAll().then(r => r?.staff || r || []).catch(() => []),
+    ]).then(([u, staff]) => {
+      setUsers((u || []).filter(x => x.role !== "parent"));
+      const map = {};
+      for (const s of Array.isArray(staff) ? staff : []) if (s.linkedUserId) map[s.linkedUserId] = s.staffId;
+      setStaffByUid(map);
+    }).finally(() => setLoading(false));
   }, []);
-
-  async function handleRoleChange(userId, newRole) {
-    try {
-      await settingsService.updateUser(userId, { role: newRole });
-      setUsers((prev) => prev.map((u) => (u.userId === userId || u.id === userId) ? { ...u, role: newRole } : u));
-      toast("Role updated", "success");
-    } catch { toast("Failed to update role", "error"); }
-  }
-
-  async function handleDeactivate(userId, currentStatus) {
-    const action = currentStatus === "inactive" ? "restore" : "deactivate";
-    try {
-      await settingsService.updateUser(userId, { status: currentStatus === "inactive" ? "active" : "inactive" });
-      setUsers((prev) => prev.map((u) =>
-        (u.userId === userId || u.id === userId)
-          ? { ...u, status: currentStatus === "inactive" ? "active" : "inactive" }
-          : u
-      ));
-      toast(`User ${action}d`, "success");
-    } catch { toast(`Failed to ${action} user`, "error"); }
-  }
-
-  async function handleInvite(e) {
-    e.preventDefault();
-    if (!form.email || !form.role) return;
-    setInviting(true);
-    try {
-      const newUser = await settingsService.inviteUser(form);
-      setUsers((prev) => [...prev, newUser.user || newUser]);
-      setInviteOpen(false);
-      setForm({ name: "", email: "", role: "teacher", center: "" });
-      toast("User invited successfully", "success");
-    } catch (err) {
-      toast(err.message || "Failed to invite user", "error");
-    }
-    setInviting(false);
-  }
 
   return (
     <>
       <SectionHeader
         title="User Management"
-        desc="Manage staff accounts, roles, and access for your school."
+        desc="Everyone who can sign in to the staff app."
         dirty={false}
         saving={false}
       >
-        {isBypass && (
-          <button className="btn btn-primary btn-sm" onClick={() => setInviteOpen(true)}>
-            <Icons.UserPlus /> Invite User
-          </button>
-        )}
+        <Link className="btn btn-primary btn-sm" to="/staff/employees">Manage on Employees</Link>
       </SectionHeader>
+
+      <div style={{ fontSize: 13, color: "var(--yd-text-soft)", background: "var(--yd-bg-sunken)", border: "1px solid var(--yd-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
+        To add someone, change their role, or turn off their sign-in, open them on <Link to="/staff/employees">Employees</Link>.
+        What each role can open is set on <Link to="/roles-permissions">Roles &amp; Permissions</Link>.
+      </div>
 
       <Card>
         {loading ? (
@@ -533,8 +492,7 @@ function UsersSection({ isBypass }) {
           </div>
         ) : users.length === 0 ? (
           <div style={{ textAlign: "center", padding: "32px 16px", color: "var(--yd-text-muted)", fontSize: 13 }}>
-            No staff users found. <br />
-            <span style={{ fontSize: 11 }}>Backend /api/settings/users must be configured.</span>
+            No staff logins found.
           </div>
         ) : (
           <div className="yd-usr-table-wrap">
@@ -543,189 +501,42 @@ function UsersSection({ isBypass }) {
                 <tr>
                   <th>Name / Email</th>
                   <th>Role</th>
-                  <th>Center</th>
                   <th>Status</th>
-                  <th>Action</th>
+                  <th>Employee</th>
                 </tr>
               </thead>
               <tbody>
                 {users.map((u, i) => (
-                  <UserRow
-                    key={u.userId || u.id || i}
-                    user={u}
-                    onRoleChange={handleRoleChange}
-                    onDeactivate={handleDeactivate}
-                  />
+                  <UserRow key={u.userId || u.id || i} user={u} staffId={staffByUid[u.userId || u.id]} />
                 ))}
               </tbody>
             </table>
           </div>
         )}
       </Card>
-
-      {/* Invite User Modal */}
-      <Modal
-        isOpen={inviteOpen}
-        onClose={() => setInviteOpen(false)}
-        title="Invite New User"
-        footer={
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <button className="btn btn-ghost btn-sm" onClick={() => setInviteOpen(false)}>Cancel</button>
-            <button className="btn btn-primary btn-sm" onClick={handleInvite} disabled={inviting}>
-              {inviting ? "Inviting…" : "Send Invite"}
-            </button>
-          </div>
-        }
-      >
-        <form onSubmit={handleInvite}>
-          <div className="yd-invite-grid">
-            <Field label="Full Name">
-              <input className="yd-input" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="Priya Sharma" required />
-            </Field>
-            <Field label="Email Address">
-              <input className="yd-input" type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} placeholder="priya@school.com" required />
-            </Field>
-            <Field label="Role">
-              <select className="yd-input" value={form.role} onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}>
-                {MANAGEABLE_ROLES.map((r) => (
-                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Center">
-              <input className="yd-input" value={form.center} onChange={(e) => setForm((p) => ({ ...p, center: e.target.value }))} placeholder="Main Branch" />
-            </Field>
-          </div>
-        </form>
-      </Modal>
     </>
   );
 }
 
 // ══════════════════════════════════════════════════════════════════
-// SECTION 7 — ROLE PERMISSIONS
+// SECTION 7 — ROLE PERMISSIONS  (pointer to the real editor)
 // ══════════════════════════════════════════════════════════════════
+//
+// This was a second permission matrix, seeded from the static
+// ROLE_PERMISSIONS and saved to the settings document — which nothing on the
+// backend reads. Edits here looked saved and changed nobody's access. The
+// matrix that authorization actually uses is on Roles & Permissions.
 
-// Human-readable route labels
-const ROUTE_LABELS = {
-  [ROUTES.DASHBOARD]:            "Dashboard",
-  [ROUTES.STUDENTS]:             "Students",
-  [ROUTES.ATTENDANCE]:           "Attendance",
-  [ROUTES.NAP_TRACKER]:          "Nap Tracker",
-  [ROUTES.FOOD_MENU]:            "Food Menu",
-  [ROUTES.FOOD_CONSUMPTION]:     "Food Log",
-  [ROUTES.PARENT_CHECKIN]:       "Parent Check-In",
-  [ROUTES.PICKUP_AUTHORIZATION]: "Pickup Auth",
-  [ROUTES.PICKUP_HISTORY]:       "Pickup History",
-  [ROUTES.SETTINGS]:             "Settings",
-};
-
-const VISIBLE_ROUTES = Object.keys(ROUTE_LABELS);
-
-function PermissionsSection({ isBypass }) {
-  const { show: toast } = useToast();
-  // Build mutable state from ROLE_PERMISSIONS
-  const [matrix, setMatrix] = useState(() => {
-    const m = {};
-    ROLE_HIERARCHY.forEach((role) => {
-      m[role] = {};
-      VISIBLE_ROUTES.forEach((route) => {
-        const perms = ROLE_PERMISSIONS[role] || [];
-        m[role][route] = perms.includes("*") || perms.includes(route);
-      });
-    });
-    return m;
-  });
-
-  const [saving, setSaving] = useState(false);
-
-  const toggle = (role, route) => {
-    if (isBypassRole(role)) return; // bypass roles are immutable
-    setMatrix((prev) => ({
-      ...prev,
-      [role]: { ...prev[role], [route]: !prev[role][route] },
-    }));
-  };
-
-  async function handleSave() {
-    setSaving(true);
-    // Convert matrix back to arrays for storage
-    const data = {};
-    ROLE_HIERARCHY.forEach((role) => {
-      if (isBypassRole(role)) return;
-      data[role] = VISIBLE_ROUTES.filter((r) => matrix[role][r]);
-    });
-    try {
-      await settingsService.save("permissions", data);
-      toast("Permissions saved — backend restart may be required to apply changes", "success", 6000);
-    } catch {
-      toast("Failed to save permissions", "error");
-    }
-    setSaving(false);
-  }
-
+function PermissionsSection() {
   return (
     <>
-      <SectionHeader
-        title="Role Permissions"
-        desc="Control which features each staff role can access."
-        dirty={false}
-        saving={saving}
-        onSave={isBypass ? handleSave : undefined}
-      />
-
-      {!isBypass && (
-        <div className="yd-stg-warn-banner">
-          <Icons.AlertTriangle />
-          <span>Only <strong>Developer</strong> and <strong>Super Admin</strong> accounts can modify role permissions.</span>
-        </div>
-      )}
-
-      <div className="yd-stg-info-banner">
-        <Icons.Info />
-        <span>
-          <strong>Developer</strong> and <strong>Super Admin</strong> roles always have full access and cannot be restricted. Changes here are saved to the Settings sheet and require a backend sync to take effect.
-        </span>
-      </div>
-
+      <SectionHeader title="Role Permissions" desc="What each role can open." dirty={false} saving={false}>
+        <Link className="btn btn-primary btn-sm" to="/roles-permissions">Open Roles &amp; Permissions</Link>
+      </SectionHeader>
       <Card>
-        <div className="yd-perm-wrap">
-          <table className="yd-perm-table">
-            <thead>
-              <tr>
-                <th>Role</th>
-                {VISIBLE_ROUTES.map((r) => (
-                  <th key={r}>{ROUTE_LABELS[r]}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {ROLE_HIERARCHY.map((role) => {
-                const bypass = isBypassRole(role);
-                return (
-                  <tr key={role} className={bypass ? "bypass-row" : ""}>
-                    <td>
-                      {ROLE_LABELS[role]}
-                      {bypass && (
-                        <span style={{ fontSize: 10, color: "var(--yd-yellow-dark)", marginLeft: 4, fontWeight: 700 }}>●</span>
-                      )}
-                    </td>
-                    {VISIBLE_ROUTES.map((route) => (
-                      <td key={route}>
-                        <input
-                          type="checkbox"
-                          className="yd-perm-cb"
-                          checked={bypass ? true : (matrix[role]?.[route] ?? false)}
-                          onChange={() => toggle(role, route)}
-                          disabled={bypass || !isBypass}
-                        />
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div style={{ fontSize: 13, color: "var(--yd-text-soft)", lineHeight: 1.6 }}>
+          Role access is edited on <Link to="/roles-permissions">Roles &amp; Permissions</Link>, the one place
+          the app reads it from. Give a person a role on their page under <Link to="/staff/employees">Employees</Link>.
         </div>
       </Card>
     </>

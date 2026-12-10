@@ -20,7 +20,7 @@ import { useNavigate } from "react-router-dom";
 import {
   CalendarCheck, Moon, Heart, ClipboardList, BookOpen, Car, AlertTriangle,
   UsersRound, BarChart2, Settings, CreditCard, FileText, Building2, Home as HomeIcon,
-  UserCheck, Bell, Megaphone, Grid as GridIcon,
+  UserCheck, Bell, Megaphone, Wallet, Grid as GridIcon,
 } from "lucide-react";
 import { colors, spacing, radius, shadows, typography } from "../theme/staffMobile";
 import { useCareModules } from "../platform/tasks";
@@ -32,7 +32,7 @@ import { useCareModules } from "../platform/tasks";
 const MODULE_ICONS = {
   CalendarCheck, Moon, Heart, ClipboardList, BookOpen, Car, AlertTriangle,
   UsersRound, BarChart2, Settings, CreditCard, FileText, Building2,
-  Home: HomeIcon, UserCheck, Bell, Megaphone,
+  Home: HomeIcon, UserCheck, Bell, Megaphone, Wallet,
 };
 
 /** Mirrors Parent DailyCare.jsx's ModuleCard exactly (icon tile / title / "Open ›"). */

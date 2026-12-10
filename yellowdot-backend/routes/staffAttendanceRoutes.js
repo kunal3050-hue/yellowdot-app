@@ -40,10 +40,12 @@ const canView   = [authenticate, staffOnly, authorizeRoute(VIEW)];
 const canShifts = [authenticate, staffOnly, authorizeRoute(SHIFTS)];
 
 // Order: literal paths before :param routes
-router.get ("/api/staff-attendance/today",     ...canView,   ctrl.today);
-router.get ("/api/staff-attendance/dashboard", ...canView,   ctrl.dashboard);
-router.get ("/api/staff-attendance/reports/daily",   ...canView, ctrl.dailyReport);
-router.get ("/api/staff-attendance/reports/monthly", ...canView, ctrl.monthlyReport);
+// School-wide views: managers only. list and staffMonth below are open to
+// staff-attendance but the controller pins non-managers to their own record.
+router.get ("/api/staff-attendance/today",     ...canManage, ctrl.today);
+router.get ("/api/staff-attendance/dashboard", ...canManage, ctrl.dashboard);
+router.get ("/api/staff-attendance/reports/daily",   ...canManage, ctrl.dailyReport);
+router.get ("/api/staff-attendance/reports/monthly", ...canManage, ctrl.monthlyReport);
 
 router.get ("/api/staff-attendance/staff/:staffId/month", ...canView, ctrl.staffMonth);
 

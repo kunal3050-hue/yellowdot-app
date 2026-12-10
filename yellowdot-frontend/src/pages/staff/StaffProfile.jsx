@@ -11,15 +11,12 @@
  * consolidate here, so the tabbed single-page pattern is kept (mirrors
  * StudentProfile's shell, not StudentWizard, since there's no natural
  * multi-step boundary in employee onboarding to justify a Wizard).
- * All staffService/departmentService/designationService calls unchanged.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import staffService, { STAFF_ENUMS } from "../../services/staffService";
-import departmentService from "../../services/departmentService";
-import designationService from "../../services/designationService";
 import PhotoUploader from "../../components/staff/PhotoUploader";
 import {
   PageShell, PageHeader, StatusBadge, Button, Tabs,
@@ -47,7 +44,9 @@ const EMPTY = {
   role: "", reportingManager: "", reportingManagerId: "",
   assignedClassrooms: [],
   branch: "", centerId: "",
-  employmentType: "full_time", employmentStatus: "draft",
+  employmentType: "full_time", employmentStatus: "active",
+  reportingManagerStaffId: "", qualification: "",
+  policeVerification: { status: "not_started", date: "" },
   photoUrl: "", photoStoragePath: "",
   linkedUserId: "", loginStatus: "not_linked", invitedAt: "", lastInviteEmail: "",
   emergencyContact: { name: "", relation: "", mobile: "" },
@@ -70,31 +69,35 @@ export default function StaffProfile() {
   const { staffId }     = useParams();
   const navigate        = useNavigate();
   const { user, role }  = useAuth();
+  const location        = useLocation();
 
   const isCreating   = !staffId || staffId === "new";
   const canEditSalary= ["developer", "super_admin", "admin", "center_owner"].includes(role);
   const canManage    = ["developer", "super_admin", "admin", "center_owner", "center_admin"].includes(role);
 
   const [tab, setTab]                 = useState("overview");
-  const [data, setData]               = useState(EMPTY);
-  const [original, setOriginal]       = useState(EMPTY);
+  // A new employee starts today, at the centre of whoever adds them. The
+  // same values seed "original" so the prefill does not count as an edit.
+  const [initial]                     = useState(() => isCreating
+    ? { ...EMPTY, joiningDate: new Date().toISOString().slice(0, 10), centerId: user?.centerId || "" }
+    : EMPTY);
+  const [data, setData]               = useState(initial);
+  const [sendInvite, setSendInvite]   = useState(false);
+  const [notice, setNotice]           = useState("");
+  // Create navigates from /new to the saved record without remounting, so
+  // pick up the message it left each time the location changes.
+  const incomingNotice = location.state?.notice || "";
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (incomingNotice) setNotice(incomingNotice); }, [incomingNotice, location.key]);
+  const [original, setOriginal]       = useState(initial);
   const [loading, setLoading]         = useState(!isCreating);
   const [saving, setSaving]           = useState(false);
   const [error, setError]             = useState("");
-  const [departments, setDepartments] = useState([]);
-  const [designations, setDesignations] = useState([]);
   const [timeline, setTimeline]       = useState([]);
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const [d, g] = await Promise.all([
-        departmentService.getAll({ active: true }),
-        designationService.getAll({ active: true }),
-      ]);
-      if (d?.success) setDepartments(d.departments || []);
-      if (g?.success) setDesignations(g.designations || []);
-
       if (!isCreating) {
         setLoading(true);
         const res = await staffService.getOne(staffId);
@@ -104,6 +107,7 @@ export default function StaffProfile() {
             assignedClassrooms: Array.isArray(s.assignedClassrooms) ? s.assignedClassrooms : [],
             emergencyContact: { ...EMPTY.emergencyContact, ...(s.emergencyContact || {}) },
             salary:           { ...EMPTY.salary,           ...(s.salary           || {}) },
+            policeVerification: { ...EMPTY.policeVerification, ...(s.policeVerification || {}) },
           };
           setData(filled);
           setOriginal(filled);
@@ -139,32 +143,36 @@ export default function StaffProfile() {
   function setNested(group, name, value) {
     setData(prev => ({ ...prev, [group]: { ...prev[group], [name]: value } }));
   }
-  function selectDepartment(deptId) {
-    const d = departments.find(x => x.deptId === deptId);
-    setData(prev => ({ ...prev, departmentId: deptId, departmentName: d?.name || "" }));
-  }
-  function selectDesignation(desigId) {
-    const d = designations.find(x => x.designationId === desigId);
-    setData(prev => ({
-      ...prev,
-      designationId:   desigId,
-      designationName: d?.name || "",
-      category:        d?.category || prev.category,
-    }));
-  }
-
+  
   async function handleSave() {
-    setError("");
-    if (!data.firstName.trim() || !data.lastName.trim()) {
-      setError("First name and last name are required.");
+    setError(""); setNotice("");
+    const problems = [];
+    if (!data.firstName.trim() || !data.lastName.trim()) problems.push("first and last name");
+    if (!data.mobile.trim()) problems.push("mobile number");
+    if (!data.joiningDate) problems.push("joining date");
+    if (isCreating && sendInvite && !data.email.trim()) problems.push("email (to send the login invite)");
+    if (isCreating && sendInvite && !data.role) problems.push("role (to send the login invite)");
+    if (problems.length) {
+      const list = problems.length > 1 ? `${problems.slice(0, -1).join(", ")} and ${problems[problems.length - 1]}` : problems[0];
+      setError(`Please enter the ${list}.`);
       return;
     }
+    if (data.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) {
+      setError("Enter a valid email address."); return;
+    }
+    const digits = data.mobile.replace(/\D/g, "");
+    if (digits.length < 10 || digits.length > 13) { setError("Enter a valid mobile number."); return; }
     setSaving(true);
     try {
       if (isCreating) {
         const res = await staffService.create(data);
         if (res?.success) {
-          navigate(`/staff/employees/${res.staffId}`, { replace: true });
+          let next = "Employee added.";
+          if (sendInvite) {
+            try { await staffService.invite(res.staffId); next = `Employee added and a login invite was sent to ${data.email.trim()}.`; }
+            catch (err) { next = `Employee added, but the login invite failed: ${err.response?.data?.error || err.message}. Send it again from the Login tab.`; }
+          }
+          navigate(`/staff/employees/${res.staffId}`, { replace: true, state: { notice: next } });
         }
       } else {
         const res = await staffService.update(staffId, data);
@@ -215,7 +223,6 @@ export default function StaffProfile() {
           subtitle={!isCreating && (
             <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span style={{ fontFamily: "ui-monospace, Cascadia Code, monospace", fontSize: 12 }}>{data.employeeCode}</span>
-              <span>{data.designationName || "—"}</span>
               <StatusBadge status={data.employmentStatus} />
               <StatusBadge status={data.loginStatus} />
               {data.deletedAt && <span style={{ color: "var(--yd-danger)", fontWeight: 700, fontSize: 12 }}>Soft-deleted</span>}
@@ -235,6 +242,11 @@ export default function StaffProfile() {
           {error}
         </div>
       )}
+      {notice && !error && (
+        <div style={{ background: "var(--yd-success-soft, #ecfdf5)", color: "var(--yd-success, #047857)", border: "1px solid var(--yd-success-border, #a7f3d0)", borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 13 }}>
+          {notice}
+        </div>
+      )}
 
       {loading ? (
         <SkeletonForm fields={6} />
@@ -250,6 +262,8 @@ export default function StaffProfile() {
             <OverviewTab
               data={data}
               setField={setField}
+              sendInvite={sendInvite}
+              setSendInvite={setSendInvite}
               onPhotoChange={handlePhotoChange}
               user={user}
               isCreating={isCreating}
@@ -259,10 +273,9 @@ export default function StaffProfile() {
             <EmploymentTab
               data={data}
               setField={setField}
-              selectDepartment={selectDepartment}
-              selectDesignation={selectDesignation}
-              departments={departments}
-              designations={designations}
+              setNested={setNested}
+              isCreating={isCreating}
+              user={user}
             />
           )}
           {!isCreating && tab === "documents"  && <DocumentsTab />}
@@ -272,7 +285,12 @@ export default function StaffProfile() {
             <LoginTab
               staffId={staffId}
               data={data}
-              onChange={(patch) => setData(prev => ({ ...prev, ...patch }))}
+              // Login actions are already saved server-side: patch the saved
+              // copy too, or the page would claim unsaved changes.
+              onChange={(patch) => {
+                setData(prev => ({ ...prev, ...patch }));
+                setOriginal(prev => ({ ...prev, ...patch }));
+              }}
               canManage={canManage}
             />
           )}
@@ -285,10 +303,11 @@ export default function StaffProfile() {
 
 // ── Tab: Overview ────────────────────────────────────────────────────
 
-function OverviewTab({ data, setField, onPhotoChange, user, isCreating }) {
+function OverviewTab({ data, setField, onPhotoChange, user, isCreating, sendInvite, setSendInvite }) {
   return (
     <>
-      <FormSection title="Profile Photo">
+      {/* A photo can only be uploaded once the employee exists. */}
+      {!isCreating && <FormSection title="Profile Photo">
         <PhotoUploader
           schoolId={user?.schoolId}
           staffId={isCreating ? null : data.staffId}
@@ -302,24 +321,24 @@ function OverviewTab({ data, setField, onPhotoChange, user, isCreating }) {
             Save the employee first, then return here to upload a photo to Firebase Storage.
           </div>
         )}
-      </FormSection>
+      </FormSection>}
 
       <FormSection title="Basic Information">
         <FormGrid cols={2}>
-          <Field label="Employee ID">
+          {!isCreating && <Field label="Employee ID">
             <div className="yd-input" style={{ display: "flex", alignItems: "center", background: "var(--yd-soft)", color: "var(--yd-text-soft)", fontFamily: "ui-monospace, Cascadia Code, monospace" }}>
-              {data.employeeCode || "Auto-assigned (EMP000001) on save"}
+              {data.employeeCode}
             </div>
-          </Field>
+          </Field>}
           <Field label="First Name" required>
             <Input value={data.firstName} onChange={(v) => setField("firstName", v)} />
           </Field>
           <Field label="Last Name" required>
             <Input value={data.lastName} onChange={(v) => setField("lastName", v)} />
           </Field>
-          <Field label="Display Name">
-            <Input value={data.displayName} onChange={(v) => setField("displayName", v)} placeholder="Optional — defaults to First Last" />
-          </Field>
+          {!isCreating && <Field label="Display Name">
+            <Input value={data.displayName} onChange={(v) => setField("displayName", v)} placeholder="Defaults to First Last" />
+          </Field>}
           <Field label="Gender">
             <Select value={data.gender} onChange={(v) => setField("gender", v)} options={STAFF_ENUMS.genders} placeholder="Select…" />
           </Field>
@@ -334,15 +353,26 @@ function OverviewTab({ data, setField, onPhotoChange, user, isCreating }) {
               placeholder="Select…"
             />
           </Field>
-          <Field label="Marital Status">
-            <Select value={data.maritalStatus} onChange={(v) => setField("maritalStatus", v)} options={STAFF_ENUMS.maritalStatus} placeholder="Select…" />
-          </Field>
+        </FormGrid>
+      </FormSection>
+
+      <FormSection title="Role">
+        <FormGrid cols={2}>
+          <RolePicker value={data.role} onChange={(v) => setField("role", v)} />
+          {isCreating && (
+            <Field label="Login" hint="Emails them a link to set a password and sign in with this role.">
+              <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 38, fontSize: 13, cursor: "pointer" }}>
+                <input type="checkbox" checked={sendInvite} onChange={(e) => setSendInvite(e.target.checked)} />
+                Send a login invite to their email
+              </label>
+            </Field>
+          )}
         </FormGrid>
       </FormSection>
 
       <FormSection title="Contact">
         <FormGrid cols={2}>
-          <Field label="Mobile">
+          <Field label="Mobile" required>
             <Input value={data.mobile} onChange={(v) => setField("mobile", v)} placeholder="+91 …" />
           </Field>
           <Field label="Email">
@@ -368,127 +398,122 @@ function OverviewTab({ data, setField, onPhotoChange, user, isCreating }) {
 
 // ── Tab: Employment ─────────────────────────────────────────────────
 
-function EmploymentTab({ data, setField, selectDepartment, selectDesignation, departments, designations }) {
-  const desigOptions = designations
-    .filter(d => !data.departmentId || !d.departmentId || d.departmentId === data.departmentId)
-    .map(d => ({
-      value: d.designationId,
-      label: d.category ? `${d.name} · ${labelForCategory(d.category)}` : d.name,
-    }));
+/**
+ * The role this person holds: the list on Roles & Permissions, so a role
+ * created or renamed there shows up here without any code change. Parent,
+ * Super Admin and switched-off roles are left out by the server.
+ */
+function RolePicker({ value, onChange }) {
+  const [roles, setRoles] = useState([]);
+  useEffect(() => {
+    staffService.assignableRoles()
+      .then(r => setRoles(r?.roles || []))
+      .catch(() => setRoles([]));
+  }, []);
+  // Keep a stored role that is not in the list (e.g. an old free-text value)
+  // visible rather than silently showing "none".
+  const roleOptions = [
+    ...roles.map(r => ({ value: r.id, label: r.custom ? `${r.name} (based on ${r.baseName})` : r.name })),
+    ...(value && !roles.some(r => r.id === value) && roles.length
+      ? [{ value, label: `${value} (not assignable)` }] : []),
+  ];
+  return (
+    <Field label="Role" hint="Decides what they can open once they have a login. Add or change roles on Roles & Permissions.">
+      <Select value={value} onChange={onChange} options={roleOptions} placeholder="Select role" />
+    </Field>
+  );
+}
+
+const POLICE_OPTIONS = [
+  { value: "not_started",  label: "Not started" },
+  { value: "applied",      label: "Applied" },
+  { value: "verified",     label: "Verified" },
+  { value: "not_required", label: "Not required" },
+];
+
+/** Employees to report to: everyone else in the school, by name. */
+function ManagerPicker({ value, selfStaffId, legacyName, onChange }) {
+  const [staff, setStaff] = useState([]);
+  useEffect(() => {
+    staffService.getAll()
+      .then(r => setStaff((r?.staff || []).filter(s => !s.deletedAt && s.staffId !== selfStaffId)))
+      .catch(() => setStaff([]));
+  }, [selfStaffId]);
+  const options = staff
+    .map(s => ({ value: s.staffId, label: s.displayName }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return (
+    <Field label="Reporting Manager" hint={!value && legacyName ? `Previously typed: ${legacyName}. Pick them from the list.` : "Their team leave and reviews go to this person."}>
+      <Select value={value} onChange={onChange} options={options} placeholder="No manager" />
+    </Field>
+  );
+}
+
+function EmploymentTab({ data, setField, setNested, isCreating, user }) {
+  // Centres this school uses, from the signed-in login. Shown only when there
+  // is a real choice; a single-centre school just gets its centre.
+  const centres = [...new Set([...(user?.centers || []), user?.centerId, data.centerId].filter(Boolean))];
+
 
   return (
+    <>
     <FormSection title="Employment">
       <FormGrid cols={2}>
-        <Field label="Joining Date">
+        <Field label="Joining Date" required>
           <Input type="date" value={data.joiningDate} onChange={(v) => setField("joiningDate", v)} />
         </Field>
-        <Field label="Confirmation Date">
-          <Input type="date" value={data.confirmationDate} onChange={(v) => setField("confirmationDate", v)} />
-        </Field>
-        <Field label="Branch">
-          <Input value={data.branch} onChange={(v) => setField("branch", v)} placeholder="e.g. Seawoods Main" />
-        </Field>
-        <Field label="Center ID">
-          <Input value={data.centerId} onChange={(v) => setField("centerId", v)} placeholder="e.g. seawoods-main" />
-        </Field>
-        <Field label="Department">
-          <Select
-            value={data.departmentId}
-            onChange={(v) => selectDepartment(v)}
-            options={departments.map(d => ({ value: d.deptId, label: d.name }))}
-            placeholder="Select department"
-          />
-        </Field>
-        <Field label="Designation">
-          <Select
-            value={data.designationId}
-            onChange={(v) => selectDesignation(v)}
-            options={desigOptions}
-            placeholder="Select designation"
-          />
-        </Field>
-        <Field label="Employee Category">
-          <div className="yd-input" style={{ display: "flex", alignItems: "center", background: "var(--yd-soft)", color: "var(--yd-text-soft)" }}>
-            {data.category ? labelForCategory(data.category) : "(set by designation)"}
-          </div>
-        </Field>
-        <Field label="Role (system)">
-          <Input value={data.role} onChange={(v) => setField("role", v)} placeholder="e.g. teacher, accountant" />
-        </Field>
-        <Field label="Reporting Manager">
-          <Input value={data.reportingManager} onChange={(v) => setField("reportingManager", v)} placeholder="Manager's name" />
-        </Field>
+        {!isCreating && (
+          <Field label="Confirmation Date">
+            <Input type="date" value={data.confirmationDate} onChange={(v) => setField("confirmationDate", v)} />
+          </Field>
+        )}
+        {centres.length > 1 && (
+          <Field label="Centre" hint="Attendance and other centre lists show staff by this.">
+            <Select value={data.centerId} onChange={(v) => setField("centerId", v)} options={centres.map(c => ({ value: c, label: c }))} placeholder="Select centre" />
+          </Field>
+        )}
+        <ManagerPicker
+          value={data.reportingManagerStaffId}
+          selfStaffId={data.staffId}
+          legacyName={data.reportingManager}
+          onChange={(v) => setField("reportingManagerStaffId", v)}
+        />
         <Field label="Employment Type">
           <Select value={data.employmentType} onChange={(v) => setField("employmentType", v)} options={STAFF_ENUMS.employmentTypes} />
         </Field>
-        <Field label="Employment Status">
-          <Select value={data.employmentStatus} onChange={(v) => setField("employmentStatus", v)} options={STAFF_ENUMS.employmentStatuses} />
+        {/* A new employee is Active; the leaving statuses only make sense later. */}
+        {!isCreating && (
+          <Field label="Employment Status">
+            <Select value={data.employmentStatus} onChange={(v) => setField("employmentStatus", v)} options={STAFF_ENUMS.employmentStatuses} />
+          </Field>
+        )}
+      </FormGrid>
+      {data.category === "teaching" && (
+        <div style={{ marginTop: 12, fontSize: 12, color: "var(--yd-text-muted)" }}>
+          Classes are given to teachers under <Link to="/academics/teacher-allocation">Academics › Teacher Allocation</Link>.
+        </div>
+      )}
+    </FormSection>
+
+    <FormSection title="Qualifications & Verification">
+      <FormGrid cols={2}>
+        <Field label="Highest Qualification">
+          <Input value={data.qualification} onChange={(v) => setField("qualification", v)} placeholder="e.g. B.Ed, NTT, Diploma in ECCE" />
+        </Field>
+        <div />
+        <Field label="Police Verification">
+          <Select value={data.policeVerification?.status} onChange={(v) => setNested("policeVerification", "status", v)} options={POLICE_OPTIONS} />
+        </Field>
+        <Field label="Verification Date">
+          <Input type="date" value={data.policeVerification?.date} onChange={(v) => setNested("policeVerification", "date", v)} />
         </Field>
       </FormGrid>
-      <div style={{ marginTop: 14 }}>
-        <Field label="Assigned Classrooms">
-          <ClassroomChips value={data.assignedClassrooms} onChange={(v) => setField("assignedClassrooms", v)} />
-        </Field>
-      </div>
     </FormSection>
+    </>
   );
 }
 
 // ── Multi-classroom chips input ────────────────────────────────────
-
-function ClassroomChips({ value = [], onChange }) {
-  const [draft, setDraft] = useState("");
-
-  function addOne() {
-    const v = draft.trim();
-    if (!v) return;
-    if (value.includes(v)) { setDraft(""); return; }
-    onChange([...value, v]);
-    setDraft("");
-  }
-  function removeAt(idx) {
-    const next = value.slice();
-    next.splice(idx, 1);
-    onChange(next);
-  }
-
-  return (
-    <div style={{
-      display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center",
-      border: "1px solid var(--yd-border)", borderRadius: 8, padding: "6px 8px",
-      background: "var(--yd-surface)",
-    }}>
-      {value.map((c, i) => (
-        <span key={`${c}-${i}`} style={{
-          background: "var(--yd-yellow-light, #FFF9E0)",
-          color: "var(--yd-yellow-dark)",
-          border: "1px solid var(--yd-yellow)",
-          borderRadius: 999, padding: "3px 10px",
-          fontSize: 12, fontWeight: 600,
-          display: "inline-flex", alignItems: "center", gap: 6,
-        }}>
-          {c}
-          <button
-            type="button"
-            onClick={() => removeAt(i)}
-            style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontSize: 14, lineHeight: 1, padding: 0 }}
-          >×</button>
-        </span>
-      ))}
-      <input
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addOne(); }
-          if (e.key === "Backspace" && !draft && value.length) removeAt(value.length - 1);
-        }}
-        onBlur={addOne}
-        placeholder={value.length ? "Add another…" : "e.g. Nursery A, Pre-K B"}
-        style={{ flex: 1, minWidth: 120, border: "none", outline: "none", padding: "4px", fontSize: 13, background: "transparent" }}
-      />
-    </div>
-  );
-}
 
 // ── Tab: Documents (Phase 2 placeholder) ────────────────────────────
 
@@ -578,6 +603,15 @@ function LoginTab({ staffId, data, onChange, canManage }) {
   const [error, setError]         = useState("");
   const [resetLink, setResetLink] = useState("");
   const [linkUid, setLinkUid]     = useState("");
+  const [logins, setLogins]       = useState([]);
+
+  const canLink = canManage && data.loginStatus === "not_linked";
+  useEffect(() => {
+    if (!canLink) return;
+    staffService.linkableLogins()
+      .then(r => setLogins(r?.logins || []))
+      .catch(() => setLogins([]));
+  }, [canLink]);
 
   async function doInvite() {
     if (!data.email) { setError("Set the employee's email on the Overview tab first."); return; }
@@ -600,7 +634,7 @@ function LoginTab({ staffId, data, onChange, canManage }) {
 
   async function doLink() {
     const uid = linkUid.trim();
-    if (!uid) { setError("Enter a Firebase UID."); return; }
+    if (!uid) { setError("Choose a login to link."); return; }
     setBusy(true); setError("");
     try {
       const res = await staffService.linkUser(staffId, uid);
@@ -608,6 +642,7 @@ function LoginTab({ staffId, data, onChange, canManage }) {
         onChange({
           linkedUserId: res.staff.linkedUserId,
           loginStatus:  res.staff.loginStatus,
+          role:         res.staff.role,   // filled from the login when it was blank
         });
         setLinkUid("");
       }
@@ -691,15 +726,19 @@ function LoginTab({ staffId, data, onChange, canManage }) {
           {data.loginStatus === "not_linked" && (
             <>
               <Button variant="primary" size="sm" onClick={doInvite} loading={busy}>Invite Employee</Button>
-              <div style={{ display: "flex", gap: 6 }}>
-                <input
-                  value={linkUid}
-                  onChange={(e) => setLinkUid(e.target.value)}
-                  placeholder="Firebase UID to link"
-                  className="yd-input"
-                  style={{ minWidth: 240 }}
-                />
-                <Button variant="outline" size="sm" onClick={doLink} disabled={busy}>Link Existing</Button>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <div style={{ minWidth: 280 }}>
+                  <Select
+                    value={linkUid}
+                    onChange={setLinkUid}
+                    options={logins.map(l => ({
+                      value: l.uid,
+                      label: `${l.name || l.email}${l.name && l.email ? ` · ${l.email}` : ""}${l.role ? ` (${l.role})` : ""}`,
+                    }))}
+                    placeholder={logins.length ? "Choose an existing login" : "No unlinked logins in this school"}
+                  />
+                </div>
+                <Button variant="outline" size="sm" onClick={doLink} disabled={busy || !linkUid}>Link Existing</Button>
               </div>
             </>
           )}
@@ -758,10 +797,6 @@ function TimelineTab({ events }) {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────
-
-function labelForCategory(id) {
-  return STAFF_ENUMS.categories.find(c => c.value === id)?.label || id;
-}
 
 function prettyEventType(type) {
   const map = {

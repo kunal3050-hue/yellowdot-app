@@ -61,12 +61,12 @@ const {
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "ydseawoods";
 
-/** Reads what a family owes, and records money taken at the desk. */
-const COLLECT_ROLES = ["admin", "center_admin", "center_owner", "accountant", "reception"];
-/** Raises invoices and maintains the fee catalogue. */
-const BILLING_ROLES = ["admin", "center_admin", "center_owner", "accountant"];
-/** Unwinds money, reads the audit trail, changes the payee. */
-const ADMIN_ROLES   = ["admin", "center_admin", "center_owner"];
+// The three tiers live in services/financialCapabilities.js so that the Roles
+// screen can show what these endpoints actually allow, instead of the
+// hardcoded guess it used to draw. Defined once, enforced here.
+const {
+  COLLECT_ROLES, BILLING_ROLES, ADMIN_ROLES,
+} = require("../services/financialCapabilities");
 
 // Guard stacks, built once rather than repeated per route, so a new endpoint
 // cannot be added without one.

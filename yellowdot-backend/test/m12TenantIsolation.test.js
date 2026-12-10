@@ -165,7 +165,8 @@ test("leave: getRequest allows a same-school read", async () => {
   const orig = svc.getRequest;
   svc.getRequest = async () => ({ requestId: "LR3", schoolId: "school-A", staffId: "S1" });
 
-  const req = { params: { id: "LR3" }, user: { schoolId: "school-A" } };
+  // An approver: non-approvers only ever see their own requests (leaveAttendanceAccess.test.js).
+  const req = { params: { id: "LR3" }, user: { schoolId: "school-A", permissions: ["staff-leave-approve"] } };
   const res = mockRes();
   await ctrl.getRequest(req, res);
 
@@ -233,7 +234,10 @@ test("performance: getReview allows a same-school read", async () => {
   const orig = svc.getReview;
   svc.getReview = async () => ({ reviewId: "REV3", schoolId: "school-A", staffId: "S1" });
 
-  const req = { params: { id: "REV3" }, user: { schoolId: "school-A" } };
+  // A manager: a single review is now also limited to its subject or a
+  // performance manager (performanceAccess.test.js); this test is only about
+  // the tenant check letting a same-school read through.
+  const req = { params: { id: "REV3" }, user: { schoolId: "school-A", role: "admin", permissions: ["staff-performance-manage"] } };
   const res = mockRes();
   await ctrl.getReview(req, res);
 

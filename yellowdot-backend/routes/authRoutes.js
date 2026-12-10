@@ -169,14 +169,14 @@ router.get("/api/auth/me", authenticate, async (req, res) => {
 // change to avoid waiting for the 60-second cache TTL to expire.
 router.post("/api/auth/refresh-permissions", authenticate, async (req, res) => {
   try {
-    const { role, schoolId } = req.user;
+    const { role, roleId, schoolId } = req.user;
 
-    // Drop cached entry so the next fetch goes straight to Firestore / static baseline.
+    // Drop cached entries so the next fetch goes straight to Firestore / static baseline.
     roleSvc.invalidateCache(role, schoolId);
+    if (roleId && roleId !== role) roleSvc.invalidateCache(roleId, schoolId);
 
-    // Re-resolve with the now-empty cache slot.
-    const permissions = await roleSvc.getPermissionsForRole(role, schoolId);
-    const roleMatrix  = await roleSvc.getRoleMatrix(role, schoolId);
+    // Re-resolve with the now-empty cache slots (custom role included).
+    const { permissions, roleMatrix } = await roleSvc.getLoginAccess(role, roleId || "", schoolId);
     const homeRoute   = ROLE_HOME[role] || "/";
 
     return res.json({ success: true, permissions, roleMatrix, homeRoute, role });

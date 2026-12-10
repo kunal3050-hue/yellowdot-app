@@ -1,5 +1,7 @@
 /**
- * PayrollHistory.jsx — All payslips across all runs, filterable.
+ * PayrollHistory.jsx — Payslips across all runs, filterable by year.
+ * Payroll managers see everyone's; anyone else sees only their own
+ * (/api/payslips/me), because the school-wide list is manager-only.
  * Design System v2 / Platform Layout Standard retrofit: PageShell +
  * PageHeader + DataTable (search/sort/pagination free). Year stays a
  * server-side query param (re-fetches on change). Same
@@ -8,10 +10,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import payrollService from "../../../services/payrollService";
+import { useAuth } from "../../../contexts/AuthContext";
+import { ROUTES } from "../../../config/permissions";
 import { PageShell, PageHeader, DataTable } from "../../../components/ui";
 import { inr, monthName } from "./_shared";
 
 export default function PayrollHistory() {
+  const { can } = useAuth();
+  const mine = !can(ROUTES.STAFF_PAYROLL_PROCESS);
   const [payslips, setPayslips] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState("");
@@ -20,17 +26,22 @@ export default function PayrollHistory() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const r = await payrollService.listPayslips({ year });
-      if (r?.success) setPayslips(r.payslips || []);
+      if (mine) {
+        const r = await payrollService.myPayslips();
+        if (r?.success) setPayslips((r.payslips || []).filter(p => Number(p.year) === Number(year)));
+      } else {
+        const r = await payrollService.listPayslips({ year });
+        if (r?.success) setPayslips(r.payslips || []);
+      }
     } catch (err) { setError(err.response?.data?.error || err.message); }
     finally { setLoading(false); }
-  }, [year]);
+  }, [year, mine]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
   const columns = useMemo(() => [
-    {
+    !mine && {
       key: "displayName", label: "Employee", sortable: true, filterable: true, width: 180,
       render: (v, row) => (
         <div>
@@ -52,13 +63,13 @@ export default function PayrollHistory() {
         </a>
       ),
     },
-  ], []);
+  ].filter(Boolean), [mine]);
 
   return (
     <PageShell
       header={
         <PageHeader
-          title="History"
+          title={mine ? "My Payslips" : "Payslips"}
           tag="Payroll"
           subtitle={`${payslips.length} payslip${payslips.length === 1 ? "" : "s"}`}
           actions={
@@ -81,8 +92,8 @@ export default function PayrollHistory() {
         data={payslips}
         loading={loading}
         entityLabel="payslips"
-        searchPlaceholder="Search employee…"
-        exportFilename={`payroll-history-${year}`}
+        searchPlaceholder={mine ? "Search…" : "Search employee…"}
+        exportFilename={`${mine ? "my-payslips" : "payroll-history"}-${year}`}
         exportTitle={`Payroll History ${year}`}
         exportFormats={["csv", "excel", "print"]}
         empty={{ title: `No payslips for ${year}` }}

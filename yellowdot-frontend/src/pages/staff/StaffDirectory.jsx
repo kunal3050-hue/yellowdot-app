@@ -11,8 +11,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { UserPlus } from "lucide-react";
 import staffService, { STAFF_ENUMS } from "../../services/staffService";
-import departmentService from "../../services/departmentService";
-import designationService from "../../services/designationService";
 import { PageShell, PageHeader, KpiRow, KpiCard, DataTable, Badge } from "../../components/ui";
 
 function ClassroomCell({ rooms }) {
@@ -32,22 +30,14 @@ export default function StaffDirectory() {
   const [staff,        setStaff]        = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState("");
-  const [departments,  setDepartments]  = useState([]);
-  const [designations, setDesignations] = useState([]);
   const [includeDeleted, setIncludeDeleted] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [s, d, g] = await Promise.all([
-        staffService.getAll({ includeDeleted: includeDeleted ? "true" : undefined }),
-        departmentService.getAll(),
-        designationService.getAll(),
-      ]);
+      const s = await staffService.getAll({ includeDeleted: includeDeleted ? "true" : undefined });
       if (s?.success) setStaff(s.staff || []);
-      if (d?.success) setDepartments(d.departments || []);
-      if (g?.success) setDesignations(g.designations || []);
     } catch (err) {
       setError(err.response?.data?.error || err.message || "Failed to load staff.");
     } finally {
@@ -61,8 +51,6 @@ export default function StaffDirectory() {
   const activeCount  = staff.filter(s => s.employmentStatus === "active").length;
   const onLeaveCount = staff.filter(s => s.employmentStatus === "on_leave").length;
 
-  const departmentOptions  = useMemo(() => departments.map(d => ({ value: d.deptId, label: d.name })), [departments]);
-  const designationOptions = useMemo(() => designations.map(d => ({ value: d.designationId, label: d.name })), [designations]);
 
   async function bulkSetStatus(rows, employmentStatus, active) {
     const label = employmentStatus === "active" ? "activate" : "deactivate";
@@ -93,14 +81,6 @@ export default function StaffDirectory() {
     { key: "employeeCode", label: "Emp ID", sortable: true, width: 110 },
     { key: "mobile", label: "Mobile", width: 130 },
     { key: "email", label: "Email", width: 200 },
-    {
-      key: "departmentName", hidden: true, label: "Department", sortable: true, filterable: true,
-      filterType: "multiselect", filterOptions: departmentOptions, width: 150,
-    },
-    {
-      key: "designationName", hidden: true, label: "Designation", sortable: true, filterable: true,
-      filterType: "multiselect", filterOptions: designationOptions, width: 160,
-    },
     { key: "branch", label: "Branch", width: 110, render: (v, row) => v || row.centerId || "—" },
     {
       key: "assignedClassrooms", hidden: true, label: "Classrooms", width: 150,
@@ -118,7 +98,7 @@ export default function StaffDirectory() {
       ], width: 130,
     },
     { key: "joiningDate", hidden: true, label: "Joining Date", sortable: true, width: 120 },
-  ], [departmentOptions, designationOptions]);
+  ], []);
 
   const bulkActions = [
     { key: "activate",   label: "Mark Active", onClick: (rows) => bulkSetStatus(rows, "active", true) },

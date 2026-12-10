@@ -491,6 +491,13 @@ html, body {
     height: 44px;
   }
 
+  /* The shorthand above also reset the room an icon needs, so every Input
+     with a leftIcon/rightIcon rendered its icon on top of the placeholder
+     at mobile widths. Restore the icon gutters at a specificity this block
+     cannot undo. */
+  .yd-input.yd-input-has-left  { padding-left:  36px; }
+  .yd-input.yd-input-has-right { padding-right: 36px; }
+
   /* Don't override textarea height */
   textarea.yd-input {
     height: auto;

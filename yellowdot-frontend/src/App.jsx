@@ -17,6 +17,7 @@ import DevRoleSwitch     from "./components/DevRoleSwitch";
 import InstallPrompt     from "./components/InstallPrompt";
 import IosInstallGuide   from "./components/IosInstallGuide";
 import SplashScreen      from "./components/SplashScreen";
+import { StaffSection } from "./components/staff/StaffSectionTabs";
 
 // ── Lazy-loaded pages (each becomes its own chunk) ───────────────────────────
 const SelectCenter        = lazy(() => import("./pages/auth/SelectCenter"));
@@ -96,8 +97,6 @@ const Incidents           = lazy(() => import("./pages/Incidents"));
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
 const StaffDirectory      = lazy(() => import("./pages/staff/StaffDirectory"));
 const StaffProfilePage    = lazy(() => import("./pages/staff/StaffProfile"));
-const StaffDepartments    = lazy(() => import("./pages/staff/StaffDepartments"));
-const StaffDesignations   = lazy(() => import("./pages/staff/StaffDesignations"));
 // Phase 2 — Attendance
 const AttendanceDashboard = lazy(() => import("./pages/staff/attendance/AttendanceDashboard"));
 const AttendanceToday     = lazy(() => import("./pages/staff/attendance/AttendanceToday"));
@@ -724,7 +723,7 @@ function App() {
               path="/staff/employees"
               element={
                 <ProtectedRoute routeKey="staff-management">
-                  <MainLayout><StaffDirectory /></MainLayout>
+                  <MainLayout><StaffSection><StaffDirectory /></StaffSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -732,7 +731,7 @@ function App() {
               path="/staff/employees/new"
               element={
                 <ProtectedRoute routeKey="staff-management">
-                  <MainLayout><StaffProfilePage /></MainLayout>
+                  <MainLayout><StaffSection><StaffProfilePage /></StaffSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -740,60 +739,44 @@ function App() {
               path="/staff/employees/:staffId"
               element={
                 <ProtectedRoute routeKey="staff-management">
-                  <MainLayout><StaffProfilePage /></MainLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/staff/departments"
-              element={
-                <ProtectedRoute routeKey="departments">
-                  <MainLayout><StaffDepartments /></MainLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/staff/designations"
-              element={
-                <ProtectedRoute routeKey="designations">
-                  <MainLayout><StaffDesignations /></MainLayout>
+                  <MainLayout><StaffSection><StaffProfilePage /></StaffSection></MainLayout>
                 </ProtectedRoute>
               }
             />
 
             {/* ── Staff Attendance (Phase 2) ─────────────────────────────── */}
-            <Route path="/staff/attendance"          element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><AttendanceDashboard /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/attendance/today"    element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><AttendanceToday /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/attendance/calendar" element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><AttendanceCalendar /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/attendance/history"  element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><AttendanceHistory /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/attendance/reports"  element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><AttendanceReports /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/shifts"              element={<ProtectedRoute routeKey="staff-shifts"><MainLayout><StaffShifts /></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance"          element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><StaffSection><AttendanceDashboard /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance/today"    element={<ProtectedRoute routeKey="staff-attendance-manage"><MainLayout><StaffSection><AttendanceToday /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance/calendar" element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><StaffSection><AttendanceCalendar /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance/history"  element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><StaffSection><AttendanceHistory /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance/reports"  element={<ProtectedRoute routeKey="staff-attendance-manage"><MainLayout><StaffSection><AttendanceReports /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/shifts"              element={<ProtectedRoute routeKey="staff-shifts"><MainLayout><StaffSection><StaffShifts /></StaffSection></MainLayout></ProtectedRoute>} />
 
             {/* ── Leave Management (Phase 3) ───────────────────────────── */}
-            <Route path="/staff/leave"             element={<ProtectedRoute routeKey="staff-leave"><MainLayout><LeaveDashboard /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/types"       element={<ProtectedRoute routeKey="staff-leave-types"><MainLayout><LeaveTypes /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/apply"       element={<ProtectedRoute routeKey="staff-leave"><MainLayout><LeaveApply /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/approvals"   element={<ProtectedRoute routeKey="staff-leave"><MainLayout><LeaveApprovals /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/calendar"    element={<ProtectedRoute routeKey="staff-leave"><MainLayout><LeaveCalendarPage /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/reports"     element={<ProtectedRoute routeKey="staff-leave"><MainLayout><LeaveReports /></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave"             element={<ProtectedRoute routeKey="staff-leave"><MainLayout><StaffSection><LeaveDashboard /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/types"       element={<ProtectedRoute routeKey="staff-leave-types"><MainLayout><StaffSection><LeaveTypes /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/apply"       element={<ProtectedRoute routeKey="staff-leave"><MainLayout><StaffSection><LeaveApply /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/approvals"   element={<ProtectedRoute routeKey="staff-leave"><MainLayout><StaffSection><LeaveApprovals /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/calendar"    element={<ProtectedRoute routeKey="staff-leave-approve"><MainLayout><StaffSection><LeaveCalendarPage /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/reports"     element={<ProtectedRoute routeKey="staff-leave-approve"><MainLayout><StaffSection><LeaveReports /></StaffSection></MainLayout></ProtectedRoute>} />
 
             {/* ── Payroll (Phase 4) ─────────────────────────────────────── */}
-            <Route path="/staff/payroll"            element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><PayrollDashboard /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/components" element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><SalaryComponents /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/structures" element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><SalaryStructures /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/staff"      element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><StaffSalaryPage /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/run"        element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><PayrollRun /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/history"    element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><PayrollHistory /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/bank"       element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><BankReport /></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll"            element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><StaffSection><PayrollDashboard /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/components" element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><StaffSection><SalaryComponents /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/structures" element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><StaffSection><SalaryStructures /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/staff"      element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><StaffSection><StaffSalaryPage /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/run"        element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><StaffSection><PayrollRun /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/history"    element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><StaffSection><PayrollHistory /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/bank"       element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><StaffSection><BankReport /></StaffSection></MainLayout></ProtectedRoute>} />
 
             {/* ── Performance Management (Phase 5) ─────────────────────── */}
-            <Route path="/staff/performance"          element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PerformanceDashboard /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/kpis"     element={<ProtectedRoute routeKey="staff-performance-manage"><MainLayout><PerformanceKpis /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/reviews"  element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PerformanceReviews /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/goals"    element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PerformanceGoals /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/feedback" element={<ProtectedRoute routeKey="staff-performance"><MainLayout><ParentFeedback /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/awards"   element={<ProtectedRoute routeKey="staff-performance"><MainLayout><AwardsPromotions /></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/timeline" element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PerformanceTimelinePage /></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance"          element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><PerformanceDashboard /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/kpis"     element={<ProtectedRoute routeKey="staff-performance-manage"><MainLayout><StaffSection><PerformanceKpis /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/reviews"  element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><PerformanceReviews /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/goals"    element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><PerformanceGoals /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/feedback" element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><ParentFeedback /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/awards"   element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><AwardsPromotions /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/timeline" element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><PerformanceTimelinePage /></StaffSection></MainLayout></ProtectedRoute>} />
 
             {/* ── Platform operator console ─────────────────────────────────
                 These manage preschools ACROSS tenants — which are live, what

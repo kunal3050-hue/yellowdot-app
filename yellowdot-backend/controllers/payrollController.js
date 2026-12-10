@@ -7,6 +7,7 @@ const svc       = require("../services/payrollService");
 const staffSvc  = require("../services/staffService");
 const PDFDocument = require("pdfkit");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { isBypassRole } = require("../config/permissionsBackend");
 
 function _ctx(req) {
   return {
@@ -15,6 +16,26 @@ function _ctx(req) {
     centerId:    req.query?.centerId || req.user?.centerId || "",
     actorUserId: req.user?.userId   || "system",
   };
+}
+
+/** Holds the payroll manager key (or bypasses RBAC entirely). */
+function _managesPayroll(req) {
+  if (isBypassRole(req.user?.role)) return true;
+  const perms = req.user?.permissions || [];
+  return perms.includes("*") || perms.includes("staff-payroll-process");
+}
+
+/**
+ * Can this user see this one payslip? Managers see any in their tenant; anyone
+ * else only their own. Without this, the self-service key would open every
+ * payslip in the school to anyone who can guess or list an id.
+ */
+async function _canSeePayslip(req, p) {
+  if (!p || !checkTenantAccess(req, p).allowed) return false;
+  if (_managesPayroll(req)) return true;
+  const ctx = _ctx(req);
+  const own = await staffSvc.getForUser(req.user, ctx.schoolId);
+  return !!own && own.staffId === p.staffId;
 }
 
 function _err(res, route, err) {
@@ -209,14 +230,14 @@ async function listPayslips(req, res) {
 async function getPayslip(req, res) {
   try {
     const p = await svc.getPayslip(req.params.id);
-    if (!p || !checkTenantAccess(req, p).allowed) return res.status(404).json({ success: false, error: "Payslip not found." });
+    if (!(await _canSeePayslip(req, p))) return res.status(404).json({ success: false, error: "Payslip not found." });
     res.json({ success: true, payslip: p });
   } catch (err) { _err(res, "GET /api/payslips/:id", err); }
 }
 async function myPayslips(req, res) {
   try {
     const ctx = _ctx(req);
-    const staff = await staffSvc.getByLinkedUserId(ctx.actorUserId, ctx.schoolId);
+    const staff = await staffSvc.getForUser(req.user, ctx.schoolId);
     if (!staff) return res.status(404).json({ success: false, error: "No staff record linked to your login." });
     const rows = await svc.myPayslips({ schoolId: ctx.schoolId, staffId: staff.staffId });
     res.json({ success: true, payslips: rows, staff });
@@ -226,7 +247,7 @@ async function myPayslips(req, res) {
 async function payslipPdf(req, res) {
   try {
     const p = await svc.getPayslip(req.params.id);
-    if (!p || !checkTenantAccess(req, p).allowed) return res.status(404).json({ success: false, error: "Payslip not found." });
+    if (!(await _canSeePayslip(req, p))) return res.status(404).json({ success: false, error: "Payslip not found." });
 
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="payslip-${p.employeeCode}-${p.year}-${String(p.month).padStart(2, "0")}.pdf"`);

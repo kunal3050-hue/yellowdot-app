@@ -54,6 +54,7 @@ const roleService = {
       color:       color || source.color,
       permissions: source.permissions || {},
       homeRoute:   source.homeRoute   || "/",
+      baseRole:    source.isSystem ? source.roleId : source.baseRole,
     });
   },
 
@@ -82,6 +83,19 @@ const roleService = {
   },
 
   /** Fetch the permission audit log for a role. */
+  /**
+   * What this role may actually do with money, read from the gates that
+   * enforce it. Read-only: these are consequences, not settings.
+   */
+  getCapabilities(roleId) {
+    return api.get(`${BASE}/${encodeURIComponent(roleId)}/capabilities`).then(r => r.data);
+  },
+
+  /** Employees who hold this role: [{ staffId, name, email, loginStatus }]. */
+  getMembers(roleId) {
+    return api.get(`${BASE}/${encodeURIComponent(roleId)}/members`).then(r => r.data);
+  },
+
   getAuditLogs(roleId, limit = 50) {
     return api.get(`${BASE}/${encodeURIComponent(roleId)}/audit?limit=${limit}`).then(r => r.data);
   },

@@ -181,4 +181,32 @@ export const careHygienePending = defineTaskProvider({
 });
 
 
-export default [pickupApprovals, openIncidents, attendancePending, careHygienePending];
+// ── Staff leave awaiting approval ─────────────────────────────────────────────
+export const staffLeavePending = defineTaskProvider({
+  id: "staff-leave-pending",
+  moduleId: "staff_leave",
+  capability: "staff_leave_manage.view",
+  basePriority: "medium",
+  deepLink: "/staff/leave/approvals",
+  reads: {
+    requests: { service: "staff_leave", read: "requests", args: () => ({ status: "pending" }) },
+  },
+  toTasks: ({ requests }) => {
+    if (!requests?.success) return [];
+    return (requests.requests || []).map(r => ({
+      id: `staff-leave:${r.requestId ?? r.id}`,
+      title: "Leave request to approve",
+      context: [r.displayName || r.staffName, r.leaveName,
+                r.fromDate && (r.toDate && r.toDate !== r.fromDate ? `${r.fromDate} to ${r.toDate}` : r.fromDate)]
+        .filter(Boolean).join(" · ") || "Awaiting a decision",
+      status: "pending",
+      // Leave starting today or earlier without a decision is overdue.
+      dueAt: r.fromDate ? new Date(`${r.fromDate}T09:00:00`).toISOString() : null,
+      owner: { type: "role", id: "admin", label: "Principal", capability: "staff_leave_manage.view" },
+      createdAt: r.appliedAt || null,
+      deepLink: "/staff/leave/approvals",
+    }));
+  },
+});
+
+export default [pickupApprovals, openIncidents, attendancePending, careHygienePending, staffLeavePending];

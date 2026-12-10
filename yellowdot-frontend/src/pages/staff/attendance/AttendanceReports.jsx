@@ -59,7 +59,7 @@ export default function AttendanceReports() {
 
   function exportDaily() {
     if (!daily) return;
-    const cols = [["Employee Code", r => r.employeeCode],["Name", r => r.displayName],["Department", r => r.departmentName],["Status", r => r.status],["Check-In", r => r.checkIn],["Check-Out", r => r.checkOut],["Hours", r => r.hoursWorked],["Late", r => r.lateBy],["OT", r => r.overtimeMinutes]];
+    const cols = [["Employee Code", r => r.employeeCode],["Name", r => r.displayName],["Status", r => r.status],["Check-In", r => r.checkIn],["Check-Out", r => r.checkOut],["Hours", r => r.hoursWorked],["Late", r => r.lateBy],["OT", r => r.overtimeMinutes]];
     const lines = [cols.map(c => c[0]).join(",")];
     daily.rows.forEach(r => lines.push(cols.map(c => csvEscape(c[1](r))).join(",")));
     download(`daily-${daily.date}.csv`, lines.join("\n"));
@@ -67,7 +67,7 @@ export default function AttendanceReports() {
 
   function exportMonthly() {
     if (!monthly) return;
-    const cols = [["Employee Code", r => r.employeeCode],["Name", r => r.displayName],["Department", r => r.departmentName],["Present", r => r.present],["Absent", r => r.absent],["Half Day", r => r.halfDay],["Leave", r => r.leave],["Late Min", r => r.lateMinutes],["OT Min", r => r.overtimeMinutes],["Total Hours", r => r.hoursWorked]];
+    const cols = [["Employee Code", r => r.employeeCode],["Name", r => r.displayName],["Present", r => r.present],["Absent", r => r.absent],["Half Day", r => r.halfDay],["Leave", r => r.leave],["Late Min", r => r.lateMinutes],["OT Min", r => r.overtimeMinutes],["Total Hours", r => r.hoursWorked]];
     const lines = [cols.map(c => c[0]).join(",")];
     monthly.staffRows.forEach(r => lines.push(cols.map(c => csvEscape(c[1](r))).join(",")));
     download(`monthly-${monthly.year}-${String(monthly.month).padStart(2,"0")}.csv`, lines.join("\n"));
@@ -121,7 +121,6 @@ export default function AttendanceReports() {
                   {(daily.rows || []).map(r => (
                     <tr key={r.attendanceId} style={{ borderBottom: "1px solid var(--yd-border-light)" }}>
                       <td style={td}>{r.displayName}</td>
-                      <td style={td}>{r.departmentName || "—"}</td>
                       <td style={td}><StatusBadge status={r.status} /></td>
                       <td style={td}>{r.checkIn ? r.checkIn.slice(11, 16) : "—"}</td>
                       <td style={td}>{r.checkOut ? r.checkOut.slice(11, 16) : "—"}</td>
@@ -172,7 +171,6 @@ export default function AttendanceReports() {
                         <div style={{ fontWeight: 600 }}>{r.displayName}</div>
                         <div style={{ fontSize: 11, color: "var(--yd-text-muted)", fontFamily: "ui-monospace, Cascadia Code, monospace" }}>{r.employeeCode}</div>
                       </td>
-                      <td style={td}>{r.departmentName || "—"}</td>
                       <td style={td}>{r.present}</td>
                       <td style={td}>{r.absent}</td>
                       <td style={td}>{r.halfDay}</td>

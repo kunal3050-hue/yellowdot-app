@@ -44,14 +44,9 @@ export default function LeaveDashboard() {
     <PageShell
       header={
         <PageHeader
-          title="Dashboard"
+          title="Leave"
           tag="Leave Management"
           primaryAction={{ label: "Apply Leave", onClick: () => navigate("/staff/leave/apply") }}
-          secondaryActions={[
-            { key: "approvals", label: "Approvals", onClick: () => navigate("/staff/leave/approvals") },
-            { key: "calendar", label: "Calendar", onClick: () => navigate("/staff/leave/calendar") },
-            { key: "reports", label: "Reports", onClick: () => navigate("/staff/leave/reports") },
-          ]}
         />
       }
       kpis={

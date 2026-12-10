@@ -25,6 +25,7 @@ const { assertEmulatorOnly } = require("../platform/devEnv/emulatorGuard");
 const guard = assertEmulatorOnly("seedEmulator.js");
 
 const { db, auth } = require("../firebaseAdmin");
+const { withHrDefaults } = require("../config/hrRoleDefaults");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "demo-school";
 const TENANT_ID = SCHOOL_ID;
@@ -131,6 +132,14 @@ async function seedUsersAndStaff() {
     if (u.role !== "parent") {
       batch.set(db.collection("staff").doc(u.uid), {
         staffId: u.uid, userId: u.uid, name: u.name, email: u.email, role: u.role,
+        // linkedUserId is what self-service (my payslips, my leave, ...) and
+        // the Employees -> login role sync look up. userId above is not read
+        // by anything; without this every demo employee was an orphan.
+        linkedUserId: u.uid, loginStatus: "active",
+        // The HR record's own name and status fields — `name` alone left every
+        // demo employee nameless ("?") and in Draft on the Employees page.
+        firstName: u.name.split(" ")[0], lastName: u.name.split(" ").slice(1).join(" "),
+        displayName: u.name, employmentStatus: "active",
         schoolId: SCHOOL_ID, centerId: CENTER_ID,
         departmentId: u.role === "accountant" ? "dept-finance" : "dept-academic",
         // The principal manages everyone — gives `team` scope something real to
@@ -236,7 +245,8 @@ async function seedRoles() {
   for (const [roleId, def] of Object.entries(ROLES)) {
     batch.set(db.collection("roles").doc(roleId), {
       roleId, name: def.name, schoolId: SCHOOL_ID, isSystem: true,
-      permissions: def.permissions, updatedAt: new Date().toISOString(),
+      // Staff HR defaults come from the same table as roleService.SYSTEM_ROLES.
+      permissions: withHrDefaults(roleId, def.permissions), updatedAt: new Date().toISOString(),
     });
   }
   await batch.commit();

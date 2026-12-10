@@ -14,7 +14,8 @@ const staffSvc    = require("../services/staffService");
 const timelineSvc = require("../services/employeeTimelineService");
 const { auth, db } = require("../firebaseAdmin");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
-const { _resolveAssignableRole } = require("../services/userService");
+const { _resolveAssignableRole, ASSIGNABLE_ROLES } = require("../services/userService");
+const roleSvc = require("../services/roleService");
 const { BYPASS_ROLES } = require("../config/permissionsBackend");
 
 function _ctx(req) {
@@ -110,8 +111,8 @@ async function recentActivity(req, res) {
 
 async function getSelf(req, res) {
   try {
-    const { schoolId, actorUserId } = _ctx(req);
-    const staff = await staffSvc.getByLinkedUserId(actorUserId, schoolId);
+    const { schoolId } = _ctx(req);
+    const staff = await staffSvc.getForUser(req.user, schoolId);
     if (!staff) return res.json({ success: true, staff: null });
     res.json({ success: true, staff });
   } catch (err) {
@@ -129,7 +130,7 @@ async function getOne(req, res) {
     }
 
     // Teachers may only view their own profile via this route.
-    const isSelf      = staff.linkedUserId && staff.linkedUserId === req.user.userId;
+    const isSelf      = staffSvc.isLinkedTo(staff, req.user);
     const canViewAll  = ["developer","super_admin","admin","center_owner","center_admin"].includes(req.user.role);
     if (!isSelf && !canViewAll) {
       return res.status(403).json({ success: false, error: "You may only view your own profile." });
@@ -197,25 +198,39 @@ async function create(req, res) {
  * login's, and writing those through would move people between centers — a
  * visibility change that needs deciding, not inferring.
  */
+/**
+ * What a login should hold for an employee's role: { role, roleId }. A custom
+ * role is stored as its built-in base (role) plus its id (roleId) — see
+ * roleService.getLoginAccess. null when the employee's role is not assignable.
+ */
+async function _loginRoleFor(staff) {
+  const target = await roleSvc.resolveAssignable(staff.role, staff.schoolId);
+  if (target) return { role: target.baseRole, roleId: target.custom ? target.roleId : "" };
+  const builtIn = _resolveAssignableRole(staff.role, null);   // e.g. parent
+  return builtIn ? { role: builtIn, roleId: "" } : null;
+}
+
 async function _syncLoginRole(staff, actorUserId) {
   if (!staff || !staff.linkedUserId) return;
 
-  const desired = _resolveAssignableRole(staff.role, null);
-  if (!desired) return;                               // case 1
+  const want = await _loginRoleFor(staff);
+  if (!want) return;                                  // case 1
+  const desired = want.role;
 
   const ref  = db.collection("users").doc(staff.linkedUserId);
   const snap = await ref.get();
   if (!snap.exists) return;
 
-  const current = snap.data().role || "";
+  const current   = snap.data().role || "";
+  const currentId = snap.data().roleId || "";
   if (BYPASS_ROLES.has(current)) return;              // case 2
-  if (current === desired) return;                    // case 3
+  if (current === desired && currentId === want.roleId) return;   // case 3
 
   const nowISO = new Date().toISOString();
-  await ref.update({ role: desired, updatedAt: nowISO, updatedBy: actorUserId });
+  await ref.update({ role: desired, roleId: want.roleId, updatedAt: nowISO, updatedBy: actorUserId });
   console.log(
-    `[staff] role sync — login ${staff.linkedUserId}: ${current || "(none)"} -> ${desired}` +
-    ` (staff ${staff.staffId})`,
+    `[staff] role sync — login ${staff.linkedUserId}: ${current || "(none)"}${currentId ? `/${currentId}` : ""}` +
+    ` -> ${desired}${want.roleId ? `/${want.roleId}` : ""} (staff ${staff.staffId})`,
   );
 
   // Mirrors too. When someone with a password account signs in with Google,
@@ -230,8 +245,9 @@ async function _syncLoginRole(staff, actorUserId) {
 
   for (const m of mirrors.docs) {
     const mRole = m.data().role || "";
-    if (BYPASS_ROLES.has(mRole) || mRole === desired) continue;
-    await m.ref.update({ role: desired, updatedAt: nowISO, updatedBy: actorUserId });
+    if (BYPASS_ROLES.has(mRole)) continue;
+    if (mRole === desired && (m.data().roleId || "") === want.roleId) continue;
+    await m.ref.update({ role: desired, roleId: want.roleId, updatedAt: nowISO, updatedBy: actorUserId });
     console.log(`[staff] role sync — mirror ${m.id}: ${mRole || "(none)"} -> ${desired}`);
   }
 }
@@ -291,7 +307,7 @@ async function remove(req, res) {
 //   4. Disable    → flip Auth account's disabled flag → blocks sign-in.
 //   5. Enable     → reverse of disable.
 
-async function _ensureAuthUser({ email, displayName, schoolId, role, centerId, actorUserId }) {
+async function _ensureAuthUser({ email, displayName, schoolId, role, roleId = "", centerId, actorUserId }) {
   let userRecord = null;
   try {
     userRecord = await auth.getUserByEmail(email);
@@ -318,6 +334,7 @@ async function _ensureAuthUser({ email, displayName, schoolId, role, centerId, a
       name:      displayName,
       email:     email.toLowerCase(),
       role:      role || "teacher",
+      roleId,
       schoolId,
       centerId:  centerId || "",
       center:    centerId || "",
@@ -343,11 +360,25 @@ async function invite(req, res) {
     }
     if (!staff.email) return res.status(400).json({ success: false, error: "Set the employee's email before sending an invite." });
 
+    // An email that already has a login is linked to it, so it must pass the
+    // same checks as Link user (same school, staff, not someone else's).
+    try {
+      const existingAuth = await auth.getUserByEmail(staff.email);
+      if ((await db.collection("users").doc(existingAuth.uid).get()).exists) {
+        const refusal = await _linkRefusal(staff, existingAuth.uid);
+        if (refusal) return res.status(refusal.status).json({ success: false, error: refusal.error });
+      }
+    } catch (e) {
+      if (e.code !== "auth/user-not-found") throw e;
+    }
+
+    const want = (await _loginRoleFor(staff)) || { role: "teacher", roleId: "" };
     const userRecord = await _ensureAuthUser({
       email:       staff.email,
       displayName: staff.displayName,
       schoolId,
-      role:        _resolveAssignableRole(staff.role),
+      role:        want.role,
+      roleId:      want.roleId,
       centerId:    staff.centerId || centerId,
       actorUserId,
     });
@@ -376,6 +407,96 @@ async function invite(req, res) {
   }
 }
 
+// ── Which logins an employee may be linked to ─────────────────────
+//
+// Link user used to accept any Firebase uid at all: a login from another
+// school, a parent, a super_admin, a Google mirror, or one already linked to
+// a different employee. Each of those hands the wrong person's self-service
+// data (payslips, reviews, leave) to someone, or lets the Employees role
+// sync rewrite the wrong login's role. These rules are the ones
+// scripts/lib/staffLoginLinks.js applies in bulk.
+
+async function _linkedStaffIds(uid) {
+  const q = await db.collection("staff").where("linkedUserId", "==", uid).get();
+  return q.docs.filter(d => !d.data().deletedAt).map(d => d.id);
+}
+
+/** null when uid may be linked to staff, else { status, error }. */
+async function _linkRefusal(staff, uid) {
+  const snap = await db.collection("users").doc(uid).get();
+  const login = snap.exists ? snap.data() : null;
+  // Another school's login is reported exactly like a missing one.
+  if (!login || (login.schoolId || "") !== (staff.schoolId || "")) {
+    return { status: 404, error: "No login with that id in this school." };
+  }
+  if (login.aliasOf) {
+    return { status: 400, error: "That is a Google sign-in copy of another login. Link the original login instead." };
+  }
+  if (login.role === "parent") return { status: 400, error: "That login belongs to a parent." };
+  if (BYPASS_ROLES.has(login.role)) {
+    return { status: 400, error: "Platform logins (developer / super admin) cannot be linked from here." };
+  }
+  const others = (await _linkedStaffIds(uid)).filter(id => id !== staff.staffId);
+  if (others.length) return { status: 409, error: "That login is already linked to another employee." };
+  return null;
+}
+
+async function linkableLogins(req, res) {
+  try {
+    const { schoolId } = _ctx(req);
+    const [usersSnap, staffSnap] = await Promise.all([
+      db.collection("users").where("schoolId", "==", schoolId).get(),
+      db.collection("staff").where("schoolId", "==", schoolId).get(),
+    ]);
+    const taken = new Set(staffSnap.docs.filter(d => !d.data().deletedAt)
+      .map(d => d.data().linkedUserId).filter(Boolean));
+    const logins = usersSnap.docs
+      .map(d => ({ uid: d.id, ...d.data() }))
+      .filter(u => !u.aliasOf && u.role !== "parent" && !BYPASS_ROLES.has(u.role) && !taken.has(u.uid))
+      .map(u => ({ uid: u.uid, name: u.name || "", email: u.email || "", role: u.role || "", status: u.status || "" }))
+      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+    res.json({ success: true, logins });
+  } catch (err) {
+    _err(res, "GET /api/staff/linkable-logins", err);
+  }
+}
+
+// ── Roles an employee can be given ────────────────────────────────
+//
+// The Employee form's Role was a free-text box; anything that was not an
+// exact role id was silently stored as "". This feeds a picker instead.
+// GET /api/roles is admin-only, but anyone who manages employees needs the
+// list, so it is served here under the same key as the rest of Employees.
+// Names come from the school's role documents (so a renamed role reads as
+// renamed); the set is what staffService will actually store. Custom roles
+// are not assignable yet.
+const ROLE_FALLBACK_NAMES = {
+  admin: "Principal", center_owner: "Centre Owner", center_admin: "Centre Admin",
+  teacher: "Teacher", accountant: "Accountant", reception: "Reception",
+};
+async function assignableRoles(req, res) {
+  try {
+    const { schoolId } = _ctx(req);
+    const docs = await roleSvc.getAll(schoolId).catch(() => []);
+    const byId = new Map(docs.map(d => [d.roleId, d]));
+    const nameOf = id => byId.get(id)?.name || ROLE_FALLBACK_NAMES[id] || id;
+    const builtIn = ASSIGNABLE_ROLES
+      .filter(id => id !== "parent")
+      .filter(id => byId.get(id)?.isActive !== false)
+      .map(id => ({ id, name: nameOf(id), custom: false }));
+    // Custom roles need a base role to be assignable (roleService.resolveAssignable).
+    const custom = docs
+      .filter(d => !d.isSystem && d.isActive !== false && roleSvc.BASE_ROLES.includes(d.baseRole))
+      .map(d => ({ id: d.roleId, name: d.name || d.roleId, custom: true, baseRole: d.baseRole, baseName: nameOf(d.baseRole) }));
+    // Same order as the Roles & Permissions list: built-in by name, then custom.
+    const byName = (x, y) => x.name.localeCompare(y.name);
+    const roles = [...builtIn.sort(byName), ...custom.sort(byName)];
+    res.json({ success: true, roles });
+  } catch (err) {
+    _err(res, "GET /api/staff/assignable-roles", err);
+  }
+}
+
 async function linkUser(req, res) {
   try {
     const existing = await staffSvc.getOne(req.params.staffId);
@@ -386,17 +507,32 @@ async function linkUser(req, res) {
     const { uid } = req.body || {};
     if (!uid) return res.status(400).json({ success: false, error: "uid is required." });
 
+    const refusal = await _linkRefusal(existing, uid);
+    if (refusal) return res.status(refusal.status).json({ success: false, error: refusal.error });
+
     let userRecord;
     try { userRecord = await auth.getUser(uid); }
-    catch { return res.status(404).json({ success: false, error: "No Firebase user with that UID." }); }
+    catch { return res.status(404).json({ success: false, error: "That login has no sign-in account." }); }
 
-    const updated = await staffSvc.setLoginLink(req.params.staffId, {
+    let updated = await staffSvc.setLoginLink(req.params.staffId, {
       linkedUserId: uid,
       loginStatus:  userRecord.disabled ? "disabled" : "active",
       email:        userRecord.email || "",
       actorUserId,
     });
     if (!updated) return res.status(404).json({ success: false, error: "Staff member not found." });
+
+    // An employee with no role takes the login's, so the Employees page shows
+    // what the person can actually open. A role that is already set is left
+    // alone: changing either side is a decision for whoever edits the employee.
+    if (!existing.role) {
+      const login = (await db.collection("users").doc(uid).get()).data() || {};
+      const loginRole = login.roleId || login.role || "";
+      if (loginRole) {
+        await staffSvc.update(existing.staffId, { role: loginRole }, { actorUserId });
+        updated = await staffSvc.getOne(existing.staffId);
+      }
+    }
     res.json({ success: true, staff: updated });
   } catch (err) {
     _err(res, "POST /api/staff/:id/link-user", err);
@@ -463,7 +599,7 @@ module.exports = {
   list, count, dashboard, recentActivity, birthdays,
   getSelf, getOne, getTimeline,
   create, update, remove,
-  invite, linkUser, unlinkUser, setUserDisabled,
+  invite, linkUser, unlinkUser, setUserDisabled, linkableLogins, assignableRoles,
   restore: restoreStaff,
   _syncLoginRole,
 };

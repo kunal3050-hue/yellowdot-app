@@ -79,6 +79,7 @@ export default function PayrollRun() {
   const monthOptions = Array.from({ length: 12 }, (_, i) => ({ value: i + 1, label: monthName(i + 1) }));
 
   const secondaryActions = [];
+  if (run) secondaryActions.push({ key: "bank", label: "Bank Report", onClick: () => navigate(`/staff/payroll/bank?runId=${run.runId}`) });
   if (run && run.status === "processed") secondaryActions.push({ key: "lock", label: "Lock", onClick: lock, disabled: busy });
   if (run && run.status === "locked")    secondaryActions.push({ key: "reopen", label: "Reopen", onClick: reopen, disabled: busy });
 
@@ -113,8 +114,6 @@ export default function PayrollRun() {
         <PageHeader
           title={`Run · ${monthName(month)} ${year}`}
           tag="Payroll"
-          backLabel="Back to Payroll"
-          onBack={() => navigate("/staff/payroll")}
           subtitle={run && <StatusBadge status={run.status} />}
           primaryAction={(!run || run.status === "draft" || run.status === "processed")
             ? { label: busy ? "Processing…" : run ? "Re-process" : "Process Payroll", onClick: process, disabled: busy }

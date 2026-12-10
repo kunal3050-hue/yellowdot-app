@@ -25,9 +25,52 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { withHrDefaults } = require("../config/hrRoleDefaults");
 
 const col    = () => db.collection("roles");
 const nowISO = () => new Date().toISOString();
+
+// ── Audit trail ───────────────────────────────────────────────────────────────
+// Every writer of a role doc — this service, and the one-off RBAC scripts in
+// scripts/ — records what it did here, so the Activity tab in the Roles UI is
+// the whole story and not just the subset of changes that happened to be made
+// through the UI. Scripts call this directly (see scripts/grantBillingRbac.js).
+//
+// Never throws: a failed audit write must not roll back a permission change
+// that already landed. It does warn, because a silent failure here used to be
+// indistinguishable from "nothing ever happened".
+const AUDIT_COLLECTION = "permissionAuditLogs";
+
+async function writeAuditLog({ roleId, schoolId, action, actorId, changes = [], timestamp }) {
+  const entry = {
+    roleId,
+    schoolId,
+    action,
+    actorId:   actorId || "system",
+    timestamp: timestamp || nowISO(),
+  };
+  if (Array.isArray(changes) && changes.length) entry.changes = changes;
+
+  try {
+    await db.collection(AUDIT_COLLECTION).add(entry);
+    return { ok: true };
+  } catch (err) {
+    console.warn(`[roleService] audit write failed (${action} on ${roleId}):`, err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+// Which modules actually differ between two permission maps. Used so a
+// PERMISSIONS_UPDATED entry names the modules that moved instead of leaving
+// the reader to diff two 95-key objects by eye.
+function changedModules(before = {}, after = {}) {
+  const ids = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  const out = [];
+  for (const id of ids) {
+    if (JSON.stringify(before?.[id] ?? null) !== JSON.stringify(after?.[id] ?? null)) out.push(id);
+  }
+  return out.sort();
+}
 
 const STATIC_ROLE_PERMS = {
   developer:    ["*"],
@@ -199,6 +242,7 @@ function _cacheKey(roleId, schoolId) { return `${schoolId}:${roleId}`; }
 
 function invalidateCache(roleId, schoolId) {
   _cache.delete(_cacheKey(roleId, schoolId));
+  _customMeta.delete(`${schoolId}:${roleId}`);
 }
 
 // ── Internal: fetch role data from Firestore and populate cache ───────────────
@@ -235,6 +279,7 @@ async function _fetchAndCache(roleId, schoolId) {
 // ── Invalidate cache for all roles (used after bulk permission updates) ───────
 function invalidateCacheAll() {
   _cache.clear();
+  _customMeta.clear();
 }
 
 // ── Permission resolution for auth middleware ─────────────────────────────────
@@ -493,6 +538,10 @@ const SYSTEM_ROLES = [
   },
 ];
 
+// Default Staff HR access (config/hrRoleDefaults.js) — kept in one place so
+// SYSTEM_ROLES, the emulator seed and the top-up script cannot drift apart.
+for (const r of SYSTEM_ROLES) r.permissions = withHrDefaults(r.roleId, r.permissions);
+
 // ── Seed default roles for a school ──────────────────────────────────────────
 async function seedDefaultRoles(schoolId) {
   const batch = db.batch();
@@ -542,6 +591,7 @@ async function getOne(roleId) {
 }
 
 async function create(data, actorId, schoolId) {
+  if (!BASE_ROLES.has(data.baseRole)) throw _validation("Choose which built-in role this role is based on.");
   const ref = col().doc(); // auto-ID for custom roles
   const now = nowISO();
 
@@ -553,6 +603,7 @@ async function create(data, actorId, schoolId) {
     color:        data.color || "#6366f1",
     isSystem:     false,
     isActive:     true,
+    baseRole:     data.baseRole,
     homeRoute:    data.homeRoute || "/",
     permissions:  data.permissions || {},
     centerAccess: Array.isArray(data.centerAccess) ? data.centerAccess : [],
@@ -565,6 +616,15 @@ async function create(data, actorId, schoolId) {
   };
 
   await ref.set(doc);
+
+  await writeAuditLog({
+    roleId:    ref.id,
+    schoolId,
+    action:    "ROLE_CREATED",
+    actorId,
+    timestamp: now,
+  });
+
   return doc;
 }
 
@@ -582,20 +642,26 @@ async function update(roleId, data, actorId) {
   if (data.homeRoute   !== undefined) patch.homeRoute   = data.homeRoute;
   if (data.centerAccess !== undefined) patch.centerAccess = data.centerAccess;
   if (data.classAccess  !== undefined) patch.classAccess  = data.classAccess;
+  if (data.baseRole !== undefined && data.baseRole !== snap.data().baseRole) {
+    // Set once. Logins store the base role next to the custom role id, and
+    // getLoginAccess only honours a custom role whose base still matches —
+    // changing it would silently cut off everyone who holds the role.
+    if (snap.data().isSystem)        throw _validation("Built-in roles have no base role.");
+    if (snap.data().baseRole)        throw _validation("A role's base role cannot be changed once set.");
+    if (!BASE_ROLES.has(data.baseRole)) throw _validation("Choose a valid built-in role.");
+    patch.baseRole = data.baseRole;
+  }
 
   await ref.update(patch);
 
-  // Log audit entry
-  try {
-    await db.collection("permissionAuditLogs").add({
-      roleId,
-      schoolId:   snap.data().schoolId,
-      action:     "ROLE_UPDATED",
-      changes:    Object.keys(patch).filter(k => k !== "updatedAt" && k !== "updatedBy"),
-      actorId,
-      timestamp:  patch.updatedAt,
-    });
-  } catch { /* non-fatal */ }
+  await writeAuditLog({
+    roleId,
+    schoolId:  snap.data().schoolId,
+    action:    "ROLE_UPDATED",
+    changes:   Object.keys(patch).filter(k => k !== "updatedAt" && k !== "updatedBy"),
+    actorId,
+    timestamp: patch.updatedAt,
+  });
 
   invalidateCache(roleId, snap.data().schoolId);
   return { ...snap.data(), ...patch, roleId };
@@ -610,16 +676,14 @@ async function updatePermissions(roleId, permissions, actorId) {
   const patch = { permissions, updatedAt: now, updatedBy: actorId };
   await ref.update(patch);
 
-  // Audit log
-  try {
-    await db.collection("permissionAuditLogs").add({
-      roleId,
-      schoolId:   snap.data().schoolId,
-      action:     "PERMISSIONS_UPDATED",
-      actorId,
-      timestamp:  now,
-    });
-  } catch { /* non-fatal */ }
+  await writeAuditLog({
+    roleId,
+    schoolId:  snap.data().schoolId,
+    action:    "PERMISSIONS_UPDATED",
+    changes:   changedModules(snap.data().permissions || {}, permissions),
+    actorId,
+    timestamp: now,
+  });
 
   invalidateCache(roleId, snap.data().schoolId);
   return { ...snap.data(), ...patch, roleId };
@@ -633,25 +697,130 @@ async function remove(roleId, actorId) {
   const doc = snap.data();
   if (doc.isSystem) throw new Error("System roles cannot be deleted.");
   if (doc.usersCount > 0) throw new Error("Reassign all users before deleting this role.");
+  // usersCount is never maintained, so check the real holders: a login whose
+  // custom role vanished would fail closed to no access at all.
+  const [logins, staff] = await Promise.all([
+    db.collection("users").where("roleId", "==", roleId).limit(1).get(),
+    db.collection("staff").where("role", "==", roleId).get(),
+  ]);
+  if (!logins.empty || staff.docs.some(d => !d.data().deletedAt)) {
+    throw new Error("Reassign all staff before deleting this role.");
+  }
 
   await ref.delete();
 
-  try {
-    await db.collection("permissionAuditLogs").add({
-      roleId,
-      schoolId: doc.schoolId,
-      action:   "ROLE_DELETED",
-      actorId,
-      timestamp: nowISO(),
-    });
-  } catch { /* non-fatal */ }
+  await writeAuditLog({
+    roleId,
+    schoolId: doc.schoolId,
+    action:   "ROLE_DELETED",
+    actorId,
+  });
 
   invalidateCache(roleId, doc.schoolId);
   return true;
 }
 
+// ── Who holds each role ───────────────────────────────────────────────────────
+//
+// usersCount on a role document was described as "maintained by userService"
+// but nothing ever wrote it, so every role showed 0 staff and the delete
+// safeguard keyed on it never fired. The count is now derived from the staff
+// records themselves (staff.role holds a built-in or custom role id), which is
+// also what decides each person's access via the Employees → login sync.
+
+/** Map of roleId -> [{ staffId, name, email, loginStatus }] for live employees. */
+async function staffByRole(schoolId) {
+  const snap = await db.collection("staff").where("schoolId", "==", schoolId).get();
+  const byRole = new Map();
+  for (const d of snap.docs) {
+    const s = d.data();
+    if (s.deletedAt || !s.role) continue;
+    const name = s.displayName || `${s.firstName || ""} ${s.lastName || ""}`.trim() || s.name || "";
+    const row = { staffId: d.id, name, email: s.email || "", loginStatus: s.loginStatus || "not_linked" };
+    byRole.set(s.role, [...(byRole.get(s.role) || []), row]);
+  }
+  for (const rows of byRole.values()) rows.sort((a, b) => a.name.localeCompare(b.name));
+  return byRole;
+}
+
+// ── Custom roles assigned to people ───────────────────────────────────────────
+//
+// A custom role is "based on" one built-in staff role. A login that holds it
+// stores both: role = the base (every authorize("admin", ...) check, the
+// firestore.rules role checks and ROLE_HOME keep working unchanged) and
+// roleId = the custom role (permissions and the matrix come from it).
+
+const BASE_ROLES = new Set(["admin", "center_owner", "center_admin", "teacher", "accountant", "reception"]);
+
+function _validation(message) {
+  const e = new Error(message);
+  e.code = "VALIDATION";
+  return e;
+}
+
+/**
+ * The role an employee may be given: a built-in staff role, or an active
+ * custom role of this school with a valid base. null for anything else.
+ */
+async function resolveAssignable(roleId, schoolId) {
+  if (!roleId) return null;
+  if (BASE_ROLES.has(roleId)) return { roleId, baseRole: roleId, custom: false };
+  const snap = await col().doc(roleId).get();
+  if (!snap.exists) return null;
+  const d = snap.data();
+  if (d.isSystem || d.schoolId !== schoolId || d.isActive === false || !BASE_ROLES.has(d.baseRole)) return null;
+  return { roleId, baseRole: d.baseRole, custom: true, name: d.name || "" };
+}
+
+const _customMeta = new Map();   // `${schoolId}:${roleId}` -> { usable, baseRole, exp }
+
+/**
+ * Permissions and matrix for a login holding role (+ optional custom roleId).
+ *
+ * The custom role is honoured only if it is a non-system role document of the
+ * login's own school whose baseRole equals the login's role. Anything else —
+ * a roleId naming a built-in role, another school's role, a deleted role, a
+ * mismatched base — is refused with NO permissions rather than falling back
+ * to the base role: a stray roleId must never widen or quietly change access.
+ * Archived custom roles keep working for the people who already hold them.
+ */
+async function getLoginAccess(role, roleId, schoolId) {
+  const plain = !roleId || roleId === role || role === "developer" || role === "super_admin" || role === "parent";
+  if (plain) {
+    return {
+      roleId:      role,
+      permissions: await getPermissionsForRole(role, schoolId),
+      roleMatrix:  await getRoleMatrix(role, schoolId),
+    };
+  }
+  const key = `${schoolId}:${roleId}`;
+  let meta = _customMeta.get(key);
+  if (!meta || Date.now() > meta.exp) {
+    const snap = await col().doc(roleId).get().catch(() => null);
+    const d = snap && snap.exists ? snap.data() : null;
+    // Cache facts about the role, not a verdict: the base-role check below
+    // depends on the caller, and caching "ok" for one login would wave
+    // through another login whose role does not match.
+    meta = {
+      usable:   !!d && !d.isSystem && d.schoolId === schoolId,
+      baseRole: d ? d.baseRole || "" : "",
+      exp:      Date.now() + 60_000,
+    };
+    _customMeta.set(key, meta);
+  }
+  if (!meta.usable || meta.baseRole !== role) {
+    console.warn(`[roleService] login holds custom role ${roleId} that does not resolve for role=${role} school=${schoolId} — no permissions`);
+    return { roleId, permissions: [], roleMatrix: {} };
+  }
+  return {
+    roleId,
+    permissions: await getPermissionsForRole(roleId, schoolId),
+    roleMatrix:  await getRoleMatrix(roleId, schoolId),
+  };
+}
+
 async function getAuditLogs(roleId, schoolId, limit = 50) {
-  const snap = await db.collection("permissionAuditLogs")
+  const snap = await db.collection(AUDIT_COLLECTION)
     .where("roleId", "==", roleId)
     .where("schoolId", "==", schoolId)
     .orderBy("timestamp", "desc")
@@ -670,9 +839,17 @@ module.exports = {
   seedDefaultRoles,
   getPermissionsForRole,
   getRoleMatrix,
+  getLoginAccess,
+  resolveAssignable,
+  staffByRole,
+  BASE_ROLES: [...BASE_ROLES],
   invalidateCache,
   invalidateCacheAll,
   deriveRouteKeys,
   SYSTEM_ROLES,
+  // Read-only, for scripts/reportHiddenAccess.js.
+  STATIC_ROLE_PERMS,
+  MODULE_ROUTE_MAP,
   getAuditLogs,
+  writeAuditLog,
 };

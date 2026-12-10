@@ -36,6 +36,17 @@ export const billingModule = defineModule({
   category: "billing",
   capability: "billing.view",
   actions: ["view", "create", "edit", "delete"],
+  // Care tile. Gated on billing.view like everything else here, so it reaches
+  // Accountant, Admin, Centre Admin, Centre Owner and Reception - whoever the
+  // role doc already grants - and stays invisible to Teacher, who holds no
+  // billing key. The tile lands on /billing; invoices and fee plans are one
+  // tap further in, which is why Invoices gets no tile of its own.
+  surfaces: {
+    care: {
+      order: 80,
+      roles: { accountant: 10, admin: 70, center_admin: 70, center_owner: 70, reception: 70 },
+    },
+  },
   keywords: [
     "billing", "payments", "fees", "fee", "invoice", "invoices", "receipt",
     "receipts", "outstanding", "balance", "collection", "collections", "due",
