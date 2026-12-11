@@ -134,19 +134,46 @@ function run() {
     imports[m[1]] = m[2];
   }
 
+  // Both sides are read with comments stripped. A gate that reads raw source
+  // can be satisfied by prose: `// birthdays: name + day` in a doc comment
+  // would have counted as a declaration, and an `alias.method(` written inside
+  // a comment would have been scanned as a real call.
+  const regCode = stripComments(regSrc);
+  const modCode = new Map();
+  const readModule = (name) => {
+    if (!modCode.has(name)) {
+      modCode.set(name, stripComments(readFileSync(join(SRC, `services/${name}.js`), "utf8")));
+    }
+    return modCode.get(name);
+  };
+
   let unresolved = 0;
   // Every `alias.method(` call inside the registry must exist in that module.
-  for (const m of regSrc.matchAll(/\b(\w+)\.(\w+)\s*\(/g)) {
+  //
+  // A service module declares its methods in one of four shapes, and all four
+  // are equally valid — src/services/ uses every one of them:
+  //
+  //   export function name() {}        incidentService, careService
+  //   export const name = …           (none today; still legal)
+  //   name: (…) => …                   attendanceService, securityService
+  //   name() {}                        staffService.birthdays
+  //
+  // The last shape is why this gate was red on master: only the first three
+  // were recognised, so `staffService.birthdays()` — a perfectly ordinary
+  // shorthand method on the default-exported object — was reported as missing.
+  // The two object-literal patterns are anchored to the start of a line, which
+  // is where a property or method sits; unanchored, `name(` would also match
+  // every call site in the file and the check would pass for anything.
+  for (const m of regCode.matchAll(/\b(\w+)\.(\w+)\s*\(/g)) {
     const [, alias, method] = m;
     const moduleName = imports[alias];
     if (!moduleName) continue;
-    const modSrc = readFileSync(join(SRC, `services/${moduleName}.js`), "utf8");
+    const modSrc = readModule(moduleName);
     const declared =
-      new RegExp(`export\\s+(async\\s+)?function\\s+${method}\\b`).test(modSrc) ||
-      new RegExp(`\\b${method}\\s*:`).test(modSrc) ||
-      // object method shorthand: `  listRequests(params = {}) { ... }`
-      new RegExp(`^\\s*(async\\s+)?${method}\\s*\\(`, "m").test(modSrc) ||
-      new RegExp(`export\\s+const\\s+${method}\\b`).test(modSrc);
+      new RegExp(String.raw`export\s+(async\s+)?function\s+${method}\b`).test(modSrc) ||
+      new RegExp(String.raw`export\s+const\s+${method}\b`).test(modSrc) ||
+      new RegExp(String.raw`^\s*${method}\s*:`, "m").test(modSrc) ||
+      new RegExp(String.raw`^\s*(async\s+)?${method}\s*\(`, "m").test(modSrc);
     if (!declared) {
       fail(`registry calls ${alias}.${method}() but services/${moduleName}.js does not export it`);
       unresolved++;
