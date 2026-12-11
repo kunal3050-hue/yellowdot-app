@@ -2,7 +2,7 @@
  * releaseService.js — Staged Release Dashboard API client.
  */
 
-import api from './api';
+import { api } from './authService';
 
 export async function getModules() {
   const { data } = await api.get('/api/releases/modules');

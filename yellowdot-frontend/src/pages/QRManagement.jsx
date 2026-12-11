@@ -446,7 +446,7 @@ function QRPlaceholder() {
 }
 
 // ── Inline SVG icons ──────────────────────────────────────────────────────────
-const ic = { w: 16, h: 16, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
+const ic = { width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
 function DownloadIcon() {
   return (
