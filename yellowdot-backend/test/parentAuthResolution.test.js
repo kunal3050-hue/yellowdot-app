@@ -126,6 +126,26 @@ function ownChildPasses(req) {
   return ok;
 }
 
+/**
+ * Run requireOwnChild with a studentId in the query, the way a client that
+ * wants a particular child asks for one. Returns what the guard decided:
+ * whether it passed, the response it wrote, and the scope it resolved.
+ */
+function askFor(req, studentId) {
+  const res = mockRes();
+  let passed = false;
+  requireOwnChild({ ...req, params: {}, body: {}, query: { studentId } },
+    res, () => { passed = true; });
+  return { passed, res };
+}
+
+/** The scope requireOwnChild resolved for a request that named no child. */
+function scopeOf(req) {
+  const target = { ...req, params: {}, body: {}, query: {} };
+  requireOwnChild(target, mockRes(), () => {});
+  return { ownChildId: target.ownChildId, ownChildIds: target.ownChildIds };
+}
+
 // ── 1. Parent with a users/{uid} document ────────────────────────────────────
 // The P1 regression. Before the fix this resolved role="parent" with
 // student=undefined, because the users/{uid} branch returned before the
@@ -420,4 +440,259 @@ test("a student with no studentId field is still refused for the wrong parent", 
 
   assert.equal(req.user.student, undefined);
   assert.equal(ownChildPasses(req), false, "requireOwnChild must still fail closed");
+});
+
+
+// ── 8. A family with more than one child ─────────────────────────────────────
+//
+// `_findLinkedStudents` used to be limit(1), so `req.user.student` held exactly
+// ONE child and requireOwnChild scoped every child-scoped endpoint to it. For
+// GET /api/parent/billing that meant a two-child family was shown one child's
+// balance as what the household owed — ₹7,000 against ₹14,000 — and any attempt
+// to read the sibling came back 403 CHILD_SCOPE_VIOLATION.
+//
+// parentProfileService's copy of this lookup has always read the full set, which
+// is why /api/parent/me listed both children above a balance covering one.
+//
+// These are the tests that would have caught it, plus the ones that keep the
+// widening honest: the set still comes only from the caller's own email link.
+
+const SIBLINGS = [
+  { ...studentByFather },                                        // YD001, father
+  { ...studentByMother },                                        // YD002, mother
+];
+
+test("two children, linked through different parents: BOTH resolve", async () => {
+  const { req, nextCalled } = await auth(
+    { users: [parentUserDoc], students: SIBLINGS },
+    parentToken,
+  );
+
+  assert.equal(nextCalled, true);
+  assert.equal(req.user.role, "parent");
+  assert.deepEqual(req.user.students, [
+    { studentId: "YD001", studentName: "Aarav Sharma" },
+    { studentId: "YD002", studentName: "Diya Nair" },
+  ]);
+  // `student` stays the first link, because it is what decides the one child a
+  // request naming none is scoped to, and several endpoints read it directly.
+  assert.deepEqual(req.user.student, { studentId: "YD001", studentName: "Aarav Sharma" });
+
+  assert.deepEqual(scopeOf(req), { ownChildId: "YD001", ownChildIds: ["YD001", "YD002"] });
+});
+
+test("two children: both resolve on the students-only branch too", async () => {
+  const { req } = await auth({ students: SIBLINGS }, parentToken);
+
+  assert.equal(req.user.role, "parent");
+  assert.deepEqual(req.user.students.map(c => c.studentId), ["YD001", "YD002"]);
+  // Tenant scoping still comes from the FIRST match, as it did when this
+  // lookup returned one record.
+  assert.equal(req.user.schoolId, SCHOOL);
+  assert.equal(req.user.centerId, "c1");
+});
+
+test("two children: both resolve on the email-fallback branch too", async () => {
+  const { req } = await auth(
+    { users: [{ ...parentUserDoc, userId: "old-password-uid" }], students: SIBLINGS },
+    { uid: "new-google-uid", email: PARENT_EMAIL, name: "Meera Sharma" },
+  );
+
+  assert.deepEqual(req.user.students.map(c => c.studentId), ["YD001", "YD002"]);
+});
+
+test("one parent listed as father on one child and mother on the other: both resolve", async () => {
+  // Common in practice, and the case the short-circuit missed entirely: the
+  // father query matched, so the mother query never ran.
+  const { req } = await auth(
+    {
+      students: [
+        { studentId: "YD001", studentName: "Aarav Sharma", fatherEmail: PARENT_EMAIL, schoolId: SCHOOL, centerId: "c1" },
+        { studentId: "YD002", studentName: "Diya Sharma",  motherEmail: PARENT_EMAIL, schoolId: SCHOOL, centerId: "c1" },
+      ],
+    },
+    parentToken,
+  );
+
+  assert.deepEqual(req.user.students.map(c => c.studentId), ["YD001", "YD002"]);
+  assert.deepEqual(scopeOf(req).ownChildIds, ["YD001", "YD002"]);
+});
+
+test("one child carrying the address in BOTH fields is counted once", async () => {
+  const { req } = await auth(
+    {
+      students: [{
+        studentId: "YD001", studentName: "Aarav Sharma",
+        fatherEmail: PARENT_EMAIL, motherEmail: PARENT_EMAIL,
+        schoolId: SCHOOL, centerId: "c1",
+      }],
+    },
+    parentToken,
+  );
+
+  assert.deepEqual(req.user.students.map(c => c.studentId), ["YD001"]);
+  assert.deepEqual(scopeOf(req).ownChildIds, ["YD001"]);
+});
+
+test("a sibling can now be asked for by id, and resolves to that sibling", async () => {
+  const { req } = await auth({ users: [parentUserDoc], students: SIBLINGS }, parentToken);
+
+  const asked = { ...req, params: {}, body: {}, query: { studentId: "YD002" } };
+  let passed = false;
+  requireOwnChild(asked, mockRes(), () => { passed = true; });
+
+  assert.equal(passed, true, "a parent's own second child is not a scope violation");
+  assert.equal(asked.ownChildId, "YD002", "and the request is scoped to the child asked for");
+  assert.deepEqual(asked.ownChildIds, ["YD001", "YD002"]);
+});
+
+// ── 9. The widening must not reach another family ────────────────────────────
+// The membership test replaced an equality test. It must still be a test
+// against THIS account's own children and nothing else.
+
+test("another family's child is still refused, even with two of our own linked", async () => {
+  const { req } = await auth(
+    {
+      users: [parentUserDoc],
+      students: [
+        ...SIBLINGS,
+        // Same school, same centre, a different family.
+        { studentId: "YD900", studentName: "Someone Else", fatherEmail: "other@example.com", schoolId: SCHOOL, centerId: "c1" },
+      ],
+    },
+    parentToken,
+  );
+
+  assert.deepEqual(req.user.students.map(c => c.studentId), ["YD001", "YD002"],
+    "a neighbour's child must not enter the set");
+
+  const { passed, res } = askFor(req, "YD900");
+  assert.equal(passed, false);
+  assert.equal(res._status, 403);
+  assert.equal(res.body.code, "CHILD_SCOPE_VIOLATION");
+});
+
+test("a child nobody is linked to is refused as well", async () => {
+  const { req } = await auth({ users: [parentUserDoc], students: SIBLINGS }, parentToken);
+
+  const { passed, res } = askFor(req, "YD404");
+  assert.equal(passed, false);
+  assert.equal(res.body.code, "CHILD_SCOPE_VIOLATION");
+});
+
+test("an id in the body or the path is checked the same way as one in the query", async () => {
+  const { req } = await auth({ users: [parentUserDoc], students: SIBLINGS }, parentToken);
+
+  for (const shape of [
+    { params: { studentId: "YD900" }, query: {}, body: {} },
+    { params: { id: "YD900" },        query: {}, body: {} },
+    { params: {}, query: {}, body: { studentId: "YD900" } },
+  ]) {
+    const res = mockRes();
+    let passed = false;
+    requireOwnChild({ ...req, ...shape }, res, () => { passed = true; });
+    assert.equal(passed, false, `${JSON.stringify(shape)} should be refused`);
+    assert.equal(res.body.code, "CHILD_SCOPE_VIOLATION");
+  }
+});
+
+// ── 10. The shapes that must keep working ────────────────────────────────────
+
+test("a one-child family resolves exactly as it did: one link, one id of scope", async () => {
+  const { req } = await auth({ users: [parentUserDoc], students: [studentByFather] }, parentToken);
+
+  assert.deepEqual(req.user.student, { studentId: "YD001", studentName: "Aarav Sharma" });
+  assert.deepEqual(req.user.students, [{ studentId: "YD001", studentName: "Aarav Sharma" }]);
+  assert.deepEqual(scopeOf(req), { ownChildId: "YD001", ownChildIds: ["YD001"] });
+});
+
+test("a req.user carrying only `student` still resolves — no session is locked out", async () => {
+  // A cached session, or any caller built before the middleware set both. The
+  // guard falls back to the single link rather than reading an absent set and
+  // denying a parent their own child.
+  const req = {
+    user: { role: "parent", userId: "u-parent", student: { studentId: "YD001" } },
+    params: {}, query: {}, body: {},
+  };
+  assert.equal(ownChildPasses(req), true);
+  assert.equal(req.ownChildId, "YD001");
+  assert.deepEqual(req.ownChildIds, ["YD001"]);
+});
+
+test("a bypass role passes through with NO child resolved, as endpoints expect", async () => {
+  // developer / super_admin see all, so requireOwnChild returns before
+  // resolving anything. Several parent endpoints read an unset ownChildId as
+  // "no child resolved" and ask the caller to name one; that must not change.
+  for (const role of ["developer", "super_admin"]) {
+    const req = { user: { role, userId: `u-${role}` }, params: {}, query: { studentId: "YD900" }, body: {} };
+    assert.equal(ownChildPasses(req), true, `${role} must pass unrestricted`);
+    assert.equal(req.ownChildId, undefined);
+    assert.equal(req.ownChildIds, undefined);
+  }
+});
+
+test("a parent with an empty students array still fails closed", async () => {
+  const req = {
+    user: { role: "parent", userId: "u-parent", students: [] },
+    params: {}, query: {}, body: {},
+  };
+  const res = mockRes();
+  let passed = false;
+  requireOwnChild(req, res, () => { passed = true; });
+
+  assert.equal(passed, false);
+  assert.equal(res.body.code, "NO_LINKED_STUDENT");
+});
+
+test("a students array of malformed links fails closed rather than scoping to undefined", async () => {
+  const req = {
+    user: { role: "parent", userId: "u-parent", students: [{ studentName: "No id" }, null] },
+    params: {}, query: {}, body: {},
+  };
+  const res = mockRes();
+  let passed = false;
+  requireOwnChild(req, res, () => { passed = true; });
+
+  assert.equal(passed, false);
+  assert.equal(res.body.code, "NO_LINKED_STUDENT");
+});
+
+test("siblings with no studentId field resolve by document id, both of them", async () => {
+  const { req } = await auth(
+    {
+      users: [parentUserDoc],
+      students: [
+        { _id: "stu-001", studentName: "Anvi Patel", fatherEmail: PARENT_EMAIL, schoolId: SCHOOL, centerId: "c1" },
+        { _id: "stu-002", studentName: "Ved Patel",  motherEmail: PARENT_EMAIL, schoolId: SCHOOL, centerId: "c1" },
+      ],
+    },
+    parentToken,
+  );
+
+  assert.deepEqual(req.user.students, [
+    { studentId: "stu-001", studentName: "Anvi Patel" },
+    { studentId: "stu-002", studentName: "Ved Patel" },
+  ]);
+  assert.deepEqual(scopeOf(req).ownChildIds, ["stu-001", "stu-002"]);
+});
+
+test("staff still gain no child links at all, however many students share the address", async () => {
+  const { req } = await auth(
+    {
+      users: [{
+        userId: "uid-teacher", email: "tara@school.com", name: "Tara Teacher",
+        role: "teacher", schoolId: SCHOOL, centerId: "c1", centers: ["c1"],
+      }],
+      students: [
+        { ...studentByFather, fatherEmail: "tara@school.com" },
+        { ...studentByMother, motherEmail: "tara@school.com" },
+      ],
+    },
+    { uid: "uid-teacher", email: "tara@school.com", name: "Tara Teacher" },
+  );
+
+  assert.equal(req.user.role, "teacher");
+  assert.equal(req.user.student, undefined);
+  assert.equal(req.user.students, undefined);
+  assert.equal(ownChildPasses(req), false);
 });
