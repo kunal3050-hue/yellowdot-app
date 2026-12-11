@@ -410,11 +410,19 @@ export default function FeePlans() {
               </Field>
 
               {(payee.mailInvoices || payee.mailReceipts) && (
-                <p className="yd-setting-block__warn">
-                  Nothing is sent until the server has mail credentials configured.
-                  Switching this on with the monthly run also on emails every enrolled
-                  family — send yourself one bill first and read it.
-                </p>
+                <>
+                  <p className="yd-setting-block__warn">
+                    Nothing is sent until the server has mail credentials configured.
+                    Switching this on with the monthly run also on emails every enrolled
+                    family — send yourself one bill first and read it.
+                  </p>
+                  <p className="yd-setting-block__warn">
+                    Mail goes out from KUE BOXS, with your school&rsquo;s contact email
+                    in Cc and as the reply address, so a parent who replies reaches you
+                    and not us. Set that address in Settings &rarr; School first — while
+                    it is blank, replies have nowhere to go.
+                  </p>
+                </>
               )}
             </div>
 
