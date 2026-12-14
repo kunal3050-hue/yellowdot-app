@@ -86,12 +86,12 @@ export const openIncidents = defineTaskProvider({
     const list = all.filter(i => i.status === "open" || i.status === "under_review");
     return list.map(i => ({
       id: `incident:${i.id ?? i.incidentId}`,
-      title: i.severity === "high" ? "Serious incident awaiting review" : "Incident awaiting acknowledgement",
-      context: [i.studentName || i.childName, i.type || i.category].filter(Boolean).join(" · ")
+      title: (i.severity === "high" || i.severity === "critical") ? "Serious incident awaiting review" : "Incident awaiting review",
+      context: [i.studentName || i.childName, i.incidentType || i.type || i.category].filter(Boolean).join(" · ")
                || "Reported and not yet resolved",
       // The incidents model has a real middle state, so Care reflects it (§3c).
       status: i.status === "under_review" ? "in_progress" : "pending",
-      basePriority: i.severity === "high" ? "critical" : "high",
+      basePriority: (i.severity === "high" || i.severity === "critical") ? "critical" : "high",
       dueAt: i.dueAt ?? null,
       owner: { type: "role", id: "admin", label: "Principal", capability: "incidents.view" },
       createdAt: i.createdAt ?? i.reportedAt ?? null,

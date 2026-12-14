@@ -386,19 +386,30 @@ async function seedPickupRequests(students) {
 async function seedIncidents(students) {
   const batch = db.batch();
   const rows = [
-    { id: "inc-001", student: students[4],  type: "Minor fall",     severity: "low",  status: "open",         mins: 55 },
-    { id: "inc-002", student: students[11], type: "Allergic rash",  severity: "high", status: "under_review", mins: 200 },
-    { id: "inc-003", student: students[7],  type: "Bumped head",    severity: "low",  status: "resolved",     mins: 1500 },
+    { id: "inc-001", student: students[4],  type: "Minor Fall",       location: "Playground", severity: "low",  status: "open",         mins: 55 },
+    { id: "inc-002", student: students[11], type: "Allergy Reaction", location: "Dining Area", severity: "high", status: "under_review", mins: 200 },
+    { id: "inc-003", student: students[7],  type: "Bump",             location: "Classroom",  severity: "low",  status: "resolved",     mins: 1500 },
   ];
   for (const r of rows) {
+    // Same shape incidentService.createIncident writes — the page renders
+    // incidentType/incidentDate/location, so the old `type`/`reportedAt`
+    // fields showed as blank cards locally.
+    const at = new Date(Date.now() - r.mins * 60000);
+    const iso = at.toISOString();
     batch.set(db.collection("incidentReports").doc(r.id), {
-      id: r.id, incidentId: r.id,
-      studentId: r.student.id, studentName: r.student.name,
-      type: r.type, category: r.type, severity: r.severity, status: r.status,
-      description: `${r.type} reported by staff during the session.`,
       schoolId: SCHOOL_ID, centerId: CENTER_ID,
-      reportedAt: new Date(Date.now() - r.mins * 60000).toISOString(),
-      createdAt: new Date(Date.now() - r.mins * 60000).toISOString(),
+      studentId: r.student.id, studentName: r.student.name, classId: "",
+      incidentType: r.type, severity: r.severity, status: r.status,
+      incidentDate: iso.slice(0, 10),
+      incidentTime: `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`,
+      location: r.location, locationOther: "",
+      description: `${r.type} reported by staff during the session.`,
+      actionTaken: "Parent informed at pickup.",
+      immediateResponse: "First aid given by the class teacher.",
+      reportedBy: "", reportedByName: "Tara Teacher",
+      witnessStaffIds: [], witnessStaffNames: [], photoUrls: [],
+      notifyParent: true, acknowledgementRequired: r.severity === "high",
+      createdBy: "", createdAt: iso, updatedAt: iso,
     });
   }
   await batch.commit();

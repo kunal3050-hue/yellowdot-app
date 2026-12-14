@@ -201,8 +201,12 @@ async function main() {
       console.log(`☕ using JRE at ${javaBin}`);
     }
 
+    // `npx firebase` resolves the npm package named "firebase" — the web SDK,
+    // which ships no binary — whenever firebase-tools isn't a local dependency,
+    // failing with "could not determine executable to run". Name the CLI
+    // package explicitly.
     run("emulators", "npx", [
-      "firebase", "emulators:start",
+      "--yes", "--package=firebase-tools", "firebase", "emulators:start",
       "--project", PROJECT_ID,
       "--only", "auth,firestore",
     ], ".");
