@@ -26,7 +26,9 @@
  *   GET    /api/billing/receipts/:paymentId           — the receipt payload
  *
  * Parent endpoint (authenticate + blockUnknown + requireOwnChild):
- *   GET    /api/parent/billing                        — own child's bills and receipts
+ *   GET    /api/parent/billing                        — every linked child's bills
+ *                                                       and receipts, plus the
+ *                                                       family roll-up
  *
  * ── Mount order matters ───────────────────────────────────────────────────────
  * parentRoutes applies a blanket `router.use("/api/parent", authenticate,
@@ -310,18 +312,31 @@ router.get("/api/billing/receipts/:paymentId", ...readGate, async (req, res) => 
 // ── Parent ───────────────────────────────────────────────────────────────────
 
 /**
- * One child's bills and receipts.
+ * The family's bills and receipts — every child linked to this parent.
  *
  * requireOwnChild rejects staff (403) and parents with no linked child (403),
- * and sets req.ownChildId to the server-resolved linked studentId. The route
- * deliberately ignores any studentId in the query: a client-supplied id cannot
- * influence which child's money is returned. Same shape as
- * GET /api/parent/journey, for the same reason.
+ * and sets req.ownChildIds to the children it resolved server-side from the
+ * caller's own email link. The route deliberately ignores any studentId in the
+ * query for a parent: a client-supplied id cannot influence whose money is
+ * returned, or add a child to the set.
+ *
+ * It answers with the family roll-up in `summary` and a per-child breakdown in
+ * `children`. It used to answer for the one child req.ownChildId named, so a
+ * two-child family read one child's balance as the household's — the home
+ * screen's card showed ₹7,000 against ₹14,000 owed.
+ *
+ * ── Bypass roles ─────────────────────────────────────────────────────────────
+ * developer and super_admin pass requireOwnChild with NO child resolved, as
+ * they do on every parent endpoint. They have always had to name the child, and
+ * still do — `?studentId=` is read only for them, and only because the guard
+ * above let them through unrestricted. With neither a link nor a studentId the
+ * service answers 400, exactly as it did before.
  */
 router.get("/api/parent/billing", ...parentGate, async (req, res) => {
   try {
     const { schoolId } = resolveCtx(req);
-    const result = await billing.getForStudent({ schoolId, studentId: req.ownChildId });
+    const studentIds = req.ownChildIds || [req.query.studentId].filter(Boolean);
+    const result = await billing.getForFamily({ schoolId, studentIds });
     res.json({ success: true, ...result });
   } catch (err) { sendError(res, err); }
 });

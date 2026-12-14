@@ -16,6 +16,14 @@
  * filtered out server-side: a withdrawn bill would raise a question about
  * money the family never owed.
  *
+ * ── Families with more than one child ─────────────────────────────────────
+ * The endpoint answers for the WHOLE family: `summary` is the household
+ * roll-up and `children` is one entry per linked child. So the one number at
+ * the top is what the family owes, and the bills below are grouped per child
+ * once there is more than one — a merged list would make "what is this bill
+ * for?" answerable and "whose is it?" not. A single-child family sees exactly
+ * what it saw before: one flat list, no headings, nothing about siblings.
+ *
  * Theme tokens only, per the Parent Module rule — no hardcoded colours.
  */
 
@@ -220,6 +228,11 @@ export default function Fees() {
   const invoices = data?.invoices || [];
   const payments = data?.payments || [];
   const payee    = data?.payee;
+  const children = data?.children || [];
+
+  // One child is the common case and stays the simple one. The grouped layout
+  // only earns its headings when there is actually something to tell apart.
+  const multiChild = children.length > 1;
 
   const outstanding = summary?.outstanding ?? 0;
 
@@ -306,6 +319,16 @@ export default function Fees() {
           </div>
         )}
 
+        {multiChild && (
+          <div style={{
+            marginTop: spacing.sm, fontSize: typography.size.xs, color: colors.text.muted,
+          }}>
+            {settled
+              ? `Across all ${children.length} children`
+              : `Across ${children.length} children`}
+          </div>
+        )}
+
         {settled && summary.paidToDate > 0 && (
           <div style={{
             marginTop: spacing.sm, fontSize: typography.size.sm, color: colors.text.secondary,
@@ -374,6 +397,39 @@ export default function Fees() {
               No bills yet. They'll appear here as the school raises them.
             </p>
           </div>
+        ) : multiChild ? (
+          <div style={{ display: "grid", gap: spacing.lg }}>
+            {/* A child with no bills at all still gets an entry from the API;
+                there is nothing to show under their name, so they are left
+                out here rather than given an empty heading. */}
+            {children.filter(c => c.invoices.length > 0).map(child => (
+              <div key={child.studentId}>
+                <div style={{
+                  display: "flex", alignItems: "baseline", justifyContent: "space-between",
+                  gap: spacing.sm, marginBottom: spacing.sm,
+                }}>
+                  <h3 style={{
+                    margin: 0, fontSize: typography.size.base,
+                    fontWeight: typography.weight.semibold, color: colors.text.primary,
+                  }}>
+                    {child.studentName || child.studentId}
+                  </h3>
+                  <span style={{
+                    fontSize: typography.size.sm, fontVariantNumeric: "tabular-nums",
+                    color: child.summary.outstanding > 0
+                      ? colors.text.secondary : colors.successStrong,
+                  }}>
+                    {child.summary.outstanding > 0
+                      ? `${inr(child.summary.outstanding)} due`
+                      : "All paid"}
+                  </span>
+                </div>
+                <ul style={{ display: "grid", gap: spacing.md, margin: 0, padding: 0 }}>
+                  {child.invoices.map(inv => <Bill key={inv.invoiceId} invoice={inv} />)}
+                </ul>
+              </div>
+            ))}
+          </div>
         ) : (
           <ul style={{ display: "grid", gap: spacing.md, margin: 0, padding: 0 }}>
             {invoices.map(inv => <Bill key={inv.invoiceId} invoice={inv} />)}
@@ -422,6 +478,10 @@ export default function Fees() {
                   }}>
                     {prettyDate(p.paymentDate)} · {MODE_LABEL[p.paymentMode] || p.paymentMode}
                     {" · "}{p.receiptNumber}
+                    {/* Receipts stay one list — they are the family's payment
+                        history and read best in date order — so each one names
+                        the child it settled once there is a choice. */}
+                    {multiChild && p.studentName ? ` · ${p.studentName}` : ""}
                   </span>
                 </span>
               </li>

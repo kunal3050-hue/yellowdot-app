@@ -11,7 +11,9 @@
  *   1. Every staff route carries authenticate + blockUnknown + staffOnly +
  *      authorize, discovered by walking the router.
  *   2. The parent route carries authenticate + blockUnknown + requireOwnChild,
- *      and is NOT staffOnly — it is the one route a parent may reach.
+ *      and is NOT staffOnly — it is the one route a parent may reach. It reads
+ *      the child set from requireOwnChild and never from the request, so a
+ *      client-supplied studentId can neither pick the child nor add one.
  *   3. The four tiers hold behaviourally: a teacher gets nothing at all,
  *      reception can read and record a payment but not raise an invoice,
  *      an accountant can bill but cannot unwind money, and only the admin tier
@@ -356,27 +358,71 @@ test("reading the payee settings is open to anyone who can take a payment", asyn
 
 // ── The parent route ─────────────────────────────────────────────────────────
 
-test("the parent route ignores a client-supplied studentId", async () => {
+/** Call the parent route's handler directly, with the guard chain stood in for. */
+async function callParentHandler(req) {
   const layer = findRouteLayer("get", PARENT_PATH);
-  let sawStudentId = null;
+  let sawStudentIds = null;
 
-  await withStub(billing, "getForStudent", async ({ studentId }) => {
-    sawStudentId = studentId;
-    return { summary: {}, invoices: [], payments: [], payee: {} };
+  await withStub(billing, "getForFamily", async ({ studentIds }) => {
+    sawStudentIds = studentIds;
+    return { summary: {}, children: [], invoices: [], payments: [], payee: {} };
   }, async () => {
-    // requireOwnChild would set req.ownChildId from the parent's own link.
-    // Standing in for it here, with a different id in the query — the only
-    // thing that matters is which one the handler actually uses.
-    const req = {
-      user: { role: "parent", userId: "u-parent", schoolId: "school-a" },
-      ownChildId: "YD001",
-      params: {}, body: {},
-      query: { studentId: "YD999" },
-    };
     const handler = layer.route.stack[layer.route.stack.length - 1].handle;
     await handler(req, mockRes());
   });
 
-  assert.equal(sawStudentId, "YD001", "the query's studentId must be ignored");
-  assert.notEqual(sawStudentId, "YD999");
+  return sawStudentIds;
+}
+
+test("the parent route asks for every linked child, and ignores a client-supplied studentId", async () => {
+  // requireOwnChild resolves the links server-side from the caller's email and
+  // sets ownChildIds. Standing in for it here, with a DIFFERENT id in the
+  // query — the only thing that matters is which ids the handler actually uses.
+  const sawStudentIds = await callParentHandler({
+    user: { role: "parent", userId: "u-parent", schoolId: "school-a" },
+    ownChildId: "YD001",
+    ownChildIds: ["YD001", "YD002"],
+    params: {}, body: {},
+    query: { studentId: "YD999" },
+  });
+
+  assert.deepEqual(sawStudentIds, ["YD001", "YD002"],
+    "the family's own children, both of them");
+  assert.ok(!sawStudentIds.includes("YD999"), "the query's studentId must be ignored");
+});
+
+test("a parent's query studentId cannot add a child to the set", async () => {
+  // The route reads ownChildIds, so a one-child account stays a one-child
+  // answer however many ids the client sends. (requireOwnChild would have
+  // refused this request with CHILD_SCOPE_VIOLATION before the handler ran;
+  // this asserts the handler is not a second chance at it.)
+  const sawStudentIds = await callParentHandler({
+    user: { role: "parent", userId: "u-parent", schoolId: "school-a" },
+    ownChildId: "YD001",
+    ownChildIds: ["YD001"],
+    params: {}, body: { studentId: "YD900" },
+    query: { studentId: "YD900" },
+  });
+
+  assert.deepEqual(sawStudentIds, ["YD001"]);
+});
+
+test("a bypass role still has to name the child, as it always did", async () => {
+  // developer / super_admin pass requireOwnChild unrestricted and with no child
+  // resolved, which several parent endpoints depend on. They name the child
+  // explicitly; with no id at all the service answers 400, which is what this
+  // route did before it understood families.
+  const named = await callParentHandler({
+    user: { role: "developer", userId: "u-dev", schoolId: "school-a" },
+    params: {}, body: {},
+    query: { studentId: "YD005" },
+  });
+  assert.deepEqual(named, ["YD005"]);
+
+  const unnamed = await callParentHandler({
+    user: { role: "super_admin", userId: "u-sa", schoolId: "school-a" },
+    params: {}, body: {}, query: {},
+  });
+  assert.deepEqual(unnamed, [],
+    "no link and no id resolves to nothing — getForFamily rejects it as a 400");
 });

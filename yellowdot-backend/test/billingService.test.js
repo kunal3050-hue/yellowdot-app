@@ -1426,6 +1426,216 @@ test("the parent view needs a studentId resolved by the caller", () => withFakeD
     () => billing.getForStudent({ schoolId: CTX.schoolId }), /studentId is required/);
 }));
 
+// ── Parent view · the whole family ───────────────────────────────────────────
+//
+// getForStudent answers for one child, and the parent endpoint used to call it
+// with the one child requireOwnChild happened to resolve. A family with two
+// enrolled children was therefore shown one child's balance as what they owed.
+// These cover the three cases that matter: the family total is right, the
+// single-child answer did not change underneath anyone, and widening the scope
+// to siblings did not widen it to anybody else's children.
+
+/**
+ * A child of this family, with one bill of its own. Billed with an explicit
+ * line rather than a plan, so each sibling's amount is stated here and a
+ * family total can be read off the test itself.
+ */
+async function seedChildBill(fake, studentId, amount, over = {}) {
+  seedStudent(fake, studentId, over);
+  return billing.createInvoice({
+    studentId, period: PERIOD, dueDate: DUE,
+    lines: [{ label: "Tuition", amount }],
+  }, CTX);
+}
+
+test("the family view totals every linked child, not just the first", () => withFakeDb(async (fake) => {
+  await seedChildBill(fake, "YD001", 7000);
+  await seedChildBill(fake, "YD002", 7000);
+
+  const view = await billing.getForFamily({
+    schoolId: CTX.schoolId, studentIds: ["YD001", "YD002"],
+  });
+
+  // The defect in one assertion: this read 7000 while 14000 was owed.
+  assert.equal(view.summary.outstanding, 14000);
+  assert.equal(view.summary.billedToDate, 14000);
+  assert.equal(view.summary.unpaidCount, 2);
+  assert.equal(view.invoices.length, 2);
+}));
+
+test("the family total is the exact sum of the children's, to the paise", () => withFakeDb(async (fake) => {
+  // Amounts chosen because adding them as floats drifts:
+  // 1041.35 + 2678.95 + 310.70 → 4031.000000000001
+  await seedChildBill(fake, "YD001", 1041.35);
+  await seedChildBill(fake, "YD002", 2678.95);
+  await seedChildBill(fake, "YD003", 310.70);
+
+  const view = await billing.getForFamily({
+    schoolId: CTX.schoolId, studentIds: ["YD001", "YD002", "YD003"],
+  });
+
+  assert.equal(view.summary.outstanding, 4031);
+
+  // Summed in whole paise, because adding the children's rupee figures with a
+  // plain `+` lands on 4030.9999999999995 — which is the whole reason the
+  // roll-up goes through sumMoney over the invoices rather than over the
+  // per-child summaries. Asserting it this way pins the roll-up as exact
+  // instead of pinning the drift.
+  assert.equal(
+    Math.round(view.summary.outstanding * 100),
+    view.children.reduce((paise, c) => paise + Math.round(c.summary.outstanding * 100), 0),
+    "the roll-up and the breakdown must agree",
+  );
+}));
+
+test("the family view breaks the total down per child, in the order asked for", () => withFakeDb(async (fake) => {
+  await seedChildBill(fake, "YD001", 7000, { studentName: "Aarav Sharma" });
+  const second = await seedChildBill(fake, "YD002", 5000, { studentName: "Diya Sharma" });
+  await billing.recordPayment(
+    { invoiceId: second.invoiceId, amount: 2000, paymentMode: "cash" }, CTX);
+
+  const view = await billing.getForFamily({
+    schoolId: CTX.schoolId, studentIds: ["YD001", "YD002"],
+  });
+
+  assert.deepEqual(view.children.map(c => c.studentId), ["YD001", "YD002"]);
+  assert.deepEqual(view.children.map(c => c.studentName), ["Aarav Sharma", "Diya Sharma"]);
+
+  const [aarav, diya] = view.children;
+  assert.equal(aarav.summary.outstanding, 7000);
+  assert.equal(aarav.invoices.length, 1);
+  assert.equal(aarav.payments.length, 0);
+
+  assert.equal(diya.summary.outstanding, 3000);
+  assert.equal(diya.summary.paidToDate, 2000);
+  assert.equal(diya.payments.length, 1);
+
+  // Each child's bills are only their own, however they are grouped.
+  for (const child of view.children) {
+    for (const inv of child.invoices) assert.equal(inv.studentId, child.studentId);
+    for (const pay of child.payments) assert.equal(pay.studentId, child.studentId);
+  }
+
+  assert.equal(view.summary.outstanding, 10000);
+  assert.equal(view.summary.paidToDate, 2000);
+}));
+
+test("a one-child family reads exactly as the single-child view always did", () => withFakeDb(async (fake) => {
+  const { invoice } = await seedBilled(fake, { amount: 5000 });
+  await billing.recordPayment(
+    { invoiceId: invoice.invoiceId, amount: 2000, paymentMode: "cash" }, CTX);
+
+  const one    = await billing.getForStudent({ schoolId: CTX.schoolId, studentId: "YD001" });
+  const family = await billing.getForFamily({ schoolId: CTX.schoolId, studentIds: ["YD001"] });
+
+  // Not "close enough": the Fees screen reads the same keys either way, so the
+  // single-child response has to be the same response.
+  assert.deepEqual(family.summary,  one.summary);
+  assert.deepEqual(family.invoices, one.invoices);
+  assert.deepEqual(family.payments, one.payments);
+  assert.deepEqual(family.payee,    one.payee);
+  assert.equal(family.children.length, 1);
+  assert.deepEqual(family.children[0].summary, one.summary);
+}));
+
+test("the family view returns nothing belonging to another family in the same school", () => withFakeDb(async (fake) => {
+  await seedChildBill(fake, "YD001", 7000);
+  await seedChildBill(fake, "YD002", 7000);
+  // Another family's child, same school, same period — a real neighbour, not a
+  // tenant-isolation case. This is the one that matters: the guard feeding this
+  // function was just widened from one child to a set.
+  const theirs = await seedChildBill(fake, "YD900", 99000, { studentName: "Someone Else" });
+
+  const view = await billing.getForFamily({
+    schoolId: CTX.schoolId, studentIds: ["YD001", "YD002"],
+  });
+
+  assert.equal(view.summary.outstanding, 14000, "a neighbour's bill must not land in our total");
+  assert.deepEqual(view.children.map(c => c.studentId), ["YD001", "YD002"]);
+  assert.equal(view.invoices.some(i => i.studentId === "YD900"), false);
+  assert.equal(view.invoices.some(i => i.invoiceId === theirs.invoiceId), false);
+  assert.equal(view.payments.some(p => p.studentId === "YD900"), false);
+
+  // And asking for ONLY their child returns only their child — the function
+  // itself is not what authorizes the set, so it must not be asked to.
+  // requireOwnChild is what refuses this request; test/billingAccess and
+  // test/parentAuthResolution cover that it does.
+  const trespass = await billing.getForFamily({
+    schoolId: CTX.schoolId, studentIds: ["YD900"],
+  });
+  assert.equal(trespass.summary.outstanding, 99000);
+}));
+
+test("the family view hides void invoices and reversed payments for every child", () => withFakeDb(async (fake) => {
+  const first  = await seedChildBill(fake, "YD001", 7000);
+  const second = await seedChildBill(fake, "YD002", 5000);
+
+  const { payment } = await billing.recordPayment(
+    { invoiceId: second.invoiceId, amount: 1000, paymentMode: "cash" }, CTX);
+  await billing.reversePayment(payment.paymentId, "Keyed twice", CTX);
+  await billing.voidInvoice(first.invoiceId, "Raised in error", CTX);
+
+  const view = await billing.getForFamily({
+    schoolId: CTX.schoolId, studentIds: ["YD001", "YD002"],
+  });
+
+  assert.equal(view.summary.outstanding, 5000, "the voided bill is not owed, the reversal is not paid");
+  assert.equal(view.summary.paidToDate, 0);
+  assert.equal(view.invoices.length, 1);
+  assert.equal(view.payments.length, 0);
+  assert.equal(view.children[0].invoices.length, 0, "the child whose only bill was voided shows none");
+  assert.equal(view.children[0].summary.outstanding, 0);
+}));
+
+test("a linked child with no bills at all still gets an entry, at zero", () => withFakeDb(async (fake) => {
+  await seedChildBill(fake, "YD001", 7000);
+  seedStudent(fake, "YD002", { studentName: "Just Joined" });
+
+  const view = await billing.getForFamily({
+    schoolId: CTX.schoolId, studentIds: ["YD001", "YD002"],
+  });
+
+  // Dropping them would make `children` disagree with the account's child list
+  // for no reason the parent could see.
+  assert.equal(view.children.length, 2);
+  assert.equal(view.children[1].studentId, "YD002");
+  assert.equal(view.children[1].summary.outstanding, 0);
+  assert.deepEqual(view.children[1].invoices, []);
+  assert.equal(view.children[1].studentName, "", "no bill and no receipt means no name to read");
+}));
+
+test("the family view de-duplicates a repeated id rather than double-counting it", () => withFakeDb(async (fake) => {
+  await seedChildBill(fake, "YD001", 7000);
+
+  const view = await billing.getForFamily({
+    schoolId: CTX.schoolId, studentIds: ["YD001", "YD001"],
+  });
+
+  assert.equal(view.children.length, 1);
+  assert.equal(view.summary.outstanding, 7000);
+}));
+
+test("the family view needs at least one studentId resolved by the caller", () => withFakeDb(async () => {
+  await assert.rejects(
+    () => billing.getForFamily({ schoolId: CTX.schoolId }), /studentId is required/);
+  await assert.rejects(
+    () => billing.getForFamily({ schoolId: CTX.schoolId, studentIds: [] }), /studentId is required/);
+  await assert.rejects(
+    () => billing.getForFamily({ schoolId: CTX.schoolId, studentIds: ["", "  "] }), /studentId is required/);
+}));
+
+test("the family view carries the payee details, read once for the family", () => withFakeDb(async (fake) => {
+  await billing.updateSettings({ upiId: "demo@examplebank", upiName: "Demo Preschool" }, CTX);
+  await seedChildBill(fake, "YD001", 7000);
+  await seedChildBill(fake, "YD002", 7000);
+
+  const view = await billing.getForFamily({
+    schoolId: CTX.schoolId, studentIds: ["YD001", "YD002"],
+  });
+  assert.equal(view.payee.upiId, "demo@examplebank");
+  assert.equal(view.payee.upiName, "Demo Preschool");
+}));
+
 // ── Settings ─────────────────────────────────────────────────────────────────
 
 test("billing settings round-trip, and default empty rather than undefined", () => withFakeDb(async () => {

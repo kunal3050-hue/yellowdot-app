@@ -19,14 +19,24 @@
  *     everything else on the feed.
  *
  * ── Whose bill this is ────────────────────────────────────────────────────
- * GET /api/parent/billing resolves the child from the parent's own link and
- * ignores any studentId — `requireOwnChild` sets `req.ownChildId` from
- * `req.user.student`, which holds ONE child. So on an account with more than
- * one child this figure covers the linked child, which is not necessarily the
- * child the feed is currently showing. Rather than print an unlabelled amount
- * under another child's heading, the card names the child whenever the family
- * has more than one. Scoping the endpoint per child is a backend change to a
- * guarded route and is not attempted here.
+ * The whole family's, and that is the point of the number. GET
+ * /api/parent/billing resolves EVERY child linked to the account — server-side,
+ * from the parent's own email link, ignoring any studentId a client sends — and
+ * answers with the household roll-up in `summary` plus a per-child breakdown in
+ * `children`. So this figure is what the family owes, whichever child the feed
+ * happens to be showing.
+ *
+ * It was not always. `requireOwnChild` used to scope the endpoint to
+ * `req.user.student`, which held ONE child, so the card named that child
+ * whenever the account had more than one. That made the amount honest about
+ * whose it was without making it right — a two-child family read ₹7,000 above a
+ * ₹14,000 debt. The guard now resolves the full set, so the naming stopgap is
+ * gone, and with it the `activeChildId` and `childCount` props that fed it.
+ *
+ * What replaces it is a count, not a name: when the total spans more than one
+ * child the subtitle says so, because a figure no single child's Fees row will
+ * match should say why. The breakdown itself belongs on the Fees screen, one
+ * tap away, which is where this card already sends them.
  */
 
 import { useNavigate } from "react-router-dom";
@@ -53,7 +63,7 @@ function prettyDate(iso) {
   return `${d} ${MONTHS_SHORT[m - 1]}`;
 }
 
-export default function OutstandingFeesCard({ activeChildId, childCount = 1 }) {
+export default function OutstandingFeesCard() {
   const navigate = useNavigate();
   const { data, loading, error } = useBilling();
 
@@ -69,14 +79,11 @@ export default function OutstandingFeesCard({ activeChildId, childCount = 1 }) {
   const unpaidCount  = Number(data.summary?.unpaidCount)  || 0;
   const overdue      = overdueCount > 0;
 
-  // Whose bill this is, read off the response rather than assumed.
-  const billedFor  = (data.invoices || []).find(i => i.studentName)?.studentName || "";
-  const billedId   = (data.invoices || []).find(i => i.studentId)?.studentId || "";
-  const firstName  = billedFor.split(" ")[0];
-  // Name the child when the account has more than one, or when the feed is
-  // showing a different child from the one this balance belongs to.
-  const nameTheChild = Boolean(firstName) &&
-    (childCount > 1 || (activeChildId && billedId && billedId !== activeChildId));
+  // How many of the family's children this total covers — children who
+  // actually owe something, not children on the account. One child owing while
+  // a sibling is paid up is a single-child total and reads as one.
+  const owing = (data.children || [])
+    .filter(c => (Number(c.summary?.outstanding) || 0) > 0).length;
 
   const accent = overdue
     ? { fg: colors.dangerStrong, soft: colors.dangerSoft, border: colors.dangerBorder }
@@ -89,7 +96,7 @@ export default function OutstandingFeesCard({ activeChildId, childCount = 1 }) {
   const dueOn = prettyDate(data.summary?.nextDueDate);
   const bills = unpaidCount === 1 ? "1 bill" : `${unpaidCount} bills`;
   const subtitle = [
-    nameTheChild ? firstName : "",
+    owing > 1 ? `${owing} children` : "",
     unpaidCount > 0 ? bills : "",
     overdue ? (dueOn ? `was due ${dueOn}` : "past its due date")
             : (dueOn ? `due by ${dueOn}` : ""),
