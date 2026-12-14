@@ -311,6 +311,7 @@ function EmulatorSignIn({ onSubmit }) {
     ["teacher@demo.local",     "Teacher"],
     ["owner@demo.local",       "Owner"],
     ["super@demo.local",       "Super admin"],
+    ["parent@demo.local",      "Parent"],   // seeded too; needed to check parent screens locally
   ];
   const [busy, setBusy] = useState("");
   const [err,  setErr]  = useState("");
