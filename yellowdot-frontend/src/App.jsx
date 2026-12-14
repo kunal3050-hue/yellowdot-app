@@ -250,7 +250,7 @@ function App() {
               path="/staff-mobile"
               element={
                 <ProtectedRoute routeKey="dashboard">
-                  <StaffHome />
+                  <StaffMobileRoute />
                 </ProtectedRoute>
               }
             />
@@ -878,9 +878,11 @@ function AuthSplash() {
 }
 
 // ── Smart root redirect ───────────────────────────────────────────────────────
-// Parents → /parent-home  |  Staff → /staff-mobile  |  Super Admin → platform analytics
+// Parents → /parent-home  |  Super Admin → Control Center
+// Other staff → Staff Home on a phone, Control Center on anything wider.
 function RootRedirect() {
   const { role, isAuthenticated, loading } = useAuth();
+  const isMobile = useIsMobile();   // hooks before the early returns
   if (loading) return null; // splash handles the loading UI
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (role === "parent") return <Navigate to="/parent-home" replace />;
@@ -921,15 +923,23 @@ function RootRedirect() {
   // page rather than a path that forwards somewhere else. That last part is
   // what broke this the first time: the target must not itself be a redirect.
   if (role === "super_admin") return <Navigate to="/quick-navigation" replace />;
-  // Staff Home plan (2026-07-31): Staff Home is now THE landing page for
-  // every Staff login, desktop included — same as Parent Home is the one
-  // landing page for every Parent login regardless of window size.
-  // Explicit user decision, confirmed after live-comparing Parent Home
-  // (which has no viewport gating at all) against the previous
-  // mobile-viewport-only redirect here. Control Center (/quick-navigation)
-  // remains fully intact and reachable via its own sidebar link — this
-  // only changes what a fresh login lands on.
-  return <Navigate to="/staff-mobile" replace />;
+  // Staff Home is a phone-shaped screen (bottom tab bar, no sidebar). The
+  // 2026-07-31 plan made it the landing page for every staff login, desktop
+  // included. Reversed 2026-12-14 by the owner: on a laptop or desktop it
+  // reads as a mobile app stretched across the screen, with none of the
+  // management surface. So phones (≤768px, useIsMobile) keep Staff Home and
+  // everything wider lands on Control Center, the same hub Super Admin uses.
+  // Both routes require routeKey "dashboard", which every staff role holds,
+  // so this changes where people land, never what they can open.
+  return <Navigate to={isMobile ? "/staff-mobile" : "/quick-navigation"} replace />;
+}
+
+// /staff-mobile on a desktop-width screen (a bookmark, history, or a window
+// resized wider) goes to Control Center rather than drawing the phone shell
+// across a desktop. On a phone it renders Staff Home exactly as before.
+function StaffMobileRoute() {
+  const isMobile = useIsMobile();
+  return isMobile ? <StaffHome /> : <Navigate to="/quick-navigation" replace />;
 }
 
 // ── Viewport-aware Attendance / Care & Hygiene routes ──────────────────────
