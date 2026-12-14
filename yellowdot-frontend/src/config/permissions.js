@@ -99,6 +99,24 @@ export function canImpersonateTenant(role) {
   return PLATFORM_WRITE_ROLES.has(role);
 }
 
+/**
+ * See the Staged Releases and Release & Build pages. Mirrors the backend's
+ * authorize("developer", "super_admin") on GET /api/releases/*. Not granted
+ * to platform_admin.
+ */
+export function canViewReleases(role) {
+  return PLATFORM_WRITE_ROLES.has(role);
+}
+
+/**
+ * Promote or roll back a module. That changes what EVERY tenant runs, so it
+ * is developer only, super_admin included in the refusal. Mirrors the
+ * backend's developerOnly guard on POST /api/releases/promote and /rollback.
+ */
+export function canPromoteReleases(role) {
+  return role === "developer";
+}
+
 // ── Route keys (must match backend ROLE_PERMISSIONS keys exactly) ─────────────
 export const ROUTES = {
   DASHBOARD:             "dashboard",

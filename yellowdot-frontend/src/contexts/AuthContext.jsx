@@ -399,6 +399,10 @@ export function AuthProvider({ children }) {
     user:            effectiveUser,
     currentUser:     effectiveUser,
     role:            effectiveRole,
+    // The signed-in role itself, never a devRole being previewed. Use it for
+    // actions the backend checks against the real role (e.g. promoting a
+    // release), so previewing "developer" cannot draw a button that 403s.
+    realRole:        user?.role ?? null,
     permissions,
     roleMatrix,
     features,      // §2c.2 server-resolved flags, or null if the backend is older

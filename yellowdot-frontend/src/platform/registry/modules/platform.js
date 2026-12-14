@@ -37,6 +37,11 @@ export const tenantManagementModule = defineModule({
     { path: "/platform/tenants/:tenantId",  routeKey: "tenant-management", ungated: true },
     { path: "/platform/analytics",          routeKey: "tenant-management", ungated: true },
     { path: "/platform/audit",              routeKey: "tenant-management", ungated: true },
+    // Release tooling, moved from Settings. PlatformRoute requires
+    // canViewReleases (developer, super_admin); promote/rollback inside is
+    // developer only, enforced by releaseRoutes.js developerOnly.
+    { path: "/platform/releases",           routeKey: "tenant-management", ungated: true },
+    { path: "/platform/build",              routeKey: "tenant-management", ungated: true },
 
     // The console's own front door. Public like the school /login: it has to
     // be reachable by someone not yet signed in.

@@ -17,11 +17,16 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { ToastProvider } from "../components/ui";
+import { canViewReleases } from "../config/permissions";
 
+// `requires`, when set, hides the link from a role that would be refused at
+// the route (PlatformRoute requires=…) anyway.
 const NAV = [
-  { to: "/platform/tenants",  label: "Preschools", icon: "🏫" },
-  { to: "/platform/analytics", label: "Analytics",  icon: "📈" },
-  { to: "/platform/audit",     label: "Audit Log",  icon: "📋" },
+  { to: "/platform/tenants",   label: "Preschools",      icon: "🏫" },
+  { to: "/platform/analytics", label: "Analytics",       icon: "📈" },
+  { to: "/platform/audit",     label: "Audit Log",       icon: "📋" },
+  { to: "/platform/releases",  label: "Staged Releases", icon: "🚀", requires: canViewReleases },
+  { to: "/platform/build",     label: "Release & Build", icon: "🔖", requires: canViewReleases },
 ];
 
 const CSS = `
@@ -133,7 +138,7 @@ export default function PlatformLayout({ children }) {
           </div>
 
           <nav className="yd-pl-nav">
-            {NAV.map(item => (
+            {NAV.filter(item => !item.requires || item.requires(role)).map(item => (
               <NavLink
                 key={item.to}
                 to={item.to}

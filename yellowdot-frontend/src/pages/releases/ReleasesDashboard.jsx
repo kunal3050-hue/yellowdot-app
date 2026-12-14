@@ -10,6 +10,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../components/ui';
+import { useAuth } from '../../contexts/AuthContext';
+import { canPromoteReleases } from '../../config/permissions';
 import { getModules, promoteModule, rollbackModule, getAuditLog } from '../../services/releaseService';
 import { APP_VERSION, currentEnvMeta } from '../../config/environment';
 
@@ -107,9 +109,11 @@ function SummaryCard({ count, label, color, bg, border }) {
   );
 }
 
+// onPromote / onRollback are null for a role that may not change release
+// state (everyone but developer), and the buttons are then not drawn at all.
 function ModuleCard({ mod, onPromote, onRollback }) {
-  const canPromote  = mod.status === 'testing';
-  const canRollback = mod.status === 'production';
+  const canPromote  = Boolean(onPromote)  && mod.status === 'testing';
+  const canRollback = Boolean(onRollback) && mod.status === 'production';
 
   return (
     <div style={{
@@ -554,6 +558,9 @@ function PipelineHeader() {
 
 export default function ReleasesDashboard() {
   const { show: toast } = useToast();
+  // The real role, not a devRole being previewed: the backend checks this one.
+  const { realRole } = useAuth();
+  const canChange = canPromoteReleases(realRole);
 
   const [modules,      setModules]      = useState([]);
   const [auditLog,     setAuditLog]     = useState([]);
@@ -642,6 +649,12 @@ export default function ReleasesDashboard() {
             Manage the module lifecycle: Development → Testing → Production.
             Each promotion is recorded with a timestamp and approver.
           </div>
+          {!canChange && (
+            <div style={{ fontSize: 12, color: 'var(--yd-text-muted)', marginTop: 6 }}>
+              Read only. Promoting or rolling back changes every school on the
+              platform, so only a developer can do it.
+            </div>
+          )}
         </div>
         <button
           className="btn btn-ghost btn-sm"
@@ -688,24 +701,24 @@ export default function ReleasesDashboard() {
             title="Production — Live on KUE Boxs Care"
             status="production"
             modules={byStatus.production}
-            onPromote={setPromoteTarget}
-            onRollback={setRollbackTarget}
+            onPromote={canChange ? setPromoteTarget : null}
+            onRollback={canChange ? setRollbackTarget : null}
             defaultOpen={false}
           />
           <StageSection
             title="Testing — Yellow Dot (Development)"
             status="testing"
             modules={byStatus.testing}
-            onPromote={setPromoteTarget}
-            onRollback={setRollbackTarget}
+            onPromote={canChange ? setPromoteTarget : null}
+            onRollback={canChange ? setRollbackTarget : null}
             defaultOpen={true}
           />
           <StageSection
             title="Development — Coming Soon"
             status="development"
             modules={byStatus.development}
-            onPromote={setPromoteTarget}
-            onRollback={setRollbackTarget}
+            onPromote={canChange ? setPromoteTarget : null}
+            onRollback={canChange ? setRollbackTarget : null}
             defaultOpen={true}
           />
         </>
