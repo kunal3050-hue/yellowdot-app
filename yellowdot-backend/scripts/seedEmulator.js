@@ -389,6 +389,9 @@ async function seedIncidents(students) {
     { id: "inc-001", student: students[4],  type: "Minor Fall",       location: "Playground", severity: "low",  status: "open",         mins: 55 },
     { id: "inc-002", student: students[11], type: "Allergy Reaction", location: "Dining Area", severity: "high", status: "under_review", mins: 200 },
     { id: "inc-003", student: students[7],  type: "Bump",             location: "Classroom",  severity: "low",  status: "resolved",     mins: 1500 },
+    // students[0] is parent@demo.local's child: gives the parent app a report
+    // awaiting acknowledgement (Home card + Incidents screen) on every run.
+    { id: "inc-004", student: students[0],  type: "Minor Fall",       location: "Classroom",  severity: "low",  status: "open",         mins: 40, ack: true },
   ];
   for (const r of rows) {
     // Same shape incidentService.createIncident writes — the page renders
@@ -408,7 +411,7 @@ async function seedIncidents(students) {
       immediateResponse: "First aid given by the class teacher.",
       reportedBy: "", reportedByName: "Tara Teacher",
       witnessStaffIds: [], witnessStaffNames: [], photoUrls: [],
-      notifyParent: true, acknowledgementRequired: r.severity === "high",
+      notifyParent: true, acknowledgementRequired: r.severity === "high" || !!r.ack,
       createdBy: "", createdAt: iso, updatedAt: iso,
     });
   }

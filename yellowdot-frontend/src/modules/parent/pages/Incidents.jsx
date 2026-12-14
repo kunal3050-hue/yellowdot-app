@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { useSearchParams } from "react-router-dom";
 import { useIncidents } from "../hooks/useIncidents";
 import { acknowledgeIncident } from "../services/parentService";
 
@@ -282,8 +283,18 @@ export default function ParentIncidents() {
   const { data, loading, error, reload } = useIncidents();
   const [selected,      setSelected]     = useState(null);
   const [ackTarget,     setAckTarget]    = useState(null);
+  const [searchParams, setSearchParams]  = useSearchParams();
 
   const incidents = data?.incidents || [];
+
+  // ?open=<id> (from the Home card) opens that report directly. Derived, not
+  // copied into state, so it picks up fresh data after an acknowledgement.
+  const openId = searchParams.get("open");
+  const shown  = selected || (openId ? incidents.find(i => i.id === openId) || null : null);
+  const closeDetail = () => {
+    setSelected(null);
+    if (openId) setSearchParams({}, { replace: true });
+  };
 
   // Separate pending ack vs rest
   const pendingAck = incidents.filter(i => i.acknowledgementRequired && !i.acknowledged);
@@ -368,11 +379,11 @@ export default function ParentIncidents() {
       )}
 
       {/* Detail modal */}
-      {selected && !ackTarget && (
+      {shown && !ackTarget && (
         <IncidentDetailModal
-          incident={selected}
-          onAcknowledge={() => setAckTarget(selected)}
-          onClose={() => setSelected(null)}
+          incident={shown}
+          onAcknowledge={() => setAckTarget(shown)}
+          onClose={closeDetail}
         />
       )}
 

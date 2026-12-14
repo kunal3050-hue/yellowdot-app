@@ -21,6 +21,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import useParentProfile from "../hooks/useParentProfile";
 import useActivityFeed from "../hooks/useActivityFeed";
 import OutstandingFeesCard from "../components/OutstandingFeesCard";
+import IncidentAttentionCard from "../components/IncidentAttentionCard";
 import { useActiveChild } from "../contexts/ActiveChildContext";
 import { colors, spacing, radius, shadows, typography, layout } from "../theme";
 
@@ -155,6 +156,12 @@ export default function HomeFeed() {
           active={activeId} onSelect={setActiveId}
         />
       )}
+
+      {/* ── Incident reports about this child ──────────────────────── */}
+      {/* Above the fees card: a report the school needs acknowledged, or one
+          from the last two days, should not depend on the parent having seen
+          a push notification. Renders nothing otherwise. */}
+      <IncidentAttentionCard activeChildId={activeId} />
 
       {/* ── What we owe ─────────────────────────────────────────────── */}
       {/* Above the highlights on purpose. A bill the family has to act on
