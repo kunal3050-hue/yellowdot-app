@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useIncidents } from "../hooks/useIncidents";
 import { acknowledgeIncident } from "../services/parentService";
 
@@ -55,9 +56,13 @@ function AcknowledgeModal({ incident, onDone, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ padding: "0 0 env(safe-area-inset-bottom)" }}>
+    // Portalled to <body> and above the parent dock (zIndex 50): rendered in
+    // place, the dock painted over the bottom of the sheet and hid its button.
+    createPortal(
+    <div className="fixed inset-0 z-[60] flex items-end justify-center">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-lg rounded-t-3xl bg-white pb-6 overflow-hidden">
+      <div className="relative w-full max-w-lg rounded-t-3xl bg-white overflow-hidden"
+        style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom))" }}>
         {/* Handle */}
         <div className="flex justify-center pt-3 pb-1">
           <div className="w-10 h-1 rounded-full bg-[#e5dfc0]" />
@@ -99,7 +104,9 @@ function AcknowledgeModal({ incident, onDone, onClose }) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
+    )
   );
 }
 
@@ -110,10 +117,13 @@ function IncidentDetailModal({ incident, onAcknowledge, onClose }) {
   const st = sts(incident.status);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    // Portalled + z-[60]: see AcknowledgeModal. The dock used to cover the
+    // "Acknowledge Report" button at the bottom of this sheet.
+    createPortal(
+    <div className="fixed inset-0 z-[60] flex items-end justify-center">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-lg rounded-t-3xl bg-white overflow-hidden"
-        style={{ maxHeight: "90vh", display: "flex", flexDirection: "column" }}>
+        style={{ maxHeight: "90dvh", display: "flex", flexDirection: "column" }}>
 
         {/* Handle */}
         <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
@@ -141,7 +151,8 @@ function IncidentDetailModal({ incident, onAcknowledge, onClose }) {
         </div>
 
         {/* Scrollable content */}
-        <div className="overflow-y-auto px-6 pb-6 flex-1">
+        <div className="overflow-y-auto px-6 flex-1"
+          style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom))" }}>
           <Section title="What Happened">
             <p className="text-sm text-[#3a2a06] leading-relaxed">{incident.description}</p>
           </Section>
@@ -203,7 +214,9 @@ function IncidentDetailModal({ incident, onAcknowledge, onClose }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
+    )
   );
 }
 
