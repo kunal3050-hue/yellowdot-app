@@ -1,13 +1,17 @@
 /**
  * releaseRoutes.js — Staged Release Dashboard API
  *
- * All routes require authentication. Only developer / super_admin roles
- * may read or mutate release state (authorize uses bypass-role short-circuit,
- * so developer/super_admin always pass regardless of explicit list).
+ * All routes require authentication. developer and super_admin may READ
+ * release state. Only developer may CHANGE it (promote / rollback).
+ *
+ * Promoting or rolling back a module changes what every tenant on the
+ * platform runs, not just one school. `authorize` lets every bypass role
+ * through whatever list it is given, so authorize('developer') would still
+ * admit super_admin. Hence the explicit developerOnly guard on the writes.
  *
  * GET  /api/releases/modules        — list all modules with current status
- * POST /api/releases/promote        — promote a module to production
- * POST /api/releases/rollback       — roll a module back to testing
+ * POST /api/releases/promote        — promote a module to production  (developer only)
+ * POST /api/releases/rollback       — roll a module back to testing   (developer only)
  * GET  /api/releases/audit          — fetch release audit log
  */
 
@@ -15,6 +19,15 @@ const express    = require('express');
 const router     = express.Router();
 const { authenticate, authorize } = require('../middleware/authMiddleware');
 const releaseSvc = require('../services/releaseService');
+
+/** Exactly the developer role. No bypass: super_admin is refused here. */
+function developerOnly(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Authentication required.' });
+  if (req.user.role !== 'developer') {
+    return res.status(403).json({ error: 'Only a developer can promote or roll back modules.' });
+  }
+  next();
+}
 
 // GET /api/releases/modules
 router.get(
@@ -36,7 +49,7 @@ router.get(
 router.post(
   '/api/releases/promote',
   authenticate,
-  authorize('developer', 'super_admin'),
+  developerOnly,
   async (req, res) => {
     const { moduleKey, releaseNote, version } = req.body;
     if (!moduleKey) return res.status(400).json({ error: 'moduleKey is required' });
@@ -62,7 +75,7 @@ router.post(
 router.post(
   '/api/releases/rollback',
   authenticate,
-  authorize('developer', 'super_admin'),
+  developerOnly,
   async (req, res) => {
     const { moduleKey, reason } = req.body;
     if (!moduleKey) return res.status(400).json({ error: 'moduleKey is required' });
@@ -101,3 +114,4 @@ router.get(
 );
 
 module.exports = router;
+module.exports.developerOnly = developerOnly;

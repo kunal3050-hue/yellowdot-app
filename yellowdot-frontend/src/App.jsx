@@ -8,7 +8,7 @@ import { AuthProvider }  from "./contexts/AuthContext";
 import { InstallProvider } from "./contexts/InstallContext";
 import ProtectedRoute    from "./components/auth/ProtectedRoute";
 import PlatformRoute     from "./components/auth/PlatformRoute";
-import { canManageTenants } from "./config/permissions";
+import { canManageTenants, canViewReleases } from "./config/permissions";
 import Login             from "./pages/auth/Login";
 import MainLayout        from "./layouts/MainLayout";
 import PlatformLayout    from "./layouts/PlatformLayout";
@@ -134,6 +134,8 @@ const TenantCreate        = lazy(() => import("./pages/superadmin/TenantCreate")
 const TenantDetail        = lazy(() => import("./pages/superadmin/TenantDetail"));
 const PlatformAnalytics   = lazy(() => import("./pages/superadmin/PlatformAnalytics"));
 const AuditLogs           = lazy(() => import("./pages/superadmin/AuditLogs"));
+const ReleasesDashboard   = lazy(() => import("./pages/releases/ReleasesDashboard"));
+const ReleaseBuild        = lazy(() => import("./pages/platform/ReleaseBuild"));
 const ImpersonateLogin    = lazy(() => import("./pages/superadmin/ImpersonateLogin"));
 
 /**
@@ -817,6 +819,26 @@ function App() {
             <Route
               path="/platform/audit"
               element={<PlatformRoute><PlatformLayout><AuditLogs /></PlatformLayout></PlatformRoute>}
+            />
+            {/* Release tooling, moved here from the school's Settings: it
+                describes and changes the whole platform, not one school.
+                Readable by developer and super_admin (not platform_admin);
+                promote/rollback inside it is developer only. */}
+            <Route
+              path="/platform/releases"
+              element={
+                <PlatformRoute requires={canViewReleases}>
+                  <PlatformLayout><ReleasesDashboard /></PlatformLayout>
+                </PlatformRoute>
+              }
+            />
+            <Route
+              path="/platform/build"
+              element={
+                <PlatformRoute requires={canViewReleases}>
+                  <PlatformLayout><ReleaseBuild /></PlatformLayout>
+                </PlatformRoute>
+              }
             />
 
             {/* The old paths stay as redirects. They are in the sidebar, in
