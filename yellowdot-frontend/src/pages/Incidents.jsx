@@ -85,7 +85,12 @@ function StatCard({ label, value, color, icon }) {
 
 // ── Student Picker ─────────────────────────────────────────────────────────────
 
-function StudentPicker({ students, value, onChange }) {
+// GET /students returns { studentId, studentName, class, … } — not
+// { name, className }. Reading the wrong keys rendered every row blank.
+const studentName  = s => s?.studentName || s?.Student_Name || "";
+const studentClass = s => s?.class || s?.Class || "";
+
+function StudentPicker({ students, value, onChange, loadError }) {
   const [query, setQuery]   = useState("");
   const [open,  setOpen]    = useState(false);
   const ref = useRef(null);
@@ -97,9 +102,12 @@ function StudentPicker({ students, value, onChange }) {
   }, []);
 
   const selected = students.find(s => s.studentId === value);
+  const q = query.trim().toLowerCase();
+  // Withdrawn/inactive children are hidden, except the one already on the report.
+  const isActive = s => (s.status || s.Status || "Active").toLowerCase() === "active";
   const filtered = students.filter(s =>
-    !query || s.name?.toLowerCase().includes(query.toLowerCase())
-  ).slice(0, 30);
+    (isActive(s) || s.studentId === value) && (!q || studentName(s).toLowerCase().includes(q) || studentClass(s).toLowerCase().includes(q))
+  ).slice(0, 50);
 
   const inputCls = "w-full px-4 py-3 rounded-2xl border border-[#e5dfc0] bg-white text-[#3a2a06] text-sm focus:outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all";
 
@@ -108,21 +116,23 @@ function StudentPicker({ students, value, onChange }) {
       <input
         className={inputCls + (selected ? " font-semibold" : " placeholder:text-[#a39070]")}
         placeholder="Search student…"
-        value={open ? query : (selected ? `${selected.name}` : "")}
+        value={open ? query : (selected ? studentName(selected) : "")}
         onFocus={() => { setOpen(true); setQuery(""); }}
         onChange={e => setQuery(e.target.value)}
       />
       {open && (
         <div className="absolute z-50 mt-1 w-full rounded-2xl border border-[#e5dfc0] bg-white shadow-lg overflow-hidden">
           <div className="max-h-52 overflow-y-auto py-1">
-            {filtered.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-[#9a7a18]">No students found.</p>
+            {loadError ? (
+              <p className="px-4 py-3 text-sm text-red-500">{loadError}</p>
+            ) : filtered.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-[#9a7a18]">{students.length === 0 ? "No students available." : "No students match your search."}</p>
             ) : filtered.map(s => (
               <button key={s.studentId} type="button"
                 onClick={() => { onChange(s.studentId); setOpen(false); setQuery(""); }}
                 className="w-full text-left px-4 py-2.5 hover:bg-[#fff7d6] transition-colors flex items-center justify-between">
-                <span className="text-sm text-[#2a1c06] font-medium">{s.name}</span>
-                {s.className && <span className="text-[10px] text-[#9a7a18] font-semibold">{s.className}</span>}
+                <span className="text-sm text-[#2a1c06] font-medium">{studentName(s)}</span>
+                {studentClass(s) && <span className="text-[10px] text-[#9a7a18] font-semibold">{studentClass(s)}</span>}
               </button>
             ))}
           </div>
@@ -134,7 +144,7 @@ function StudentPicker({ students, value, onChange }) {
 
 // ── Incident Form Modal ───────────────────────────────────────────────────────
 
-function IncidentModal({ incident, students, staff, onSave, onClose }) {
+function IncidentModal({ incident, students, studentsError, staff, onSave, onClose }) {
   const isEdit   = !!incident?.id;
   const uploaderRef = useRef(null);
 
@@ -233,7 +243,7 @@ function IncidentModal({ incident, students, staff, onSave, onClose }) {
 
           <div>
             <label className={labelCls}>Student *</label>
-            <StudentPicker students={students} value={form.studentId} onChange={v => set("studentId", v)} />
+            <StudentPicker students={students} loadError={studentsError} value={form.studentId} onChange={v => set("studentId", v)} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -282,7 +292,7 @@ function IncidentModal({ incident, students, staff, onSave, onClose }) {
                   className={`flex-1 py-2.5 rounded-2xl text-xs font-bold border transition-all ${form.severity === s.value ? "ring-2 ring-offset-1" : "opacity-60"}`}
                   style={{
                     color: s.color, background: s.bg, borderColor: s.border,
-                    ringColor: s.dot,
+                    "--tw-ring-color": s.dot,
                   }}>
                   <span className="flex flex-col items-center gap-0.5">
                     <span className="w-2 h-2 rounded-full" style={{ background: s.dot }} />
@@ -465,7 +475,7 @@ function PhotoUploaderWithRef({ existingUrls, onUrlsChange, uploaderRef }) {
 
 // ── Incident Card ─────────────────────────────────────────────────────────────
 
-function IncidentCard({ incident, studentMap, onEdit, onDelete, onStatusChange }) {
+function IncidentCard({ incident, studentMap, deleting, onEdit, onDelete, onStatusChange }) {
   const sv = severityMeta(incident.severity);
   const [statusOpen, setStatusOpen] = useState(false);
   const statusRef = useRef(null);
@@ -476,13 +486,17 @@ function IncidentCard({ incident, studentMap, onEdit, onDelete, onStatusChange }
     return () => document.removeEventListener("mousedown", h);
   }, []);
 
-  const student = studentMap[incident.studentId];
+  const childName = studentName(studentMap[incident.studentId]) || incident.studentName || "";
 
   return (
-    <div className="bg-white rounded-3xl border border-[#F1F1F1] overflow-hidden flex transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+    // No overflow-hidden here: it clipped the Change Status menu to the card,
+    // so only "Open" was reachable. The accent bar rounds its own corners
+    // instead, and the card lifts above its siblings while the menu is open
+    // (the hover transform gives each card its own stacking context).
+    <div className={`relative bg-white rounded-3xl border border-[#F1F1F1] flex transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 ${statusOpen ? "z-30" : ""}`}
       style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
       {/* Severity accent bar */}
-      <div className="w-1.5 flex-shrink-0" style={{ background: sv.dot }} />
+      <div className="w-1.5 flex-shrink-0 rounded-l-3xl" style={{ background: sv.dot }} />
 
       <div className="flex-1 p-5">
         <div className="flex items-start justify-between gap-4">
@@ -506,8 +520,8 @@ function IncidentCard({ incident, studentMap, onEdit, onDelete, onStatusChange }
             {/* Title row */}
             <div className="flex items-baseline gap-2 mb-1">
               <h3 className="text-[15px] font-bold text-[#2a1c06]">{incident.incidentType}</h3>
-              {student && (
-                <span className="text-[12px] text-[#9a7a18] font-semibold">· {student.name}</span>
+              {childName && (
+                <span className="text-[12px] text-[#9a7a18] font-semibold">· {childName}</span>
               )}
             </div>
 
@@ -544,8 +558,8 @@ function IncidentCard({ incident, studentMap, onEdit, onDelete, onStatusChange }
                 className="p-2 rounded-xl hover:bg-[#fff7d6] text-[#9a7a18] hover:text-[#5a4010] transition-colors" title="Edit">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               </button>
-              <button onClick={() => onDelete(incident)}
-                className="p-2 rounded-xl hover:bg-red-50 text-[#9a7a18] hover:text-red-500 transition-colors" title="Delete">
+              <button onClick={() => onDelete(incident)} disabled={deleting}
+                className="p-2 rounded-xl disabled:opacity-40 hover:bg-red-50 text-[#9a7a18] hover:text-red-500 transition-colors" title="Delete">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
               </button>
             </div>
@@ -590,6 +604,8 @@ export default function Incidents() {
   const [showModal,   setShowModal]   = useState(false);
   const [editInc,     setEditInc]     = useState(null);
   const [deleting,    setDeleting]    = useState(null);
+  const [loadError,   setLoadError]   = useState("");
+  const [studentsError, setStudentsError] = useState("");
 
   // Filters
   const [filterSeverity, setFilterSeverity] = useState("all");
@@ -600,6 +616,7 @@ export default function Incidents() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [incData, dashData] = await Promise.all([
         incidentService.getIncidents(),
@@ -607,7 +624,9 @@ export default function Incidents() {
       ]);
       setIncidents(incData.incidents || []);
       setStats(dashData.stats || null);
-    } catch { /* handled via loading state */ }
+    } catch (e) {
+      setLoadError(e?.response?.data?.error || e?.message || "Failed to load incident reports.");
+    }
     finally { setLoading(false); }
   }, []);
 
@@ -621,7 +640,9 @@ export default function Incidents() {
     ]).then(([sData, staffData]) => {
       setStudents(Array.isArray(sData) ? sData : sData?.students || []);
       setStaff(staffData.staff || []);
-    }).catch(() => {});
+    }).catch(e => {
+      setStudentsError(e?.response?.data?.error || "Couldn't load students. Close and reopen the form to retry.");
+    });
   }, []);
 
   const handleSave = async (form) => {
@@ -642,6 +663,7 @@ export default function Incidents() {
     try {
       await incidentService.deleteIncident(incident.id);
       setIncidents(is => is.filter(i => i.id !== incident.id));
+      incidentService.getDashboard().then(d => setStats(d.stats)).catch(() => {});
     } catch (e) { alert(e?.response?.data?.error || "Delete failed."); }
     finally { setDeleting(null); }
   };
@@ -650,6 +672,7 @@ export default function Incidents() {
     try {
       await incidentService.updateStatus(id, status);
       setIncidents(is => is.map(i => i.id === id ? { ...i, status } : i));
+      incidentService.getDashboard().then(d => setStats(d.stats)).catch(() => {});
     } catch (e) { alert(e?.response?.data?.error || "Status update failed."); }
   };
 
@@ -658,8 +681,7 @@ export default function Incidents() {
     if (filterSeverity !== "all" && inc.severity !== filterSeverity) return false;
     if (filterStatus   !== "all" && inc.status   !== filterStatus)   return false;
     if (searchQuery) {
-      const student = studentMap[inc.studentId];
-      const name = student?.name?.toLowerCase() || "";
+      const name = (studentName(studentMap[inc.studentId]) || inc.studentName || "").toLowerCase();
       const type = inc.incidentType?.toLowerCase() || "";
       const q = searchQuery.toLowerCase();
       if (!name.includes(q) && !type.includes(q)) return false;
@@ -738,7 +760,17 @@ export default function Incidents() {
 
         {/* Content */}
         <div className="px-8 py-6">
-          {loading ? (
+          {loadError && !loading ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+              <h2 className="text-xl font-black text-[#2a1c06] mb-2">Couldn't load incident reports</h2>
+              <p className="text-[#a39070] text-sm max-w-xs mb-6">{loadError}</p>
+              <button onClick={load}
+                className="px-6 py-3 rounded-2xl font-bold text-sm text-[#5a4010]"
+                style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)" }}>
+                Retry
+              </button>
+            </div>
+          ) : loading ? (
             <div className="flex flex-col gap-3">
               {[1,2,3].map(i => <div key={i} className="h-32 rounded-3xl bg-[#f8f4e8] animate-pulse" />)}
             </div>
@@ -778,6 +810,7 @@ export default function Incidents() {
                   key={inc.id}
                   incident={inc}
                   studentMap={studentMap}
+                  deleting={deleting === inc.id}
                   onEdit={i => { setEditInc(i); setShowModal(true); }}
                   onDelete={handleDelete}
                   onStatusChange={handleStatusChange}
@@ -792,6 +825,7 @@ export default function Incidents() {
         <IncidentModal
           incident={editInc}
           students={students}
+          studentsError={studentsError}
           staff={staff}
           onSave={handleSave}
           onClose={() => { setShowModal(false); setEditInc(null); }}

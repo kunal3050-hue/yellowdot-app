@@ -57,7 +57,7 @@ async function getIncidents({ schoolId = SCHOOL_ID, studentId, classId, severity
     const sa = SEVERITY_ORDER[a.severity] ?? 4;
     const sb = SEVERITY_ORDER[b.severity] ?? 4;
     if (sa !== sb) return sa - sb;
-    return (b.incidentDate + b.incidentTime || "").localeCompare(a.incidentDate + a.incidentTime || "");
+    return `${b.incidentDate || ""}${b.incidentTime || ""}`.localeCompare(`${a.incidentDate || ""}${a.incidentTime || ""}`);
   });
 
   return docs;
@@ -75,6 +75,9 @@ async function createIncident(data, { schoolId = SCHOOL_ID, actorUserId } = {}) 
   const payload = {
     schoolId,
     studentId:              data.studentId,
+    // Denormalised so the parent app and Care tasks can show the child's
+    // name without a second lookup (both read incident.studentName).
+    studentName:            data.studentName || "",
     classId:                data.classId || "",
     incidentType:           data.incidentType,
     severity:               data.severity || "low",
@@ -110,7 +113,7 @@ async function updateIncident(id, data, { actorUserId } = {}) {
     "incidentType","severity","incidentDate","incidentTime","location","locationOther",
     "description","actionTaken","immediateResponse","reportedBy","reportedByName",
     "witnessStaffIds","witnessStaffNames","photoUrls","notifyParent","acknowledgementRequired",
-    "classId",
+    "classId","studentId","studentName",
   ];
   const patch = { updatedAt: now };
   for (const k of allowed) {
@@ -170,8 +173,12 @@ async function acknowledge(incidentId, { parentId, acknowledgementNotes = "" }) 
 // ── Audit log ──────────────────────────────────────────────────────
 
 async function getAuditLog(incidentId) {
-  const snap = await logCol().where("incidentId","==",incidentId).orderBy("timestamp","asc").get();
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  // Sorted in memory: where()+orderBy() on different fields needs a
+  // composite index that was never deployed, so this query threw.
+  const snap = await logCol().where("incidentId","==",incidentId).get();
+  return snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (a.timestamp || "").localeCompare(b.timestamp || ""));
 }
 
 // ── Dashboard stats ────────────────────────────────────────────────
