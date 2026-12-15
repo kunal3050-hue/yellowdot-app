@@ -275,7 +275,7 @@ export default function ChildJourney() {
 
         {/* ── Header ────────────────────────────────────────────────────── */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 24, gap: 16, flexWrap: "wrap" }}>
-          <div>
+          <div className="yd-page-heading">
             <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900, color: W.charcoal1, letterSpacing: -0.5 }}>
               📖 Child Journey
             </h1>

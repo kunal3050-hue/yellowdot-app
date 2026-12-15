@@ -494,7 +494,7 @@ export default function NapTracker() {
           style={{ background:"var(--yd-bg)", borderBottom:"1px solid var(--yd-border-light)" }}>
           <div className="px-6 md:px-10 py-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h1 className="leading-none flex-shrink-0" style={{ color:W.charcoal1, fontWeight:700, letterSpacing:"-0.04em" }}>
+              <h1 className="yd-page-heading leading-none flex-shrink-0" style={{ color:W.charcoal1, fontWeight:700, letterSpacing:"-0.04em" }}>
                 Nap Tracker
               </h1>
               {/* Class filter chips */}

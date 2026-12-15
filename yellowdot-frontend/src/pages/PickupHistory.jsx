@@ -280,7 +280,7 @@ export default function PickupHistory() {
 
         {/* Header */}
         <div className="bg-white border-b border-gray-100 px-4 md:px-8 py-5 flex items-center justify-between flex-shrink-0">
-          <div>
+          <div className="yd-page-heading">
             <h2 className="text-2xl font-black text-gray-900">Pickup History</h2>
             <p className="text-gray-400 text-sm mt-0.5">
               Verification log for all child pickups

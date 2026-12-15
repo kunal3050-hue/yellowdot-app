@@ -827,7 +827,7 @@ export default function PTM() {
         {/* Header */}
         <header className="flex-shrink-0 px-8 py-5 border-b border-[#F1F1F1] flex items-center justify-between gap-4"
           style={{ background: "rgba(255,255,255,0.95)", backdropFilter: "blur(18px)", boxShadow: "0 1px 12px rgba(180,140,0,0.07)" }}>
-          <div>
+          <div className="yd-page-heading">
             <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.18em] uppercase mb-0.5">COMMUNICATIONS</p>
             <h1 className="text-3xl font-black text-[#2a1c06] leading-none">PTM</h1>
             <p className="text-sm text-[#a08040] mt-0.5">Parent-Teacher Meetings — schedule, manage slots &amp; track bookings</p>

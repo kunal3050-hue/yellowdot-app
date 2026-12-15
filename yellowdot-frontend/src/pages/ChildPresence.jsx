@@ -25,6 +25,12 @@ import securityService            from "../services/securityService";
 import attendanceService         from "../services/attendanceService";
 import { schoolToday }           from "../utils/schoolDate";
 import capturePhotoFrom          from "../utils/capturePhoto";
+import { useIsMobile }           from "../hooks/useIsMobile";
+import PhoneRegister             from "./gateRegister/PhoneRegister";
+import {
+  initials, avatarGradient, emptyStateFor, fmtTime,
+  stuId, stuName, stuCls, stuPhoto, stuPhone, stuParent, stuAdmNo,
+} from "./gateRegister/helpers";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -64,45 +70,6 @@ const SPRING = "cubic-bezier(0.22,1,0.36,1)";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function initials(name = "") {
-  return (name || "?").trim().split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
-}
-
-// Curated soft gradient pairs for photo-less avatars — a child always gets
-// the same one (deterministic hash of their name), so colors stay
-// consistent across visits rather than looking random.
-const AVATAR_GRADIENTS = [
-  ["var(--yd-yellow-light)", "#FBBF24"], // warm yellow
-  ["#BFDBFE", "#60A5FA"], // sky blue
-  ["#FBCFE8", "#F472B6"], // pink
-  ["#C7D2FE", "#818CF8"], // indigo
-  ["#BBF7D0", "#34D399"], // mint
-  ["var(--yd-warning-soft)", "#FB923C"], // peach
-  ["#DDD6FE", "var(--yd-info)"], // lavender
-  ["#99F6E4", "#2DD4BF"], // teal
-];
-function hashStr(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) { h = (h << 5) - h + s.charCodeAt(i); h |= 0; }
-  return Math.abs(h);
-}
-function avatarGradient(name) {
-  const [from, to] = AVATAR_GRADIENTS[hashStr(name || "?") % AVATAR_GRADIENTS.length];
-  return `linear-gradient(135deg, ${from}, ${to})`;
-}
-
-// Contextual "nothing to show" copy per active filter, so an empty grid
-// reads as good news ("everyone's arrived!") rather than a dead end.
-function emptyStateFor(statusFilter, search, classFilter) {
-  if (search || classFilter) return { icon: "🔍", text: "No students match your search." };
-  switch (statusFilter) {
-    case "NOT_ARRIVED":      return { icon: "🎉", text: "Everyone has checked in!" };
-    case "CHECKED_IN":       return { icon: "🌙", text: "No one has arrived yet." };
-    case "CHECKED_OUT":      return { icon: "🏡", text: "No pickups yet today." };
-    case "PENDING_APPROVAL": return { icon: "✨", text: "No pending approvals — all clear!" };
-    default:                 return { icon: "📋", text: "No students found." };
-  }
-}
 function todayLabel() {
   return new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 }
@@ -116,11 +83,6 @@ function firstName(user) {
   const n = user?.displayName || user?.name || "";
   return n.trim().split(" ")[0] || "there";
 }
-function fmtTime(iso) {
-  if (!iso) return "";
-  return new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
-}
-
 const REFRESH_MS = 20_000;
 const reqId = (r) => r.requestId || r.id;
 
@@ -140,14 +102,6 @@ function byStudent(requests) {
   return map;
 }
 
-function stuId(s)     { return s.Student_ID  || s.id          || ""; }
-function stuName(s)   { return s.Student_Name || s.name        || "—"; }
-function stuCls(s)    { return s.Class        || s.class       || "—"; }
-function stuPhoto(s)  { return s.Photo        || s.photoUrl    || s.photo || ""; }
-function stuPhone(s)  { return s.Phone        || s.phone       || s.Parent_Phone || s.Mobile || ""; }
-function stuParent(s) { return s.Parent_Name  || s.parentName  || s.Father_Name  || s.Mother_Name || ""; }
-function stuAdmNo(s)  { return s.Admission_No || s.admissionNo || stuId(s); }
-
 // Sort by relation priority; emergency contacts go last
 function sortPersons(persons) {
   return [...persons].sort((a, b) => {
@@ -165,6 +119,7 @@ export default function ChildPresence() {
   const { user, canDo } = useAuth();
   const canMark = canDo("attendance", "mark");
   const navigate  = useNavigate();
+  const isMobile  = useIsMobile();
   const mountedRef = useRef(true);
 
   // ── Core data ──────────────────────────────────────────────────────────────
@@ -383,6 +338,11 @@ export default function ChildPresence() {
     }
     return { notArrived, present, pickedUp, pendingApproval, total: students.length };
   }, [students, statusMap, registerMap, approvedMap, pendingMap]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const countFor = (key) => ({
+    ALL: counts.total, CHECKED_IN: counts.present, NOT_ARRIVED: counts.notArrived,
+    CHECKED_OUT: counts.pickedUp, PENDING_APPROVAL: counts.pendingApproval,
+  })[key] ?? null;
 
   // ── Classes ───────────────────────────────────────────────────────────────
   const classes = useMemo(() => {
@@ -684,10 +644,10 @@ export default function ChildPresence() {
         text => qrHandlerRef.current?.(text), () => {}
       );
     } catch (e) {
-      const m = e?.message || "";
-      setScanErr(m.includes("permission") || m.includes("NotAllowed")
+      const m = String(e?.message || e || "");   // the library often rejects with a plain string
+      setScanErr(/permission/i.test(m) || m.includes("NotAllowed")
         ? "Camera permission denied. Allow camera access and try again."
-        : `Camera error: ${m}`);
+        : "The camera could not start. Close the scanner and try again.");
     }
   }
 
@@ -804,14 +764,12 @@ export default function ChildPresence() {
         @media (min-width:900px)  { .cp-grid { grid-template-columns:repeat(3,1fr) !important; } }
         @media (min-width:1200px) { .cp-grid { grid-template-columns:repeat(4,1fr) !important; } }
 
-        /* On a phone the filter chips already carry these counts, so the cards
-           give way and the children start on the first screen. */
-        @media (max-width:599px) {
-          .cp-dash, .cp-subtitle { display:none !important; }
-        }
-        /* Filter chips scroll on mobile */
-        @media (max-width:599px) {
-          .cp-chips { flex-wrap:nowrap !important; overflow-x:auto; padding-bottom:4px; }
+        /* On a phone "who is collecting?" slides up from the bottom edge. */
+        @media (max-width:768px) {
+          .cp-overlay { align-items:flex-end !important; padding:0 !important; }
+          .cp-modal   { max-width:none !important; border-radius:24px 24px 0 0 !important; padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px)) !important; }
+          .cp-modal .cp-closebtn { width:44px !important; height:44px !important; top:12px !important; right:12px !important; }
+          .cp-modal h2 { padding-right:48px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -821,6 +779,35 @@ export default function ChildPresence() {
         }
       `}</style>
 
+      {isMobile ? (
+        <PhoneRegister
+          loading={loading}
+          error={dataError}
+          onRetry={loadData}
+          total={students.length}
+          rows={filtered.map(stu => {
+            const sid = stuId(stu);
+            return {
+              stu, detail: getStatusDetail(sid), busy: !!busyIds[sid],
+              approved: approvedMap.get(sid)?.[0], pending: pendingMap.get(sid)?.[0], rejected: rejectedMap.get(sid)?.[0],
+            };
+          })}
+          filters={FILTER_TABS.map(t => ({ ...t, count: countFor(t.key) }))}
+          statusFilter={statusFilter}
+          onStatusFilter={setStatusFilter}
+          classes={classes}
+          classFilter={classFilter}
+          onClassFilter={setClassFilter}
+          search={search}
+          onSearch={setSearch}
+          canMark={canMark}
+          onCheckIn={handleCheckIn}
+          onPickUp={openCheckout}
+          onAction={handleMoreAction}
+          activity={activityFeed}
+          scanner={{ open: scannerOpen, result: scanResult, error: scanErr, onToggle: toggleScanner }}
+        />
+      ) : (
       <div style={S.page} onClick={handlePageClick}>
 
         {/* ── Header ──────────────────────────────────────────────────────── */}
@@ -923,12 +910,7 @@ export default function ChildPresence() {
         {/* ── Filter chips ─────────────────────────────────────────────────── */}
         <div className="cp-chips" style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center" }}>
           {FILTER_TABS.map(tab => {
-            const count = tab.key === "ALL"               ? counts.total
-                        : tab.key === "CHECKED_IN"         ? counts.present
-                        : tab.key === "NOT_ARRIVED"        ? counts.notArrived
-                        : tab.key === "CHECKED_OUT"        ? counts.pickedUp
-                        : tab.key === "PENDING_APPROVAL"   ? counts.pendingApproval
-                        : null;
+            const count = countFor(tab.key);
             const active = statusFilter === tab.key;
             const Icon = FILTER_ICONS[tab.key];
             return (
@@ -1044,6 +1026,7 @@ export default function ChildPresence() {
           </div>
         )}
       </div>
+      )}
 
       {/* ── Checkout modal ───────────────────────────────────────────────── */}
       {checkoutStu && (
@@ -1072,8 +1055,8 @@ export default function ChildPresence() {
         />
       )}
 
-      {/* ── Speed Dial FAB ────────────────────────────────────────────────── */}
-      <SpeedDialFAB
+      {/* ── Speed Dial FAB — a phone has Scan in its title bar instead ────── */}
+      {!isMobile && <SpeedDialFAB
         open={fabOpen}
         onToggle={e => { e.stopPropagation(); setFabOpen(v => !v); }}
         onScanBadge={() => { setFabOpen(false); toggleScanner(); }}
@@ -1084,7 +1067,7 @@ export default function ChildPresence() {
         }}
         onVisitorEntry={() => { setFabOpen(false); showToast("Visitor log coming soon", "warn"); }}
         onEmergencyPickup={() => { setFabOpen(false); showToast("Select a student card to initiate emergency pickup", "warn"); }}
-      />
+      />}
 
       {/* ── Toast ────────────────────────────────────────────────────────── */}
       {toast && (
@@ -1343,8 +1326,8 @@ function CheckoutModal({
   const name  = stuName(student);
   const photo = capturedPhotoUrl || capturedPhoto;
   return (
-    <div style={S.overlay} onClick={step === "select" ? onClose : undefined}>
-      <div style={S.modal} onClick={e => e.stopPropagation()}>
+    <div className="cp-overlay" style={S.overlay} onClick={step === "select" ? onClose : undefined}>
+      <div className="cp-modal" role="dialog" aria-modal="true" aria-label={`Pickup for ${name}`} style={S.modal} onClick={e => e.stopPropagation()}>
 
         {!["sent", "approved", "rejected"].includes(step) && (
           <button className="cp-closebtn" style={S.closeBtn} onClick={onClose} aria-label="Close">✕</button>
@@ -1786,5 +1769,5 @@ const S = {
   muted:    { fontSize: 13, color: "var(--yd-text-muted)", margin: 0, textAlign: "center" },
 
   // Toast
-  toast: { position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", padding: "10px 22px", borderRadius: 30, color: "var(--yd-surface)", fontSize: 14, fontWeight: 600, zIndex: 2000, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", whiteSpace: "nowrap", animation: `cp-in 0.2s ${SPRING} both` },
+  toast: { position: "fixed", bottom: "calc(24px + var(--yd-dock-space, 0px))", left: "50%", transform: "translateX(-50%)", padding: "10px 22px", borderRadius: 30, color: "var(--yd-surface)", fontSize: 14, fontWeight: 600, zIndex: 2000, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", width: "max-content", maxWidth: "calc(100vw - 32px)", boxSizing: "border-box", textAlign: "center", animation: "cp-fade 0.2s ease both" },
 };

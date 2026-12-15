@@ -91,7 +91,7 @@ function Hero({ name, now, today, counts, curve, birthdays, loading, refreshing,
           <div className="ld-hero-greeting">
             <img src={MASCOT_SRC} alt="" width="84" height="84" />
             <div>
-              <h1>{greeting(now)}{name ? `, ${name}` : ""}</h1>
+              <h1 className="yd-page-heading">{greeting(now)}{name ? `, ${name}` : ""}</h1>
               <p>{loading ? "Getting today's numbers…" : headline(counts)}</p>
             </div>
           </div>

@@ -952,6 +952,6 @@ function CareHygieneRoute() {
   const isMobile = useIsMobile();
   // Desktop goes through MainLayout like every other screen. It used to render
   // CareHygiene bare, which is why that page shipped its own <Sidebar> and had
-  // no topbar at all. Mobile keeps its own full-screen shell.
-  return isMobile ? <MobileCareHygiene /> : <MainLayout><CareHygiene /></MainLayout>;
+  // no topbar at all. On a phone MainLayout supplies the app frame instead.
+  return <MainLayout>{isMobile ? <MobileCareHygiene /> : <CareHygiene />}</MainLayout>;
 }

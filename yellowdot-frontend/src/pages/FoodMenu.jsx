@@ -361,7 +361,7 @@ export default function FoodMenu() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 
               {/* Left: title */}
-              <div className="flex-shrink-0">
+              <div className="yd-page-heading flex-shrink-0">
                 <div className="flex items-center gap-2.5">
                   <svg width="30" height="30" viewBox="0 0 24 24" fill="none"
                     stroke="#c79b12" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
