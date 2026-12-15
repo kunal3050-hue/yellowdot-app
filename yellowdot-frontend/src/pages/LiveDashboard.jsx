@@ -1,403 +1,384 @@
 /**
- * LiveDashboard.jsx — Operational command centre
+ * LiveDashboard.jsx — what is happening at the school right now
  * ─────────────────────────────────────────────────────────────────
- * Fetches every card from its real API. Auto-refreshes every 60 s.
- * Shows loading skeletons, then real values (or "—" for truly
- * un-tracked metrics like Staff Present / Transport).
+ * Today's figures refresh every 60 s. The six previous days load once,
+ * because they do not change while the page is open.
  *
- * Card → API mapping
- * ──────────────────
- * Students
- *   Total Enrolled      GET /students                → array.length
- *   Present Today       GET /api/attendance/summary  → summary.present
- *   Absent Today        totalStudents - presentToday (computed)
- *   Checked In Now      GET /api/attendance/inside   → count
- *   Active Classrooms   GET /api/attendance/inside   → unique class set size
+ *   Roll, birthdays           GET /students
+ *   Attendance, occupancy,
+ *   classrooms, arrivals      GET /api/attendance?date=today
+ *   Last 7 days               GET /api/attendance/summary?date=…  (× 6)
+ *   Staff in                  GET /api/staff-attendance/today   (managers only)
+ *   Meals                     GET /api/food-consumption?date=today
+ *   Pickups awaiting parent   GET /api/pickup-requests?status=pending
+ *   Families                  GET /api/families/count
  *
- * Staff
- *   Total Staff         GET /api/users               → non-parent users count
- *   Teachers On Duty    GET /api/users               → teacher-role count
- *   Staff Present        not tracked → "—"
- *   Staff Absent         not tracked → "—"
- *
- * Finance
- *
- * Operations
- *   Attendance Rate     computed from summary
- *   Pickup Pending      GET /api/pickup-requests?status=pending → count
- *   Meals Served        GET /api/food-consumption?date=today   → unique student count
- *   Transport Active    not configured → "—"
- *
- * derived client-side from the same fetched arrays above — no new API
- * calls were added for the Design System v2 Phase 2.1 redesign.
- * ─────────────────────────────────────────────────────────────────
+ * Calculations live in liveDashboard/derive.js, graphics in
+ * liveDashboard/charts.jsx, styling in styles/liveDashboard.css.
  */
 
-import { useEffect, useState, useMemo, useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
-  UserPlus, ClipboardCheck, Megaphone, Car, RefreshCw, Bell,
+  Cake, Car, ClipboardCheck, Clock, House, LogIn, LogOut, Megaphone,
+  RefreshCw, TriangleAlert, UserCheck, Utensils,
 } from "lucide-react";
 import { api } from "../services/authService";
+import staffAttendanceService from "../services/staffAttendanceService";
 import { useAuth } from "../contexts/AuthContext";
-import { PageHeader, KpiCard, QuickActionCard, Timeline } from "../components/ui";
+import { EmptyState, QuickActionCard, Skeleton } from "../components/ui";
+import useCanRoute from "../hooks/useCanRoute";
 import { useNow } from "../hooks/useNow";
+import { SCHOOL_TIMEZONE, schoolDaysAgo, schoolToday } from "../utils/schoolDate";
+import { AttendanceRing, OccupancyChart, WeekChart } from "./liveDashboard/charts";
+import {
+  activity, birthdaysToday, childrenFed, classrooms, clock, occupancy, todayCounts,
+} from "./liveDashboard/derive";
+
+const REFRESH_MS = 60_000;
+const MASCOT_SRC = "/icons/pwa-512x512.png";
 
 const get = (url) => api.get(url).then((r) => r.data);
-const todayISO   = () => new Date().toISOString().slice(0, 10);
-const todayLabel = () =>
-  new Date().toLocaleDateString("en-IN", {
-    weekday: "long", day: "numeric", month: "long", year: "numeric",
-  });
 
-function getGreeting() {
-  const h = new Date().getHours();
+/** Rejects a `{ success: false }` body so it is reported like any other failure. */
+const ok = (body) => {
+  if (!body?.success) throw new Error(body?.error || "Request failed");
+  return body;
+};
+
+/** Today's sources: [state key, label for the error note, loader]. */
+const SOURCES = [
+  ["students", "Students",   () => get("/students").then((v) => (Array.isArray(v) ? v : v?.students || []))],
+  ["entries",  "Attendance", (d) => get(`/api/attendance?date=${d}`).then((v) => ok(v).entries)],
+  ["food",     "Meals",      (d) => get(`/api/food-consumption?date=${d}`).then((v) => (Array.isArray(v) ? v : v?.entries || []))],
+  ["pickups",  "Pickups",    () => get("/api/pickup-requests?status=pending").then((v) => ok(v).count ?? (v.requests || []).length)],
+  ["families", "Families",   () => get("/api/families/count").then((v) => ok(v).total ?? null)],
+];
+const STAFF_SOURCE = ["staff", "Staff attendance", () => staffAttendanceService.today().then(ok)];
+
+const dayName = (date, options) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-IN", { timeZone: SCHOOL_TIMEZONE, ...options });
+
+function greeting(now) {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: SCHOOL_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
   if (h < 12) return "Good morning";
   if (h < 17) return "Good afternoon";
   return "Good evening";
 }
-function firstName(name) {
-  return (name || "").trim().split(/\s+/)[0] || "";
+
+function headline(counts) {
+  if (!counts) return "Attendance isn't available right now.";
+  if (!counts.attended) return "No children have checked in yet today.";
+  if (!counts.inside) return "Everyone who came in today has gone home.";
+  return `${counts.inside} ${counts.inside === 1 ? "child is" : "children are"} on site right now.`;
 }
 
-/** Format an Indian-Rupee amount, abbreviated for large numbers. */
-function inr(n) {
-  const v = Number(n) || 0;
-  if (v >= 1_00_000)  return `₹${(v / 1_00_000).toFixed(1)}L`;
-  if (v >= 1_000)     return `₹${(v / 1_000).toFixed(1)}k`;
-  return `₹${v.toLocaleString("en-IN")}`;
-}
-
-/** Start of current calendar month as "YYYY-MM-DD". */
-
-const REFRESH_MS = 60_000; // 60 seconds
-
-/* ── Quiet section label (kept lightweight — not every grouping needs
-   the heavier SectionHeader primitive) ─────────────────────────────── */
-function SectionLabel({ title }) {
+/* ── Hero ──────────────────────────────────────────────────────────── */
+function Hero({ name, now, today, counts, curve, birthdays, loading, refreshing, lastAt, onRefresh }) {
+  const stats = [
+    ["On site now", counts?.inside],
+    ["Came in late", counts?.late],
+    ["Gone home", counts?.left],
+    ["Not in", counts?.notIn],
+  ];
   return (
-    <div className="ld-section-header">
-      <span className="ld-section-title">{title}</span>
-      <div className="ld-section-line" />
-    </div>
-  );
-}
-
-/* ── Error banner ──────────────────────────────────────────────────── */
-function ErrorBanner({ errors }) {
-  if (!errors.length) return null;
-  return (
-    <div style={{
-      background: "var(--yd-danger-soft)", border: "1px solid var(--yd-danger-border)", borderRadius: 10,
-      padding: "10px 16px", marginBottom: 20,
-      fontSize: 12, color: "var(--yd-danger)", display: "flex", gap: 8, alignItems: "flex-start",
-    }}>
-      <span style={{ flexShrink: 0 }}>⚠</span>
-      <div>
-        <strong>Some data could not be loaded:</strong>{" "}
-        {errors.join(" · ")}
+    <section className="ld-hero" aria-label="Today at a glance">
+      <div className="ld-hero-bar">
+        <span className="ld-live"><i aria-hidden="true" />Live</span>
+        <span className="ld-hero-date">{dayName(today, { weekday: "long", day: "numeric", month: "long" })}</span>
+        <span className="ld-hero-updated">{lastAt ? `Updated ${clock(lastAt)}` : ""}</span>
+        <button type="button" className="ld-refresh" onClick={onRefresh} disabled={refreshing} aria-label="Refresh dashboard">
+          <RefreshCw size={16} strokeWidth={2.2} className={refreshing ? "ld-spin" : undefined} />
+        </button>
       </div>
-    </div>
+
+      <div className="ld-hero-main">
+        <div className="ld-hero-copy">
+          <div className="ld-hero-greeting">
+            <img src={MASCOT_SRC} alt="" width="84" height="84" />
+            <div>
+              <h1>{greeting(now)}{name ? `, ${name}` : ""}</h1>
+              <p>{loading ? "Getting today's numbers…" : headline(counts)}</p>
+            </div>
+          </div>
+          <dl className="ld-hero-stats">
+            {stats.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{loading ? "…" : value ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
+          {birthdays.length > 0 && (
+            <p className="ld-birthday">
+              <Cake size={16} strokeWidth={2} aria-hidden="true" />
+              Birthday today: {birthdays.join(", ")}
+            </p>
+          )}
+        </div>
+        <AttendanceRing attended={counts?.attended} enrolled={counts?.enrolled} pct={counts?.pct ?? null} />
+      </div>
+
+      {curve.points.length > 0 && (
+        <div className="ld-hero-curve">
+          <div className="ld-hero-curve-head">
+            <span>Children on site today</span>
+            <span>Peak {curve.peak.count} at {clock(curve.peak.t)}</span>
+          </div>
+          <div className="ld-hero-curve-plot"><OccupancyChart points={curve.points} /></div>
+        </div>
+      )}
+    </section>
   );
 }
+
+/* ── Number tile ───────────────────────────────────────────────────── */
+function StatTile({ icon, tone, label, value, of, note, to, loading }) {
+  const share = of && value != null ? Math.min(100, Math.round((value / of) * 100)) : null;
+  const body = (
+    <>
+      <span className={`ld-tile-icon ld-tone-${tone}`} aria-hidden="true">{icon}</span>
+      <span className="ld-tile-label">{label}</span>
+      {loading
+        ? <Skeleton height={30} width="45%" />
+        : <span className="ld-tile-value">{value ?? "—"}{share != null && <small> / {of}</small>}</span>}
+      <span className="ld-tile-note">{note}</span>
+      {share != null && !loading && (
+        <span className={`ld-meter ld-tone-${tone}`} aria-hidden="true"><i style={{ width: `${share}%` }} /></span>
+      )}
+    </>
+  );
+  return to ? <Link className="ld-tile ld-tile--link" to={to}>{body}</Link> : <div className="ld-tile">{body}</div>;
+}
+
+/* ── Panel ─────────────────────────────────────────────────────────── */
+function Panel({ title, note, children, className = "" }) {
+  return (
+    <section className={`ld-panel ${className}`}>
+      <header><h2>{title}</h2>{note && <span>{note}</span>}</header>
+      {children}
+    </section>
+  );
+}
+
+const ACTIVITY = {
+  in:   { icon: LogIn,    tone: "success", text: "checked in" },
+  late: { icon: Clock,    tone: "warning", text: "came in late" },
+  out:  { icon: LogOut,   tone: "neutral", text: "went home" },
+  meal: { icon: Utensils, tone: "info",    text: "had a meal logged" },
+};
 
 /* ══════════════════════════════════════════════════════════════════ */
 export default function LiveDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const now = useNow(REFRESH_MS);
+  const today = schoolToday(new Date(now));
 
-  // Stable clock for the derived timeline below. The dashboard already
-  // refetches every 60s, so a 60s tick keeps relative times honest without
-  // adding renders of its own.
-  const now = useNow(60_000);
+  const seesStaff      = useCanRoute("staff-attendance-manage");
+  const seesAttendance = useCanRoute("attendance");
+  const seesMeals      = useCanRoute("food-consumption");
 
-  // ── Raw API results ─────────────────────────────────────────────
-  const [students,  setStudents]  = useState(null);   // array from /students
-  const [summary,   setSummary]   = useState(null);   // attendance summary
-  const [inside,    setInside]    = useState(null);   // attendance/inside
-  const [users,     setUsers]     = useState(null);   // /api/users
-  const [food,      setFood]      = useState(null);   // /api/food-consumption
-  const [pickupReq, setPickupReq] = useState(null);   // /api/pickup-requests?status=pending
-  const [families,  setFamilies]  = useState(null);   // /api/families/count
-
-  const [loading,   setLoading]   = useState(true);
-  const [errors,    setErrors]    = useState([]);
-  const [lastAt,    setLastAt]    = useState(null);   // last successful refresh time
+  const [data, setData]             = useState({});
+  const [errors, setErrors]         = useState([]);
+  const [week, setWeek]             = useState(null);
+  const [lastAt, setLastAt]         = useState(null);
+  const [refreshing, setRefreshing] = useState(true);
   const mountedRef = useRef(true);
 
-  // ── Fetch ───────────────────────────────────────────────────────
-  const fetchAll = useCallback(async () => {
-    const d  = todayISO();
-    const errs = [];
-
-    const [
-      stuRes, sumRes, insRes, usrRes,
-      foodRes, pReqRes, famRes,
-    ] = await Promise.allSettled([
-      get("/students"),
-      get(`/api/attendance/summary?date=${d}`),
-      get(`/api/attendance/inside?date=${d}`),
-      get("/api/users"),
-      get(`/api/food-consumption?date=${d}`),
-      get(`/api/pickup-requests?status=pending`),
-      get("/api/families/count"),
-    ]);
-
+  const refresh = useCallback(async () => {
+    const date = schoolToday();
+    const sources = seesStaff ? [...SOURCES, STAFF_SOURCE] : SOURCES;
+    const results = await Promise.allSettled(sources.map(([, , load]) => load(date)));
     if (!mountedRef.current) return;
 
-    // Students
-    if (stuRes.status === "fulfilled") {
-      const v = stuRes.value;
-      setStudents(Array.isArray(v) ? v : (v?.students || []));
-    } else errs.push("Students");
+    const loaded = {};
+    const failed = [];
+    const denied = [];
+    results.forEach((r, i) => {
+      const [key, label] = sources[i];
+      if (r.status === "fulfilled") loaded[key] = r.value;
+      // Not allowed is not a failure: the tile is hidden, nothing to retry.
+      else if (r.reason?.response?.status === 403) denied.push(key);
+      else failed.push(label);
+    });
+    // A failed source keeps its last good value, unless the day has rolled
+    // over: yesterday's figures must never stand in for today's.
+    setData((prev) => ({ ...(prev.date === date ? prev : {}), ...loaded, denied, date }));
+    setErrors(failed);
+    if (failed.length < sources.length) setLastAt(Date.now());
+    setRefreshing(false);
+  }, [seesStaff]);
 
-    // Attendance summary
-    if (sumRes.status === "fulfilled" && sumRes.value?.success) {
-      setSummary(sumRes.value.summary);
-    } else errs.push("Attendance summary");
-
-    // Attendance inside
-    if (insRes.status === "fulfilled" && insRes.value?.success) {
-      setInside(insRes.value);
-    } else errs.push("Attendance inside");
-
-    // Users
-    if (usrRes.status === "fulfilled") {
-      const v = usrRes.value;
-      setUsers(Array.isArray(v) ? v : (v?.users || []));
-    } else errs.push("Users");
-
-    // Food consumption → array of entries
-    if (foodRes.status === "fulfilled") {
-      const v = foodRes.value;
-      setFood(Array.isArray(v) ? v : (v?.entries || []));
-    } else errs.push("Meals");
-
-    // Pickup requests (pending)
-    if (pReqRes.status === "fulfilled" && pReqRes.value?.success) {
-      setPickupReq(pReqRes.value.count ?? (pReqRes.value.requests || []).length);
-    } else errs.push("Pickup");
-
-    // Total families
-    if (famRes.status === "fulfilled" && famRes.value?.success) {
-      setFamilies(famRes.value.total ?? null);
-    }
-    // Families widget failure is non-critical — no error banner entry
-
-    setErrors(errs);
-    setLastAt(new Date());
-    setLoading(false);
-  }, []);
-
-  // Initial fetch + 60-second interval
   useEffect(() => {
     mountedRef.current = true;
-    fetchAll();
-    const timer = setInterval(fetchAll, REFRESH_MS);
-    return () => {
-      mountedRef.current = false;
-      clearInterval(timer);
+    refresh();
+    const timer = setInterval(refresh, REFRESH_MS);
+    return () => { mountedRef.current = false; clearInterval(timer); };
+  }, [refresh]);
+
+  // Previous six days. Reloads only when the school day changes.
+  useEffect(() => {
+    let live = true;
+    const base = new Date(`${today}T12:00:00Z`);
+    const dates = [6, 5, 4, 3, 2, 1].map((n) => schoolDaysAgo(n, base));
+    Promise.allSettled(dates.map((d) => get(`/api/attendance/summary?date=${d}`).then((v) => ok(v).summary)))
+      .then((results) => {
+        if (live) setWeek(results.map((r, i) => ({ date: dates[i], failed: r.status === "rejected", summary: r.value })));
+      });
+    return () => { live = false; };
+  }, [today]);
+
+  const { students, entries, food, staff, pickups, families, denied = [] } = data;
+  const loading   = !data.date;
+  const counts    = useMemo(() => todayCounts(students, entries), [students, entries]);
+  const curve     = useMemo(() => occupancy(entries, now), [entries, now]);
+  const rooms     = useMemo(() => classrooms(students, entries), [students, entries]);
+  const feed      = useMemo(() => activity(entries, food), [entries, food]);
+  const birthdays = useMemo(() => birthdaysToday(students, today), [students, today]);
+  const fed       = useMemo(() => childrenFed(food), [food]);
+
+  const days = useMemo(() => {
+    const point = (date, summary, isToday = false) => ({
+      date, isToday,
+      label: isToday ? "Today" : dayName(date, { weekday: "short" }),
+      full:  dayName(date, { weekday: "long", day: "numeric", month: "short" }),
+      // A day with no register (a Sunday, a holiday) is a gap, not a zero.
+      attended: summary?.total ? summary.present + summary.late : null,
+      late:     summary?.late ?? null,
+      absent:   summary?.absent ?? null,
+    });
+    const count = (status) => entries.filter((e) => e.status === status).length;
+    const todaySummary = entries && {
+      total: entries.length, present: count("Present"), late: count("Late"), absent: count("Absent"),
     };
-  }, [fetchAll]);
+    return [...(week || []).map((d) => point(d.date, d.summary)), point(today, todaySummary, true)];
+  }, [week, entries, today]);
+  const weekFailed = week?.some((d) => d.failed);
 
-  // ── Derived: Students ───────────────────────────────────────────
-  const totalStudents  = students?.length ?? null;
-  const presentToday   = summary?.present  ?? null;
-  const absentToday    = useMemo(() => {
-    if (totalStudents == null || presentToday == null) return null;
-    return Math.max(0, totalStudents - presentToday);
-  }, [totalStudents, presentToday]);
-  const checkedInNow  = inside?.count ?? null;
-  const activeRooms   = useMemo(() => {
-    if (!inside?.students?.length) return checkedInNow != null ? 0 : null;
-    return new Set(inside.students.map((s) => s.class || s.Class).filter(Boolean)).size;
-  }, [inside, checkedInNow]);
-  const attendancePct = useMemo(() => {
-    if (!totalStudents || presentToday == null) return null;
-    return Math.round((presentToday / totalStudents) * 100) + "%";
-  }, [totalStudents, presentToday]);
-
-  // ── Derived: Staff ──────────────────────────────────────────────
-  const staffMembers = useMemo(() => {
-    if (!users) return null;
-    return users.filter((u) => !["parent", "unknown"].includes((u.role || "").toLowerCase()));
-  }, [users]);
-  const totalStaff   = staffMembers?.length ?? null;
-  const teacherCount = useMemo(() => {
-    if (!staffMembers) return null;
-    return staffMembers.filter((u) => (u.role || "").toLowerCase().includes("teacher")).length;
-  }, [staffMembers]);
-
-
-  // ── Derived: Operations ─────────────────────────────────────────
-  const mealsServed = useMemo(() => {
-    if (!food) return null;
-    const served = food.filter((f) => {
-      const st = (f.status || "").toLowerCase();
-      return !st || st === "served" || st === "completed" || st === "yes" || Number(f.quantity) > 0;
-    });
-    return new Set(served.map((f) => f.studentId).filter(Boolean)).size;
-  }, [food]);
-
-  // ── Derived: Today's Schedule (Timeline) ─────────────────────────
-  // Chronological view of today's already-tracked events — check-ins and
-  // meals served — assembled client-side from data already fetched above.
-  // `now` is read from useNow (effect-backed state), never Date.now() in
-  // render — a clock read here made this memo non-idempotent: an entry with
-  // an unparseable time drifted to "just now" on every re-render and kept
-  // jumping to the top of the sort.
-  const todaySchedule = useMemo(() => {
-    const items = [];
-    (inside?.students || []).forEach((s, i) => {
-      if (!s.checkIn) return;
-      // checkIn is a bare UTC time of day (attendanceService.timeStr), so the
-      // "Z" is not optional: without it this reads as local and lands 5.5
-      // hours early, which then sorts and displays wrongly.
-      const parsed = new Date(`${todayISO()}T${s.checkIn}Z`).getTime();
-      items.push({
-        id: `checkin-${s.studentId || s.id || i}`,
-        type: "attendance",
-        title: `${s.studentName || s.name || "A student"} checked in`,
-        description: s.class || s.Class || undefined,
-        timestamp: Number.isFinite(parsed) ? parsed : now,
-      });
-    });
-    (food || []).forEach((f, i) => {
-      const st = (f.status || "").toLowerCase();
-      const served = !st || st === "served" || st === "completed" || st === "yes" || Number(f.quantity) > 0;
-      if (!served || !f.lastUpdated) return;
-      const parsed = new Date(f.lastUpdated).getTime();
-      items.push({
-        id: `meal-${f.studentId || i}`,
-        type: "communication",
-        title: `${f.studentName || "A student"} — meal logged`,
-        description: f.mealType || f.category || undefined,
-        timestamp: Number.isFinite(parsed) ? parsed : now,
-      });
-    });
-    return items.sort((a, b) => b.timestamp - a.timestamp).slice(0, 12);
-  }, [inside, food, now]);
-
-
-  // ── Refresh button ──────────────────────────────────────────────
-  const handleRefresh = useCallback(() => {
-    setLoading(true);
-    fetchAll();
-  }, [fetchAll]);
-
-  const lastAtStr = lastAt
-    ? lastAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
-    : null;
+  const onRefresh = () => { setRefreshing(true); refresh(); };
 
   return (
-    <div className="ld-root">
-      <PageHeader
-        title="Live Dashboard"
-        subtitle={`${getGreeting()}${user?.name ? `, ${firstName(user.name)}` : ""} · ${todayLabel()}`}
-        actions={
-          <div className="ld-header-actions">
-            <div className="ld-live-badge">
-              <div className="ld-live-dot" />
-              <span className="ld-live-text">Live</span>
-            </div>
-            <button className="ld-refresh-btn" onClick={handleRefresh} disabled={loading}>
-              <RefreshCw size={12} strokeWidth={2.5} />
-              Refresh
-            </button>
-            {lastAtStr && !loading && <span className="ld-updated">Updated {lastAtStr}</span>}
+    <div className="ld-page">
+      <div className="ld-root">
+        <Hero
+          name={(user?.name || "").trim().split(/\s+/)[0]}
+          now={now} today={today} counts={counts} curve={curve} birthdays={birthdays}
+          loading={loading} refreshing={refreshing} lastAt={lastAt} onRefresh={onRefresh}
+        />
+
+        {errors.length > 0 && (
+          <div className="ld-error" role="status">
+            <TriangleAlert size={16} strokeWidth={2} aria-hidden="true" />
+            <span>Couldn&apos;t load: {errors.join(", ")}. Trying again every minute.</span>
           </div>
-        }
-      />
+        )}
 
-      <ErrorBanner errors={errors} />
-
-      {/* ── STUDENTS ────────────────────────────────────────────── */}
-      <div className="ld-section">
-        <SectionLabel title="Students" />
-        <div className="ld-kpi-grid">
-          <KpiCard label="Total Enrolled" value={totalStudents ?? "—"} trendLabel="active students" loading={loading} />
-          <KpiCard label="Present Today" value={presentToday ?? "—"} trendLabel={attendancePct ? `${attendancePct} rate` : "attendance today"} loading={loading} />
-          <KpiCard label="Absent Today" value={absentToday ?? "—"} trendLabel="not checked in" loading={loading} />
-          <KpiCard label="Checked In Now" value={checkedInNow ?? "—"} trendLabel="currently inside" loading={loading} />
-          <KpiCard label="Active Classrooms" value={activeRooms ?? "—"} trendLabel="rooms with students" loading={loading} />
-          <KpiCard label="Total Families" value={families ?? "—"} trendLabel="family units registered" loading={loading} />
-        </div>
-      </div>
-
-      {/* ── STAFF ───────────────────────────────────────────────── */}
-      <div className="ld-section">
-        <SectionLabel title="Staff" />
-        <div className="ld-kpi-grid">
-          <KpiCard label="Total Staff" value={totalStaff ?? "—"} trendLabel="registered members" loading={loading} />
-          <KpiCard label="Teachers on Duty" value={teacherCount ?? "—"} trendLabel="teacher-role users" loading={loading} />
-          <KpiCard label="Staff Present" value="—" trendLabel="not tracked" loading={false} />
-          <KpiCard label="Staff Absent" value="—" trendLabel="not tracked" loading={false} />
-        </div>
-      </div>
-
-
-      {/* ── OPERATIONS ──────────────────────────────────────────── */}
-      <div className="ld-section">
-        <SectionLabel title="Operations" />
-        <div className="ld-kpi-grid">
-          <KpiCard label="Attendance Rate" value={attendancePct ?? "—"} trendLabel="today's percentage" loading={loading} />
-          <KpiCard label="Pickup Pending" value={pickupReq ?? "—"} trendLabel="awaiting collection" loading={loading} />
-          <KpiCard label="Meals Served" value={mealsServed ?? "—"} trendLabel="students fed today" loading={loading} />
-          <KpiCard label="Transport Active" value="—" trendLabel="not configured" loading={false} />
-        </div>
-      </div>
-
-      {/* ── QUICK ACTIONS ───────────────────────────────────────── */}
-      <div className="ld-section">
-        <SectionLabel title="Quick Actions" />
-        <div className="ld-qa-grid">
-          <QuickActionCard
-            icon={<Megaphone size={18} strokeWidth={2} />}
-            title="Send Notice"
-            description="Post a school notice"
-            permission={{ routeKey: "notices" }}
-            onClick={() => { navigate("/notices"); }}
+        <div className="ld-tiles">
+          {seesStaff && (
+            <StatTile
+              icon={<UserCheck size={18} />} tone="info" label="Staff in today" loading={loading}
+              value={staff && staff.present + staff.halfDay} of={staff?.total}
+              note={staff ? `${staff.leave} on leave, ${staff.late} late` : "Staff attendance"}
+              to="/staff/attendance/today"
+            />
+          )}
+          <StatTile
+            icon={<Utensils size={18} />} tone="success" label="Children fed" loading={loading}
+            value={fed} of={counts?.attended} note="Meals logged today"
+            to={seesMeals ? "/food-consumption" : undefined}
           />
-          <QuickActionCard
-            icon={<Car size={18} strokeWidth={2} />}
-            title="Pickup Authorization"
-            description="Authorise a pickup"
-            count={typeof pickupReq === "number" ? pickupReq : undefined}
-            permission={{ routeKey: "pickup-authorization" }}
-            onClick={() => { navigate("/pickup-authorization"); }}
+          <StatTile
+            icon={<Car size={18} />} tone="warning" label="Pickup requests" loading={loading}
+            value={pickups} note="Waiting for parent approval"
+            to={seesAttendance ? "/child-presence" : undefined}
           />
+          {!denied.includes("families") && (
+            <StatTile
+              icon={<House size={18} />} tone="brand" label="Families" loading={loading}
+              value={families} note={students ? `${students.length} children enrolled` : "Registered"}
+            />
+          )}
         </div>
-      </div>
 
-      {/* ── TODAY'S SCHEDULE + RECENT ACTIVITY ───────────────────── */}
-      <div className="ld-section">
-        <div className="ld-split">
-          <div>
-            <SectionLabel title="Today's Schedule" />
-            <div className="ld-panel ld-panel-scroll">
-              <Timeline
-                items={todaySchedule}
-                loading={loading && todaySchedule.length === 0}
-                empty={{ title: "No events yet today", description: "Check-ins and meal logs will appear here as they happen." }}
+        <div className="ld-grid">
+          <div className="ld-col">
+            <Panel title="Last 7 days" note={weekFailed ? "Some days couldn't be loaded" : "Children who came in"}>
+              <div className="ld-week">
+                {week && !loading ? <WeekChart days={days} /> : <Skeleton height="100%" radius={12} />}
+              </div>
+            </Panel>
+
+            <Panel title="Classrooms" note="In today / enrolled">
+              {loading ? <Skeleton lines={4} height={18} />
+                : !rooms?.length ? (
+                  <EmptyState
+                    size="sm" icon={<ClipboardCheck size={28} strokeWidth={1.5} />}
+                    title={rooms ? "No classes yet" : "Classrooms aren't available"}
+                    description={rooms ? "Classes appear once children are enrolled." : "They'll return when attendance loads."}
+                  />
+                ) : (
+                  <ul className="ld-rooms">
+                    {rooms.map((r) => (
+                      <li key={r.name}>
+                        <span className="ld-room-name">{r.name}</span>
+                        <span className="ld-room-count"><b>{r.attended}</b> / {r.enrolled}</span>
+                        <span className="ld-meter ld-tone-brand" aria-hidden="true">
+                          <i style={{ width: `${(r.attended / r.enrolled) * 100}%` }} />
+                        </span>
+                        <span className="ld-room-note">{r.inside} on site now</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </Panel>
+          </div>
+
+          <div className="ld-col">
+            <div className="ld-actions">
+              <QuickActionCard
+                icon={<ClipboardCheck size={18} />} title="Take attendance"
+                permission={{ routeKey: "attendance" }} onClick={() => navigate("/attendance")}
+              />
+              <QuickActionCard
+                icon={<Megaphone size={18} />} title="Send notice"
+                permission={{ routeKey: "notices" }} onClick={() => navigate("/notices")}
+              />
+              <QuickActionCard
+                icon={<Utensils size={18} />} title="Log a meal"
+                permission={{ routeKey: "food-consumption" }} onClick={() => navigate("/food-consumption")}
+              />
+              <QuickActionCard
+                icon={<Car size={18} />} title="Authorise pickup"
+                permission={{ routeKey: "pickup-authorization" }} onClick={() => navigate("/pickup-authorization")}
               />
             </div>
-          </div>
-        </div>
-      </div>
 
-      {/* ── NOTIFICATIONS ───────────────────────────────────────── */}
-      <div className="ld-section">
-        <SectionLabel title="Notifications" />
-        <div className="ld-panel">
-          <div className="ld-notif-placeholder">
-            <Bell size={24} strokeWidth={1.5} />
-            <span className="ld-notif-badge">Coming soon</span>
-            <div style={{ fontSize: 13, fontWeight: 600, color: "var(--yd-text-soft)", marginTop: 4 }}>
-              Staff notifications aren't wired up yet
-            </div>
-            <div style={{ fontSize: 12, maxWidth: 320 }}>
-              Reserved for a future staff notification feed — no backend endpoint exists for it yet.
-            </div>
+            <Panel title="Latest activity" className="ld-feed-panel">
+              {loading ? <Skeleton lines={6} height={18} />
+                : !feed.length ? (
+                  <EmptyState
+                    size="sm" icon={<Clock size={28} strokeWidth={1.5} />} title="Nothing yet today"
+                    description="Arrivals, departures and meals show up here as they're logged."
+                  />
+                ) : (
+                  <ol className="ld-feed">
+                    {feed.map((item) => {
+                      const { icon: Icon, tone, text } = ACTIVITY[item.kind];
+                      return (
+                        <li key={item.id}>
+                          <span className={`ld-feed-icon ld-tone-${tone}`} aria-hidden="true"><Icon size={15} strokeWidth={2.2} /></span>
+                          <span className="ld-feed-text">
+                            <span><b>{item.name}</b> {text}</span>
+                            {item.note && <small>{item.note}</small>}
+                          </span>
+                          <time dateTime={new Date(item.t).toISOString()}>{clock(item.t)}</time>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+            </Panel>
           </div>
         </div>
       </div>
