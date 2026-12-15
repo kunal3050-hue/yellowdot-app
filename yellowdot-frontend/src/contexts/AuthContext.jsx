@@ -60,6 +60,10 @@ export function AuthProvider({ children }) {
   // only in the null case, so an older backend keeps working unchanged.
   const [features,       setFeatures]      = useState(null);
   const [serverScope,    setServerScope]   = useState(null);
+  // Modules the school's subscription plan does not include, from the server:
+  // [{ feature, label, requiredPlan, routeKeys }]. `permissions` already has
+  // them removed; this exists so a direct link can say why.
+  const [planLocks,      setPlanLocks]     = useState([]);
   const [loading,        setLoading]       = useState(true);  // always starts loading (SplashScreen needs true→false)
   const [devRole,        setDevRoleState]  = useState(null);
   const [profileMissing, setProfileMissing] = useState(false);
@@ -106,6 +110,7 @@ export function AuthProvider({ children }) {
             setRoleMatrix({});
             setFeatures(null);
             setServerScope(null);
+            setPlanLocks([]);
             setProfileMissing(false);
             setTenantBlocked(data.tenantBlocked);
           } else if (data.profileMissing) {
@@ -115,6 +120,7 @@ export function AuthProvider({ children }) {
             setRoleMatrix({});
             setFeatures(null);
             setServerScope(null);
+            setPlanLocks([]);
             setProfileMissing(true);
           } else {
             setUser(data.user);
@@ -122,6 +128,7 @@ export function AuthProvider({ children }) {
             setRoleMatrix(data.roleMatrix || {});
             setFeatures(data.features ?? null);
             setServerScope(data.scope ?? null);
+            setPlanLocks(data.planLocks ?? []);
             setProfileMissing(false);
             setTenantBlocked(null);
           }
@@ -150,6 +157,7 @@ export function AuthProvider({ children }) {
           setRoleMatrix({});
           setFeatures(null);
           setServerScope(null);
+          setPlanLocks([]);
           setProfileMissing(false);
           setTenantBlocked(null);
       }
@@ -187,6 +195,7 @@ export function AuthProvider({ children }) {
         setRoleMatrix({});
         setFeatures(null);
         setServerScope(null);
+        setPlanLocks([]);
         setDevRoleState(null);
         setProfileMissing(false);
         setTenantBlocked(null);
@@ -266,6 +275,7 @@ export function AuthProvider({ children }) {
     setRoleMatrix(data.roleMatrix || {});
     setFeatures(data.features ?? null);
     setServerScope(data.scope ?? null);
+    setPlanLocks(data.planLocks ?? []);
     return data;
   }
 
@@ -277,6 +287,7 @@ export function AuthProvider({ children }) {
     setRoleMatrix(data.roleMatrix || {});
     setFeatures(data.features ?? null);
     setServerScope(data.scope ?? null);
+    setPlanLocks(data.planLocks ?? []);
     return data;
   }
 
@@ -407,6 +418,7 @@ export function AuthProvider({ children }) {
     roleMatrix,
     features,      // §2c.2 server-resolved flags, or null if the backend is older
     serverScope,   // §2c.1 hierarchical scope, or null
+    planLocks,     // modules outside the school's plan
     loading,
     isAuthenticated: !!user,
     profileMissing,

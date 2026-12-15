@@ -138,6 +138,7 @@ const studentSvc        = require("./services/studentService");
 const studentMedicalSvc = require("./services/studentMedicalService");
 const studentNotesSvc   = require("./services/studentNotesService");
 const settingsSvc       = require("./services/settingsService");
+const { studentLimitFor } = require("./services/planLimits");
 const pickupAuthSvc     = require("./services/pickupAuthorizationService");
 const memoriesSvc       = require("./services/memoriesService");
 const notif             = require("./services/notificationService");
@@ -267,6 +268,10 @@ app.post("/add-student", authenticate, authorize("admin","center_admin","recepti
   try {
     const { schoolId, centerId, actorUserId } = resolveContext(req);
     const body = req.body || {};
+
+    const limit = await studentLimitFor(req.tenant);
+    if (limit) return res.status(409).json({ success: false, ...limit });
+
     const result = await studentSvc.create(body, { schoolId, centerId, actorUserId });
 
     // ── Auto-create Father & Mother as protected pickup persons ────

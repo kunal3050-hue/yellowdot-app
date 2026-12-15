@@ -14,27 +14,31 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../../contexts/AuthContext";
 import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 
 const MODULES = [
   // Active
-  { emoji: "📹", label: "Live Camera",     to: "/parent-live",        active: true, live: true },
+  { emoji: "📹", label: "Live Camera",     to: "/parent-live",        active: true, live: true, feature: "CCTV" },
   { emoji: "📅", label: "Attendance",      to: "/parent-attendance",  active: true },
   { emoji: "🚗", label: "Pickup Approval", to: "/parent-pickup-approval", active: true },
-  { emoji: "📸", label: "Memories",        to: "/parent-memories",    active: true },
+  { emoji: "📸", label: "Memories",        to: "/parent-memories",    active: true, feature: "CHILD_JOURNEY" },
   { emoji: "🍽️", label: "Food Menu",       to: "/parent-food-menu",   active: true },
   { emoji: "🍎", label: "Consumption Log", to: "/parent-consumption", active: true },
   { emoji: "😴", label: "Nap Tracker",     to: "/parent-nap",         active: true },
   { emoji: "📅", label: "Holidays",        to: "/parent-holidays",    active: true },
   { emoji: "🩺", label: "Care & Hygiene",  to: "/parent-care",        active: true },
-  { emoji: "💳", label: "Fees",            to: "/parent-fees",        active: true },
+  { emoji: "💳", label: "Fees",            to: "/parent-fees",        active: true, feature: "BILLING" },
 ];
 
 export default function DailyCare() {
   const { children } = useParentProfile();
   const [activeId, setActiveId] = useState(null);
   const navigate = useNavigate();
+  // Tiles for modules the school's plan does not include are not shown.
+  const { planLocks } = useAuth();
+  const modules = MODULES.filter(m => !planLocks?.some(l => l.feature === m.feature));
 
   useEffect(() => {
     if (!activeId && children.length) setActiveId(children[0].studentId);
@@ -55,7 +59,7 @@ export default function DailyCare() {
 
       {/* Module grid */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md }}>
-        {MODULES.map(m => (
+        {modules.map(m => (
           <ModuleCard key={m.label} module={m} onOpen={() => m.active && m.to && navigate(m.to)} />
         ))}
       </div>

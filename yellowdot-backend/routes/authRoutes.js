@@ -18,6 +18,7 @@ const roleSvc = require("../services/roleService");
 const { buildSyncUserResponse } = require("../services/authSyncService");
 const tenantSvc  = require("../services/tenantService");
 const { resolveAll } = require("../platform/features/resolveFeatures");
+const { planLocks, withoutLocked } = require("../platform/features/planAccess");
 const { buildScope } = require("../platform/scope/resolveScope");
 
 // ── Tenant feature resolution (PLATFORM ARCHITECTURE §2c.2) ───────────────────
@@ -53,6 +54,16 @@ async function resolveFeaturesForUser(user) {
     console.warn(`[AUTH /me] feature resolution failed: ${err.message} — using platform defaults`);
     return resolveAll(null);
   }
+}
+
+/**
+ * What this user's school has not bought. Same failure mode as above: if the
+ * tenant cannot be read, nothing is locked. Bypass roles are never limited,
+ * matching enforceTenant.
+ */
+async function planLocksForUser(user) {
+  if (isBypassRole(user?.role)) return [];
+  return planLocks(await _loadTenant(user?.schoolId));
 }
 
 // ── GET /api/auth/me ──────────────────────────────────────────────────────────
@@ -126,8 +137,13 @@ router.get("/api/auth/me", authenticate, async (req, res) => {
     // Use permissions resolved by authMiddleware (Firestore-backed with static fallback).
     // req.user.permissions is set by roleSvc.getPermissionsForRole() — do NOT re-derive
     // from the static ROLE_PERMISSIONS map here, as that would discard dynamic roles.
-    const permissions = req.user.permissions || ROLE_PERMISSIONS[role] || [];
-    const roleMatrix  = req.user.roleMatrix  || {};
+    // Modules outside the school's plan are removed here, so every menu, tile
+    // and search result that asks can() hides them without knowing about plans.
+    const locks = await planLocksForUser(req.user);
+    const { permissions, roleMatrix } = withoutLocked({
+      permissions: req.user.permissions || ROLE_PERMISSIONS[role] || [],
+      roleMatrix:  req.user.roleMatrix  || {},
+    }, locks);
     const homeRoute   = ROLE_HOME[role]      || "/";
 
     const response = {
@@ -154,6 +170,7 @@ router.get("/api/auth/me", authenticate, async (req, res) => {
       // nothing changes for anyone on the day this ships.
       features: await resolveFeaturesForUser(req.user),
       scope:    buildScope(req.user, { isBypass: isBypassRole(role) }),
+      planLocks: locks,
     };
 
     return res.json(response);
@@ -176,7 +193,10 @@ router.post("/api/auth/refresh-permissions", authenticate, async (req, res) => {
     if (roleId && roleId !== role) roleSvc.invalidateCache(roleId, schoolId);
 
     // Re-resolve with the now-empty cache slots (custom role included).
-    const { permissions, roleMatrix } = await roleSvc.getLoginAccess(role, roleId || "", schoolId);
+    const { permissions, roleMatrix } = withoutLocked(
+      await roleSvc.getLoginAccess(role, roleId || "", schoolId),
+      await planLocksForUser(req.user),
+    );
     const homeRoute   = ROLE_HOME[role] || "/";
 
     return res.json({ success: true, permissions, roleMatrix, homeRoute, role });

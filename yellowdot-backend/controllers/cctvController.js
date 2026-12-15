@@ -17,6 +17,7 @@ const svc       = require("../services/cctvService");
 const testSvc   = require("../services/cameraTestService");
 const verifySvc = require("../services/cameraVerifyService");
 const resolver  = require("../services/cctvAccessResolver");
+const { cameraLimitFor } = require("../services/planLimits");
 const session   = require("../services/streamSessionService");
 const securitySvc   = require("../services/securityService");
 const studentSvc    = require("../services/studentService");
@@ -126,6 +127,9 @@ async function addCamera(req, res) {
     if (!timeline.length && !classroom && !(classrooms && classrooms.length))
       return res.status(400).json({ success: false, message: "At least one classroom time slot (timeline) is required." });
     if (!streamUrl)  return res.status(400).json({ success: false, message: "streamUrl is required." });
+
+    const limit = await cameraLimitFor(req.tenant);
+    if (limit) return res.status(409).json({ success: false, ...limit });
 
     const camera = await svc.create(
       {

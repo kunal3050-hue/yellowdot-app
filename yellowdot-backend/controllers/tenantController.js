@@ -10,6 +10,9 @@ const tenantSvc = require("../services/tenantService");
 const { auth }  = require("../firebaseAdmin");
 const { invalidateTenantCache } = require("../middleware/tenantMiddleware");
 
+const { PLAN_CATALOG, EXTRA_CAMERA, CONVERTED_EXTRA } = require("../platform/features/plans");
+const { planUsage } = require("../services/planLimits");
+
 function actor(req) {
   return {
     actorUserId: req.user?.userId   || "system",
@@ -35,6 +38,22 @@ async function getTenant(req, res) {
     const tenant = await tenantSvc.getById(req.params.tenantId);
     if (!tenant) return res.status(404).json({ error: "Tenant not found" });
     res.json(tenant);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+// ── Plans and prices ───────────────────────────────────────────────────────────
+function listPlans(req, res) {
+  res.json({ plans: PLAN_CATALOG, extraCamera: EXTRA_CAMERA, convertedExtra: CONVERTED_EXTRA });
+}
+
+// ── What a school uses and what to charge it ───────────────────────────────────
+async function getPlanUsage(req, res) {
+  try {
+    const tenant = await tenantSvc.getById(req.params.tenantId);
+    if (!tenant) return res.status(404).json({ error: "Tenant not found" });
+    res.json(await planUsage(tenant));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -183,6 +202,8 @@ async function impersonateTenant(req, res) {
 }
 
 module.exports = {
+  listPlans,
+  getPlanUsage,
   listTenants,
   getTenant,
   createTenant,

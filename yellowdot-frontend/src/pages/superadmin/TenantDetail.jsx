@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { tenantService } from "../../services/tenantService";
 import { useAuth } from "../../contexts/AuthContext";
+import PlanPanel from "./PlanPanel";
 import { canManageTenants, canImpersonateTenant, canSetTenantStatus } from "../../config/permissions";
 
 const STATUS_COLORS = {
@@ -59,8 +60,6 @@ export default function TenantDetail() {
         contactPhone:     t.contactPhone,
         address:          t.address,
         city:             t.city,
-        subscriptionPlan: t.subscriptionPlan,
-        maxStudents:      t.maxStudents,
         maxStaff:         t.maxStaff,
         logo:             t.logo,
       });
@@ -211,6 +210,7 @@ export default function TenantDetail() {
       {/* Overview tab */}
       {tab === "overview" && (
         <div>
+          <PlanPanel tenant={tenant} mayManage={mayManage} onSaved={() => Promise.all([load(), loadLogs()])} />
           <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 16 }}>
             {!mayManage ? null : editing ? (
               <div style={{ display: "flex", gap: 8 }}>
@@ -227,15 +227,6 @@ export default function TenantDetail() {
               {editing
                 ? <Input value={editForm.schoolName} onChange={v => setEditForm(f => ({ ...f, schoolName: v }))} />
                 : tenant.schoolName}
-            </InfoCard>
-            <InfoCard label="Subscription Plan">
-              {editing
-                ? (
-                  <select value={editForm.subscriptionPlan} onChange={e => setEditForm(f => ({ ...f, subscriptionPlan: e.target.value }))} style={iStyle}>
-                    {["trial", "starter", "professional", "enterprise"].map(p => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                )
-                : tenant.subscriptionPlan}
             </InfoCard>
             <InfoCard label="Contact Email">
               {editing
@@ -255,11 +246,6 @@ export default function TenantDetail() {
             <InfoCard label="Country">{tenant.country}</InfoCard>
             <InfoCard label="Timezone">{tenant.timezone}</InfoCard>
             <InfoCard label="Currency">{tenant.currency}</InfoCard>
-            <InfoCard label="Max Students">
-              {editing
-                ? <Input type="number" value={editForm.maxStudents} onChange={v => setEditForm(f => ({ ...f, maxStudents: parseInt(v) || 0 }))} />
-                : tenant.maxStudents === 0 ? "Unlimited" : tenant.maxStudents}
-            </InfoCard>
             <InfoCard label="Max Staff">
               {editing
                 ? <Input type="number" value={editForm.maxStaff} onChange={v => setEditForm(f => ({ ...f, maxStaff: parseInt(v) || 0 }))} />
@@ -365,7 +351,9 @@ export default function TenantDetail() {
                 }}>
                   <div>
                     <div style={{ fontWeight: 600, color: "#1C1917", fontSize: 13 }}>{l.action}</div>
-                    <div style={{ fontSize: 12, color: "#78716C", marginTop: 2 }}>by {l.actorEmail || l.actorUserId}</div>
+                    <div style={{ fontSize: 12, color: "#78716C", marginTop: 2 }}>
+                      {l.action === "tenant.plan_changed" && `${l.meta?.from} to ${l.meta?.to}, `}by {l.actorEmail || l.actorUserId}
+                    </div>
                   </div>
                   <div style={{ fontSize: 12, color: "#A8906A" }}>
                     {l.createdAt ? new Date(l.createdAt).toLocaleString() : ""}
