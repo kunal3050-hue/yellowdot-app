@@ -26,13 +26,35 @@ function toMs(at, time, date) {
   }
   return null;
 }
-const arrivedAt = (e) => toMs(e.checkInAt, e.checkIn, e.date);
-const leftAt    = (e) => toMs(e.checkOutAt, e.checkOut, e.date);
+export const arrivedAt = (e) => toMs(e.checkInAt, e.checkIn, e.date);
+export const leftAt    = (e) => toMs(e.checkOutAt, e.checkOut, e.date);
 
 export const clock = (ms) =>
   new Date(ms).toLocaleTimeString("en-IN", {
     timeZone: SCHOOL_TIMEZONE, hour: "numeric", minute: "2-digit", hour12: true,
   });
+
+/** "In 9:05 am · Out 3:45 pm" in school time; whichever half is known. */
+export function inOutLabel(e) {
+  const inAt = arrivedAt(e), outAt = leftAt(e);
+  return [inAt && `In ${clock(inAt)}`, outAt && `Out ${clock(outAt)}`].filter(Boolean).join(" · ");
+}
+
+/** Average arrival as a school-time clock label, or "—" with no arrivals. */
+export function averageArrival(entries) {
+  const mins = entries.map(arrivedAt).filter(Boolean).map((ms) => {
+    const [h, m] = new Date(ms).toLocaleTimeString("en-GB", {
+      timeZone: SCHOOL_TIMEZONE, hour: "2-digit", minute: "2-digit",
+    }).split(":").map(Number);
+    return h * 60 + m;
+  });
+  if (!mins.length) return "—";
+  const avg = Math.round(mins.reduce((a, b) => a + b, 0) / mins.length);
+  // avg is already a school-time time of day, so it is formatted as-is.
+  return new Date(avg * MINUTE).toLocaleTimeString("en-IN", {
+    timeZone: "UTC", hour: "numeric", minute: "2-digit", hour12: true,
+  });
+}
 
 /** Headline counts for today. Null until attendance has loaded. */
 export function todayCounts(students, entries) {
