@@ -29,6 +29,13 @@
   --yd-bg-page:        #FAFAFA;         /* subtle alternate pages       */
   --yd-bg-sunken:      #F5F5F5;         /* inset / tray areas           */
 
+  /* ── Hero panel — dark in both themes (Live Dashboard, Control Center) ── */
+  --yd-hero-bg:        #0F172A;
+  --yd-hero-text:      #F8FAFC;
+  --yd-hero-muted:     #A9B4C6;
+  --yd-hero-line:      rgba(255, 255, 255, 0.12);
+  --yd-hero-glow:      #FFE27A;
+
   /* ── Sidebar ─────────────────────────────────────────────────────── */
   --yd-sidebar-bg:     #FFFFFF;
   --yd-sidebar-hover:  #F4F4F5;
@@ -207,6 +214,7 @@
    DARK MODE OVERRIDES  (add class="dark" to <html>)
    ═══════════════════════════════════════════════════════════════════ */
 .dark {
+  --yd-hero-bg:        #141C2F;
   --yd-bg:             #09090B;
   --yd-bg-page:        #09090B;
   --yd-bg-sunken:      #18181B;

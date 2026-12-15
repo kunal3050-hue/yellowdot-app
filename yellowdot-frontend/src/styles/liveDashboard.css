@@ -1,24 +1,24 @@
 /* ═══════════════════════════════════════════════════════════════════════
    Live Dashboard — src/pages/LiveDashboard.jsx + src/pages/liveDashboard/
    The hero is dark in both themes, so it carries its own small set of
-   variables. Everything else reads tokens.css. Breakpoints are container
+   variables (aliases of --yd-hero-*). Everything else reads tokens.css. Breakpoints are container
    queries: the sidebar makes viewport width a poor guide to page width.
    ═══════════════════════════════════════════════════════════════════════ */
 
 .ld-page { container: ld / inline-size; max-width: var(--yd-content-max); margin: 0 auto; }
 .ld-root {
-  --ld-hero-bg: #0F172A;
-  --ld-hero-text: #F8FAFC;
-  --ld-hero-muted: #A9B4C6;
-  --ld-hero-line: rgba(255, 255, 255, 0.12);
-  --ld-glow: #FFE27A;
+  --ld-hero-bg: var(--yd-hero-bg);
+  --ld-hero-text: var(--yd-hero-text);
+  --ld-hero-muted: var(--yd-hero-muted);
+  --ld-hero-line: var(--yd-hero-line);
+  --ld-glow: var(--yd-hero-glow);
   --ld-bar-past: #A3AFC0;
 
   display: flex;
   flex-direction: column;
   gap: var(--yd-space-5);
 }
-.dark .ld-root { --ld-hero-bg: #141C2F; --ld-bar-past: #64748B; }
+.dark .ld-root { --ld-bar-past: #64748B; }
 
 /* ── Tones: icon chips and meters ────────────────────────────────── */
 .ld-tone-info    { --tone: var(--yd-info);       --tone-soft: color-mix(in srgb, var(--yd-info) 14%, transparent); }

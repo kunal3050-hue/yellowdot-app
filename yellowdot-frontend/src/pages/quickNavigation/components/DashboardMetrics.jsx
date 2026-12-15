@@ -1,93 +1,58 @@
 /**
- * DashboardMetrics — "Today's Overview" KPI row above the module grid.
+ * DashboardMetrics — today's figures along the bottom of the hero.
  *
- * Staff review findings C1/C2 (2026-07-30):
- *   - "Staff Present" had no backend source at all (LiveDashboard shows the
- *     same "not tracked" gap) and is REMOVED rather than shipped as a fake
- *     number. Wiring it needs /api/staff-attendance/today, which needs the
- *     staff-attendance capability — currently unreachable for every
- *     non-bypass role pending the HR scope-aware backend work, so wiring it
- *     today would just show "—" everywhere, including to admins. Revisit
- *     once that capability is actually grantable.
- *   - "Admissions" was a literal hardcoded "3". Now wired to real data —
- *     see admissionsThisWeek in useDashboardStats.js — the same
- *     derive-from-already-fetched-students pattern birthdaysToday already used.
- *   - Every card is now capability-gated, the same discipline the new
- *     Dashboard/Care pages already had and this page didn't (C2: Outstanding
- *     Fees was showing to Teacher and Reception, neither of whom can see a
- *     single invoice anywhere else in the app).
+ * Each one is gated on the capability its data needs (staff review finding
+ * C2, 2026-07-30), so nobody sees a number they could not see elsewhere.
+ * Links only where the user can open the page.
  */
-import { CalendarCheck, Users, Car, Wallet, UserPlus, Cake } from "lucide-react";
-import { KpiRow, KpiCard } from "../../../components/ui";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext";
+import useCanRoute from "../../../hooks/useCanRoute";
 import useDashboardStats from "../useDashboardStats";
-
-function inr(n) {
-  if (n == null) return "—";
-  return "₹" + Math.round(n).toLocaleString("en-IN");
-}
 
 export default function DashboardMetrics() {
   const { canDo } = useAuth();
-  const {
-    attendancePct, presentToday, pendingPickups,
-    birthdaysToday, admissionsThisWeek, loading,
-  } = useDashboardStats();
+  const opensAttendance = useCanRoute("attendance");
+  const opensStudents = useCanRoute("students");
+  const { loading, enrolled, attended, pendingPickups, birthdays, admissionsThisWeek } = useDashboardStats();
 
-  const CARDS = [
+  const stats = [
     {
-      id: "attendance", capability: ["attendance", "view"],
-      icon: CalendarCheck, label: "Today's Attendance",
-      value: attendancePct ?? "—", trendLabel: "of enrolled students",
+      id: "attendance", capability: ["attendance", "view"], to: opensAttendance && "/attendance",
+      label: "In today", value: attended, of: enrolled,
+      note: enrolled && attended != null ? `${Math.min(100, Math.round((attended / enrolled) * 100))}% attendance` : "Attendance",
     },
     {
-      id: "present", capability: ["attendance", "view"],
-      icon: Users, label: "Students Present",
-      value: presentToday ?? "—", trendLabel: "checked in today",
+      // Requests still awaiting the PARENT's approval, not a staff action —
+      // Gate Register's "Pending Approval" filter is a different, larger
+      // number (W3, workflow review 2026-07-30). The wording has to say so.
+      id: "pickups", capability: ["pickup_auth", "view"], to: opensAttendance && "/child-presence",
+      label: "Pickup requests", value: pendingPickups, note: "Waiting for parent approval",
     },
     {
-      // W3, workflow-optimization review 2026-07-30: this counts only
-      // pickup_auth requests still awaiting the PARENT's own approval —
-      // nothing here is a staff action yet. Gate Register's "Pending
-      // Approval" filter is a different, larger number (it also includes
-      // already-approved-but-not-yet-released children, which IS a staff
-      // action). "Pending Pickups" read as the same concept as both and
-      // undercounted the one that's actually actionable. Renamed to say
-      // exactly what this number is.
-      id: "pickups", capability: ["pickup_auth", "view"],
-      icon: Car, label: "Awaiting Parent",
-      value: pendingPickups ?? "—", trendLabel: "pickup requests not yet approved",
+      id: "birthdays", capability: ["students", "view"], to: opensStudents && "/students",
+      label: "Birthdays", value: birthdays?.length, note: birthdays?.length ? birthdays.join(", ") : "Today",
     },
     {
-      id: "birthdays", capability: ["students", "view"],
-      icon: Cake, label: "Birthdays",
-      value: birthdaysToday ?? "—", trendLabel: "today",
+      id: "admissions", capability: ["students", "view"], to: opensStudents && "/students",
+      label: "New admissions", value: admissionsThisWeek, note: "Last 7 days",
     },
-    {
-      id: "admissions", capability: ["students", "view"],
-      icon: UserPlus, label: "Admissions",
-      value: admissionsThisWeek ?? "—", trendLabel: "this week",
-    },
-  ];
+  ].filter((s) => canDo(...s.capability));
 
-  const visible = CARDS.filter(c => canDo(...c.capability));
-  if (visible.length === 0) return null;
+  if (stats.length === 0) return null;
 
   return (
-    <section className="qnd-section">
-      <h2 className="qnd-section-title">Today's Overview</h2>
-      <KpiRow>
-        {visible.map(c => (
-          <KpiCard
-            key={c.id}
-            icon={<c.icon size={16} strokeWidth={1.75} />}
-            label={c.label}
-            value={c.value}
-            trendLabel={c.trendLabel}
-            loading={loading}
-          />
-        ))}
-      </KpiRow>
-    </section>
+    <ul className="qnd-stats" aria-label="Today">
+      {stats.map(({ id, to, label, value, of, note }) => {
+        const body = (
+          <>
+            <span>{label}</span>
+            <strong>{loading ? "…" : value ?? "—"}{!loading && value != null && of ? <small> / {of}</small> : null}</strong>
+            <span className="qnd-stat-note">{note}</span>
+          </>
+        );
+        return <li key={id}>{to ? <Link to={to}>{body}</Link> : <div>{body}</div>}</li>;
+      })}
+    </ul>
   );
 }
