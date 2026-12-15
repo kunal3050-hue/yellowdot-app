@@ -5,6 +5,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import eventService from "../services/eventService";
 import academicsService from "../services/academicsService";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneRecords from "../staffMobile/screens/PhoneRecords";
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const DAYS   = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -279,14 +281,15 @@ function EventModal({ initial, onSave, onClose }) {
         ...form,
         classIds: form.appliesTo === "all" ? [] : form.classIds,
       });
-    } finally { setSaving(false); }
+    } catch (e) { alert(e?.response?.data?.error || "Not saved. Check your connection and try again."); }
+    finally { setSaving(false); }
   };
 
   const inputCls = "w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all placeholder-[#c4b090]";
   const labelCls = "block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "rgba(31,26,23,0.52)", backdropFilter: "blur(6px)" }}
       onClick={e => e.target === e.currentTarget && onClose()}>
 
@@ -316,7 +319,7 @@ function EventModal({ initial, onSave, onClose }) {
         </div>
 
         {/* Body */}
-        <div className="px-7 py-5 space-y-4 bg-white">
+        <div className="px-7 py-5 space-y-4 bg-white flex-1 min-h-0 overflow-y-auto">
 
           {/* Title */}
           <div>
@@ -484,6 +487,7 @@ function EmptyState({ onAdd }) {
 const STATUS_FILTERS = ["All", "Upcoming", "Ongoing", "Completed"];
 
 export default function Events() {
+  const isMobile = useIsMobile();
   const [events,   setEvents]   = useState([]);
   const [loading,  setLoading]  = useState(true);
   const [error,    setError]    = useState(null);
@@ -523,8 +527,10 @@ export default function Events() {
 
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this event?")) return;
-    await eventService.deleteEvent(id);
-    setEvents(prev => prev.filter(e => e.id !== id));
+    try {
+      await eventService.deleteEvent(id);
+      setEvents(prev => prev.filter(e => e.id !== id));
+    } catch (e) { alert(e?.response?.data?.error || "Could not delete this event."); }
   };
 
   // Filter + search
@@ -541,6 +547,31 @@ export default function Events() {
 
   return (
     <div className="min-w-0">
+      {isMobile ? (
+        <PhoneRecords
+          loading={loading} error={error} onRetry={load}
+          records={[...upcoming, ...completed].map(ev => ({
+            id: ev.id, title: ev.title, group: ev.eventDate && ev.eventDate < today ? "Past" : "Coming up",
+            lead: { top: ev.eventDate ? MONTHS[new Date(ev.eventDate + "T00:00:00").getMonth()] : "", main: dayNum(ev.eventDate) },
+            meta: [ev.eventDate === today ? "Today" : fmtDate(ev.eventDate), fmtTime(ev.startTime) + (ev.endTime ? ` to ${fmtTime(ev.endTime)}` : "")].filter(Boolean).join(" · "),
+            text: ev.venue,
+            sections: [
+              ["About", ev.description],
+              ["Classes", ev.appliesTo === "selected" ? (ev.classIds || []).map(id => classMap[id] || id).join(", ") : "All classes"],
+              ["Replies", ev.rsvpRequired ? `${ev.rsvpCount || 0} attending` : ""],
+              ["Parent app", ev.pushToParentApp ? "Shown to parents" : "Not shown to parents"],
+            ],
+          }))}
+          empty={events.length === 0 ? "No events yet." : "No events match."}
+          chips={STATUS_FILTERS.map(f => ({ key: f, label: f === "Ongoing" ? "Today" : f === "Completed" ? "Past" : f }))} chip={filter} onChip={setFilter}
+          search={search} onSearch={setSearch} searchHint="Event or venue"
+          addLabel="Add event" onAdd={() => setModal({ initial: null })}
+          actionsFor={id => [
+            { label: "Edit", onClick: () => setModal({ initial: events.find(x => x.id === id) }) },
+            { label: "Delete", danger: true, onClick: () => handleDelete(id) },
+          ]}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* ── Sticky header ── */}
@@ -647,6 +678,7 @@ export default function Events() {
           <div className="h-6" />
         </div>
       </div>
+      )}
 
       {modal && (
         <EventModal

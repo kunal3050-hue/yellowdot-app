@@ -123,6 +123,9 @@
 /* ── Existing dialogs become bottom sheets ────────────────────────────── */
 @media (max-width: 768px) {
   .yd-sheet-modal { align-items: flex-end !important; padding: 0 !important; }
+  .yd-sheet-modal .grid-cols-3 { grid-template-columns: 1fr 1fr; }
+  .yd-sheet-modal .grid-cols-3 > :first-child { grid-column: 1 / -1; }
+  .yd-sheet-modal .grid-cols-2:has(input[type="datetime-local"]) { grid-template-columns: 1fr; }
   .yd-sheet-modal input[type="date"], .yd-sheet-modal input[type="time"] { padding-left: 10px !important; padding-right: 6px !important; }
   .yd-sheet-modal > :last-child { max-width: none !important; max-height: 92dvh !important; border-radius: 24px 24px 0 0 !important; padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
@@ -157,3 +160,16 @@
 a.pu-item { box-sizing: border-box; text-decoration: none; }
 .pu-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pu-photos img { display: block; width: 84px; height: 84px; object-fit: cover; border-radius: 12px; border: 1px solid var(--yd-border); }
+
+/* ── Records: notices, events, holidays, meetings, journey ────────────── */
+.pu-date {
+  flex-shrink: 0; width: 44px; height: 44px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 12px; background: var(--yd-yellow-light); color: var(--yd-charcoal); font-size: 17px; font-weight: 700; line-height: 1.1;
+}
+.pu-date small { font-size: 11px; font-weight: 600; }
+.pu-group { padding: 14px 16px 6px; font-size: 13px; font-weight: 600; color: var(--yd-text-muted); list-style: none; }
+.pu-thumb { flex-shrink: 0; width: 52px; height: 52px; margin-right: 12px; border-radius: 10px; object-fit: cover; }
+.pu-media { display: block; width: 100%; max-height: 50dvh; margin-top: 12px; border-radius: 14px; object-fit: contain; background: var(--yd-bg-sunken); }
+.pu-body .pu-soft { color: var(--yd-text-muted); }
+.pu-body .pu-text-block { margin-top: 12px; }
+.pu-calendar { padding: 16px; }

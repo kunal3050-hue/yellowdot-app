@@ -6,6 +6,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import communicationService from "../services/communicationService";
 import { usePermissions } from "../platform/permissions/usePermissions";
 import academicsService from "../services/academicsService";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneRecords from "../staffMobile/screens/PhoneRecords";
 
 const ANN_TYPES = ["General", "Emergency", "Celebration", "Reminder", "Activity Update", "Achievement"];
 
@@ -291,13 +293,14 @@ function AnnouncementModal({ initial, onSave, onClose }) {
       classIds: form.appliesTo === "all" ? [] : form.classIds,
     };
     try { await onSave(payload); }
+    catch (e) { alert(e?.response?.data?.error || "Not saved. Check your connection and try again."); }
     finally { setSaving(false); }
   };
 
   const canSave = form.title.trim() && !(form.appliesTo === "selected" && form.classIds.length === 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "rgba(31,26,23,0.52)", backdropFilter: "blur(6px)" }}
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-lg max-h-[92vh] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col"
@@ -320,7 +323,7 @@ function AnnouncementModal({ initial, onSave, onClose }) {
         </div>
 
         {/* Body */}
-        <div className="px-7 py-5 space-y-4 bg-white">
+        <div className="px-7 py-5 space-y-4 bg-white flex-1 min-h-0 overflow-y-auto">
           {/* Type selector */}
           <div>
             <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-2">Type</label>
@@ -458,6 +461,7 @@ function EmptyState({ onAdd, canWrite }) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function Announcements() {
+  const isMobile = useIsMobile();
   const { can } = usePermissions();
   // See Notices.jsx for why this is notifications.create and not
   // announcements.create: no live role document carries an announcements key.
@@ -465,6 +469,7 @@ export default function Announcements() {
 
   const [announcements, setAnnouncements] = useState([]);
   const [loading,       setLoading]       = useState(true);
+  const [failed,        setFailed]        = useState(false);
   const [typeFilter,    setTypeFilter]    = useState("All");
   const [modal,         setModal]         = useState(null);
   const [search,        setSearch]        = useState("");
@@ -472,8 +477,8 @@ export default function Announcements() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setAnnouncements(await communicationService.getAnnouncements()); }
-    catch { setAnnouncements([]); }
+    try { setAnnouncements(await communicationService.getAnnouncements()); setFailed(false); }
+    catch { setAnnouncements([]); setFailed(true); }
     finally { setLoading(false); }
   }, []);
 
@@ -502,8 +507,10 @@ export default function Announcements() {
 
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this announcement?")) return;
-    await communicationService.deleteAnnouncement(id);
-    setAnnouncements(prev => prev.filter(a => a.id !== id));
+    try {
+      await communicationService.deleteAnnouncement(id);
+      setAnnouncements(prev => prev.filter(a => a.id !== id));
+    } catch (e) { alert(e?.response?.data?.error || "Could not delete this announcement."); }
   };
 
   const filtered = announcements
@@ -512,6 +519,24 @@ export default function Announcements() {
 
   return (
     <div className="min-w-0">
+      {isMobile ? (
+        <PhoneRecords
+          loading={loading} error={failed && "Could not load the announcements. Check your connection."} onRetry={load}
+          records={filtered.map(a => ({
+            id: a.id, title: a.title, text: a.body,
+            meta: `${TYPE_EMOJI[a.type] || "📢"} ${[a.type, timeAgo(a.createdAt)].filter(Boolean).join(" · ")}`,
+            sections: [["Classes", a.appliesTo === "selected" ? (a.classIds || []).map(id => classMap[id] || id).join(", ") : "All classes"], ["Comments", a.commentsEnabled ? "Parents can comment" : ""]],
+          }))}
+          empty={announcements.length === 0 ? "No announcements yet." : "No announcements match."}
+          chips={["All", ...ANN_TYPES].map(t => ({ key: t, label: t }))} chip={typeFilter} onChip={setTypeFilter}
+          search={search} onSearch={setSearch} searchHint="Search announcements"
+          addLabel="New announcement" onAdd={canWrite ? () => setModal({ mode: "add", data: null }) : null}
+          actionsFor={id => canWrite ? [
+            { label: "Edit", onClick: () => setModal({ mode: "edit", data: announcements.find(x => x.id === id) }) },
+            { label: "Delete", danger: true, onClick: () => handleDelete(id) },
+          ] : []}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* Header */}
@@ -587,6 +612,7 @@ export default function Announcements() {
           <div className="h-6" />
         </div>
       </div>
+      )}
 
       {modal && (
         <AnnouncementModal

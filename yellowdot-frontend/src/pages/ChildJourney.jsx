@@ -8,6 +8,8 @@ import { useNavigate } from "react-router-dom";
 import { getEntries, deleteEntry } from "../services/journeyService";
 import { getStudents } from "../services/studentService";
 import { currentAcademicYear } from "../utils/academicYear";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneRecords from "../staffMobile/screens/PhoneRecords";
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const W = {
@@ -186,6 +188,7 @@ function EntryCard({ entry, onDelete }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function ChildJourney() {
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
 
   const [allEntries,    setAllEntries]    = useState([]);
@@ -252,6 +255,47 @@ export default function ChildJourney() {
     border: "1px solid rgba(139,125,101,.18)", background: "#fff",
     color: W.charcoal1, fontWeight: 500, outline: "none", fontFamily: "inherit",
   };
+
+  if (isMobile) {
+    return (
+      <div className="min-w-0">
+        <PhoneRecords
+          loading={loading} error={error} onRetry={load}
+          records={entries.map(e => {
+            const kind = KIND_META[e.kind] || KIND_META.observation;
+            return {
+              id: e.id, title: e.studentName || "Student", lead: { name: e.studentName || "Student" },
+              meta: [kind.label, DOMAIN_LABELS[e.domain] || ARTWORK_LABELS[e.artworkCategory], fmtDate(e.date)].filter(Boolean).join(" · "),
+              text: e.observationText || e.milestoneTitle || e.artworkTitle || e.caption,
+              media: e.mediaUrl && { kind: e.kind, url: e.mediaUrl, thumb: e.kind === "video" ? e.thumbnailUrl : e.thumbnailUrl || e.mediaUrl },
+              sections: [
+                ["Level", e.level ? `${e.level} of 5` : ""],
+                ["Caption", (e.observationText || e.milestoneTitle || e.artworkTitle) ? e.caption : ""],
+              ],
+            };
+          })}
+          empty={allEntries.length === 0 ? "No journey entries yet." : "Nothing of this kind yet."}
+          chips={CATEGORIES.map(c => ({ key: c.key, label: c.label, count: c.key === "all" ? allEntries.length : stats[c.key] }))}
+          chip={category} onChip={setCategory}
+          filters={[
+            { label: "Student", value: filterStudent, onChange: setFilterStudent, any: "", options: [
+              { value: "", label: "All students" },
+              ...students.map(s => ({ value: s.studentId, label: s.studentName || s.studentId })),
+              ...(studentsFailed ? [{ value: "failed", label: "Could not load students", disabled: true }] : []),
+            ] },
+            { label: "Year", value: filterYear, onChange: setFilterYear, options: ["2024-25", "2025-26", "2026-27", "2027-28"].map(y => ({ value: y, label: y })) },
+          ]}
+          addLabel="Add to a child's journey"
+          addChoices={[
+            { label: "Observation", onClick: () => navigate("/child-journey/observe") },
+            { label: "Artwork", onClick: () => navigate("/child-journey/artwork") },
+            { label: "Milestone", onClick: () => navigate("/child-journey/milestone") },
+          ]}
+          actionsFor={id => [{ label: "Delete", danger: true, onClick: () => window.confirm("Delete this entry?") && handleDelete(id) }]}
+        />
+      </div>
+    );
+  }
 
   // MainLayout supplies the sidebar, topbar and scroll area; this page used to
   // render its own and sit outside the app shell entirely.

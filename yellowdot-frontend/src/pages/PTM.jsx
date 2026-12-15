@@ -5,6 +5,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import ptmService from "../services/ptmService";
 import academicsService from "../services/academicsService";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneRecords from "../staffMobile/screens/PhoneRecords";
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
@@ -270,7 +272,7 @@ function PtmModal({ ptm, classes, teachers, onSave, onClose }) {
   const labelCls = "block text-[11px] font-bold text-[#9a7a18] uppercase tracking-[0.1em] mb-1.5";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
         <div className="sticky top-0 z-10 px-7 pt-6 pb-5 rounded-t-3xl"
@@ -434,7 +436,7 @@ function SlotsModal({ ptm, teachers, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl">
         {/* Header */}
@@ -467,7 +469,7 @@ function SlotsModal({ ptm, teachers, onClose }) {
             {/* Duration */}
             <div>
               <label className="block text-[10px] font-bold text-[#9a7a18] mb-1">Slot Duration</label>
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {DURATION_OPTIONS.map(opt => (
                   <button key={opt.value} type="button" onClick={() => setDuration(opt.value)}
                     className={`px-3 py-2 rounded-xl text-[11px] font-semibold border transition-all ${
@@ -494,7 +496,7 @@ function SlotsModal({ ptm, teachers, onClose }) {
         </div>
 
         {/* Slots list */}
-        <div className="px-7 py-4">
+        <div className="px-7 py-4 flex-1 min-h-0 overflow-y-auto">
           {loading ? (
             <p className="text-sm text-[#9a7a18] text-center py-8">Loading slots…</p>
           ) : slots.length === 0 ? (
@@ -640,7 +642,7 @@ function BookingsModal({ ptm, teachers, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl">
         {/* Header */}
@@ -758,10 +760,12 @@ function BookingsModal({ ptm, teachers, onClose }) {
 // ── Main PTM Page ─────────────────────────────────────────────────────────────
 
 export default function PTM() {
+  const isMobile = useIsMobile();
   const [ptms,      setPtms]      = useState([]);
   const [teachers,  setTeachers]  = useState([]);
   const [classes,   setClasses]   = useState([]);
   const [loading,   setLoading]   = useState(true);
+  const [failed,    setFailed]    = useState(false);
   const [filter,    setFilter]    = useState("all");
   const [showModal, setShowModal] = useState(false);
   const [editPtm,   setEditPtm]   = useState(null);
@@ -783,7 +787,8 @@ export default function PTM() {
       setPtms(p || []);
       setTeachers(t || []);
       setClasses(Array.isArray(classData) ? classData : classData?.classes || []);
-    } catch { /* handled via loading state */ }
+      setFailed(false);
+    } catch { setFailed(true); }
     finally { setLoading(false); }
   }, []);
 
@@ -823,6 +828,39 @@ export default function PTM() {
   return (
     <div className="min-w-0">
 
+      {isMobile ? (
+        <PhoneRecords
+          loading={loading} error={failed && "Could not load the meetings. Check your connection."} onRetry={load}
+          records={[...upcoming, ...completed].map(p => {
+            const status = ptmStatus(p.meetingDate);
+            return {
+              id: p.id, title: p.title, group: status === "completed" ? "Past" : "Coming up",
+              lead: { top: p.meetingDate ? MONTHS[new Date(p.meetingDate + "T00:00:00").getMonth()] : "", main: p.meetingDate ? new Date(p.meetingDate + "T00:00:00").getDate() : "" },
+              meta: [status === "today" ? "Today" : fmtDate(p.meetingDate), fmtTime(p.startTime) + (p.endTime ? ` to ${fmtTime(p.endTime)}` : "")].filter(Boolean).join(" · "),
+              text: p.stats?.total > 0 ? `${p.stats.booked} of ${p.stats.total} slots booked` : "No slots yet",
+              sections: [
+                ["About", p.description],
+                ["Venue", p.venue],
+                ["Teachers", (p.teacherIds || []).map(id => teacherMap[id] || id).join(", ")],
+                ["Classes", p.appliesTo === "selected" ? (p.classIds || []).map(id => classMap[id] || id).join(", ") : "All classes"],
+                ["Attended", p.stats?.attended > 0 ? String(p.stats.attended) : ""],
+              ],
+            };
+          })}
+          empty={ptms.length === 0 ? "No meetings yet." : "No meetings here."}
+          chips={[{ key: "all", label: "All" }, { key: "upcoming", label: "Upcoming" }, { key: "completed", label: "Past" }]} chip={filter} onChip={setFilter}
+          addLabel="New meeting" onAdd={() => { setEditPtm(null); setShowModal(true); }}
+          actionsFor={id => {
+            const p = ptms.find(x => x.id === id);
+            return [
+              { label: "Bookings and notes", onClick: () => setBookingsFor(p) },
+              { label: "Manage slots", onClick: () => setSlotsFor(p) },
+              { label: "Edit", onClick: () => { setEditPtm(p); setShowModal(true); } },
+              { label: "Delete", danger: true, disabled: deleting === id, onClick: () => handleDelete(p) },
+            ];
+          }}
+        />
+      ) : (
       <main className="min-w-0">
         {/* Header */}
         <header className="flex-shrink-0 px-8 py-5 border-b border-[#F1F1F1] flex items-center justify-between gap-4"
@@ -920,6 +958,7 @@ export default function PTM() {
           )}
         </div>
       </main>
+      )}
 
       {/* Modals */}
       {showModal && (
@@ -935,7 +974,7 @@ export default function PTM() {
         <SlotsModal
           ptm={slotsFor}
           teachers={teachers}
-          onClose={() => setSlotsFor(null)}
+          onClose={() => { setSlotsFor(null); load(); }}
         />
       )}
       {bookingsFor && (
