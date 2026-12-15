@@ -9,9 +9,12 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import pickupAuthorizationService from "../services/pickupAuthorizationService";
 import { api } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { PhoneAdults, PhoneChildren } from "../staffMobile/screens/PhonePickupPeople";
 
 const RELATIONS = ["Father","Mother","Grandmother","Grandfather","Uncle","Aunt","Driver","Guardian","Other"];
 
@@ -145,7 +148,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[95vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
@@ -292,7 +295,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
 // ── Delete Confirm Modal ──────────────────────────────────────────
 function DeleteConfirmModal({ person, onConfirm, onClose, deleting }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center">
         <div className="text-5xl mb-4">🗑️</div>
         <h2 className="text-xl font-black text-gray-900 mb-2">Remove Pickup Person?</h2>
@@ -444,7 +447,19 @@ export default function PickupAuthorization() {
   const [students,        setStudents       ] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(true);
   const [studentSearch,   setStudentSearch  ] = useState("");
-  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [deskStudent,     setSelectedStudent] = useState(null);
+
+  // On a phone the child is in the address (?student=…), so the list and one
+  // child's people are two screens and Back goes from one to the other.
+  const isMobile = useIsMobile();
+  const [params, setParams] = useSearchParams();
+  const phoneStudent = isMobile && students.find(s => String(s.Student_ID || s.id) === params.get("student"));
+  const selectedStudent = !isMobile ? deskStudent : !phoneStudent ? null : {
+    id:   phoneStudent.Student_ID || phoneStudent.id,
+    name: phoneStudent.Student_Name || phoneStudent.name,
+    cls:  phoneStudent.Class || phoneStudent.class,
+  };
+  const selectedId = selectedStudent?.id;
 
   // Pickup persons
   const [persons,        setPersons       ] = useState([]);
@@ -473,7 +488,7 @@ export default function PickupAuthorization() {
           s => (s.Status || s.status || "Active") === "Active"
         );
         setStudents(list);
-        if (list.length > 0 && !selectedStudent) {
+        if (list.length > 0 && !deskStudent) {
           const first = list[0];
           setSelectedStudent({
             id:   first.Student_ID || first.id,
@@ -487,22 +502,26 @@ export default function PickupAuthorization() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load pickup persons for selected student ────────────────────
+  const wantedRef = useRef(null);
   const loadPersons = useCallback(async (studentId) => {
-    if (!studentId) { setPersons([]); return; }
+    // Never leave one child's people on screen under another child's name.
+    if (wantedRef.current !== studentId) setPersons([]);
+    wantedRef.current = studentId;
+    if (!studentId) return;
     setPersonsLoading(true);
     try {
       const result = await pickupAuthorizationService.getPersons({ studentId });
-      if (mountedRef.current) setPersons(result.entries || []);
+      if (mountedRef.current && wantedRef.current === studentId) setPersons(result.entries || []);
     } catch (e) {
       if (mountedRef.current) toast.error("Failed to load pickup persons.");
     } finally {
-      if (mountedRef.current) setPersonsLoading(false);
+      if (mountedRef.current && wantedRef.current === studentId) setPersonsLoading(false);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    loadPersons(selectedStudent?.id);
-  }, [selectedStudent, loadPersons]);
+    loadPersons(selectedId);
+  }, [selectedId, loadPersons]);
 
   // ── Filtered student list ───────────────────────────────────────
   const filteredStudents = students.filter(s => {
@@ -575,7 +594,7 @@ export default function PickupAuthorization() {
   const inactiveCount   = persons.filter(p => p.status === "Inactive").length;
 
   return (
-    <div className="flex h-full bg-gray-50 overflow-hidden">
+    <div className={isMobile ? undefined : "flex h-full bg-gray-50 overflow-hidden"}>
       <ToastStack toasts={toast.toasts} onDismiss={toast.dismiss}/>
 
       {/* Modals */}
@@ -597,6 +616,20 @@ export default function PickupAuthorization() {
         />
       )}
 
+      {isMobile ? (selectedStudent ? (
+        <PhoneAdults
+          child={selectedStudent} loading={personsLoading} people={persons}
+          onAdd={perm.create ? () => { setEditPerson(null); setModalOpen(true); } : null}
+          onEdit={perm.edit ? p => { setEditPerson(p); setModalOpen(true); } : null}
+          onRemove={perm.approve ? setDeletePerson : null}
+        />
+      ) : (
+        <PhoneChildren
+          loading={studentsLoading} students={filteredStudents} allStudents={students}
+          search={studentSearch} onSearch={setStudentSearch}
+          onOpen={id => setParams({ student: id })}
+        />
+      )) : (<>
       {/* -- Sidebar ------------------------------------------------- */}
       <div className="w-[240px] flex-shrink-0 bg-white border-r border-gray-100 flex flex-col h-full">
 
@@ -746,7 +779,7 @@ export default function PickupAuthorization() {
           )}
         </div>
       </div>
+      </>)}
     </div>
   );
 }
-

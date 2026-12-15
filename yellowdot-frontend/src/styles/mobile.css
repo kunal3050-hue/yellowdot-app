@@ -1365,7 +1365,7 @@ html, body {
 .yd-app-frame--dock .fixed.bottom-5,
 .yd-app-frame--dock .fixed.bottom-6,
 .yd-app-frame--dock .fixed.bottom-8 { bottom: calc(var(--yd-dock-space) + 12px); }
-:root:has(.yd-app-frame--dock) .yd-toast-container { bottom: calc(var(--yd-dock-space) + 12px); }
+:root:has(.yd-app-frame--dock) .yd-toast-container { bottom: calc(var(--yd-dock-space) + 28px); }
 
 .yd-app-loading {
   width: 28px;

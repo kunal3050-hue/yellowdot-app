@@ -33,7 +33,7 @@ export default function DeleteConfirmModal({ date, mealCount, onConfirm, onClose
   return (
     /* ── Backdrop ── */
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "rgba(4,17,75,0.45)", backdropFilter: "blur(6px)" }}
       onClick={onClose}
     >

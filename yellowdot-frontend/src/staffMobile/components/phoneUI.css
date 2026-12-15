@@ -1,0 +1,159 @@
+/* Phone screens in the staff app — see components/PhoneUI.jsx */
+
+.pu { margin: -16px -12px 0; }
+@media (min-width: 481px) { .pu { margin: -20px -16px 0; } }
+
+/* ── Search and filters: stay put while the list scrolls ─────────────── */
+/* The scroll area has top padding, so "stuck" is that far above its edge. */
+.pu-tools { position: sticky; top: -16px; z-index: 5; background: var(--yd-surface); border-bottom: 1px solid var(--yd-border-light); }
+@media (min-width: 481px) { .pu-tools { top: -20px; } }
+
+.pu-search { position: relative; padding: 10px 16px 0; }
+.pu-search svg { position: absolute; left: 30px; top: 24px; color: var(--yd-text-muted); pointer-events: none; }
+.pu-search input {
+  width: 100%; height: 44px; box-sizing: border-box; padding: 0 14px 0 40px;
+  border: 1px solid var(--yd-border); border-radius: 12px; background: var(--yd-bg-sunken);
+  font-size: 16px; /* smaller makes iPhones zoom in */ color: var(--yd-charcoal); outline: none;
+}
+.pu-search input:focus { border-color: var(--yd-yellow); box-shadow: 0 0 0 3px rgba(244, 196, 0, 0.18); }
+
+.pu-chips { display: flex; gap: 8px; padding: 10px 16px; overflow-x: auto; scrollbar-width: none; }
+.pu-chips::-webkit-scrollbar { display: none; }
+.pu-chip {
+  flex-shrink: 0; height: 40px; padding: 0 14px; border-radius: 20px;
+  border: 1px solid var(--yd-border); background: var(--yd-surface); color: var(--yd-text);
+  font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.pu-chip b { font-weight: 700; opacity: 0.6; margin-left: 2px; }
+.pu-chip--alert { border-color: var(--yd-info); color: var(--yd-info); }
+.pu-chip[aria-pressed="true"] { background: var(--yd-charcoal); border-color: var(--yd-charcoal); color: var(--yd-surface); }
+.pu-chip--class { max-width: 150px; text-overflow: ellipsis; }
+.pu-chip--set { background: var(--yd-yellow-light); border-color: var(--yd-yellow); }
+
+/* ── The list ─────────────────────────────────────────────────────────── */
+.pu-list { list-style: none; margin: 0; padding: 0; }
+.pu-row {
+  display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box;
+  padding: 10px 4px 10px 16px; background: var(--yd-surface); border-bottom: 1px solid var(--yd-border-light);
+}
+.pu-ava {
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; object-fit: cover;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 700; color: var(--yd-charcoal);
+}
+.pu-info { flex: 1; min-width: 0; }
+.pu-name { font-size: 15.5px; font-weight: 700; color: var(--yd-charcoal); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pu-meta { margin-top: 2px; font-size: 13px; color: var(--yd-text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Who the parent approved or refused must never be cut short. */
+.pu-note { display: block; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.pu-note--good { color: var(--yd-success); }
+.pu-note--wait { color: var(--yd-info); }
+.pu-note--bad  { color: var(--yd-danger); }
+
+.pu-act {
+  flex-shrink: 0; height: 44px; padding: 0 14px; border: none; border-radius: 12px;
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.pu-act--in    { background: var(--yd-success); color: var(--yd-surface); }
+.pu-act--out   { background: var(--yd-yellow); color: var(--yd-charcoal); }
+.pu-act--plain { background: var(--yd-soft); color: var(--yd-charcoal); }
+.pu-act:active { filter: brightness(0.93); }
+.pu-more {
+  width: 44px; height: 44px; flex-shrink: 0; border: none; border-radius: 12px; background: none;
+  display: flex; align-items: center; justify-content: center; color: var(--yd-text-muted); cursor: pointer;
+}
+.pu-row .pu-more { width: 40px; margin-left: -8px; }
+.pu-act:focus-visible, .pu-more:focus-visible, .pu-chip:focus-visible, .pu-item:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
+.pu-busy { width: 22px; height: 22px; margin: 0 30px; border-radius: 50%; border: 3px solid var(--yd-border); border-top-color: var(--yd-yellow); animation: yd-app-spin 0.8s linear infinite; }
+
+.pu-row--ghost .pu-ava { background: var(--yd-soft); }
+.pu-bar { width: 45%; height: 14px; border-radius: 7px; background: var(--yd-soft); }
+.pu-count { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--yd-text-muted); }
+.pu-empty { padding: 72px 24px; text-align: center; color: var(--yd-text-soft); font-size: 15px; }
+.pu-empty p { margin: 0 0 16px; }
+
+/* A whole row that opens something */
+.pu-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: none; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.pu-chev { flex-shrink: 0; margin: 0 12px; color: var(--yd-text-muted); }
+.pu-act:disabled { opacity: 0.45; cursor: default; }
+.pu-dot { width: 12px; height: 12px; flex-shrink: 0; margin: 0 4px; border-radius: 50%; }
+.pu-field { height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--yd-border); border-radius: 20px; background: var(--yd-surface); color: var(--yd-text); font: inherit; }
+
+/* ── Bottom sheets ────────────────────────────────────────────────────── */
+.pu-scrim { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.45); }
+.pu-sheet {
+  width: 100%; max-height: 80vh; overflow-y: auto; box-sizing: border-box; outline: none;
+  padding: 8px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--yd-surface); border-radius: 24px 24px 0 0;
+  animation: pu-up 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes pu-up { from { transform: translateY(40%); opacity: 0.4; } }
+.pu-sheet-head { display: flex; align-items: center; padding: 4px 8px 4px 20px; }
+.pu-sheet-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 700; color: var(--yd-charcoal); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 20px;
+  border: none; background: none; font: inherit; font-size: 16px; color: var(--yd-charcoal); text-align: left; cursor: pointer;
+}
+.pu-item:active { background: var(--yd-soft); }
+.pu-item--refresh { margin-top: 8px; border-top: 1px solid var(--yd-border-light); }
+.pu-feed { list-style: none; margin: 0; padding: 0 20px; }
+.pu-feed li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; font-size: 14.5px; color: var(--yd-text); }
+.pu-feed time { flex-shrink: 0; color: var(--yd-text-muted); }
+.pu-none { margin: 0; padding: 12px 20px 20px; color: var(--yd-text-soft); }
+
+@media (prefers-reduced-motion: reduce) { .pu-sheet { animation: none; } }
+
+/* ── Sheet contents ───────────────────────────────────────────────────── */
+.pu-body { padding: 4px 20px 12px; font-size: 14.5px; color: var(--yd-text); }
+.pu-body h3 { margin: 14px 0 2px; font-size: 13px; font-weight: 600; color: var(--yd-text-muted); }
+.pu-body p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pu-item--danger { color: var(--yd-danger); }
+.pu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pu-grid button {
+  min-height: 68px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 1px solid var(--yd-border); border-radius: 14px; background: var(--yd-surface); font: inherit; font-size: 13.5px; font-weight: 600; color: var(--yd-charcoal); cursor: pointer;
+}
+.pu-grid button:active { background: var(--yd-yellow-light); }
+.pu-grid button:disabled { opacity: 0.45; }
+.pu-text {
+  width: 100%; box-sizing: border-box; margin-top: 12px; padding: 12px 14px; resize: none;
+  border: 1px solid var(--yd-border); border-radius: 12px; background: var(--yd-bg-sunken); font: inherit; font-size: 16px; color: var(--yd-charcoal);
+}
+
+/* ── Existing dialogs become bottom sheets ────────────────────────────── */
+@media (max-width: 768px) {
+  .yd-sheet-modal { align-items: flex-end !important; padding: 0 !important; }
+  .yd-sheet-modal input[type="date"], .yd-sheet-modal input[type="time"] { padding-left: 10px !important; padding-right: 6px !important; }
+  .yd-sheet-modal > :last-child { max-width: none !important; max-height: 92dvh !important; border-radius: 24px 24px 0 0 !important; padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+
+.pu-act--end { margin-right: 12px; }
+
+/* ── Food ─────────────────────────────────────────────────────────────── */
+.pu-pick { display: flex; gap: 8px; padding: 10px 16px 0; }
+.pu-pick .pu-field { flex: 0 0 152px; padding: 0 10px; font-size: 15px; }
+.pu-pick .pu-chip--class { flex: 1; min-width: 0; max-width: none; }
+.pu-lead { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 16px; font-size: 13.5px; color: var(--yd-text-soft); }
+.pu-lead b { color: var(--yd-charcoal); }
+.pu-lead span { flex-shrink: 0; margin-left: auto; }
+.pu-row--tall { flex-wrap: wrap; row-gap: 10px; padding-right: 16px; }
+.pu-row--tall .pu-open { flex-basis: 100%; cursor: default; }
+.pu-row--top { align-items: flex-start; }
+.pu-qty { width: 100%; display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+.pu-qty button {
+  height: 44px; padding: 0; border: 1px solid var(--yd-border); border-radius: 10px; background: var(--yd-surface);
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--yd-text); cursor: pointer;
+}
+.pu-qty button[aria-pressed="true"] { background: var(--yd-yellow); border-color: var(--yd-yellow-dark); color: var(--yd-charcoal); }
+.pu-qty button:disabled { opacity: 0.4; }
+.pu-meals { margin: 4px 0 0; }
+.pu-meals div { display: flex; gap: 12px; padding: 3px 0; font-size: 14px; }
+.pu-meals dt { flex: 0 0 96px; color: var(--yd-text-muted); }
+.pu-meals dd { margin: 0; min-width: 0; color: var(--yd-text); overflow-wrap: anywhere; }
+
+/* ── Incidents and pickup people ──────────────────────────────────────── */
+.pu-open .pu-name, .pu-open .pu-meta { display: block; }
+.pu-lead .pu-lead-main { margin: 0; flex-shrink: 1; }
+a.pu-item { box-sizing: border-box; text-decoration: none; }
+.pu-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pu-photos img { display: block; width: 84px; height: 84px; object-fit: cover; border-radius: 12px; border: 1px solid var(--yd-border); }

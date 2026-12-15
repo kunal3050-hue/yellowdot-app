@@ -111,7 +111,7 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "rgba(31,26,23,0.52)", backdropFilter: "blur(6px)" }}
       onClick={handleBackdrop}
     >
