@@ -156,7 +156,7 @@ export default function NewObservation() {
           {/* ── Developmental domain ──────────────────────────────────────── */}
           <div>
             <label style={LABEL}>Developmental Domain *</label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
+            <div className="yd-tiles" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
               {DOMAINS.map(d => {
                 const selected = domain === d.id;
                 return (

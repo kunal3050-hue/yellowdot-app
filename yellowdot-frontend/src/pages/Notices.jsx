@@ -6,6 +6,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import communicationService from "../services/communicationService";
 import { usePermissions } from "../platform/permissions/usePermissions";
 import academicsService from "../services/academicsService";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneRecords from "../staffMobile/screens/PhoneRecords";
 
 const NOTICE_TYPES = ["General", "Academic", "Fees", "Transport", "Event", "Safety", "Urgent"];
 
@@ -276,13 +278,14 @@ function NoticeModal({ initial, onSave, onClose }) {
       classIds: form.appliesTo === "all" ? [] : form.classIds,
     };
     try { await onSave(payload); }
+    catch (e) { alert(e?.response?.data?.error || "Not saved. Check your connection and try again."); }
     finally { setSaving(false); }
   };
 
   const canSave = form.title.trim() && !(form.appliesTo === "selected" && form.classIds.length === 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "rgba(31,26,23,0.52)", backdropFilter: "blur(6px)" }}
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-lg max-h-[92vh] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col"
@@ -305,7 +308,7 @@ function NoticeModal({ initial, onSave, onClose }) {
         </div>
 
         {/* Body */}
-        <div className="px-7 py-5 space-y-4 bg-white">
+        <div className="px-7 py-5 space-y-4 bg-white flex-1 min-h-0 overflow-y-auto">
           {/* Title */}
           <div>
             <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Title *</label>
@@ -466,6 +469,7 @@ function EmptyState({ tab, onAdd, canWrite }) {
 const TABS = ["all", "draft", "published"];
 
 export default function Notices() {
+  const isMobile = useIsMobile();
   const { can } = usePermissions();
   // "notifications.create", not "notices.create": no live role document
   // carries a notices key at all, so gating on the per-module capability
@@ -476,6 +480,7 @@ export default function Notices() {
 
   const [notices,    setNotices]    = useState([]);
   const [loading,    setLoading]    = useState(true);
+  const [failed,     setFailed]     = useState(false);
   const [tab,        setTab]        = useState("all");
   const [typeFilter, setTypeFilter] = useState("All");
   const [modal,      setModal]      = useState(null);
@@ -484,8 +489,8 @@ export default function Notices() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setNotices(await communicationService.getNotices()); }
-    catch { setNotices([]); }
+    try { setNotices(await communicationService.getNotices()); setFailed(false); }
+    catch { setNotices([]); setFailed(true); }
     finally { setLoading(false); }
   }, []);
 
@@ -519,8 +524,10 @@ export default function Notices() {
 
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this notice?")) return;
-    await communicationService.deleteNotice(id);
-    setNotices(prev => prev.filter(n => n.id !== id));
+    try {
+      await communicationService.deleteNotice(id);
+      setNotices(prev => prev.filter(n => n.id !== id));
+    } catch (e) { alert(e?.response?.data?.error || "Could not delete this notice."); }
   };
 
   const filtered = notices
@@ -532,6 +539,37 @@ export default function Notices() {
 
   return (
     <div className="min-w-0">
+      {isMobile ? (
+        <PhoneRecords
+          loading={loading} error={failed && "Could not load the notices. Check your connection."} onRetry={load}
+          records={filtered.map(n => ({
+            id: n.id, title: n.title, text: n.body, lead: { dot: ACCENT_LEFT[n.type] || ACCENT_LEFT.General },
+            meta: [n.type, timeAgo(n.createdAt)].filter(Boolean).join(" · "),
+            note: n.status === "published" ? null : { tone: "wait", text: n.status === "scheduled" ? `Scheduled for ${fmtDate(n.publishAt)}` : "Draft, not sent yet" },
+            sections: [
+              ["Classes", n.appliesTo === "selected" ? (n.classIds || []).map(id => classMap[id] || id).join(", ") : "All classes"],
+              ["Published", n.status === "published" ? fmtDate(n.publishAt) : ""],
+              ["Expires", fmtDate(n.expiresAt)],
+              ["Parents", n.requireAck ? "Asked to acknowledge" : ""],
+            ],
+          }))}
+          empty={notices.length === 0 ? "No notices yet." : "No notices match."}
+          chips={[{ key: "all", label: "All", count: counts.all }, { key: "published", label: "Published", count: counts.published }, { key: "draft", label: "Drafts", count: counts.draft }]}
+          chip={tab} onChip={setTab}
+          filters={[{ label: "Type", value: typeFilter, onChange: setTypeFilter, any: "All", options: ["All", ...NOTICE_TYPES].map(t => ({ value: t, label: t === "All" ? "All types" : t })) }]}
+          search={search} onSearch={setSearch} searchHint="Search notices"
+          addLabel="New notice" onAdd={canWrite ? () => setModal({ mode: "add", data: null }) : null}
+          actionsFor={id => {
+            if (!canWrite) return [];
+            const n = notices.find(x => x.id === id);
+            return [
+              ...(n.status === "draft" ? [{ label: "Publish now", onClick: () => handlePublish(n) }] : []),
+              { label: "Edit", onClick: () => setModal({ mode: "edit", data: n }) },
+              { label: "Delete", danger: true, onClick: () => handleDelete(id) },
+            ];
+          }}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* Header */}
@@ -627,9 +665,10 @@ export default function Notices() {
           <div className="h-6" />
         </div>
       </div>
+      )}
 
       {/* Floating compose FAB */}
-      {canWrite && (
+      {canWrite && !isMobile && (
       <button
         onClick={() => setModal({ mode: "add", data: null })}
         title="Create notice"

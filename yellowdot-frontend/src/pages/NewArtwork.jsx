@@ -173,7 +173,7 @@ export default function NewArtwork() {
           {/* Category */}
           <div>
             <label style={LABEL}>Artwork Category *</label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 10 }}>
+            <div className="yd-tiles" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 10 }}>
               {CATEGORIES.map(c => {
                 const sel = category === c.id;
                 return (

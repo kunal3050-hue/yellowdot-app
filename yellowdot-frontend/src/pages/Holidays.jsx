@@ -5,6 +5,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import communicationService from "../services/communicationService";
 import academicsService from "../services/academicsService";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneRecords from "../staffMobile/screens/PhoneRecords";
 
 const HOLIDAY_TYPES = [
   "National Holiday", "Festival", "School Holiday",
@@ -312,11 +314,12 @@ function HolidayModal({ initial, onSave, onClose }) {
       classIds: form.appliesTo === "all" ? [] : form.classIds,
     };
     try { await onSave(payload); }
+    catch (e) { alert(e?.response?.data?.error || "Not saved. Check your connection and try again."); }
     finally { setSaving(false); }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "rgba(31,26,23,0.52)", backdropFilter: "blur(6px)" }}
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col"
@@ -341,7 +344,7 @@ function HolidayModal({ initial, onSave, onClose }) {
         </div>
 
         {/* Body */}
-        <div className="px-7 py-5 space-y-4 bg-white">
+        <div className="px-7 py-5 space-y-4 bg-white flex-1 min-h-0 overflow-y-auto">
           {/* Title */}
           <div>
             <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Title *</label>
@@ -492,9 +495,11 @@ function EmptyState({ onAdd }) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function Holidays() {
+  const isMobile = useIsMobile();
   const currentYear = String(new Date().getFullYear());
   const [holidays,   setHolidays]   = useState([]);
   const [loading,    setLoading]    = useState(true);
+  const [failed,     setFailed]     = useState(false);
   const [year,       setYear]       = useState(currentYear);
   const [view,       setView]       = useState("list");
   const [typeFilter, setTypeFilter] = useState("All");
@@ -504,8 +509,8 @@ export default function Holidays() {
 
   const load = useCallback(async (y) => {
     setLoading(true);
-    try { setHolidays(await communicationService.getHolidays(y)); }
-    catch { setHolidays([]); }
+    try { setHolidays(await communicationService.getHolidays(y)); setFailed(false); }
+    catch { setHolidays([]); setFailed(true); }
     finally { setLoading(false); }
   }, []);
 
@@ -535,8 +540,10 @@ export default function Holidays() {
 
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this holiday?")) return;
-    await communicationService.deleteHoliday(id);
-    setHolidays(prev => prev.filter(h => h.id !== id));
+    try {
+      await communicationService.deleteHoliday(id);
+      setHolidays(prev => prev.filter(h => h.id !== id));
+    } catch (e) { alert(e?.response?.data?.error || "Could not delete this holiday."); }
   };
 
   const years    = [currentYear, String(Number(currentYear) + 1), String(Number(currentYear) - 1)];
@@ -549,6 +556,37 @@ export default function Holidays() {
 
   return (
     <div className="min-w-0">
+      {isMobile ? (
+        <PhoneRecords
+          loading={loading} error={failed && "Could not load the holidays. Check your connection."} onRetry={() => load(year)}
+          records={[...upcoming, ...past].map(h => ({
+            id: h.id, title: h.title, group: (h.endDate || h.startDate) < todayStr ? "Past" : "Coming up",
+            lead: { top: h.startDate ? MONTHS[new Date(h.startDate + "T00:00:00").getMonth()] : "", main: dayNum(h.startDate) },
+            meta: h.endDate && h.endDate !== h.startDate ? `${fmtDate(h.startDate)} to ${fmtDate(h.endDate)}` : fmtDate(h.startDate),
+            text: h.type,
+            sections: [
+              ["Note", h.description],
+              ["Classes", h.appliesTo === "selected" ? (h.classIds || []).map(id => classMap[id] || id).join(", ") : "All classes"],
+              ["Repeats", h.recurring ? "Every year" : ""],
+              ["Parent app", h.pushToParents ? "Shown to parents" : "Not shown to parents"],
+            ],
+          }))}
+          empty={holidays.length === 0 ? `No holidays in ${year}.` : "No holidays match."}
+          chips={[{ key: "list", label: "List" }, { key: "calendar", label: "Calendar" }]} chip={view} onChip={setView}
+          filters={[
+            { label: "Year", value: year, onChange: setYear, options: years.map(y => ({ value: y, label: y })) },
+            { label: "Type", value: typeFilter, onChange: setTypeFilter, any: "All", options: ["All", ...HOLIDAY_TYPES].map(t => ({ value: t, label: t === "All" ? "All types" : t })) },
+          ]}
+          search={search} onSearch={setSearch} searchHint="Search holidays"
+          addLabel="Add holiday" onAdd={() => setModal({ mode: "add", data: null })}
+          actionsFor={id => [
+            { label: "Edit", onClick: () => setModal({ mode: "edit", data: holidays.find(x => x.id === id) }) },
+            { label: "Delete", danger: true, onClick: () => handleDelete(id) },
+          ]}
+        >
+          {view === "calendar" && <div className="pu-calendar"><CalendarGrid holidays={holidays} /></div>}
+        </PhoneRecords>
+      ) : (
       <div className="min-w-0">
 
         {/* Header */}
@@ -664,6 +702,7 @@ export default function Holidays() {
           <div className="h-6" />
         </div>
       </div>
+      )}
 
       {modal && (
         <HolidayModal
