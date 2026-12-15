@@ -527,7 +527,7 @@ export default function AcademicsClasses() {
       {/* ── Page Header ─────────────────────────────────────────────── */}
       <div style={{ marginBottom: 24 }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-          <div>
+          <div className="yd-page-heading">
             <h1 style={{ fontSize: 22, fontWeight: 800, color: "#1C1917", letterSpacing: "-0.025em", margin: 0, lineHeight: 1.2 }}>
               Class Management
             </h1>

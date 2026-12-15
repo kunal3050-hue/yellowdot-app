@@ -1291,3 +1291,89 @@ html, body {
 }
 .yd-ig-done-btn:hover  { opacity: 0.9; }
 .yd-ig-done-btn:active { transform: scale(0.98); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   STAFF PHONE APP FRAME  (MainLayout on a phone: .yd-app-frame)
+   A slim title bar, the page, and the Home / Care / Profile dock.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.yd-app-frame {
+  height: 100vh;
+  height: 100dvh;   /* the visible height, not the one behind the address bar */
+}
+
+/* On :root so toasts drawn outside the frame clear the dock too. */
+:root:has(.yd-app-frame--dock) {
+  --yd-dock-space: calc(62px + 12px + env(safe-area-inset-bottom, 0px));
+}
+
+.yd-mbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 56px;
+  padding: 0 6px;
+  background: var(--yd-surface);
+  border-bottom: 1px solid var(--yd-border-light);
+}
+.yd-mbar-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--yd-charcoal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yd-mbar-actions { display: flex; align-items: center; }
+.yd-mbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--yd-charcoal);
+  cursor: pointer;
+}
+.yd-mbar-btn:active { background: var(--yd-soft); }
+.yd-mbar-btn[aria-pressed="true"] { background: var(--yd-yellow-light); }
+.yd-mbar-btn:focus-visible { outline: 2px solid var(--yd-yellow); outline-offset: -2px; }
+
+/* 24px is the Care button standing proud of the dock. */
+.yd-app-frame .yd-scroll-area {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+  scrollbar-width: none;
+}
+.yd-app-frame--dock .yd-scroll-area {
+  padding-bottom: calc(var(--yd-dock-space) + 40px) !important;
+}
+.yd-app-frame .yd-scroll-area::-webkit-scrollbar { display: none; }
+
+/* The bar already shows the module's name. */
+.yd-app-frame .yd-page-heading { display: none !important; }
+
+/* Floating buttons and toasts sit above the dock, not behind it. */
+.yd-app-frame--dock .fixed.bottom-0:not(.inset-0),
+.yd-app-frame--dock .fixed.bottom-5,
+.yd-app-frame--dock .fixed.bottom-6,
+.yd-app-frame--dock .fixed.bottom-8 { bottom: calc(var(--yd-dock-space) + 12px); }
+:root:has(.yd-app-frame--dock) .yd-toast-container { bottom: calc(var(--yd-dock-space) + 12px); }
+
+.yd-app-loading {
+  width: 28px;
+  height: 28px;
+  margin: 72px auto;
+  border-radius: 50%;
+  border: 3px solid var(--yd-border);
+  border-top-color: var(--yd-yellow);
+  animation: yd-app-spin 0.8s linear infinite;
+}
+@keyframes yd-app-spin { to { transform: rotate(360deg); } }

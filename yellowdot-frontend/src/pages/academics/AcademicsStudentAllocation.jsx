@@ -842,7 +842,7 @@ export default function AcademicsStudentAllocation() {
   return (
     <div style={{ padding: "32px 24px", maxWidth: 1100, margin: "0 auto" }}>
       {/* Header */}
-      <div style={{ marginBottom: 28 }}>
+      <div className="yd-page-heading" style={{ marginBottom: 28 }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, color: "#1C1917", letterSpacing: "-0.02em", margin: 0 }}>
           Student Allocation &amp; Enrollment
         </h1>

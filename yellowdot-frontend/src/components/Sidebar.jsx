@@ -22,7 +22,7 @@ import {
   isBypassRole,
 } from "../config/permissions";
 import {
-  SIDEBAR_GROUPS, PARENT_MENU,
+  visibleSidebarGroups, PARENT_MENU,
   resolveInitialOpen, storeSectionState,
 } from "../config/sidebarConfig";
 import InstallAppButton from "./InstallAppButton";
@@ -34,28 +34,13 @@ import InstallAppButton from "./InstallAppButton";
 // treatment for the collapse-chevron and close-button, preserved from before.
 // ══════════════════════════════════════════════════════════════════════════════
 
-import {
-  Home, Users, Calendar, CreditCard, FileText, BarChart2, Moon, Utensils,
-  ClipboardList, CheckSquare, Car, History, Video, Camera, Sliders,
-  ChevronDown, LogOut, User, X, Settings, Briefcase, Shield, CalendarDays,
-  AlertTriangle, UsersRound, CalendarCheck, CalendarOff, Bell, Megaphone,
-  Grid, BookOpen, Layers, UserCheck, QrCode, Heart, Building2, ScrollText,
-  LayoutDashboard, Repeat, Wallet, Undo2, Settings2, Clock, TrendingUp, Award,
-} from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
+import { NAV_ICONS } from "../config/navIcons";
 
 const IC = { size: 16, strokeWidth: 1.75 };
 
-const LUCIDE_ICONS = {
-  Home, Users, Calendar, CreditCard, FileText, BarChart2, Moon, Utensils,
-  ClipboardList, CheckSquare, Car, History, Video, Camera, Sliders,
-  LogOut, User, Settings, Briefcase, Shield, CalendarDays,
-  AlertTriangle, UsersRound, CalendarCheck, CalendarOff, Bell, Megaphone,
-  Grid, BookOpen, Layers, UserCheck, QrCode, Heart, Building2, ScrollText,
-  LayoutDashboard, Repeat, Wallet, Undo2, Settings2, Clock, TrendingUp, Award,
-};
-
 const ICONS = Object.fromEntries(
-  Object.entries(LUCIDE_ICONS).map(([name, LucideIcon]) => [
+  Object.entries(NAV_ICONS).map(([name, LucideIcon]) => [
     name,
     () => <LucideIcon size={IC.size} strokeWidth={IC.strokeWidth} />,
   ])
@@ -348,17 +333,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
 
   // Non-dev groups — filtered by permission as normal
   // superAdminOnly groups only visible to super_admin / developer bypass roles
-  const regularGroups = SIDEBAR_GROUPS
-    .filter(group => !group.devOnly && (!group.superAdminOnly || effectiveRole === "super_admin" || isBypass))
-    .map(group => ({
-      ...group,
-      visibleItems: group.items.filter(item => {
-        if (!item.routeKey) return true;
-        if (isBypass)       return true;
-        return can(item.routeKey);
-      }),
-    }))
-    .filter(g => g.visibleItems.length > 0);
+  const regularGroups = visibleSidebarGroups({ can, effectiveRole, isBypass });
 
   // Debug — log once on mount so console shows what the sidebar sees
   useEffect(() => {

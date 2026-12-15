@@ -39,7 +39,7 @@ export default function Profile() {
         <div style={styles.inner}>
 
           {/* Page header */}
-          <div style={styles.pageHeader}>
+          <div className="yd-page-heading" style={styles.pageHeader}>
             <h1 style={styles.pageTitle}>My Profile</h1>
             <p style={styles.pageSub}>Manage your account details and preferences.</p>
           </div>
@@ -181,7 +181,7 @@ const styles = {
     background: "var(--yd-surface)", borderRadius: "var(--yd-radius-lg)", border: "1px solid var(--yd-border)",
     boxShadow: "var(--yd-shadow)",
     padding: "28px 28px",
-    display: "flex", alignItems: "center", gap: 24,
+    display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap",
   },
   avatarWrap: { position: "relative", flexShrink: 0 },
   avatarImg: {

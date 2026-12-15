@@ -1,0 +1,35 @@
+/**
+ * MobileBar.jsx — the one-line title bar on every module in the staff phone
+ * app: back, title, and whatever buttons the page supplies.
+ */
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
+import { ChevronLeft } from "lucide-react";
+import { useMobileFrame } from "../mobileFrame";
+
+export default function MobileBar({ title, slotRef }) {
+  const navigate = useNavigate();
+
+  // React Router numbers the entries it pushes. Zero means this page was opened
+  // directly (a link, a refresh after install), so there is nothing to go back to.
+  function back() {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate("/staff-mobile?tab=care", { replace: true });
+  }
+
+  return (
+    <header className="yd-mbar">
+      <button type="button" className="yd-mbar-btn" onClick={back} aria-label="Back">
+        <ChevronLeft size={24} strokeWidth={2.2} />
+      </button>
+      <h1 className="yd-mbar-title">{title}</h1>
+      <div className="yd-mbar-actions" ref={slotRef} />
+    </header>
+  );
+}
+
+/** A page's own buttons, shown in the bar. Renders nothing on a desktop. */
+export function MobileBarActions({ children }) {
+  const slot = useMobileFrame()?.actionsSlot;
+  return slot ? createPortal(children, slot) : null;
+}

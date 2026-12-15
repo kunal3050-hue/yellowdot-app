@@ -136,7 +136,7 @@ function WizardInner() {
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto", padding: "24px 20px 60px" }}>
-      <div style={{ marginBottom: 20 }}>
+      <div className="yd-page-heading" style={{ marginBottom: 20 }}>
         <button onClick={() => navigate("/students")} className="yd-back-link" style={{ marginLeft: -8, marginBottom: 6 }}>
           <ArrowLeft size={13} strokeWidth={2.5} /> Students
         </button>

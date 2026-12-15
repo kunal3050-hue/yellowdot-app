@@ -537,7 +537,7 @@ export default function Notices() {
         {/* Header */}
         <div className="flex-shrink-0 bg-white/95 backdrop-blur-2xl border-b border-[#F1F1F1] shadow-[0_1px_12px_rgba(180,140,0,0.07)] z-20">
           <div className="px-6 md:px-10 py-3 md:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div>
+            <div className="yd-page-heading">
               <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-0.5">COMMUNICATIONS</p>
               <h1 className="text-3xl md:text-4xl font-black text-[#2a1c06] tracking-tight leading-none">Notices</h1>
               <p className="text-[#a3957e] text-sm mt-0.5 font-normal">Formal circulars & parent communications</p>
