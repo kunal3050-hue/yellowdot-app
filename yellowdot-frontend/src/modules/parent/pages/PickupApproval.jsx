@@ -352,6 +352,11 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
         label: r.deviceAuthenticated ? "✓ Approved · 🔒 Device Verified" : "✓ Approved" }
     : isRejected
     ? { bg: T.dangerSoft, border: T.dangerBorder, color: T.dangerStrong, label: "✕ Rejected" }
+    // An approval is good for one pickup, on the day it was given.
+    : r.status === "completed"
+    ? { bg: T.successSoft, border: T.successBorder, color: T.successStrong, label: "✓ Approved and collected" }
+    : r.status === "expired"
+    ? { bg: T.card, border: T.border, color: T.text3, label: "Expired: not used that day" }
     : null;
 
   return (

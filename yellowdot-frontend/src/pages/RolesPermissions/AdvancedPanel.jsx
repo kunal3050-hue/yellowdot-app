@@ -17,7 +17,7 @@ import { BASE_ROLES, BASE_ROLE_HINT, baseRoleLabel } from "./baseRoles";
 
 const HOME_ROUTES = [
   { value: "/",                     label: "Dashboard" },
-  { value: "/attendance",           label: "Attendance" },
+  { value: "/child-presence",       label: "Gate Register" },
   { value: "/parent-checkin",       label: "Parent Check-In" },
   { value: "/students",             label: "Students" },
   { value: "/pickup-authorization", label: "Pickup Authorization" },

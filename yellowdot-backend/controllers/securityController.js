@@ -11,6 +11,9 @@
 
 const svc     = require("../services/securityService");
 const notif   = require("../services/notificationService");
+const studentSvc = require("../services/studentService");
+const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { photoTooLarge } = require("../utils/photo");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -83,6 +86,12 @@ async function createPickupRequest(req, res) {
     if (!studentId)   return res.status(400).json({ success: false, error: "studentId required." });
     if (!studentName) return res.status(400).json({ success: false, error: "studentName required." });
     if (!personPhoto) return res.status(400).json({ success: false, error: "personPhoto required — please take a photo of the pickup person." });
+    if (photoTooLarge(personPhoto)) return res.status(413).json({ success: false, error: "That photo is too large. Please retake it." });
+
+    const student = await studentSvc.getOne(studentId);
+    if (!checkTenantAccess(req, student).allowed) {
+      return res.status(404).json({ success: false, error: "Student not found." });
+    }
 
     const request = await svc.createPickupRequest({
       studentId, studentName, personName, personPhoto,
@@ -120,7 +129,7 @@ async function getPickupRequests(req, res) {
   try {
     const { schoolId, centerId } = resolveCtx(req);
     const role = req.user?.role;
-    let { studentId, status } = req.query;
+    let { studentId, status, date } = req.query;
 
     if (role === "parent") {
       const linkedId = req.user.student?.studentId;
@@ -128,7 +137,7 @@ async function getPickupRequests(req, res) {
       studentId = linkedId;
     }
 
-    const requests = await svc.getPickupRequests({ studentId, status, schoolId, centerId });
+    const requests = await svc.getPickupRequests({ studentId, status, date, schoolId, centerId });
     res.json({ success: true, count: requests.length, requests });
   } catch (e) {
     logErr("GET /api/pickup-requests", e);
@@ -144,6 +153,12 @@ async function approvePickupRequest(req, res) {
     const { id } = req.params;
     if (!id) return res.status(400).json({ success: false, error: "Request ID required." });
 
+    // The approval is the parent's word. Staff ask the question at the gate, so
+    // no staff account, whatever its role, may also answer it.
+    if (req.user?.role !== "parent") {
+      return res.status(403).json({ success: false, error: "Only the child's parent can approve a pickup." });
+    }
+
     const existing = await svc.getPickupRequest(id);
     if (!existing) return res.status(404).json({ success: false, error: "Pickup request not found." });
 
@@ -155,8 +170,6 @@ async function approvePickupRequest(req, res) {
     }
 
     const {
-      approvedByParent,
-      approvedAt,
       authMethod,
       deviceAuthenticated,
     } = req.body || {};
@@ -165,8 +178,8 @@ async function approvePickupRequest(req, res) {
       status:              "approved",
       approvedBy:          actorUserId,
       resolvedAt:          new Date().toISOString(),
-      approvedByParent:    approvedByParent === true,
-      approvedAt:          approvedAt || new Date().toISOString(),
+      approvedByParent:    true,
+      approvedAt:          new Date().toISOString(),
       authMethod:          authMethod || "unknown",
       deviceAuthenticated: deviceAuthenticated === true,
     });
@@ -190,6 +203,10 @@ async function rejectPickupRequest(req, res) {
     const { id } = req.params;
     const { reason } = req.body || {};
     if (!id) return res.status(400).json({ success: false, error: "Request ID required." });
+
+    if (req.user?.role !== "parent") {
+      return res.status(403).json({ success: false, error: "Only the child's parent can reject a pickup." });
+    }
 
     const existing = await svc.getPickupRequest(id);
     if (!existing) return res.status(404).json({ success: false, error: "Pickup request not found." });

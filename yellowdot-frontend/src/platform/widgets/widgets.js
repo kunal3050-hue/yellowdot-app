@@ -73,7 +73,7 @@ export const attendanceToday = defineWidget({
   capability: "attendance.view",
   featureFlag: "ATTENDANCE",
   priority: 10,
-  destination: "/attendance",
+  destination: "/child-presence",
   layouts: ["stat"],
   reads: {
     summary:  { service: "attendance", read: "summary", args: () => ({ date: todayISO() }) },

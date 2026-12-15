@@ -39,8 +39,6 @@ const Students            = lazy(() => import("./pages/Students"));
 const StudentWizard       = lazy(() => import("./pages/Students/StudentWizard"));
 const StudentProfile      = lazy(() => import("./pages/StudentProfile"));
 
-const Attendance          = lazy(() => import("./pages/Attendance"));
-const MobileAttendance    = lazy(() => import("./staffMobile/screens/MobileAttendance"));
 const MobileCareHygiene   = lazy(() => import("./staffMobile/screens/MobileCareHygiene"));
 const ChildPresence       = lazy(() => import("./pages/ChildPresence"));
 const NapTracker          = lazy(() => import("./pages/NapTracker"));
@@ -467,7 +465,9 @@ function App() {
               path="/attendance"
               element={
                 <ProtectedRoute routeKey="attendance">
-                  <AttendanceRoute />
+                  {/* Attendance is kept from the Gate Register now. The old address
+                      stays because saved role documents and bookmarks use it. */}
+                  <Navigate to="/child-presence" replace />
                 </ProtectedRoute>
               }
             />
@@ -948,10 +948,6 @@ function StaffMobileRoute() {
 // the existing desktop page (MainLayout + all its current views) completely
 // unchanged. Same useIsMobile() hook the Phase 1 mobile-only RootRedirect
 // gate used before the universal-landing decision removed that use.
-function AttendanceRoute() {
-  const isMobile = useIsMobile();
-  return isMobile ? <MobileAttendance /> : <MainLayout><Attendance /></MainLayout>;
-}
 function CareHygieneRoute() {
   const isMobile = useIsMobile();
   // Desktop goes through MainLayout like every other screen. It used to render

@@ -210,33 +210,6 @@ async function checkOut(entryId) {
   return { ...docToRecord(snap), checkOut: t, checkOutAt: iso };
 }
 
-/**
- * Process a QR code scan: check-in on first scan, check-out on second.
- */
-async function processQRScan({ studentId, studentName, class: cls, centerId, center, schoolId = SCHOOL_ID }) {
-  const d        = todayISO();
-  const entryId  = `ATT-${d}-${studentId}`;
-  const ref      = col().doc(entryId);
-  const existing = await ref.get();
-
-  if (existing.exists) {
-    const rec = existing.data();
-    if (rec.status !== "Absent" && !rec.checkOut) {
-      const t   = timeStr();
-      const iso = nowISO();
-      await ref.update({ checkOut: t, checkOutAt: iso, updatedAt: iso });
-      return { action: "checkout", record: { ...docToRecord(existing), checkOut: t, checkOutAt: iso } };
-    }
-    if (rec.checkOut) return { action: "already_out", record: docToRecord(existing) };
-  }
-
-  const record = await markAttendance({
-    studentId, studentName, class: cls, status: "Present",
-    date: d, method: "QR", centerId, center, schoolId,
-  });
-  return { action: "checkin", record };
-}
-
 module.exports = {
   getAttendance,
   getAttendanceSummary,
@@ -245,7 +218,6 @@ module.exports = {
   getEntry,
   markAttendance,
   checkOut,
-  processQRScan,
   normalizeDateToISO,
   buildEntryId,
 };
