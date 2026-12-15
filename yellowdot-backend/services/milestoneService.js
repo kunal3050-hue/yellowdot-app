@@ -48,7 +48,9 @@ async function getStudent(studentId) {
   const snap = await db.collection("students").doc(studentId).get();
   if (!snap.exists) return null;
   const d = snap.data();
-  return { ...d, id: studentId, name: d.name || `${d.firstName || ""} ${d.lastName || ""}`.trim() };
+  // studentName is the canonical field (see studentService); `name` alone left
+  // milestones saved with a blank child name.
+  return { ...d, id: studentId, name: d.studentName || d.name || `${d.firstName || ""} ${d.lastName || ""}`.trim() };
 }
 
 async function fireMilestoneNotif(studentId, schoolId, title, message) {
