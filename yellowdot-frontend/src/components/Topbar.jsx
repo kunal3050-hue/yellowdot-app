@@ -738,7 +738,9 @@ export default function Topbar({ onMenuToggle }) {
             aria-label="Search (⌘K)"
           >
             <SearchIcon />
-            <span className="yd-tb-search-text">Search pages and features…</span>
+            <span className="yd-tb-search-text">
+              Search<span className="yd-tb-search-more"> pages and features</span>…
+            </span>
             <kbd className="yd-tb-search-hint">⌘K</kbd>
           </button>
         </div>
