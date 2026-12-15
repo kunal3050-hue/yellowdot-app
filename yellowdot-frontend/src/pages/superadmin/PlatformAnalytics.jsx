@@ -9,10 +9,12 @@ const STATUS_COLORS = {
 };
 
 const PLAN_COLORS = {
-  trial:        "#A16207",
-  starter:      "#0369A1",
-  professional: "#7C3AED",
-  enterprise:   "#059669",
+  "Trial":       "#A16207",
+  "Starter":     "#0369A1",
+  "Pro":         "#7C3AED",
+  "Advanced":    "#059669",
+  "Camera":      "#BE185D",
+  "Full access": "#57534E",
 };
 
 export default function PlatformAnalytics() {

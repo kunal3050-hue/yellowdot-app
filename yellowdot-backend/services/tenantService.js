@@ -11,7 +11,10 @@
  *   schoolName:       string
  *   slug:             string   (URL-safe identifier, unique)
  *   logo:             string   (storage URL or base64 data URI)
- *   subscriptionPlan: "trial" | "starter" | "professional" | "enterprise"
+ *   subscriptionPlan: "trial" | "starter" | "professional" | "enterprise" | "camera"
+ *   planVersion:      number | null  (null = predates plans: full access, no limits)
+ *   cameraAllowance:  number | null  (cameras sold; null = what the plan includes)
+ *   camerasNeedingConversion: number (of those, how many cannot send H.264)
  *   status:           "trial" | "active" | "suspended" | "cancelled"
  *   trialEndsAt:      ISO string (null for paid plans)
  *   branches:         [{ branchId, name, address, phone, centerId }]
@@ -24,7 +27,7 @@
  *   country:          string
  *   timezone:         string
  *   currency:         string
- *   maxStudents:      number  (0 = unlimited)
+ *   maxStudents:      number  (0 = unlimited; enforced for schools on a plan)
  *   maxStaff:         number  (0 = unlimited)
  *   createdAt:        ISO string
  *   updatedAt:        ISO string
@@ -33,6 +36,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { PLAN_ORDER, PLAN_VERSION, planLabel } = require("../platform/features/plans");
 
 const TENANTS_COL = "tenants";
 const AUDIT_COL   = "tenantAuditLogs";
@@ -44,6 +48,20 @@ const auditCol  = () => db.collection(AUDIT_COL);
 
 function docToTenant(snap) {
   return { id: snap.id, ...snap.data() };
+}
+
+/** Reject plan fields that would leave a school on a plan that does not exist. */
+function _checkPlanFields(data) {
+  if (data.subscriptionPlan !== undefined && !PLAN_ORDER.includes(data.subscriptionPlan)) {
+    throw new Error(`Unknown subscription plan '${data.subscriptionPlan}'`);
+  }
+  if (data.planVersion !== undefined && ![null, PLAN_VERSION].includes(data.planVersion)) {
+    throw new Error(`Unknown plan version '${data.planVersion}'`);
+  }
+  for (const field of ["maxStudents", "cameraAllowance", "camerasNeedingConversion"]) {
+    const v = data[field];
+    if (v != null && !(Number.isInteger(v) && v >= 0)) throw new Error(`${field} must be a whole number`);
+  }
 }
 
 function slugify(name) {
@@ -71,7 +89,9 @@ async function getAll({ status, plan, search } = {}) {
   let tenants = snap.docs.map(docToTenant);
 
   if (status) tenants = tenants.filter(t => t.status === status);
-  if (plan)   tenants = tenants.filter(t => t.subscriptionPlan === plan);
+  // "full" = schools that are not on a plan; a plan's name matches only those on it.
+  if (plan)   tenants = tenants.filter(t =>
+    plan === "full" ? t.planVersion == null : t.planVersion != null && t.subscriptionPlan === plan);
   if (search) {
     const q = search.toLowerCase();
     tenants = tenants.filter(t =>
@@ -111,6 +131,9 @@ async function create(data, { actorUserId, actorEmail } = {}) {
     currency   = "INR",
     maxStudents = 0,
     maxStaff    = 0,
+    planVersion = PLAN_VERSION,
+    cameraAllowance = null,
+    camerasNeedingConversion = 0,
     logo        = "",
     branches    = [],
     adminUsers  = [],
@@ -118,6 +141,7 @@ async function create(data, { actorUserId, actorEmail } = {}) {
   } = data;
 
   if (!schoolName) throw new Error("schoolName is required");
+  _checkPlanFields(data);
 
   const slug     = slugify(schoolName);
   const tenantId = providedId || slug;
@@ -142,6 +166,9 @@ async function create(data, { actorUserId, actorEmail } = {}) {
     slug,
     logo,
     subscriptionPlan,
+    planVersion,
+    cameraAllowance,
+    camerasNeedingConversion,
     status:       subscriptionPlan === "trial" ? "trial" : "active",
     trialEndsAt,
     branches,
@@ -175,8 +202,34 @@ async function update(tenantId, updates, { actorUserId, actorEmail } = {}) {
   // Strip immutable fields
   const { tenantId: _1, createdAt: _2, createdBy: _3, ...safeUpdates } = updates;
 
+  _checkPlanFields(safeUpdates);
+  const before   = snap.data();
+  const fromPlan = before.subscriptionPlan;
+  const toPlan   = safeUpdates.subscriptionPlan ?? fromPlan;
+  const planChanged = toPlan !== fromPlan;
+
+  if (planChanged && toPlan === "trial") {
+    throw new Error("A trial can only be given when the school is created");
+  }
+  // Buying a plan ends the trial. Without this the school would still be
+  // locked out on the day its trial was due to expire.
+  if (planChanged && before.status === "trial" && safeUpdates.status === undefined) {
+    safeUpdates.status = "active";
+    safeUpdates.trialEndsAt = null;
+  }
+
   const payload = { ...safeUpdates, updatedAt: new Date().toISOString() };
   await ref.update(payload);
+
+  const wasEnrolled = before.planVersion != null;
+  const nowEnrolled = (safeUpdates.planVersion === undefined ? before.planVersion : safeUpdates.planVersion) != null;
+  if (planChanged || wasEnrolled !== nowEnrolled) {
+    const name = (plan, enrolled) => (enrolled ? planLabel(plan) : "Full access");
+    await _logAudit("tenant.plan_changed", {
+      tenantId, actorUserId, actorEmail,
+      meta: { from: name(fromPlan, wasEnrolled), to: name(toPlan, nowEnrolled) },
+    });
+  }
 
   await _logAudit("tenant.updated", { tenantId, actorUserId, actorEmail, meta: Object.keys(safeUpdates) });
   return { ...snap.data(), ...payload };
@@ -253,7 +306,8 @@ async function getAnalytics() {
   }, {});
 
   const byPlan = tenants.reduce((acc, t) => {
-    acc[t.subscriptionPlan] = (acc[t.subscriptionPlan] || 0) + 1;
+    const name = t.planVersion == null ? "Full access" : planLabel(t.subscriptionPlan);
+    acc[name] = (acc[name] || 0) + 1;
     return acc;
   }, {});
 

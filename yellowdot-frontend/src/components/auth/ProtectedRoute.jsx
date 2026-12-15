@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { isBypassRole } from "../../config/permissions";
+import PlanLocked from "../../pages/PlanLocked";
 
 /**
  * ProtectedRoute — wraps any route that requires authentication.
@@ -11,14 +12,18 @@ import { isBypassRole } from "../../config/permissions";
  *   1c. School not active     → /account-blocked
  *   2. isBypassRole(role)     → GRANT immediately (developer / super_admin never blocked)
  *   3. Multi-center, no seat  → /select-center
+ *   3b. Not in the school's plan → say so, in place
  *   4. routeKey + can()=false → /unauthorized
  *   5. All checks pass        → render children
  *
  * Step 2 runs BEFORE center-selection and permission checks so developers
  * are never accidentally redirected anywhere other than their intended page.
+ *
+ * `feature` is for parent screens, which all share the "dashboard" routeKey
+ * and so cannot be told apart by it.
  */
-export default function ProtectedRoute({ children, routeKey }) {
-  const { isAuthenticated, loading, can, user, role, profileMissing, tenantBlocked } = useAuth();
+export default function ProtectedRoute({ children, routeKey, feature }) {
+  const { isAuthenticated, loading, can, user, role, profileMissing, tenantBlocked, planLocks } = useAuth();
   const location = useLocation();
 
   // ── 0. Loading ───────────────────────────────────────────────────────
@@ -66,6 +71,14 @@ export default function ProtectedRoute({ children, routeKey }) {
     location.pathname !== "/select-center"
   ) {
     return <Navigate to="/select-center" state={{ from: location }} replace />;
+  }
+
+  // ── 3b. Outside the school's subscription plan ───────────────────────
+  // Before step 4: the server has already removed these keys from
+  // `permissions`, and "ask your administrator for access" would be wrong.
+  const lock = planLocks?.find(l => l.feature === feature || l.routeKeys.includes(routeKey));
+  if (lock) {
+    return <PlanLocked lock={lock} />;
   }
 
   // ── 4. Route-key permission check ────────────────────────────────────

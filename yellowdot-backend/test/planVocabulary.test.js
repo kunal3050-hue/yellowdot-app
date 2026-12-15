@@ -8,8 +8,8 @@
  * so "starter" and "professional" both resolved to the same rank and were
  * indistinguishable from each other.
  *
- * That was invisible because every catalog entry is minPlan: null today, so
- * no feature is plan-gated and no comparison had consequences. The first time
+ * That was invisible because every catalog entry was minPlan: null then, so
+ * no feature was plan-gated and no comparison had consequences. The first time
  * a feature was gated, a professional customer would quietly have been served
  * the starter tier, with nothing failing to reveal it.
  */
@@ -22,8 +22,8 @@ const { PLAN_ORDER, DEFAULT_PLAN, planRank, planIncludes } = require("../platfor
 
 const read = p => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 
-test("the four plan names are the ones stored on the tenant", () => {
-  assert.deepEqual(PLAN_ORDER, ["trial", "starter", "professional", "enterprise"]);
+test("the plan names are the ones stored on the tenant", () => {
+  assert.deepEqual(PLAN_ORDER, ["trial", "starter", "professional", "enterprise", "camera"]);
 });
 
 test("every plan name ranks distinctly — no two tiers collide", () => {

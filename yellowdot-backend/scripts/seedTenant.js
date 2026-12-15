@@ -26,6 +26,7 @@ async function main() {
       tenantId:        TENANT_ID,
       schoolName:      "Yellow Dot Preschool",
       subscriptionPlan: "professional",
+      planVersion:     null,   // our own school: full access, not limited by a plan
       contactEmail:    "admin@yellowdot.in",
       contactPhone:    "",
       address:         "",

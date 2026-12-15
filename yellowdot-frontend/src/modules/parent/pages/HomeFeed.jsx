@@ -82,7 +82,7 @@ const SECTIONS = [
 ];
 
 export default function HomeFeed() {
-  const { user } = useAuth();
+  const { user, planLocks } = useAuth();
   const { children } = useParentProfile();
   const { activeId, setActiveId } = useActiveChild();
 
@@ -167,7 +167,8 @@ export default function HomeFeed() {
       {/* Above the highlights on purpose. A bill the family has to act on
           outranks a holiday six weeks away, and this is the one thing on the
           screen that costs them money. Renders nothing when nothing is owed. */}
-      <OutstandingFeesCard activeChildId={activeId} childCount={children.length} />
+      {!planLocks?.some(l => l.feature === "BILLING") &&
+        <OutstandingFeesCard activeChildId={activeId} childCount={children.length} />}
 
       {/* ── Smart Highlights carousel ───────────────────────────────── */}
       {!loading && highlights.length > 0 && (

@@ -5,6 +5,8 @@
  * suspended or cancelled.  super_admin and developer bypass this
  * so they can still manage / reactivate tenants.
  *
+ * Also refuses API paths the school's subscription plan does not include.
+ *
  * Usage:
  *   app.use(authenticate, enforceTenant, ...)
  *
@@ -13,6 +15,7 @@
  */
 
 const tenantSvc = require("../services/tenantService");
+const { planBlockFor } = require("../platform/features/planAccess");
 
 // Cache tenant docs for 60 s to avoid a Firestore read on every request.
 const _cache = new Map(); // tenantId → { doc, expiresAt }
@@ -126,6 +129,8 @@ async function enforceTenant(req, res, next) {
       res.setHeader("X-Trial-Days-Remaining", String(trialDaysLeft));
     }
     if (block) return res.status(403).json(block);
+    const planBlock = planBlockFor(tenant, req.path);
+    if (planBlock) return res.status(403).json(planBlock);
     next();
   } catch (err) {
     console.error("[tenantMiddleware] Error:", err.message);

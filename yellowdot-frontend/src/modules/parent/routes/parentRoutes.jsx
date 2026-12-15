@@ -31,10 +31,11 @@ const LiveView         = lazy(() => import("../pages/LiveView"));
 const Fees             = lazy(() => import("../pages/Fees"));
 
 // Wrap with ParentLayout; guard with ProtectedRoute unless in DEV.
-function wrap(node, routeKey) {
+// `feature` names the plan-limited feature a screen belongs to, if any.
+function wrap(node, routeKey, feature) {
   return import.meta.env.DEV
     ? <ParentLayout>{node}</ParentLayout>
-    : <ProtectedRoute routeKey={routeKey}><ParentLayout>{node}</ParentLayout></ProtectedRoute>;
+    : <ProtectedRoute routeKey={routeKey} feature={feature}><ParentLayout>{node}</ParentLayout></ProtectedRoute>;
 }
 
 export const parentRoutes = [
@@ -43,7 +44,7 @@ export const parentRoutes = [
   <Route key="parent-child"           path="/parent-child/:studentId"  element={wrap(<ChildProfile />, "profile")} />,
   <Route key="parent-attendance"      path="/parent-attendance"        element={wrap(<Attendance />, "dashboard")} />,
   // V2: unified Child Journey timeline
-  <Route key="parent-journey"         path="/parent-journey"           element={wrap(<ParentJourney />, "dashboard")} />,
+  <Route key="parent-journey"         path="/parent-journey"           element={wrap(<ParentJourney />, "dashboard", "CHILD_JOURNEY")} />,
   // V1 redirect: /parent-memories → /parent-journey
   <Route key="parent-memories"        path="/parent-memories"          element={<Navigate to="/parent-journey" replace />} />,
   <Route key="parent-daily-care"      path="/parent-daily-care"        element={wrap(<DailyCare />, "dashboard")} />,
@@ -53,16 +54,16 @@ export const parentRoutes = [
   <Route key="parent-holidays"        path="/parent-holidays"          element={wrap(<Holidays />, "dashboard")} />,
   <Route key="parent-notifications"   path="/parent-notifications"     element={wrap(<Notifications />, "dashboard")} />,
   <Route key="parent-care"            path="/parent-care"              element={wrap(<CareHygiene />, "dashboard")} />,
-  <Route key="parent-events"          path="/parent-events"            element={wrap(<ParentEvents />, "dashboard")} />,
-  <Route key="parent-ptm"             path="/parent-ptm"               element={wrap(<ParentPTM />, "dashboard")} />,
+  <Route key="parent-events"          path="/parent-events"            element={wrap(<ParentEvents />, "dashboard", "EVENTS")} />,
+  <Route key="parent-ptm"             path="/parent-ptm"               element={wrap(<ParentPTM />, "dashboard", "PTM")} />,
   <Route key="parent-incidents"       path="/parent-incidents"         element={wrap(<ParentIncidents />, "dashboard")} />,
   <Route key="parent-pickup-approval" path="/parent-pickup-approval"   element={wrap(<PickupApproval />, "dashboard")} />,
-  <Route key="parent-live"            path="/parent-live"              element={wrap(<LiveView />,       "dashboard")} />,
+  <Route key="parent-live"            path="/parent-live"              element={wrap(<LiveView />,       "dashboard", "CCTV")} />,
   // Fees: what this family owes and what they have paid. Guarded by the same
   // "dashboard" routeKey every other parent screen uses; the real isolation is
   // server-side, where GET /api/parent/billing resolves the child from the
   // parent's own link and ignores any studentId in the query.
-  <Route key="parent-fees"            path="/parent-fees"              element={wrap(<Fees />,           "dashboard")} />,
+  <Route key="parent-fees"            path="/parent-fees"              element={wrap(<Fees />,           "dashboard", "BILLING")} />,
 ];
 
 export default parentRoutes;

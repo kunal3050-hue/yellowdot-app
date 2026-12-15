@@ -35,6 +35,8 @@ export const tenantService = {
     return _req("GET", `/api/tenants${qs ? `?${qs}` : ""}`);
   },
   get:    (tenantId) => _req("GET",    `/api/tenants/${tenantId}`),
+  plans:     ()         => _req("GET", "/api/tenants/plans"),
+  planUsage: (tenantId) => _req("GET", `/api/tenants/${tenantId}/plan-usage`),
   create: (data)     => _req("POST",   "/api/tenants", data),
   update: (id, data) => _req("PUT",    `/api/tenants/${id}`, data),
   delete: (id)       => _req("DELETE", `/api/tenants/${id}`),

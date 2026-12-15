@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { tenantService } from "../../services/tenantService";
-
-const PLANS = ["trial", "starter", "professional", "enterprise"];
+import { PLAN_LABELS, rupees } from "../../config/plans";
 
 export default function TenantCreate() {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState(null);
+  const [plans, setPlans]   = useState([]);
+
+  // Only for the price hint — the form works without it.
+  useEffect(() => { tenantService.plans().then(r => setPlans(r.plans)).catch(() => {}); }, []);
 
   const [form, setForm] = useState({
     schoolName:       "",
@@ -70,9 +73,9 @@ export default function TenantCreate() {
           <Field label="Tenant ID" hint="Auto-generated from name if left blank. Use lowercase letters and hyphens only.">
             <input value={form.tenantId} onChange={e => set("tenantId", e.target.value)} {...inputStyle} placeholder="sunrise-preschool" />
           </Field>
-          <Field label="Subscription Plan">
+          <Field label="Subscription Plan" hint={planHint(plans.find(p => p.id === form.subscriptionPlan))}>
             <select value={form.subscriptionPlan} onChange={e => set("subscriptionPlan", e.target.value)} {...inputStyle}>
-              {PLANS.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
+              {Object.entries(PLAN_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </Field>
         </Section>
@@ -95,8 +98,8 @@ export default function TenantCreate() {
           </Field>
         </Section>
 
-        <Section title="Limits (0 = unlimited)">
-          <Field label="Max Students">
+        <Section title="Limits (0 = no limit)">
+          <Field label="Stop admissions at" hint="Students past the plan's included number are charged, not refused, unless you set a limit here.">
             <input type="number" min={0} value={form.maxStudents} onChange={e => set("maxStudents", parseInt(e.target.value) || 0)} {...inputStyle} />
           </Field>
           <Field label="Max Staff">
@@ -133,6 +136,12 @@ export default function TenantCreate() {
       </form>
     </div>
   );
+}
+
+function planHint(plan) {
+  if (!plan) return undefined;
+  if (plan.id === "trial") return "Free for 30 days, with everything in Pro.";
+  return `${rupees(plan.monthly)} a month per centre. ${plan.students} students included${plan.cameras ? `, ${plan.cameras} cameras` : ""}.`;
 }
 
 function Section({ title, children }) {
