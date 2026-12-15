@@ -485,7 +485,7 @@ const SYSTEM_ROLES = [
     description: "Daily classroom and student care operations",
     color:       "#059669",
     isSystem:    true,
-    homeRoute:   "/attendance",
+    homeRoute:   "/child-presence",
     permissions: {
       dashboard:         { view: true },
       students:          { view: true, create: false, edit: false, delete: false, export: false },

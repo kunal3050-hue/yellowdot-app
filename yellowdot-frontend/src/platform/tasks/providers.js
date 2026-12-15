@@ -107,7 +107,7 @@ export const attendancePending = defineTaskProvider({
   capability: "attendance.view",
   featureFlag: "ATTENDANCE",
   basePriority: "medium",
-  deepLink: "/attendance",
+  deepLink: "/child-presence",
   reads: {
     summary:  { service: "attendance", read: "summary", args: () => ({ date: todayISO() }) },
     students: { service: "students",   read: "listRaw" },
@@ -116,14 +116,14 @@ export const attendancePending = defineTaskProvider({
     if (!summary?.success) return [];
     const total = asStudents(students).length;
     const s = summary.summary || {};
-    const marked = (s.present ?? 0) + (s.absent ?? 0);
+    const marked = (s.present ?? 0) + (s.absent ?? 0) + (s.late ?? 0);
     const unmarked = total - marked;
     if (!total || unmarked <= 0) return [];
 
     return [{
       id: `attendance:${todayISO()}`,
-      title: "Attendance not marked",
-      context: `${unmarked} of ${total} children still unmarked`,
+      title: "Attendance not complete",
+      context: `${unmarked} of ${total} children not checked in or marked absent`,
       // Binary: either today's register is complete or it is not.
       status: "pending",
       // Escalates once the 9:30 cutoff passes — the rule the worked example
@@ -131,7 +131,7 @@ export const attendancePending = defineTaskProvider({
       dueAt: todayAt(9, 30),
       owner: { type: "role", id: "teacher", label: "Teacher", capability: "attendance.view" },
       createdAt: todayAt(8, 0),
-      deepLink: "/attendance",
+      deepLink: "/child-presence",
     }];
   },
 });

@@ -23,6 +23,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import qrApi from "../services/qrApi";
+import StudentBadges from "./qr/StudentBadges";
 
 // ── Print styles injected once ────────────────────────────────────────────────
 const PRINT_CSS = `
@@ -324,6 +325,8 @@ export default function QRManagement({ embedded = false }) {
             </div>
           )}
         </div>
+
+        <StudentBadges />
 
         {/* ── Future-ready info strip ──────────────────────────────────────── */}
         <div style={styles.futureStrip}>

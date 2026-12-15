@@ -332,7 +332,7 @@ export default function LiveDashboard() {
             <div className="ld-actions">
               <QuickActionCard
                 icon={<ClipboardCheck size={18} />} title="Take attendance"
-                permission={{ routeKey: "attendance" }} onClick={() => navigate("/attendance")}
+                permission={{ routeKey: "attendance" }} onClick={() => navigate("/child-presence")}
               />
               <QuickActionCard
                 icon={<Megaphone size={18} />} title="Send notice"

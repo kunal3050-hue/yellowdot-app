@@ -18,7 +18,7 @@ export default function DashboardMetrics() {
 
   const stats = [
     {
-      id: "attendance", capability: ["attendance", "view"], to: opensAttendance && "/attendance",
+      id: "attendance", capability: ["attendance", "view"], to: opensAttendance && "/child-presence",
       label: "In today", value: attended, of: enrolled,
       note: enrolled && attended != null ? `${Math.min(100, Math.round((attended / enrolled) * 100))}% attendance` : "Attendance",
     },

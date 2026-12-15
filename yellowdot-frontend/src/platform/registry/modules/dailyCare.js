@@ -5,17 +5,16 @@
 import { defineModule } from "../defineModule.js";
 
 /**
- * Student attendance, including the Gate Register.
+ * Student attendance, kept from the Gate Register.
  *
- * Both routes now sit side by side in the sidebar's Safety & Compliance
- * group — fixed 2026-07-30 per the staff UX review (C4/C5/T1). Previously
- * /attendance had no sidebar entry and no MainLayout wrapper at all,
- * reachable only via the Control Center grid, direct URL or search.
+ * Still the `attendance` module underneath: the capability, the routeKey and
+ * the register in Firestore are unchanged, so no role needs a new grant. Only
+ * the separate roll-call screen is gone; /attendance redirects here.
  */
 export const attendanceModule = defineModule({
   id: "attendance",
-  label: "Attendance",
-  icon: "CalendarCheck",
+  label: "Gate Register",
+  icon: "UserCheck",
   category: "presence_safety",
   capability: "attendance.view",
   featureFlag: "ATTENDANCE",
@@ -23,20 +22,13 @@ export const attendanceModule = defineModule({
   keywords: ["attendance", "present", "absent", "roll call", "check in", "gate", "register"],
   surfaces: { care: { order: 10, roles: { teacher: 10, reception: 30 } } },
   routes: [
-    {
-      // Staff review C4/C5/T1 (2026-07-30): no sidebar entry at all, and no
-      // MainLayout wrapper (fixed in App.jsx) — this was the single
-      // highest-frequency screen for a Teacher and the hardest to find.
-      path: "/attendance", routeKey: "attendance", label: "Student Attendance", icon: "CalendarCheck",
-      nav: [{ category: "presence_safety", order: 15 }],
-      grid: { section: "attendance", label: "Student Attendance", icon: "CalendarCheck",
-              description: "Mark attendance and monitor today's presence." },
-    },
+    // Old address, now a redirect. Saved role documents still name it.
+    { path: "/attendance", routeKey: "attendance", capability: "attendance.view" },
     {
       path: "/child-presence", routeKey: "attendance", label: "Gate Register", icon: "UserCheck",
       nav: [{ category: "presence_safety", order: 20 }],
       grid: { section: "attendance", label: "Gate Register", icon: "DoorOpen",
-              description: "Track live check-ins, pickups and gate activity." },
+              description: "Check children in and out, and keep the day's attendance." },
     },
     // One-off migration utility — intentionally unlisted in every nav surface.
     { path: "/pickup-migration", routeKey: "attendance", capability: "attendance.edit" },

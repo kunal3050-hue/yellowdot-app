@@ -49,7 +49,7 @@ const ROUTE_REGISTRY = [
   // renders the same profile shell as /students -- not a primary nav entry.
 
   // Attendance & Daily Ops
-  { path: "/attendance",          routeKey: ROUTES.ATTENDANCE,             label: "Attendance",           category: "app",    layout: "bare"   },
+  { path: "/child-presence",      routeKey: ROUTES.ATTENDANCE,             label: "Gate Register",        category: "app",    layout: "main"   },
   { path: "/nap-tracker",         routeKey: ROUTES.NAP_TRACKER,            label: "Nap Tracker",          category: "app",    layout: "bare"   },
   { path: "/food-menu",           routeKey: ROUTES.FOOD_MENU,              label: "Food Menu",            category: "app",    layout: "bare"   },
   { path: "/food-consumption",    routeKey: ROUTES.FOOD_CONSUMPTION,       label: "Food Consumption",     category: "app",    layout: "bare"   },

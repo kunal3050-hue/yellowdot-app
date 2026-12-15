@@ -21,6 +21,7 @@ const MODULES = [
   // Active
   { emoji: "📹", label: "Live Camera",     to: "/parent-live",        active: true, live: true },
   { emoji: "📅", label: "Attendance",      to: "/parent-attendance",  active: true },
+  { emoji: "🚗", label: "Pickup Approval", to: "/parent-pickup-approval", active: true },
   { emoji: "📸", label: "Memories",        to: "/parent-memories",    active: true },
   { emoji: "🍽️", label: "Food Menu",       to: "/parent-food-menu",   active: true },
   { emoji: "🍎", label: "Consumption Log", to: "/parent-consumption", active: true },

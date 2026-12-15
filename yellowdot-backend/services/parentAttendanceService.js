@@ -25,6 +25,7 @@ function docToEntry(snap) {
     date:             d.date             || "",
     studentId:        d.studentId        || "",
     studentName:      d.studentName      || "",
+    studentClass:     d.studentClass     || "",
     parentName:       d.parentName       || "",
     relation:         d.relation         || "",
     action:           d.action           || "",
@@ -66,14 +67,17 @@ async function getAll({ date, studentId, gate, class: cls, schoolId = SCHOOL_ID,
 // ── Write ──────────────────────────────────────────────────────────
 
 async function record(data, { schoolId = SCHOOL_ID, centerId = "", actorUserId = "system" } = {}) {
-  const entryId        = `PATT-${Date.now()}`;
+  // Suffixed: two children at two gates in the same millisecond must not share
+  // an id, or one handover overwrites the other.
+  const entryId        = `PATT-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const now            = new Date();
   const resolvedCenter = centerId || data.centerId || data.center || "";
   const doc = {
     entryId,
-    date:             data.date             || now.toISOString().slice(0, 10),
+    date:             data.date             || schoolToday(now),
     studentId:        data.studentId        || "",
     studentName:      data.studentName      || "",
+    studentClass:     data.studentClass     || "",
     parentName:       data.parentName       || "",
     relation:         data.relation         || "Guardian",
     action:           data.action           || "Check_In",
@@ -132,6 +136,7 @@ async function syncRegister(doc, { schoolId, actorUserId }) {
       await attendanceService.markAttendance({
         studentId:   doc.studentId,
         studentName: doc.studentName,
+        class:       doc.studentClass,
         status:      "Present",
         date:        doc.date,
         centerId:    doc.centerId,

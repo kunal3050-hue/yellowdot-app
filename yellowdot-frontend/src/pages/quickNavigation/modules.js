@@ -81,8 +81,7 @@ export const SECTIONS = [
     label: "Attendance",
     accent: ACCENT.attendance,
     items: [
-      { id: "student_attendance", label: "Student Attendance", path: "/attendance",     routeKey: "attendance", icon: CalendarCheck, description: "Mark attendance and monitor today's presence." },
-      { id: "gate_register",      label: "Gate Register",      path: "/child-presence", routeKey: "attendance", icon: DoorOpen,      description: "Track live check-ins, pickups and gate activity." },
+      { id: "gate_register",      label: "Gate Register",      path: "/child-presence", routeKey: "attendance", icon: DoorOpen,      description: "Check children in and out, and keep the day's attendance." },
     ],
   },
   {

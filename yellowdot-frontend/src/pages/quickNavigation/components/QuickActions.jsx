@@ -11,7 +11,7 @@ import { UserPlus, CalendarCheck, Megaphone } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
 
 const ACTIONS = [
-  { id: "mark_attendance",   label: "Mark attendance",   path: "/attendance",    capability: "attendance.mark",      icon: CalendarCheck },
+  { id: "mark_attendance",   label: "Open Gate Register", path: "/child-presence",capability: "attendance.mark",      icon: CalendarCheck },
   { id: "add_student",       label: "Add student",       path: "/students/new",  capability: "students.create",      icon: UserPlus },
   { id: "send_announcement", label: "Send announcement", path: "/announcements", capability: "notifications.create", icon: Megaphone },
 ];

@@ -27,13 +27,12 @@ const SEARCH_ITEMS = [
   // Core
   { name: "Dashboard",         path: "/",                      icon: "🏠", group: "Core" },
   { name: "Students",          path: "/students",              icon: "🎓", group: "Core" },
-  { name: "Attendance",        path: "/attendance",            icon: "📅", group: "Core" },
   // Daily Ops
   { name: "Nap Tracker",       path: "/nap-tracker",           icon: "😴", group: "Daily Ops" },
   { name: "Food Menu",         path: "/food-menu",             icon: "🍽️",  group: "Daily Ops" },
   { name: "Food Consumption",  path: "/food-consumption",      icon: "🥣", group: "Daily Ops" },
   // Presence & Safety
-  { name: "Attendance",        path: "/attendance",            icon: "📅", group: "Presence & Safety" },
+  { name: "Gate Register",     path: "/child-presence",        icon: "📅", group: "Presence & Safety" },
   { name: "Parent Entry",      path: "/parent-checkin",        icon: "✅", group: "Presence & Safety" },
   { name: "Pickup",            path: "/pickup-authorization",  icon: "🚗", group: "Presence & Safety" },
   { name: "Pickup History",    path: "/pickup-history",        icon: "📋", group: "Presence & Safety" },
@@ -45,7 +44,7 @@ const SEARCH_ITEMS = [
 ];
 
 // Items shown when search is empty — most-used pages
-const PINNED_PATHS = ["/", "/students", "/attendance"];
+const PINNED_PATHS = ["/", "/students", "/child-presence"];
 const PINNED = SEARCH_ITEMS.filter(i => PINNED_PATHS.includes(i.path));
 
 // ── Shared hook: close on outside click ───────────────────────────────────

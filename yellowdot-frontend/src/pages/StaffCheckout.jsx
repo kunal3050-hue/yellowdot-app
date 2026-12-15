@@ -17,15 +17,7 @@ import { api } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
 import securityService from "../services/securityService";
 import pickupAuthorizationService from "../services/pickupAuthorizationService";
-
-// ── Image capture utility ─────────────────────────────────────────
-function dataUrlFromVideo(videoEl, w = 480, h = 360) {
-  const canvas = document.createElement("canvas");
-  canvas.width  = w;
-  canvas.height = h;
-  canvas.getContext("2d").drawImage(videoEl, 0, 0, w, h);
-  return canvas.toDataURL("image/jpeg", 0.75);
-}
+import capturePhotoFrom from "../utils/capturePhoto";
 
 // ── Helpers ────────────────────────────────────────────────────────
 function initials(name) {
@@ -137,12 +129,11 @@ export default function StaffCheckout() {
       await api.post("/api/parent-attendance", {
         studentId:    selectedStu.id,
         studentName:  selectedStu.name,
+        pickupPersonId: person.entryId || person.id,
         parentName:   person.pickupName,
         relation:     person.relation,
         action:       "Check_Out",
         gate:         "",
-        selfieImage:  person.photoUrl || "staff-checkout",
-        faceDetected: true,
         gps:          "unavailable",
       });
       setStep("done");
@@ -179,7 +170,7 @@ export default function StaffCheckout() {
 
   const capturePhoto = useCallback(() => {
     if (!videoRef.current) return;
-    const dataUrl = dataUrlFromVideo(videoRef.current);
+    const dataUrl = capturePhotoFrom(videoRef.current);
     setCapturedPhoto(dataUrl);
     stopCamera();
   }, [stopCamera]);
