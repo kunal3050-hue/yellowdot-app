@@ -29,6 +29,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { EmptyState, QuickActionCard, Skeleton } from "../components/ui";
 import useCanRoute from "../hooks/useCanRoute";
 import { useNow } from "../hooks/useNow";
+import { greeting } from "../utils/greeting";
 import { SCHOOL_TIMEZONE, schoolDaysAgo, schoolToday } from "../utils/schoolDate";
 import { AttendanceRing, OccupancyChart, WeekChart } from "./liveDashboard/charts";
 import {
@@ -58,13 +59,6 @@ const STAFF_SOURCE = ["staff", "Staff attendance", () => staffAttendanceService.
 
 const dayName = (date, options) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString("en-IN", { timeZone: SCHOOL_TIMEZONE, ...options });
-
-function greeting(now) {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: SCHOOL_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
-}
 
 function headline(counts) {
   if (!counts) return "Attendance isn't available right now.";

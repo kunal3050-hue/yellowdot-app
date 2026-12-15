@@ -1,123 +1,104 @@
 /**
  * Control Center — src/pages/quickNavigation/
  * ─────────────────────────────────────────────────────────────────────
- * The operational home of KUE BOXS Care, shown right after login (see
- * RootRedirect in App.jsx) — not a navigation menu but the answer to
- * "what's happening today, what needs attention, what can I do next,
- * where is everything." Top to bottom: a greeting, a row of one-tap
- * Quick Actions, global search, Today's Overview metrics, Quick Access
- * (pinned favourites), Recent Activity, then every module the current
- * user has access to, grouped into categories that mirror how a
- * preschool owner actually thinks about the business. No business
- * logic lives here — every card links to an existing route; visibility
- * is gated purely by the same can(routeKey) RBAC check used app-wide.
+ * Where staff land after login (see RootRedirect in App.jsx). Top to bottom:
+ * a hero with search, one-tap actions and today's figures; the user's pinned
+ * and recent pages; then every module they can open, one panel per category.
  *
- * Renamed from "Quick Navigation" to "Control Center" (page title,
- * sidebar label) without touching the route (still /quick-navigation),
- * folder name, CSS class prefix (qnd-), or localStorage keys — all
- * internal identifiers, stable on purpose so pinned/recent/expanded/
- * view-mode preferences a user already set aren't silently reset by a
- * naming change. The old, unrelated /quick-nav legacy page (QuickNav.jsx)
- * still says "Quick Navigation" and is left alone, per the standing
- * "preserve all existing routes" rule from when this page was built.
+ * No business logic lives here — everything links to an existing route, and
+ * visibility is the same can(routeKey) check used app-wide.
+ *
+ * The route (/quick-navigation), folder name, qnd- class prefix and
+ * localStorage keys still say "quick navigation" on purpose: they are stable
+ * identifiers, so renaming the page never reset anyone's pins.
  */
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { SearchX } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
-import { ViewSwitcher, useViewMode } from "../../components/ui";
-import { SECTIONS,} from "./modules";
+import { EmptyState } from "../../components/ui";
+import { useNow } from "../../hooks/useNow";
+import { greeting } from "../../utils/greeting";
+import { SCHOOL_TIMEZONE } from "../../utils/schoolDate";
+import { MODULES_BY_ID, SECTIONS } from "./modules";
 import useRecentModules from "./useRecentModules";
 import useFavouriteModules from "./useFavouriteModules";
-import useExpandedSections from "./useExpandedSections";
+import DashboardMetrics from "./components/DashboardMetrics";
 import ModuleSection from "./components/ModuleSection";
 import QuickActions from "./components/QuickActions";
 import QuickSearch from "./components/QuickSearch";
-import DashboardMetrics from "./components/DashboardMetrics";
-import RecentModules from "./components/RecentModules";
-import FavouriteModules from "./components/FavouriteModules";
-
-function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
-}
-function firstName(name) {
-  return (name || "").trim().split(/\s+/)[0] || "";
-}
-function todayLabel() {
-  return new Date().toLocaleDateString("en-IN", {
-    weekday: "long", day: "numeric", month: "long", year: "numeric",
-  });
-}
+import Shortcuts from "./components/Shortcuts";
 
 export default function QuickNavigation() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const now = useNow(60_000);
   const { recentIds, recordVisit } = useRecentModules();
   const { favouriteIds, toggleFavourite, pinFavourite } = useFavouriteModules();
-  const { isExpanded, toggleExpanded } = useExpandedSections();
-  const [view, setView] = useViewMode("quick_navigation", "grid");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [query, setQuery] = useState("");
 
-  const sections = SECTIONS;
+  const allowed = useCallback((m) => m && (!m.routeKey || can(m.routeKey)), [can]);
 
-  const handleNavigate = useCallback((id, path) => {
-    recordVisit(id);
-    navigate(path);
-  }, [recordVisit, navigate]);
+  // A category name matches everything in it, so "security" finds CCTV.
+  const sections = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const hit = (text) => text.toLowerCase().includes(q);
+    return SECTIONS
+      .map((s) => ({ ...s, items: s.items.filter((m) => allowed(m) && (hit(s.label) || hit(m.label) || hit(m.description))) }))
+      .filter((s) => s.items.length > 0);
+  }, [query, allowed]);
+
+  const pinned = favouriteIds.map((id) => MODULES_BY_ID[id]).filter(allowed);
+  const recent = recentIds.filter((id) => !favouriteIds.includes(id)).map((id) => MODULES_BY_ID[id]).filter(allowed);
+
+  function openFirstMatch() {
+    const first = query.trim() && sections[0]?.items[0];
+    if (!first) return;
+    recordVisit(first.id);
+    navigate(first.path);
+  }
+
+  const name = (user?.name || "").trim().split(/\s+/)[0];
+  const date = new Date(now).toLocaleDateString("en-IN", { timeZone: SCHOOL_TIMEZONE, weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="qnd-root">
-      <header className="qnd-hero">
-        <p className="qnd-hero-greeting">
-          {getGreeting()}{user?.name ? `, ${firstName(user.name)}` : ""} 👋
-        </p>
-        <h1 className="qnd-hero-title">Control Center</h1>
-        <p className="qnd-hero-subtitle">Everything you need to run your preschool, in one place.</p>
-        <p className="qnd-hero-date">{todayLabel()}</p>
-      </header>
+    <div className="qnd-page">
+      <div className="qnd-root">
+        <header className="qnd-hero">
+          <p className="qnd-hero-top"><b>{greeting(now)}{name ? `, ${name}` : ""}</b><span>{date}</span></p>
+          <h1>Control Center</h1>
+          <QuickSearch query={query} onQueryChange={setQuery} onSubmit={openFirstMatch} />
+          <QuickActions />
+          <DashboardMetrics />
+        </header>
 
-      <QuickActions />
+        {!query.trim() && (
+          <Shortcuts pinned={pinned} recent={recent} onVisit={recordVisit} onPin={pinFavourite} />
+        )}
 
-      <div className="qnd-hero-search">
-        <QuickSearch query={searchQuery} onQueryChange={setSearchQuery} onNavigate={handleNavigate} />
+        {sections.length > 0 ? (
+          <div className="qnd-panels">
+            {sections.map((section) => (
+              <ModuleSection
+                key={section.id}
+                section={section}
+                favouriteIds={favouriteIds}
+                onVisit={recordVisit}
+                onTogglePin={toggleFavourite}
+                query={query}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            variant="filtered"
+            icon={<SearchX size={32} strokeWidth={1.5} />}
+            title={query.trim() ? `No pages match "${query.trim()}"` : "No pages available"}
+            description={query.trim() ? "Try a shorter word, or clear the search to see everything." : "Ask your administrator to give your role access."}
+            secondaryAction={query.trim() ? { label: "Clear search", onClick: () => setQuery("") } : undefined}
+          />
+        )}
       </div>
-
-      <DashboardMetrics />
-
-      <FavouriteModules
-        favouriteIds={favouriteIds}
-        onNavigate={handleNavigate}
-        onToggleFavourite={toggleFavourite}
-        onPin={pinFavourite}
-      />
-
-      <RecentModules
-        recentIds={recentIds}
-        favouriteIds={favouriteIds}
-        onNavigate={handleNavigate}
-        onToggleFavourite={toggleFavourite}
-      />
-
-      <div className="qnd-viewrow">
-        <span className="qnd-viewrow-label">Workspace</span>
-        <ViewSwitcher modes={["grid", "list"]} value={view} onChange={setView} />
-      </div>
-
-      {sections.map(section => (
-        <ModuleSection
-          key={section.id}
-          section={section}
-          favouriteIds={favouriteIds}
-          onNavigate={handleNavigate}
-          onToggleFavourite={toggleFavourite}
-          view={view}
-          searchQuery={searchQuery}
-          isExpanded={isExpanded}
-          onToggleExpanded={toggleExpanded}
-        />
-      ))}
     </div>
   );
 }
