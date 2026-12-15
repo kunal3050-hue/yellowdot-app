@@ -1,6 +1,7 @@
 /**
  * _shared.js — Token + tiny atoms reused across Staff Attendance pages.
  */
+import { SCHOOL_TIMEZONE } from "../../../utils/schoolDate";
 
 export const T = {
   bg:          "#FFFDF7",
@@ -37,8 +38,15 @@ export function pillStyle(color, bg, border) {
 export function fmtTime(iso) {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+    return new Date(iso).toLocaleTimeString("en-IN", { timeZone: SCHOOL_TIMEZONE, hour: "2-digit", minute: "2-digit" });
   } catch { return "—"; }
+}
+
+/** School-time "HH:MM" for CSV: 24-hour and plain ASCII, so spreadsheets read it as a time. */
+export function csvTime(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d)) return "";
+  return d.toLocaleTimeString("en-GB", { timeZone: SCHOOL_TIMEZONE, hour: "2-digit", minute: "2-digit" });
 }
 
 export function fmtMins(mins) {
