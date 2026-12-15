@@ -152,7 +152,9 @@ function SaveIndicator({ saving, saved }) {
 
 function QuantitySelector({ value, onChange, disabled }) {
   return (
-    <div className={`flex items-center gap-1 transition-opacity duration-150
+    <div className={`order-last basis-full grid grid-cols-9 gap-1
+                     xl:order-none xl:basis-auto xl:flex xl:items-center
+                     transition-opacity duration-150
                      ${disabled ? "opacity-35 pointer-events-none" : ""}`}>
       {QTY_OPTIONS.map(q => {
         const isActive = value !== null && value !== undefined && Number(value) === q;
@@ -163,7 +165,7 @@ function QuantitySelector({ value, onChange, disabled }) {
             type="button"
             onClick={() => onChange(q)}
             className={`
-              min-w-[30px] h-7 px-2 text-xs font-semibold rounded-lg transition-all duration-[180ms] select-none
+              min-w-0 h-10 px-0 xl:min-w-[30px] xl:h-7 xl:px-2 text-xs font-semibold rounded-lg transition-all duration-[180ms] select-none
               ${isActive ? "scale-[1.06]" : "text-[#c4b090] hover:text-[#7a5e18] hover:bg-[#f5e8b8]"}
             `}
             style={isActive ? {
@@ -372,6 +374,8 @@ function ErrorState({ onRetry }) {
 }
 
 // ── StudentCard — compact floating row, single meal ───────────────────────
+// The nine quantity chips need ~330px, so below xl they wrap to their own line.
+// On one line they squeeze the student's name to nothing on a phone.
 
 function StudentCard({ student, meal, entry, saving, saved, onQuantityChange }) {
   const grad   = avatarGradient(student.Student_Name);
@@ -382,7 +386,8 @@ function StudentCard({ student, meal, entry, saving, saved, onQuantityChange }) 
 
   return (
     <div className={`
-      flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all duration-[190ms]
+      flex flex-wrap xl:flex-nowrap items-center gap-x-3 gap-y-2 px-3 sm:px-4 py-3
+      rounded-2xl border transition-all duration-[190ms]
       hover:shadow-[0_4px_16px_rgba(212,170,31,0.10)] hover:-translate-y-px
       ${hasQty
         ? "bg-[#fffdf0] border-[#e8d89a]"
@@ -828,7 +833,7 @@ export default function FoodConsumption() {
         </div>
 
         {/* ── MAIN SCROLL AREA ──────────────────────────────────────────── */}
-        <div className="px-6 md:px-10 py-5 space-y-5">
+        <div className="px-3 sm:px-6 md:px-10 py-5 space-y-5">
 
           {/* Tracking area */}
           {showSkeleton || showMenuSkeleton ? (
