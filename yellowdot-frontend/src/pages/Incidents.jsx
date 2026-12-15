@@ -6,6 +6,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import incidentService from "../services/incidentService";
 import { uploadIncidentPhotos } from "../services/storageService";
 import { api } from "../services/authService";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneIncidents from "../staffMobile/screens/PhoneIncidents";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -221,7 +223,7 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
   // it alone is both correct and what the rules require.
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
 
@@ -450,7 +452,7 @@ function PhotoUploaderWithRef({ existingUrls, onUrlsChange, uploaderRef }) {
             <img src={url} alt="" className="w-full h-full object-cover" />
             <button type="button"
               onClick={() => { const u = existing.filter(x => x !== url); setExisting(u); onUrlsChange(u); }}
-              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-[10px] hidden group-hover:flex items-center justify-center">×</button>
+              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-[10px] flex md:hidden md:group-hover:flex items-center justify-center">×</button>
           </div>
         ))}
         {previews.map((p, i) => (
@@ -596,6 +598,7 @@ function IncidentCard({ incident, studentMap, deleting, onEdit, onDelete, onStat
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function Incidents() {
+  const isMobile = useIsMobile();
   const [incidents,   setIncidents]   = useState([]);
   const [students,    setStudents]    = useState([]);
   const [staff,       setStaff]       = useState([]);
@@ -692,6 +695,26 @@ export default function Incidents() {
   return (
     <div className="min-w-0">
 
+      {isMobile ? (
+        <PhoneIncidents
+          loading={loading} error={loadError} onRetry={load}
+          reports={filtered.map(inc => ({
+            inc, severity: severityMeta(inc.severity), status: statusMeta(inc.status),
+            child: studentName(studentMap[inc.studentId]) || inc.studentName || "",
+            when: [fmtDate(inc.incidentDate), fmtTime(inc.incidentTime)].filter(Boolean).join(", "),
+            place: inc.location === "Other" ? inc.locationOther : inc.location,
+          }))}
+          total={incidents.length}
+          counts={incidents.reduce((n, i) => ({ ...n, [i.status]: (n[i.status] || 0) + 1 }), {})}
+          statuses={STATUSES} severities={SEVERITIES}
+          status={filterStatus} onStatusFilter={setFilterStatus}
+          severity={filterSeverity} onSeverity={setFilterSeverity}
+          search={searchQuery} onSearch={setSearchQuery}
+          deletingId={deleting} onDelete={handleDelete} onStatus={handleStatusChange}
+          onNew={() => { setEditInc(null); setShowModal(true); }}
+          onEdit={i => { setEditInc(i); setShowModal(true); }}
+        />
+      ) : (
       <main className="min-w-0">
         {/* Header */}
         <header className="flex-shrink-0 px-8 py-5 border-b border-[#F1F1F1] flex items-center justify-between gap-4"
@@ -820,6 +843,7 @@ export default function Incidents() {
           )}
         </div>
       </main>
+      )}
 
       {showModal && (
         <IncidentModal

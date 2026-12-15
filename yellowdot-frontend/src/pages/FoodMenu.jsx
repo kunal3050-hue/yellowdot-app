@@ -15,6 +15,8 @@ import MenuEntryModal, { MEAL_TYPES } from "../components/food/MenuEntryModal";
 import DeleteConfirmModal from "../components/food/DeleteConfirmModal";
 import foodMenuService    from "../services/foodMenuService";
 import { useAuth }        from "../contexts/AuthContext";
+import { useIsMobile }    from "../hooks/useIsMobile";
+import PhoneMenus         from "../staffMobile/screens/PhoneMenus";
 
 // ── Helpers ───────────────────────────────────────────────────────
 
@@ -204,6 +206,7 @@ function MealCell({ mealType, itemName, unitType }) {
 // ── Main page ─────────────────────────────────────────────────────
 
 export default function FoodMenu() {
+  const isMobile = useIsMobile();
   const { canDo } = useAuth();
   const perm = {
     create: canDo("food_menu", "create"),
@@ -353,6 +356,19 @@ export default function FoodMenu() {
   return (
     <div className="min-w-0">
 
+      {isMobile ? (
+        <PhoneMenus
+          loading={loading} error={bootError} onRetry={loadMenus}
+          days={tableRows.map(row => ({
+            row,
+            label: `${isToday(row.date) ? "Today, " : isYesterday(row.date) ? "Yesterday, " : ""}${fmtTableDate(row.date)}`,
+            meals: MEAL_TYPES.filter(m => row.mealMap[m.type]?.itemName).map(m => ({ type: m.type, item: row.mealMap[m.type].itemName })),
+          }))}
+          onAdd={perm.create ? openEnterModal : null}
+          onEdit={perm.edit ? openEditModal : null}
+          onDelete={perm.delete ? openDeleteModal : null}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* ── STICKY HEADER ──────────────────────────────────────── */}
@@ -570,6 +586,7 @@ export default function FoodMenu() {
           </div>
         </div>
       </div>
+      )}
 
       {/* ── MODALS ─────────────────────────────────────────────────── */}
 

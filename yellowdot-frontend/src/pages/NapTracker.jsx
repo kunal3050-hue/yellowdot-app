@@ -2,12 +2,13 @@ import { useState, useEffect, useCallback, useRef, useReducer, useMemo } from "r
 import napService from "../services/napService";
 import { useAuth } from "../contexts/AuthContext";
 import { useNow } from "../hooks/useNow";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { classesOf } from "../staffMobile/components/PhoneUI";
+import PhoneNaps from "../staffMobile/screens/PhoneNaps";
 
 // ─────────────────────────────────────────────────────────────────
 // CONSTANTS
 // ─────────────────────────────────────────────────────────────────
-
-const CLASSES = ["All", "Playgroup", "Nursery", "Junior K.G.", "Senior K.G.", "Daycare"];
 
 const MOODS = [
   { value: "Refreshed", emoji: "😊" },
@@ -322,6 +323,7 @@ function useToast() {
 
 export default function NapTracker() {
   const { canDo } = useAuth();
+  const isMobile = useIsMobile();
   const perm = { mark: canDo("nap_tracking", "mark") };
 
   // ── Filters
@@ -420,6 +422,7 @@ export default function NapTracker() {
   }
 
   // ── Derived lists
+  const classes = useMemo(() => classesOf(students), [students]);
   const visibleStudents = students
     .filter(s => (s.Status || s.status || "Active") === "Active")
     .filter(s => cls === "All" || scls(s) === cls)
@@ -444,7 +447,9 @@ export default function NapTracker() {
     setExitingId(id); // fire exit animation immediately
 
     // Auto-switch to wake tab after animation plays (~300ms)
-    const switchTimer = setTimeout(() => {
+    // Not on a phone: staff put a whole class down one after another, and the
+    // list would slide away after every child.
+    const switchTimer = isMobile ? null : setTimeout(() => {
       if (mountedRef.current) setWorkflow("wake");
     }, 260);
 
@@ -468,7 +473,7 @@ export default function NapTracker() {
     try {
       await napService.wakeUp({ nap_id: wakeModal.nap.nap_id || wakeModal.nap.napId, mood: wakeModal.mood, notes: wakeModal.notes });
       toast.success(`${wakeModal.nap.student_name || wakeModal.nap.studentName} is awake ☀️`);
-      if (mountedRef.current) { setWakeModal(null); setWorkflow("start"); }
+      if (mountedRef.current) { setWakeModal(null); if (!isMobile) setWorkflow("start"); }
       await refresh();
     } catch (e) {
       toast.error(e.message || "Could not record wake-up.");
@@ -487,6 +492,29 @@ export default function NapTracker() {
     <div className="nt-page">
       <style>{NAP_CSS}</style>
 
+      {isMobile ? (
+        <PhoneNaps
+          loading={loading} error={bootError} onRetry={boot}
+          view={workflow} onView={setWorkflow}
+          classes={classes} cls={cls} onClass={setCls}
+          search={studentSearch} onSearch={setStudentSearch}
+          awake={awakeStudents.map(s => ({ id: sid(s), name: sname(s), cls: scls(s), start: () => handleStart(s) }))}
+          sleeping={sleepingFiltered.map(n => ({
+            id: n.nap_id || n.napId, name: n.student_name || n.studentName || "",
+            since: n.start_time || n.startTime, minutes: liveDuration(n.start_time || n.startTime).totalMinutes,
+            wake: () => openWakeModal(n),
+          }))}
+          startingId={actionId} onStart={perm.mark} onWake={perm.mark}
+          history={visibleHistory.map(n => ({
+            id: n.nap_id || n.napId, name: n.student_name || n.studentName || "",
+            from: n.start_time || n.startTime, to: n.end_time || n.endTime,
+            minutes: n.duration_minutes ?? n.duration, notes: n.notes,
+            mood: MOODS.find(m => m.value === n.mood)?.emoji,
+          }))}
+          historyLoading={histLoading} date={histDate} today={todayISO()} onDate={setHistDate}
+          average={stats.avgDurationMinutes} fmtTime={fmtTime} fmtDuration={fmtDuration}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* ── STICKY HEADER ────────────────────────────────── */}
@@ -499,7 +527,7 @@ export default function NapTracker() {
               </h1>
               {/* Class filter chips */}
               <div className="flex gap-1 overflow-x-auto scrollbar-none pb-0.5 flex-shrink-0">
-                {CLASSES.map(c => (
+                {["All", ...classes].map(c => (
                   <button key={c} onClick={() => setCls(c)}
                     className={`px-2.5 py-1 rounded-full text-[11.5px] whitespace-nowrap flex-shrink-0 transition-all duration-200 ${cls === c ? "nt-pill-active scale-[1.02]" : ""}`}
                     style={cls !== c ? { background:"var(--yd-bg-sunken)", color:W.muted1, fontWeight:500, border:"1px solid var(--yd-border)" } : { fontWeight:600 }}>
@@ -645,6 +673,7 @@ export default function NapTracker() {
 
         </div>
       </div>
+      )}
 
       {wakeModal && (
         <WakeUpSheet

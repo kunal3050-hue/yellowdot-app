@@ -25,10 +25,12 @@ import foodMenuService        from "../services/foodMenuService";
 import foodConsumptionService from "../services/foodConsumptionService";
 import { api } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { classesOf } from "../staffMobile/components/PhoneUI";
+import PhoneMeals from "../staffMobile/screens/PhoneMeals";
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
-const CLASSES     = ["Playgroup", "Nursery", "Junior K.G.", "Senior K.G.", "Daycare"];
 const QTY_OPTIONS = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
 
 // All warm stone/amber/yellow — no violet/sky/emerald/rose/teal/indigo/fuchsia
@@ -485,7 +487,7 @@ function RecentSection({ entries }) {
 
 export default function FoodConsumption() {
   const [selectedDate,  setSelectedDate]  = useState(todayISO);
-  const [selectedClass, setSelectedClass] = useState(CLASSES[0]);
+  const [pickedClass,   setSelectedClass] = useState("");
   const [activeMeal,    setActiveMeal]    = useState(null);
 
   // Students (loaded once on mount — class filter is client-side)
@@ -505,6 +507,12 @@ export default function FoodConsumption() {
   const [savingCells, setSavingCells] = useState(new Set());
   const [savedCells,  setSavedCells]  = useState(new Set());
 
+  // The classes children are really in. A fixed list here said "Junior K.G."
+  // while admissions saves "LKG", so those children could never be logged.
+  const classes       = useMemo(() => classesOf(students), [students]);
+  const selectedClass = pickedClass || classes[0] || "";
+
+  const isMobile     = useIsMobile();
   const toast        = useToast();
   const mountedRef   = useRef(true);
   const fetchingRef  = useRef(false);
@@ -614,7 +622,7 @@ export default function FoodConsumption() {
     debounceRefs.current = {};
     setConsumptionMap({});
     setConsumptionLoading(true);
-    loadConsumption(selectedDate, selectedClass);
+    if (selectedClass) loadConsumption(selectedDate, selectedClass);
   }, [selectedDate, selectedClass, loadConsumption]);
 
   // ── Derived data ──────────────────────────────────────────────────────────
@@ -753,6 +761,26 @@ export default function FoodConsumption() {
   return (
     <div className="min-w-0">
 
+      {isMobile ? (
+        <PhoneMeals
+          loading={showSkeleton || showMenuSkeleton} error={bootError} onRetry={loadStudents} refreshing={dimOverlay}
+          noMenu={menuSlots.length === 0 && <NoMenuState date={selectedDate} canCreateMenu={canCreateMenu} />}
+          date={selectedDate} today={todayISO()} onDate={setSelectedDate}
+          classes={classes} cls={selectedClass} onClass={setSelectedClass}
+          meals={menuSlots.map(m => m.mealType)} meal={activeMeal} mealInfo={activeMealSlot} onMeal={setActiveMeal}
+          quantities={QTY_OPTIONS}
+          rows={filteredStudents.map(s => {
+            const key = `${s.Student_ID}__${activeMeal}`;
+            const entry = consumptionMap[key];
+            return {
+              id: s.Student_ID, name: s.Student_Name, quantity: entry?.quantity, status: entry?.status || "",
+              saving: savingCells.has(key), saved: savedCells.has(key),
+            };
+          })}
+          onQuantity={(id, qty) => handleQuantityChange(filteredStudents.find(s => s.Student_ID === id), activeMealSlot, qty)}
+          summary={recentEntries}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* ── STICKY HEADER ─────────────────────────────────────────────── */}
@@ -807,7 +835,7 @@ export default function FoodConsumption() {
                              focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60
                              outline-none cursor-pointer"
                 >
-                  {CLASSES.map(c => <option key={c} value={c}>{c}</option>)}
+                  {classes.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
             </div>
@@ -895,6 +923,7 @@ export default function FoodConsumption() {
           <div className="h-6" />
         </div>
       </div>
+      )}
 
       <ToastStack toasts={toast.toasts} onDismiss={toast.dismiss} />
     </div>

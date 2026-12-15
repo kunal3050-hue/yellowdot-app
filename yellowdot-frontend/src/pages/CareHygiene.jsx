@@ -1,12 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { logCare, getCareHistory, getCareSummary } from "../services/careService";
 import { api } from "../services/authService";
+import { classesOf } from "../staffMobile/components/PhoneUI";
 
 // ─────────────────────────────────────────────────────────────────
 // CONSTANTS
 // ─────────────────────────────────────────────────────────────────
-
-const CLASSES = ["All", "Playgroup", "Nursery", "Junior K.G.", "Senior K.G.", "Daycare"];
 
 const TYPES = [
   { id: "Urine",          emoji: "🟡", label: "Urine",        bg: "#FEF9C3", border: "#FDE047", text: "#713F12" },
@@ -266,7 +265,7 @@ export default function CareHygiene() {
                 )}
               </div>
               <div className="flex items-center gap-1.5 sm:ml-auto overflow-x-auto scrollbar-none pb-0.5">
-                {CLASSES.map(c => (
+                {["All", ...classesOf(students)].map(c => (
                   <button key={c} onClick={() => setClassFilter(c)}
                     className={`px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap flex-shrink-0 font-semibold transition-all duration-150 ${classFilter === c ? "ch-pill-active" : ""}`}
                     style={classFilter !== c ? { background: "rgba(139,125,101,.07)", color: W.muted1, border: "1px solid rgba(139,125,101,.09)" } : {}}>
