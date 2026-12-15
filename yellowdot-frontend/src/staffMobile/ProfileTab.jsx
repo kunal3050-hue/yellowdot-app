@@ -20,12 +20,14 @@
  * reachable for every role, shows the same account fields, and carries
  * its own Password & Security link from there.
  */
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ShieldCheck, Phone, Mail, Building2 } from "lucide-react";
+import { ShieldCheck, Phone, Mail, Building2, Check } from "lucide-react";
 import { colors, spacing, radius, shadows, typography } from "../theme/staffMobile";
 import { useAuth } from "../contexts/AuthContext";
-import { ROLE_LABELS } from "../config/permissions";
+import { ROLE_LABELS, ROLE_HIERARCHY } from "../config/permissions";
 import { PLATFORM_NAME } from "../config/environment";
+import InstallAppButton from "../components/InstallAppButton";
 
 function Row({ icon: Icon, label, value }) {
   if (!value) return null;
@@ -48,14 +50,59 @@ function Row({ icon: Icon, label, value }) {
   );
 }
 
+const centerId   = (c) => (typeof c === "string" ? c : c?.id || "");
+const centerName = (c) => (typeof c === "string" ? c : c?.name || c?.label || c?.id || "")
+  .replace(/-/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
+
+/** Pick a branch. Shown only to people who work in more than one. */
+function BranchSwitcher({ centers, active, onSelect }) {
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  async function choose(id) {
+    if (id === active || busy) return;
+    setBusy(id); setError("");
+    try { await onSelect(id); }
+    catch { setError("Could not switch branch. Check your connection and try again."); }
+    finally { setBusy(""); }
+  }
+
+  return (
+    <div style={{
+      background: colors.surface.card, borderRadius: radius.card,
+      boxShadow: shadows.card, padding: `${spacing.md}px ${spacing.lg}px`, marginBottom: spacing.lg,
+    }}>
+      <div style={{ ...typography.meta, color: colors.text.faint }}>Branch</div>
+      {centers.map(c => {
+        const id = centerId(c);
+        const on = id === active;
+        return (
+          <button
+            key={id} onClick={() => choose(id)} disabled={!!busy} aria-pressed={on}
+            style={{
+              display: "flex", alignItems: "center", gap: spacing.sm, width: "100%", minHeight: 44,
+              background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left",
+              ...typography.body, fontWeight: on ? typography.weight.bold : typography.weight.medium,
+              color: colors.text.primary, opacity: busy && busy !== id ? 0.5 : 1,
+            }}
+          >
+            <span style={{ flex: 1 }}>{centerName(c)}{busy === id ? "…" : ""}</span>
+            {on && <Check size={18} strokeWidth={2.4} color={colors.yellow700} />}
+          </button>
+        );
+      })}
+      {error && <div role="alert" style={{ ...typography.caption, color: colors.dangerStrong, paddingBottom: spacing.sm }}>{error}</div>}
+    </div>
+  );
+}
+
 export default function ProfileTab() {
   const navigate = useNavigate();
-  const { user, role, logout } = useAuth();
+  const { user, role, logout, selectCenter, isDeveloper, devRole, setDevRole } = useAuth();
   const name = user?.name || "Staff";
   const initial = name.charAt(0).toUpperCase();
   const roleLabel = ROLE_LABELS[role] || role;
   const centers = Array.isArray(user?.centers) ? user.centers : [];
-  const centerNames = centers.map(c => (typeof c === "string" ? c : c?.name || c?.label)).filter(Boolean);
 
   return (
     <div style={{ padding: `${spacing.lg}px ${spacing.lg}px 0` }}>
@@ -98,11 +145,32 @@ export default function ProfileTab() {
       }}>
         <Row icon={Phone} label="Mobile" value={user?.mobile} />
         <Row icon={Mail} label="Email" value={user?.email} />
-        <Row icon={Building2} label="Active Center" value={user?.activeCenter} />
-        {centerNames.length > 1 && (
-          <Row icon={Building2} label="Assigned Centers" value={centerNames.join(", ")} />
-        )}
+        <Row icon={Building2} label="Active Center" value={centerName(user?.activeCenter)} />
       </div>
+
+      {centers.length > 1 && (
+        <BranchSwitcher centers={centers} active={user?.activeCenter} onSelect={selectCenter} />
+      )}
+
+      {/* The sidebar's Role Switcher, for the people who had it there. */}
+      {isDeveloper && (
+        <label style={{
+          display: "flex", alignItems: "center", gap: spacing.md,
+          background: colors.surface.card, borderRadius: radius.card, boxShadow: shadows.card,
+          padding: `${spacing.md}px ${spacing.lg}px`, marginBottom: spacing.lg,
+          ...typography.body, color: colors.text.primary,
+        }}>
+          <span style={{ flex: 1 }}>View as role</span>
+          <select
+            value={devRole || ""}
+            onChange={e => setDevRole(e.target.value || null)}
+            style={{ minHeight: 44, border: "none", background: "none", fontSize: 16, color: colors.text.primary }}
+          >
+            <option value="">My own role</option>
+            {ROLE_HIERARCHY.filter(r => r !== "parent").map(r => <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>)}
+          </select>
+        </label>
+      )}
 
       <button
         onClick={() => navigate("/profile")}
@@ -146,7 +214,11 @@ export default function ProfileTab() {
         Sign out
       </button>
 
-      <div style={{ ...typography.meta, color: colors.text.faint, textAlign: "center", marginTop: spacing["2xl"] }}>
+      <div style={{ textAlign: "center", marginTop: spacing.lg }}>
+        <InstallAppButton variant="link" />
+      </div>
+
+      <div style={{ ...typography.meta, color: colors.text.faint, textAlign: "center", marginTop: spacing.lg }}>
         {PLATFORM_NAME}
       </div>
     </div>

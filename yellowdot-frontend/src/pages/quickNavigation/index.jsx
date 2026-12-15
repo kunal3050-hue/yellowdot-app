@@ -65,8 +65,8 @@ export default function QuickNavigation() {
     <div className="qnd-page">
       <div className="qnd-root">
         <header className="qnd-hero">
-          <p className="qnd-hero-top"><b>{greeting(now)}{name ? `, ${name}` : ""}</b><span>{date}</span></p>
-          <h1>Control Center</h1>
+          <p className="qnd-hero-top yd-page-heading"><b>{greeting(now)}{name ? `, ${name}` : ""}</b><span>{date}</span></p>
+          <h1 className="yd-page-heading">Control Center</h1>
           <QuickSearch query={query} onQueryChange={setQuery} onSubmit={openFirstMatch} />
           <QuickActions />
           <DashboardMetrics />

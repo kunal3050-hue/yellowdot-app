@@ -1,5 +1,6 @@
 import { ArrowLeft, ChevronRight, Download, RotateCw, HelpCircle } from "lucide-react";
 import Button from "./Button";
+import { useMobileFrame } from "../../staffMobile/mobileFrame";
 
 /**
  * PageHeader — top of a page: breadcrumbs, title, subtitle, actions
@@ -41,6 +42,9 @@ export default function PageHeader({
   tag,
   className = "",
 }) {
+  // On a phone the app bar already shows the module's name.
+  const repeatsBar = useMobileFrame()?.title === title;
+
   const assembledActions = !actions && (primaryAction || secondaryActions?.length || onExport || onRefresh || onHelp)
     ? (
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -110,8 +114,8 @@ export default function PageHeader({
         )}
 
         <div style={{ display: "flex", alignItems: "center", gap: "var(--yd-space-2)" }}>
-          <h1 className="yd-ph-title">{title}</h1>
-          {tag && (
+          {!repeatsBar && <h1 className="yd-ph-title">{title}</h1>}
+          {tag && !repeatsBar && (
             <span style={{
               display: "inline-flex",
               alignItems: "center",
@@ -140,7 +144,7 @@ export default function PageHeader({
           )}
         </div>
 
-        {subtitle && <p className="yd-ph-sub">{subtitle}</p>}
+        {subtitle && !repeatsBar && <p className="yd-ph-sub">{subtitle}</p>}
       </div>
 
       {assembledActions && (

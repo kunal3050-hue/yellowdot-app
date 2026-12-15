@@ -136,7 +136,7 @@ export default function NewArtwork() {
 
 
       <div className="na-page" style={{ padding: "32px 28px", maxWidth: 680, margin: "0 auto" }}>
-        <div style={{ marginBottom: 28 }}>
+        <div className="yd-page-heading" style={{ marginBottom: 28 }}>
           <button
             onClick={() => navigate("/child-journey")}
             style={{ background: "none", border: "none", cursor: "pointer", color: W.muted1, fontSize: 13, fontWeight: 600, padding: 0, marginBottom: 12, display: "flex", alignItems: "center", gap: 4 }}>

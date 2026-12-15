@@ -762,7 +762,7 @@ export default function FoodConsumption() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
 
               {/* Title */}
-              <div className="flex-shrink-0">
+              <div className="yd-page-heading flex-shrink-0">
                 <h1 className="text-3xl md:text-4xl font-black text-[#2a1c06] tracking-tight leading-none">
                   Food Consumption
                 </h1>

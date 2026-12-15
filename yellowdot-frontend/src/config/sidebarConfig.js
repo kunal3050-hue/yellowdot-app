@@ -520,3 +520,15 @@ export function resolveInitialOpen(group) {
   }
   return group.defaultOpen ?? true;
 }
+
+/**
+ * The groups a user can open, each with `visibleItems`. One rule for the
+ * desktop sidebar and the phone app's "All modules" list. Developer-only groups
+ * are left out; the sidebar draws those itself.
+ */
+export function visibleSidebarGroups({ can, effectiveRole, isBypass }) {
+  return SIDEBAR_GROUPS
+    .filter(g => !g.devOnly && (!g.superAdminOnly || effectiveRole === "super_admin" || isBypass))
+    .map(g => ({ ...g, visibleItems: g.items.filter(i => !i.routeKey || isBypass || can(i.routeKey)) }))
+    .filter(g => g.visibleItems.length > 0);
+}

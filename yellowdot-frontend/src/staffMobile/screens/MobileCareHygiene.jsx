@@ -15,8 +15,6 @@
  * this is the daily-use fast path, not a full re-port.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
 import { colors, spacing, radius, shadows, typography, layout } from "../../theme/staffMobile";
 import { logCare, getCareHistory } from "../../services/careService";
 import { getStudents } from "../../services/studentService";
@@ -108,7 +106,6 @@ function LogSheet({ student, loggingType, onLog, onClose }) {
 }
 
 export default function MobileCareHygiene() {
-  const navigate = useNavigate();
   const mountedRef = useRef(true);
   const [students, setStudents] = useState([]);
   const [lastByStud, setLastByStud] = useState({});
@@ -155,20 +152,8 @@ export default function MobileCareHygiene() {
   }, [sheetStudent, loggingType]);
 
   return (
-    <div style={{ minHeight: "100vh", background: colors.surface.background }}>
-      <header style={{
-        position: "sticky", top: 0, zIndex: 10, height: layout.topbarHeight,
-        background: colors.surface.backgroundTranslucent, backdropFilter: "blur(12px)",
-        borderBottom: `1px solid ${colors.surface.border}`,
-        display: "flex", alignItems: "center", gap: spacing.sm, padding: `0 ${spacing.lg}px`,
-      }}>
-        <button onClick={() => navigate(-1)} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, color: colors.text.primary }}>
-          <ChevronLeft size={22} />
-        </button>
-        <div style={{ ...typography.title, color: colors.text.primary }}>Care & Hygiene</div>
-      </header>
-
-      <div style={{ padding: `${spacing.lg}px`, maxWidth: layout.contentMax, margin: "0 auto" }}>
+    <div>
+      <div style={{ maxWidth: layout.contentMax, margin: "0 auto" }}>
         {loading ? (
           <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
             {[0, 1, 2].map(i => (

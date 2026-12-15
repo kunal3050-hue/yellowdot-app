@@ -214,7 +214,7 @@ export default function QRManagement({ embedded = false }) {
         {/* ── Page header ──────────────────────────────────────────────────── */}
         {!embedded && (
           <div style={styles.header}>
-            <div>
+            <div className="yd-page-heading">
               <h1 style={styles.title}>QR Management</h1>
               <p style={styles.subtitle}>
                 Generate and print QR codes for attendance, check-in, and visitor scanning.

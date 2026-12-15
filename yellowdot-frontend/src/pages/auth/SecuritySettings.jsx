@@ -39,7 +39,7 @@ export default function SecuritySettings() {
       <div style={styles.page}>
         <div style={styles.inner}>
 
-          <div style={styles.pageHeader}>
+          <div className="yd-page-heading" style={styles.pageHeader}>
             <h1 style={styles.pageTitle}>Security Settings</h1>
             <p style={styles.pageSub}>Manage your password and account security.</p>
           </div>
