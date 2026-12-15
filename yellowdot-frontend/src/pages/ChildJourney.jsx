@@ -6,7 +6,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { getEntries, deleteEntry } from "../services/journeyService";
-import { api } from "../services/authService";
+import { getStudents } from "../services/studentService";
 import { currentAcademicYear } from "../utils/academicYear";
 
 // ── Palette ───────────────────────────────────────────────────────────────────
@@ -190,6 +190,7 @@ export default function ChildJourney() {
 
   const [allEntries,    setAllEntries]    = useState([]);
   const [students,      setStudents]      = useState([]);
+  const [studentsFailed, setStudentsFailed] = useState(false);
   const [loading,       setLoading]       = useState(true);
   const [error,         setError]         = useState(null);
   const [filterStudent, setFilterStudent] = useState("");
@@ -197,7 +198,7 @@ export default function ChildJourney() {
   const [category,      setCategory]      = useState("all");
 
   useEffect(() => {
-    api.get("/api/students").then(r => setStudents(r.data?.students || [])).catch(() => {});
+    getStudents().then(setStudents).catch(() => setStudentsFailed(true));
   }, []);
 
   const load = useCallback(async () => {
@@ -351,8 +352,9 @@ export default function ChildJourney() {
             <select value={filterStudent} onChange={e => setFilterStudent(e.target.value)} style={{ ...INPUT, minWidth: 150 }}>
               <option value="">All Students</option>
               {students.map(s => (
-                <option key={s.id} value={s.id}>{s.name || `${s.firstName || ""} ${s.lastName || ""}`}</option>
+                <option key={s.studentId} value={s.studentId}>{s.studentName || s.studentId}</option>
               ))}
+              {studentsFailed && <option disabled>Could not load students</option>}
             </select>
             <select value={filterYear} onChange={e => setFilterYear(e.target.value)} style={{ ...INPUT, minWidth: 110 }}>
               {["2024-25","2025-26","2026-27","2027-28"].map(y => (

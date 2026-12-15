@@ -258,8 +258,12 @@ router.get("/api/ptm/:id/stats", async (req, res) => {
 
 router.get("/api/ptm/teachers", async (req, res) => {
   try {
-    const users = await userSvc.listUsers({ schoolId: req.user.schoolId, role: "teacher", status: "active" });
-    res.json({ teachers: users });
+    // userService exposes getAll (there is no listUsers — calling it threw,
+    // so this endpoint always 500'd and the PTM form listed no teachers).
+    const users = await userSvc.getAll({ schoolId: req.user.schoolId, role: "teacher", status: "active" });
+    // Only what the teacher selector needs — no emails/phones to every staff role.
+    const teachers = users.filter(u => u.name).map(u => ({ userId: u.userId, name: u.name }));
+    res.json({ teachers });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

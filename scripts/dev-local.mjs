@@ -6,7 +6,7 @@
  *         npm run dev:local -- --seed-only
  *
  * Starts, in order:
- *   1. Firebase Emulator Suite (Auth + Firestore + UI) on the demo project
+ *   1. Firebase Emulator Suite (Auth + Firestore + Storage + UI) on the demo project
  *   2. the seed script, once the emulators are accepting connections
  *   3. the backend API, wired to the emulators
  *   4. the frontend dev server, wired to the emulators
@@ -30,6 +30,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PROJECT_ID     = "demo-kueboxs";
 const FIRESTORE_PORT = 8080;
 const AUTH_PORT      = 9099;
+const STORAGE_PORT   = 9199;   // photo uploads (artwork, incidents)
 const UI_PORT        = 4001;   // not 4000: KUE BOXS Hub's backend owns that
 const API_PORT       = 5000;
 // not 5173: KUE BOXS Hub's frontend pins that with strictPort, so Vite used to
@@ -71,6 +72,7 @@ const EMULATOR_ENV = {
   VITE_FIREBASE_PROJECT_ID:   PROJECT_ID,
   VITE_AUTH_EMULATOR_URL:     `http://127.0.0.1:${AUTH_PORT}`,
   VITE_FIRESTORE_EMULATOR:    `127.0.0.1:${FIRESTORE_PORT}`,
+  VITE_STORAGE_EMULATOR:      `127.0.0.1:${STORAGE_PORT}`,
   VITE_API_URL:               `http://127.0.0.1:${API_PORT}`,
 };
 
@@ -173,7 +175,7 @@ async function main() {
     // from an earlier run. Without this check, waitForPort() below sees the
     // STALE listener, reports "emulators up", and the seed then fails against
     // a half-dead environment with a confusing ECONNREFUSED.
-    for (const [port, label] of [[FIRESTORE_PORT, "Firestore"], [AUTH_PORT, "Auth"], [WEB_PORT, "web"]]) {
+    for (const [port, label] of [[FIRESTORE_PORT, "Firestore"], [AUTH_PORT, "Auth"], [STORAGE_PORT, "Storage"], [WEB_PORT, "web"]]) {
       if (await portOpen(port)) {
         throw new Error(
           `Port ${port} is already in use (${label}).\n` +
@@ -208,7 +210,7 @@ async function main() {
     run("emulators", "npx", [
       "--yes", "--package=firebase-tools", "firebase", "emulators:start",
       "--project", PROJECT_ID,
-      "--only", "auth,firestore",
+      "--only", "auth,firestore,storage",
     ], ".");
 
     // Generous: the first run downloads the Firestore emulator JAR (~60 MB),
@@ -216,6 +218,7 @@ async function main() {
     console.log("⏳ waiting for Firestore + Auth emulators (first run downloads the emulator JAR)…");
     await waitForPort(FIRESTORE_PORT, "Firestore emulator", 300_000);
     await waitForPort(AUTH_PORT, "Auth emulator", 60_000);
+    await waitForPort(STORAGE_PORT, "Storage emulator", 60_000);
     console.log("✅ emulators up\n");
   } else if (!(await portOpen(FIRESTORE_PORT))) {
     throw new Error("--seed-only needs the emulators already running (npm run dev:local)");
