@@ -40,6 +40,7 @@
 .yd-sn-dot  { flex-shrink: 0; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: #DC2626; }
 
 .yd-sn-empty { padding: 36px 24px; text-align: center; font-size: 13px; color: var(--yd-text-soft); }
+.yd-sn-empty svg { display: block; margin: 0 auto; }
 .yd-sn-empty p { margin: 6px 0 0; }
 
 /* The bell's panel: the list scrolls, its title and footer stay */
