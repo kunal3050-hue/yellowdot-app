@@ -15,6 +15,7 @@ import { api } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { PhoneAdults, PhoneChildren } from "../staffMobile/screens/PhonePickupPeople";
+import ChildFace from "../components/ui/ChildFace";
 
 const RELATIONS = ["Father","Mother","Grandmother","Grandfather","Uncle","Aunt","Driver","Guardian","Other"];
 
@@ -664,7 +665,7 @@ export default function PickupAuthorization() {
                   ${sel ? "bg-yd-yellow text-yd-navy shadow-md" : "text-gray-700 hover:bg-gray-50"}`}>
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black flex-shrink-0
                   ${sel ? "bg-white/40 text-yd-navy" : "bg-blue-100 text-yd-navy"}`}>
-                  {initials(name)}
+                  <ChildFace photo={s.Profile_Image}>{initials(name)}</ChildFace>
                 </div>
                 <div className="min-w-0">
                   <p className={`text-xs font-bold truncate ${sel ? "text-yd-navy" : "text-gray-800"}`}>{name}</p>

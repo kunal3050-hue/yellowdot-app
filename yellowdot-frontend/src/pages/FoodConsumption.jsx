@@ -28,6 +28,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { classesOf } from "../staffMobile/components/PhoneUI";
 import PhoneMeals from "../staffMobile/screens/PhoneMeals";
+import ChildFace from "../components/ui/ChildFace";
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
@@ -398,7 +399,7 @@ function StudentCard({ student, meal, entry, saving, saved, onQuantityChange }) 
       {/* Avatar */}
       <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${grad}
                        flex items-center justify-center flex-shrink-0`}>
-        <span className="text-white font-bold text-xs select-none">{initials(student.Student_Name)}</span>
+        <ChildFace photo={student.Profile_Image}><span className="text-white font-bold text-xs select-none">{initials(student.Student_Name)}</span></ChildFace>
       </div>
 
       {/* Name only */}
@@ -454,7 +455,7 @@ function RecentSection({ entries }) {
             className="flex items-center gap-3 px-6 py-2.5 hover:bg-[#fffbee] transition-colors duration-150">
             <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${avatarGradient(e.studentName)}
                              flex items-center justify-center flex-shrink-0`}>
-              <span className="text-white text-[9px] font-bold select-none">{initials(e.studentName)}</span>
+              <ChildFace photo={e.photo}><span className="text-white text-[9px] font-bold select-none">{initials(e.studentName)}</span></ChildFace>
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-[#2a1c06] truncate">{e.studentName}</p>
@@ -664,15 +665,14 @@ export default function FoodConsumption() {
 
   // Summary entries (all recorded, session-changes first)
   const recentEntries = useMemo(() => {
-    const nameMap = {};
-    students.forEach(s => { nameMap[s.Student_ID] = s.Student_Name; });
+    const byId = new Map(students.map(s => [s.Student_ID, s]));
     return Object.entries(consumptionMap)
       .filter(([, v]) => v.quantity !== null && v.quantity !== undefined && v.quantity !== "")
       .map(([key, v]) => {
         const [sid, mealType] = key.split("__");
         const meal = menuSlots.find(m => m.mealType === mealType);
         return {
-          key, studentId: sid, studentName: nameMap[sid] || sid,
+          key, studentId: sid, studentName: byId.get(sid)?.Student_Name || sid, photo: byId.get(sid)?.Profile_Image,
           mealType, foodItem: meal?.itemName || "",
           quantity: v.quantity, unit: meal?.unitType || "pcs",
           status: v.status, lastUpdated: v.lastUpdated,

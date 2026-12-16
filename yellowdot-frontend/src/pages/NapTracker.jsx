@@ -5,6 +5,7 @@ import { useNow } from "../hooks/useNow";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { classesOf } from "../staffMobile/components/PhoneUI";
 import PhoneNaps from "../staffMobile/screens/PhoneNaps";
+import ChildFace from "../components/ui/ChildFace";
 
 // ─────────────────────────────────────────────────────────────────
 // CONSTANTS
@@ -429,6 +430,7 @@ export default function NapTracker() {
     .filter(s => !studentSearch || sname(s).toLowerCase().includes(studentSearch.toLowerCase()));
 
   const isSleeping   = s => activeNaps.some(n => n.student_id === sid(s) || n.studentId === sid(s));
+  const photoOf = nap => students.find(s => sid(s) === (nap.student_id || nap.studentId))?.Profile_Image;
   const awakeStudents = visibleStudents.filter(s => !isSleeping(s));
 
   const sleepingFiltered = activeNaps
@@ -501,7 +503,7 @@ export default function NapTracker() {
           awake={awakeStudents.map(s => ({ id: sid(s), name: sname(s), photo: s.Profile_Image, cls: scls(s), start: () => handleStart(s) }))}
           sleeping={sleepingFiltered.map(n => ({
             id: n.nap_id || n.napId, name: n.student_name || n.studentName || "",
-            photo: students.find(s => sid(s) === (n.student_id || n.studentId))?.Profile_Image,
+            photo: photoOf(n),
             since: n.start_time || n.startTime, minutes: liveDuration(n.start_time || n.startTime).totalMinutes,
             wake: () => openWakeModal(n),
           }))}
@@ -626,6 +628,7 @@ export default function NapTracker() {
                         <StartNapCard
                           key={id}
                           name={sname(s)}
+                          photo={s.Profile_Image}
                           klass={scls(s)}
                           starting={actionId === id}
                           exiting={exitingId === id}
@@ -649,6 +652,7 @@ export default function NapTracker() {
                         <WakeUpCard
                           key={nap.nap_id || nap.napId || i}
                           nap={nap}
+                          photo={photoOf(nap)}
                           duration={dur}
                           disabled={!!actionId}
                           animDelay={i * 40}
@@ -665,6 +669,7 @@ export default function NapTracker() {
           {/* ── TODAY'S ACTIVITY ─────────────────────────────── */}
           <ActivityTimeline
             history={visibleHistory}
+            photoOf={photoOf}
             loading={histLoading}
             histDate={histDate}
             histStudent={histStudent}
@@ -678,7 +683,7 @@ export default function NapTracker() {
 
       {wakeModal && (
         <WakeUpSheet
-          nap={wakeModal.nap} mood={wakeModal.mood} notes={wakeModal.notes}
+          nap={wakeModal.nap} photo={photoOf(wakeModal.nap)} mood={wakeModal.mood} notes={wakeModal.notes}
           loading={wakeLoading}
           onMood={mood   => setWakeModal(p => ({ ...p, mood  }))}
           onNotes={notes => setWakeModal(p => ({ ...p, notes }))}
@@ -800,7 +805,7 @@ function WorkflowSwitcher({ active, onChange, wakeCount }) {
 // START NAP CARD — compact, single-tap, no timer
 // ─────────────────────────────────────────────────────────────────
 
-function StartNapCard({ name, klass, starting, exiting, disabled, animDelay, onStart }) {
+function StartNapCard({ name, photo, klass, starting, exiting, disabled, animDelay, onStart }) {
   return (
     <div
       className={exiting ? "nt-card-exit" : "nt-idle-card"}
@@ -819,7 +824,7 @@ function StartNapCard({ name, klass, starting, exiting, disabled, animDelay, onS
       {/* Avatar */}
       <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${avatarGrad(name)} flex items-center justify-center text-white font-bold text-[12px] mb-2.5 flex-shrink-0`}
         style={{ boxShadow:"0 1px 6px rgba(74,58,34,0.10)" }}>
-        {initials(name)}
+        <ChildFace photo={photo}>{initials(name)}</ChildFace>
       </div>
 
       {/* Name */}
@@ -863,7 +868,7 @@ function StartNapCard({ name, klass, starting, exiting, disabled, animDelay, onS
 // WAKE UP CARD — prominent sleeping student card with live timer
 // ─────────────────────────────────────────────────────────────────
 
-function WakeUpCard({ nap, duration, disabled, animDelay, onWakeUp }) {
+function WakeUpCard({ nap, photo, duration, disabled, animDelay, onWakeUp }) {
   const name     = nap.student_name || nap.studentName || "";
   const startIso = nap.start_time   || nap.startTime   || "";
   const isLong   = duration.totalMinutes >= 120;
@@ -887,7 +892,7 @@ function WakeUpCard({ nap, duration, disabled, animDelay, onWakeUp }) {
       <div className="flex items-start gap-2.5 mb-3">
         <div className={`w-10 h-10 rounded-xl flex-shrink-0 bg-gradient-to-br ${avatarGrad(name)} flex items-center justify-center text-white font-bold text-[12px]`}
           style={{ boxShadow:"var(--yd-elevation-small)" }}>
-          {initials(name)}
+          <ChildFace photo={photo}>{initials(name)}</ChildFace>
         </div>
         <div className="min-w-0 flex-1 pt-0.5">
           <p className="text-[13.5px] font-semibold leading-tight truncate" style={{ color:W.charcoal1 }}>{name}</p>
@@ -944,7 +949,7 @@ function WakeUpCard({ nap, duration, disabled, animDelay, onWakeUp }) {
 // ACTIVITY TIMELINE — Today's Activity feed at bottom
 // ─────────────────────────────────────────────────────────────────
 
-function ActivityTimeline({ history, loading, histDate, histStudent, onDateChange, onStudentChange }) {
+function ActivityTimeline({ history, photoOf, loading, histDate, histStudent, onDateChange, onStudentChange }) {
   return (
     <div className="nt-card rounded-[28px] p-5 md:p-6">
 
@@ -1009,7 +1014,7 @@ function ActivityTimeline({ history, loading, histDate, histStudent, onDateChang
                   {/* Avatar */}
                   <div className={`w-8 h-8 flex-shrink-0 rounded-xl bg-gradient-to-br ${avatarGrad(name)} flex items-center justify-center text-white font-black text-[10px]`}
                     style={{ boxShadow:"0 1px 6px rgba(31,26,23,0.12)" }}>
-                    {initials(name)}
+                    <ChildFace photo={photoOf(nap)}>{initials(name)}</ChildFace>
                   </div>
 
                   {/* Info */}
@@ -1057,7 +1062,7 @@ function ActivityTimeline({ history, loading, histDate, histStudent, onDateChang
 // WAKE-UP SHEET — premium warm bottom modal
 // ─────────────────────────────────────────────────────────────────
 
-function WakeUpSheet({ nap, mood, notes, loading, onMood, onNotes, onConfirm, onClose }) {
+function WakeUpSheet({ nap, photo, mood, notes, loading, onMood, onNotes, onConfirm, onClose }) {
   const napName  = nap.student_name || nap.studentName || "";
   const napClass = nap.class        || "";
   const dur      = liveDuration(nap.start_time || nap.startTime);
@@ -1079,7 +1084,7 @@ function WakeUpSheet({ nap, mood, notes, loading, onMood, onNotes, onConfirm, on
         <div className="flex items-center gap-3.5 px-5 pt-3 pb-4 flex-shrink-0">
           <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${avatarGrad(napName)} flex items-center justify-center text-white font-black text-sm flex-shrink-0`}
             style={{ boxShadow:"0 3px 12px rgba(31,26,23,0.18)" }}>
-            {initials(napName)}
+            <ChildFace photo={photo}>{initials(napName)}</ChildFace>
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-bold text-[15px] leading-tight truncate" style={{ color:W.charcoal1 }}>{napName}</p>
