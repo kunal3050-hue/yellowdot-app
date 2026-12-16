@@ -230,4 +230,27 @@ async function createParentAttendance(req, res) {
   }
 }
 
-module.exports = { validateGate, getParentAttendance, createParentAttendance };
+// ── POST /api/parent-attendance/:entryId/undo ─────────────────────
+// Staff only (see the route). The family has already been told the child
+// arrived, so undoing has to tell them otherwise.
+
+async function undoCheckIn(req, res) {
+  try {
+    const { schoolId, actorUserId } = resolveCtx(req);
+    const event = await svc.undoCheckIn(req.params.entryId, { schoolId, actorUserId });
+    notif.notifyAsync(() => notif.fireForStudent(event.studentId, schoolId, {
+      type:     notif.TYPES.CHILD_CHECKED_IN,
+      title:    `Correction: ${event.studentName} is not checked in`,
+      message:  `The last message about ${event.studentName} arriving was sent by mistake. Please ignore it.`,
+      deepLink: "/parent-attendance",
+      childId:  event.studentId,
+    }));
+    res.json({ success: true });
+  } catch (e) {
+    if (e instanceof svc.UndoRefused) return res.status(e.status).json({ success: false, error: e.message });
+    console.error("[POST /api/parent-attendance/undo]", e.message);
+    res.status(500).json({ success: false, error: "Could not undo the check-in." });
+  }
+}
+
+module.exports = { validateGate, getParentAttendance, createParentAttendance, undoCheckIn };

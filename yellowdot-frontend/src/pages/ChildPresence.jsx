@@ -397,10 +397,10 @@ export default function ChildPresence() {
   }, [students, search, classFilter, statusFilter, statusMap, registerMap, approvedMap, pendingMap]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Toast ─────────────────────────────────────────────────────────────────
-  function showToast(msg, type = "success") {
+  function showToast(msg, type = "success", onUndo = null) {
     clearTimeout(toastTimer.current);
-    setToast({ msg, type });
-    toastTimer.current = setTimeout(() => setToast(null), 3500);
+    setToast({ msg, type, onUndo });
+    toastTimer.current = setTimeout(() => setToast(null), onUndo ? 7000 : 3500);
   }
 
   // ── Optimistic record push ─────────────────────────────────────────────────
@@ -417,15 +417,15 @@ export default function ChildPresence() {
     const name = stuName(stu);
     setBusyIds(b => ({ ...b, [sid]: true }));
     try {
-      await parentAttendanceService.create({
+      const { entry } = await parentAttendanceService.create({
         studentId: sid, studentName: name,
         parentName: user?.displayName || user?.name || "Staff",
         relation: "Staff", action: "Check_In",
         gate: "", selfieImage: "staff-checkin", faceDetected: true, gps: "unavailable",
       });
       if (!mountedRef.current) return;
-      pushRecord(sid, name, "Check_In");
-      showToast(`${name} — arrived`);
+      pushRecord(sid, name, "Check_In", { entryId: entry?.entryId });
+      showToast(`${name} checked in`, "success", entry?.entryId ? () => handleUndoCheckIn(stu, entry.entryId) : null);
     } catch (e) {
       showToast(errText(e, "Check-in failed. Try again."), "error");
     } finally {
@@ -433,6 +433,26 @@ export default function ChildPresence() {
         setBusyIds(b => ({ ...b, [sid]: false }));
         setTimeout(focusSearch, 50);
       }
+    }
+  }
+
+  async function handleUndoCheckIn(stu, entryId) {
+    const sid  = stuId(stu);
+    const name = stuName(stu);
+    clearTimeout(toastTimer.current);
+    setToast(null);
+    setBusyIds(b => ({ ...b, [sid]: true }));
+    try {
+      await parentAttendanceService.undoCheckIn(entryId);
+      if (!mountedRef.current) return;
+      setRecords(prev => prev.filter(r => r.entryId !== entryId));
+      // The register may hold an earlier mark again, such as an absence.
+      await loadToday().catch(() => { /* the next refresh retries */ });
+      showToast(`${name}'s check-in was undone`);
+    } catch (e) {
+      showToast(errText(e, "Could not undo. Try again."), "error");
+    } finally {
+      if (mountedRef.current) setBusyIds(b => ({ ...b, [sid]: false }));
     }
   }
 
@@ -785,6 +805,8 @@ export default function ChildPresence() {
           error={dataError}
           onRetry={loadData}
           total={students.length}
+          arrived={counts.present + counts.pickedUp}
+          here={counts.present}
           rows={filtered.map(stu => {
             const sid = stuId(stu);
             return {
@@ -1073,10 +1095,13 @@ export default function ChildPresence() {
       {toast && (
         <div style={{
           ...S.toast,
-          background: toast.type === "error" ? "var(--yd-danger)"
+          ...(toast.onUndo && S.toastUndo),
+          background: toast.onUndo ? "var(--yd-charcoal)"
+                    : toast.type === "error" ? "var(--yd-danger)"
                     : toast.type === "warn"  ? "#F59E0B" : "var(--yd-success)",
         }}>
           {toast.msg}
+          {toast.onUndo && <button style={S.toastBtn} onClick={toast.onUndo}>Undo</button>}
         </div>
       )}
     </>
@@ -1769,5 +1794,7 @@ const S = {
   muted:    { fontSize: 13, color: "var(--yd-text-muted)", margin: 0, textAlign: "center" },
 
   // Toast
-  toast: { position: "fixed", bottom: "calc(24px + var(--yd-dock-space, 0px))", left: "50%", transform: "translateX(-50%)", padding: "10px 22px", borderRadius: 30, color: "var(--yd-surface)", fontSize: 14, fontWeight: 600, zIndex: 2000, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", width: "max-content", maxWidth: "calc(100vw - 32px)", boxSizing: "border-box", textAlign: "center", animation: "cp-fade 0.2s ease both" },
+  toastUndo: { display: "flex", alignItems: "center", gap: 14, padding: "0 6px 0 18px", borderRadius: 14, textAlign: "left" },
+  toastBtn:  { flexShrink: 0, height: 48, padding: "0 14px", border: "none", background: "none", color: "var(--yd-yellow)", font: "inherit", fontWeight: 700, cursor: "pointer" },
+  toast: { position: "fixed", bottom: "calc(36px + var(--yd-dock-space, 0px))", left: "50%", transform: "translateX(-50%)", padding: "10px 22px", borderRadius: 30, color: "var(--yd-surface)", fontSize: 14, fontWeight: 600, zIndex: 2000, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", width: "max-content", maxWidth: "calc(100vw - 32px)", boxSizing: "border-box", textAlign: "center", animation: "cp-fade 0.2s ease both" },
 };

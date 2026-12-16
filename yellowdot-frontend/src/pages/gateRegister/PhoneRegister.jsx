@@ -20,7 +20,7 @@ function noteFor({ detail, approved, pending, rejected }) {
     if (approved) return { tone: "good", text: `Parent approved ${approved.personName || "Unknown"}` };
     if (pending)  return { tone: "wait", text: "Waiting on parent" };
     if (rejected) return { tone: "bad",  text: `Parent said no to ${rejected.personName || "Unknown"}` };
-    return { text: time ? `Arrived ${fmtTime(time)}` : "Present" };
+    return { good: true, text: time ? `In at ${fmtTime(time)}` : "Present" };
   }
   if (status === "CHECKED_OUT") {
     const by = collector && collector !== "Staff" ? ` by ${collector}` : "";
@@ -33,6 +33,7 @@ function Row({ row, onCheckIn, onPickUp, onMore }) {
   const { stu, detail, busy } = row;
   const name = stuName(stu);
   const note = noteFor(row);
+  const cls = stuCls(stu) === "—" ? "" : stuCls(stu);
   return (
     <li className="pu-row">
       <Avatar name={name} photo={stuPhoto(stu)} />
@@ -40,23 +41,26 @@ function Row({ row, onCheckIn, onPickUp, onMore }) {
         <div className="pu-name">{name}</div>
         <div className="pu-meta">
           {note?.tone ? <span className={`pu-note pu-note--${note.tone}`}>{note.text}</span>
-            : [note?.text, stuCls(stu)].filter(t => t && t !== "—").join(" · ")}
+            : <>{note && <span className={note.good ? "gr-in" : undefined}>{note.text}</span>}{note && cls && " · "}{cls}</>}
         </div>
       </div>
       {busy ? (
         <span className="pu-busy" role="status" aria-label="Saving" />
       ) : detail.status === "NOT_ARRIVED" ? (
-        <button className="pu-act pu-act--in" onClick={() => onCheckIn(stu)} aria-label={`Check in ${name}`}>Check In</button>
+        <button className="pu-act pu-act--in" onClick={() => onCheckIn(stu)} aria-label={`Check in ${name}`}>Check in</button>
       ) : detail.status === "CHECKED_IN" ? (
-        <button className="pu-act pu-act--out" onClick={() => onPickUp(stu)} aria-label={`Start pickup for ${name}`}>Pick Up</button>
+        <button className={`pu-act ${row.approved ? "pu-act--out" : "gr-quiet"}`} onClick={() => onPickUp(stu)} aria-label={`Start pickup for ${name}`}>Pick up</button>
       ) : null}
       <button className="pu-more" onClick={onMore} aria-label={`More for ${name}`}><MoreVertical size={18} /></button>
     </li>
   );
 }
 
+/** Short enough for the everyday filters to fit a phone without scrolling. */
+const SHORT = { NOT_ARRIVED: "Not in", CHECKED_OUT: "Picked up", PENDING_APPROVAL: "Waiting on parent" };
+
 export default function PhoneRegister({
-  loading, error, onRetry, rows, total,
+  loading, error, onRetry, rows, total, arrived, here,
   filters, statusFilter, onStatusFilter, classes, classFilter, onClassFilter,
   search, onSearch, canMark, onCheckIn, onPickUp, onAction, activity, scanner,
 }) {
@@ -71,18 +75,25 @@ export default function PhoneRegister({
   }
 
   return (
-    <div className="pu">
+    <div className="pu gr">
       <MobileBarActions>
         {searchBox.button}
         <BarButton icon={ScanLine} label="Scan a badge" onClick={scanner.onToggle} />
         <BarButton icon={MoreVertical} label="Today's activity and refresh" onClick={() => setShowActivity(true)} />
       </MobileBarActions>
 
+      {!loading && !error && total > 0 && (
+        <div className="gr-day">
+          <p><span><b>{arrived} of {total}</b> arrived</span>{here < arrived && <span><b>{here}</b> still here</span>}</p>
+          <div className="gr-day-bar" aria-hidden="true"><i style={{ width: `${(arrived / total) * 100}%` }} /></div>
+        </div>
+      )}
+
       <PhoneTools search={searchBox.field}>
         <ClassSelect classes={classes} value={classFilter} onChange={onClassFilter} />
         {filters.map(f => (
           <Chip
-            key={f.key} label={f.label} count={f.count}
+            key={f.key} label={SHORT[f.key] || f.label} count={f.key === "PENDING_APPROVAL" && f.count > 0 ? f.count : null}
             active={statusFilter === f.key} alert={f.key === "PENDING_APPROVAL" && f.count > 0}
             onClick={() => onStatusFilter(f.key)}
           />
