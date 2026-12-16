@@ -51,7 +51,8 @@ const CareHygiene         = lazy(() => import("./pages/CareHygiene"));
 
 
 // Parent screens are defined in src/modules/parent (see parentRoutes).
-// (Self check-in is staff-only via the backend; not exposed in the parent app.)
+// Parent Check-In is a gate screen run by staff; it is not part of the parent app.
+const ParentCheckIn       = lazy(() => import("./pages/ParentCheckIn"));
 const PickupAuthorization = lazy(() => import("./pages/PickupAuthorization"));
 const PickupHistory       = lazy(() => import("./pages/PickupHistory"));
 const StaffCheckout       = lazy(() => import("./pages/StaffCheckout"));
@@ -566,6 +567,16 @@ function App() {
               }
             />
 
+            {/* Full-page gate screen with its own header, so no MainLayout. */}
+            <Route
+              path="/parent-checkin"
+              element={
+                <ProtectedRoute routeKey="parent-checkin">
+                  <ParentCheckInRoute />
+                </ProtectedRoute>
+              }
+            />
+
             <Route
               path="/staff-checkout"
               element={
@@ -952,6 +963,14 @@ function RootRedirect() {
 function StaffMobileRoute() {
   const isMobile = useIsMobile();
   return isMobile ? <StaffHome /> : <Navigate to="/quick-navigation" replace />;
+}
+
+// The server still grants parents the "parent-checkin" key, so the route key
+// alone would let them in. Self check-in was removed from the parent app on
+// purpose (docs/PARENT_MODULE_ROADMAP.md), so parents go to their own home.
+function ParentCheckInRoute() {
+  const { role } = useAuth();
+  return role === "parent" ? <Navigate to="/parent-home" replace /> : <ParentCheckIn />;
 }
 
 // ── Viewport-aware Attendance / Care & Hygiene routes ──────────────────────

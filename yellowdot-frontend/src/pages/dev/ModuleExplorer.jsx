@@ -80,7 +80,7 @@ const ROUTE_REGISTRY = [
 
   // Parent layout
   { path: "/parent-home",         routeKey: ROUTES.DASHBOARD,              label: "Parent Dashboard",     category: "parent", layout: "parent" },
-  { path: "/parent-checkin",      routeKey: ROUTES.PARENT_CHECKIN,         label: "Parent Check-In",      category: "parent", layout: "parent" },
+  { path: "/parent-checkin",      routeKey: ROUTES.PARENT_CHECKIN,         label: "Parent Check-In",      category: "app",    layout: "bare"   },
 
   // Dev
   { path: "/dev/modules",         routeKey: ROUTES.DEV_TOOLS,              label: "Module Explorer",      category: "dev",    layout: "main"   },
