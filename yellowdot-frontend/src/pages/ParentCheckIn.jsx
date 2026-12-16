@@ -1109,7 +1109,11 @@ export default function ParentCheckIn() {
       {/* Top bar */}
       <div className="flex-shrink-0 bg-gray-900 border-b border-gray-800 px-5 py-3 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
-          <span className="text-2xl font-black text-[var(--yd-yellow)]">{PLATFORM_NAME.charAt(0)}</span>
+          {/* The logo PNG has an opaque white background, so on this dark bar it
+              sits in a white tile. The name is hidden on phones, hence the alt. */}
+          <span className="flex-shrink-0 w-9 h-9 rounded-lg bg-white flex items-center justify-center overflow-hidden">
+            <img src="/icons/logo-original.png" alt={PLATFORM_NAME} className="w-8 h-8 object-contain block"/>
+          </span>
           <span className="text-xs text-gray-500 font-semibold hidden sm:block">{PLATFORM_NAME}</span>
         </Link>
         <div className="text-center">
