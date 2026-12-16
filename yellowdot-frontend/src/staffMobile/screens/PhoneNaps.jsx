@@ -47,14 +47,14 @@ export default function PhoneNaps({
         <ul className="pu-list">
           {view === "start" ? awake.map(s => (
             <li key={s.id} className="pu-row">
-              <Avatar name={s.name} />
+              <Avatar name={s.name} photo={s.photo} />
               <div className="pu-info"><div className="pu-name">{s.name}</div><div className="pu-meta">{s.cls}</div></div>
               {startingId === s.id ? <span className="pu-busy" role="status" aria-label="Saving" />
                 : onStart && <button className="pu-act pu-act--out pu-act--end" disabled={!!startingId} onClick={s.start} aria-label={`Start nap for ${s.name}`}>Start Nap</button>}
             </li>
           )) : sleeping.map(n => (
             <li key={n.id} className="pu-row">
-              <Avatar name={n.name} />
+              <Avatar name={n.name} photo={n.photo} />
               <div className="pu-info">
                 <div className="pu-name">{n.name}</div>
                 <div className="pu-meta">

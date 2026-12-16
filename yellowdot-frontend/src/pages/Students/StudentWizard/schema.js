@@ -80,6 +80,7 @@ export const editSchema = z.object({
   studentClass: z.string().optional(),
   center: z.string().optional(),
   joinDate: z.string().optional(),
+  studentPhoto: z.string().nullable().optional(),
   fatherName: z.string().optional(),
   fatherWhatsapp: z.string().optional().refine(phoneIfPresent, "Must be 10 digits"),
   fatherEmail: z.string().optional().refine(emailIfPresent, "Invalid email"),

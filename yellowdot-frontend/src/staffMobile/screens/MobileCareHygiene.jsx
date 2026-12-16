@@ -150,7 +150,7 @@ export default function MobileCareHygiene() {
             const last = lastFor.get(sid(s));
             return (
               <li key={sid(s)} className="pu-row">
-                <Avatar name={sname(s)} />
+                <Avatar name={sname(s)} photo={s.Profile_Image} />
                 <div className="pu-info">
                   <div className="pu-name">{sname(s)}</div>
                   <div className="pu-meta">

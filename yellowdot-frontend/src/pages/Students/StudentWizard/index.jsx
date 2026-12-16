@@ -24,10 +24,14 @@ import { Wizard, ToastProvider, useToast } from "../../../components/ui";
 import { api } from "../../../services/authService";
 import familyService from "../../../services/familyService";
 import { admissionSchema, editSchema, EMPTY_DRAFT } from "./schema";
-import { StepStudentInfo, StepParentDetails, StepMedical, StepPickup, StepDocuments } from "./steps";
+import { StepStudentInfo, StepParentDetails, EditParentDetails, StepMedical, StepPickup, StepDocuments } from "./steps";
 
 function formatDateForInput(raw) {
   if (!raw) return "";
+  // Stored as YYYY-MM-DD or DD/MM/YYYY; Date would read the second as month first.
+  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(raw);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   try { return new Date(raw).toISOString().slice(0, 10); } catch { return ""; }
 }
 
@@ -54,7 +58,8 @@ function WizardInner() {
         gender: data.Gender || "",
         studentClass: data.Class || "",
         center: data.Center || "",
-        joinDate: formatDateForInput(data.Join_Date),
+        joinDate: formatDateForInput(data.Admission_Date),
+        studentPhoto: data.Profile_Image || null,
         fatherName: data.Father_Name || "",
         fatherWhatsapp: data.Father_WhatsApp || "",
         fatherEmail: data.Father_Email || "",
@@ -80,7 +85,7 @@ function WizardInner() {
   ];
   const editSteps = [
     { key: "student", label: "Student Info", fields: StepStudentInfo.fields, render: StepStudentInfo },
-    { key: "parents", label: "Parent Details", fields: [], render: StepParentDetails },
+    { key: "parents", label: "Parent Details", fields: [], render: EditParentDetails },
   ];
 
   async function handleAddComplete(draft) {
@@ -125,7 +130,10 @@ function WizardInner() {
 
   async function handleEditComplete(draft) {
     const res = await api.put(`/update-student/${id}`, {
-      student_name: draft.studentName, dob: draft.dob, class: draft.studentClass, join_date: draft.joinDate,
+      student_name: draft.studentName, class: draft.studentClass,
+      // Left out when blank: a date this form could not read must not erase the saved one.
+      ...(draft.dob && { dob: draft.dob }), ...(draft.joinDate && { join_date: draft.joinDate }),
+      ...(draft.studentPhoto && { profile_image: draft.studentPhoto }),
       gender: draft.gender, center: draft.center,
       father_name: draft.fatherName, father_whatsapp: draft.fatherWhatsapp, father_email: draft.fatherEmail,
       mother_name: draft.motherName, mother_whatsapp: draft.motherWhatsapp, mother_email: draft.motherEmail,

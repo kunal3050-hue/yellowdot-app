@@ -29,7 +29,7 @@ export function PhoneChildren({ loading, students, allStudents, search, onSearch
           {rows.map(s => (
             <li key={idOf(s)} className="pu-row">
               <button className="pu-open" onClick={() => onOpen(idOf(s))}>
-                <Avatar name={nameOf(s)} />
+                <Avatar name={nameOf(s)} photo={s.Profile_Image} />
                 <span className="pu-info"><span className="pu-name">{nameOf(s)}</span><span className="pu-meta">{clsOf(s)}</span></span>
                 <ChevronRight size={18} className="pu-chev" aria-hidden="true" />
               </button>

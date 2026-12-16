@@ -773,7 +773,7 @@ export default function FoodConsumption() {
             const key = `${s.Student_ID}__${activeMeal}`;
             const entry = consumptionMap[key];
             return {
-              id: s.Student_ID, name: s.Student_Name, quantity: entry?.quantity, status: entry?.status || "",
+              id: s.Student_ID, name: s.Student_Name, photo: s.Profile_Image, quantity: entry?.quantity, status: entry?.status || "",
               saving: savingCells.has(key), saved: savedCells.has(key),
             };
           })}
