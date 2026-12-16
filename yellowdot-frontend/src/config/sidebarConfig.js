@@ -478,13 +478,6 @@ export const SIDEBAR_GROUPS = [
 // No sections, no collapsible — just a flat list of relevant links.
 export const PARENT_MENU = [
   {
-    id:       "checkin",
-    label:    "Parent Check-In",
-    path:     "/parent-checkin",
-    routeKey: ROUTES.PARENT_CHECKIN,
-    icon:     "CheckSquare",
-  },
-  {
     id:       "pickup",
     label:    "Pickup History",
     path:     "/pickup-history",

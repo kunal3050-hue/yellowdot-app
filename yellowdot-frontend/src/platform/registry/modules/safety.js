@@ -99,6 +99,21 @@ export const staffCheckoutModule = defineModule({
   ],
 });
 
+export const parentCheckinModule = defineModule({
+  id: "parent_checkin",
+  label: "Parent Check-In",
+  icon: "CheckSquare",
+  category: "presence_safety",
+  capability: "parent_app.view",
+  actions: ["view"],
+  keywords: ["parent entry", "check-in", "gate", "qr", "selfie"],
+  routes: [
+    // Staff only: App.jsx sends the parent role to /parent-home.
+    { path: "/parent-checkin", routeKey: "parent-checkin", label: "Parent Check-In",
+      capability: "parent_app.view" },
+  ],
+});
+
 export const cctvModule = defineModule({
   id: "cctv",
   label: "CCTV",
@@ -118,13 +133,12 @@ export const cctvModule = defineModule({
 });
 
 /**
- * ⚠️ Parent Check-In has NO route, despite six surfaces linking to it, and the
- * whole Families module is unrouted too. Both are recorded in
- * ../knownGaps.js — deliberately NOT given fabricated route entries here,
+ * ⚠️ The whole Families module is unrouted. It is recorded in
+ * ../knownGaps.js — deliberately NOT given a fabricated route entry here,
  * because the registry must describe the app as it actually is.
  */
 
 export default [
   incidentsModule, pickupAuthorizationModule, pickupHistoryModule,
-  qrManagementModule, staffCheckoutModule, cctvModule,
+  qrManagementModule, staffCheckoutModule, parentCheckinModule, cctvModule,
 ];

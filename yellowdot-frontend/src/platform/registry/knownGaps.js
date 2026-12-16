@@ -111,21 +111,6 @@ export const KNOWN_ORPHANS = [
       "entry. FamilyProfile.jsx itself navigates to '/families', which cannot resolve.",
     fix: "Add routes for /families and /families/:familyId, plus a People sidebar entry.",
   },
-  {
-    id: "parent_checkin",
-    routeKey: "parent-checkin",
-    expectedPath: "/parent-checkin",
-    severity: "medium",
-    summary: "Parent Check-In is linked from six surfaces but has no route.",
-    detail:
-      "pages/ParentCheckIn.jsx exists. Links point at /parent-checkin from " +
-      "sidebarConfig PARENT_MENU, Topbar's command palette, QuickNav.jsx, " +
-      "dev/ModuleExplorer, a Link in pages/Attendance.jsx, and the home-route " +
-      "dropdown in RolesPermissions. No <Route> is defined in App.jsx or " +
-      "parentRoutes.jsx, and App.jsx never imports the component.",
-    fix: "Either restore the route or remove the six links. ROUTES.PARENT_CHECKIN " +
-         "is granted to the parent role, so a route is the likelier intent.",
-  },
 ];
 
 export const KNOWN_ORPHAN_PATHS = new Set(KNOWN_ORPHANS.map(o => o.expectedPath));
