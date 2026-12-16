@@ -47,7 +47,7 @@ export default function PhoneMeals({
             {rows.map(r => (
               <li key={r.id} className="pu-row pu-row--tall">
                 <div className="pu-open">
-                  <Avatar name={r.name} />
+                  <Avatar name={r.name} photo={r.photo} />
                   <div className="pu-info">
                     <div className="pu-name">{r.name}</div>
                     <div className="pu-meta" aria-live="polite">{noteFor(r)}{r.saved && !r.saving ? ", saved" : ""}</div>

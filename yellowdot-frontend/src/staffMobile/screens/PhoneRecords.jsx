@@ -6,7 +6,7 @@
  * only for what the signed-in person may do.
  *
  * record: { id, title, meta, text?, note?: {tone, text}, group?, media?, sections? }
- *   lead      { top, main } a small date block, { dot } a colour, or { name } an avatar
+ *   lead      { top, main } a small date block, { dot } a colour, or { name, photo? } an avatar
  *   sections  [[heading, text]] shown in the sheet; empty texts are skipped
  */
 import { Fragment, useState } from "react";
@@ -16,7 +16,7 @@ import { Avatar, BarButton, Chip, Empty, GhostList, PhoneTools, Problem, Sheet, 
 
 function Lead({ lead }) {
   if (!lead) return null;
-  if (lead.name) return <Avatar name={lead.name} />;
+  if (lead.name) return <Avatar name={lead.name} photo={lead.photo} />;
   if (lead.dot) return <span className="pu-dot" style={{ background: lead.dot }} aria-hidden="true" />;
   return <span className="pu-date" aria-hidden="true"><small>{lead.top}</small>{lead.main}</span>;
 }

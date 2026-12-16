@@ -498,9 +498,10 @@ export default function NapTracker() {
           view={workflow} onView={setWorkflow}
           classes={classes} cls={cls} onClass={setCls}
           search={studentSearch} onSearch={setStudentSearch}
-          awake={awakeStudents.map(s => ({ id: sid(s), name: sname(s), cls: scls(s), start: () => handleStart(s) }))}
+          awake={awakeStudents.map(s => ({ id: sid(s), name: sname(s), photo: s.Profile_Image, cls: scls(s), start: () => handleStart(s) }))}
           sleeping={sleepingFiltered.map(n => ({
             id: n.nap_id || n.napId, name: n.student_name || n.studentName || "",
+            photo: students.find(s => sid(s) === (n.student_id || n.studentId))?.Profile_Image,
             since: n.start_time || n.startTime, minutes: liveDuration(n.start_time || n.startTime).totalMinutes,
             wake: () => openWakeModal(n),
           }))}

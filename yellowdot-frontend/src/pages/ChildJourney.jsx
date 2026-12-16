@@ -264,7 +264,8 @@ export default function ChildJourney() {
           records={entries.map(e => {
             const kind = KIND_META[e.kind] || KIND_META.observation;
             return {
-              id: e.id, title: e.studentName || "Student", lead: { name: e.studentName || "Student" },
+              id: e.id, title: e.studentName || "Student", 
+              lead: { name: e.studentName || "Student", photo: students.find(s => s.Student_ID === e.studentId)?.Profile_Image },
               meta: [kind.label, DOMAIN_LABELS[e.domain] || ARTWORK_LABELS[e.artworkCategory], fmtDate(e.date)].filter(Boolean).join(" · "),
               text: e.observationText || e.milestoneTitle || e.artworkTitle || e.caption,
               media: e.mediaUrl && { kind: e.kind, url: e.mediaUrl, thumb: e.kind === "video" ? e.thumbnailUrl : e.thumbnailUrl || e.mediaUrl },

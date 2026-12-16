@@ -21,7 +21,7 @@ function PhotoPicker({ value, onChange, label, size = 64 }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setLoading(true);
-    try { onChange(await compressImage(file, size >= 96 ? 300 : 200, size >= 96 ? 300 : 200, 0.76)); }
+    try { onChange(await compressImage(file)); }
     finally { setLoading(false); }
   }
   return (
@@ -164,13 +164,18 @@ function FamilySection({ watch, setValue }) {
 }
 
 /* ── Step: Parent Details ───────────────────────────────────────── */
-export function StepParentDetails(form) {
+/** Editing: the parents' photos live in Pickup Authorization, so none are offered here. */
+export function EditParentDetails(form) {
+  return <StepParentDetails {...form} photos={false} />;
+}
+
+export function StepParentDetails({ photos = true, ...form }) {
   const { register, watch, setValue, formState: { errors } } = form;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Card>
         <p style={{ fontSize: 12, fontWeight: 800, color: "var(--yd-charcoal)", marginBottom: 10 }}>Father Details</p>
-        <PhotoPicker value={watch("fatherPhoto")} onChange={v => setValue("fatherPhoto", v)} label="Photo" />
+        {photos && <PhotoPicker value={watch("fatherPhoto")} onChange={v => setValue("fatherPhoto", v)} label="Photo" />}
         <div style={{ ...grid, marginTop: 14 }}>
           <Field label="Guardian 1 Name" error={errors.fatherName?.message} style={{ gridColumn: "1 / -1" }}>
             <Input {...register("fatherName")} placeholder="e.g. Rahul Sharma" />
@@ -189,7 +194,7 @@ export function StepParentDetails(form) {
 
       <Card>
         <p style={{ fontSize: 12, fontWeight: 800, color: "var(--yd-charcoal)", marginBottom: 10 }}>Mother Details</p>
-        <PhotoPicker value={watch("motherPhoto")} onChange={v => setValue("motherPhoto", v)} label="Photo" />
+        {photos && <PhotoPicker value={watch("motherPhoto")} onChange={v => setValue("motherPhoto", v)} label="Photo" />}
         <div style={{ ...grid, marginTop: 14 }}>
           <Field label="Guardian 2 Name" style={{ gridColumn: "1 / -1" }}>
             <Input {...register("motherName")} placeholder="e.g. Priya Sharma" />

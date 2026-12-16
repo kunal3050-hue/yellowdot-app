@@ -51,7 +51,7 @@ export function fmtTime(iso) {
 export function stuId(s)     { return s.Student_ID  || s.id          || ""; }
 export function stuName(s)   { return s.Student_Name || s.name        || "—"; }
 export function stuCls(s)    { return s.Class        || s.class       || "—"; }
-export function stuPhoto(s)  { return s.Photo        || s.photoUrl    || s.photo || ""; }
+export function stuPhoto(s)  { return s.Profile_Image || s.profileImage || ""; }
 export function stuPhone(s)  { return s.Phone        || s.phone       || s.Parent_Phone || s.Mobile || ""; }
 export function stuParent(s) { return s.Parent_Name  || s.parentName  || s.Father_Name  || s.Mother_Name || ""; }
 export function stuAdmNo(s)  { return s.Admission_No || s.admissionNo || stuId(s); }
