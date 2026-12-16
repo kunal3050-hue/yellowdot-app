@@ -27,7 +27,14 @@ export default function LeaveApprovals() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState("");
-  const [status, setStatus]   = useState("pending");
+  // A notification links here with ?status= and ?focus=. It can arrive while
+  // this page is already open, so a new address resets the filter.
+  const [status, setStatus]   = useState(sp.get("status") || "pending");
+  const [seen, setSeen]       = useState(sp);
+  if (seen !== sp) {
+    setSeen(sp);
+    setStatus(sp.get("status") || "pending");
+  }
   const [busyId, setBusy]     = useState(null);
 
   const load = useCallback(async () => {
@@ -40,7 +47,7 @@ export default function LeaveApprovals() {
   }, [status]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, focusId]);
 
   const focusRow = useMemo(() => rows.find(r => r.requestId === focusId), [rows, focusId]);
 

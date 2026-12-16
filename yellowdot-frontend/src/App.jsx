@@ -39,6 +39,7 @@ const Students            = lazy(() => import("./pages/Students"));
 const StudentWizard       = lazy(() => import("./pages/Students/StudentWizard"));
 const StudentProfile      = lazy(() => import("./pages/StudentProfile"));
 
+const StaffNotifications  = lazy(() => import("./pages/StaffNotifications"));
 const MobileCareHygiene   = lazy(() => import("./staffMobile/screens/MobileCareHygiene"));
 const ChildPresence       = lazy(() => import("./pages/ChildPresence"));
 const NapTracker          = lazy(() => import("./pages/NapTracker"));
@@ -204,6 +205,17 @@ function App() {
               element={
                 <ProtectedRoute routeKey="settings">
                   <SecuritySettings />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* The staff bell. "profile" is the one key every staff role holds:
+                the list is the person's own. */}
+            <Route
+              path="/notifications"
+              element={
+                <ProtectedRoute routeKey="profile">
+                  <MainLayout><StaffNotifications /></MainLayout>
                 </ProtectedRoute>
               }
             />

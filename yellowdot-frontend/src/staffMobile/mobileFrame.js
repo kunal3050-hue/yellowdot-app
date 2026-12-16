@@ -36,6 +36,7 @@ const EXTRA_TITLES = [
   ["/staff/employees/new", "Add Employee"],
   ["/staff/leave/apply", "Apply for Leave"],
   ["/profile", "My Profile"],
+  ["/notifications", "Notifications"],
   ["/settings/security", "Security"],
   ["/quick-nav", "Quick Navigation"],
 ];

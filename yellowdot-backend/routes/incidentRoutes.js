@@ -21,6 +21,7 @@ const incSvc   = require("../services/incidentService");
 const userSvc  = require("../services/userService");
 const { authenticate, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const notif    = require("../services/notificationService");
+const staffNotif = require("../services/staffNotificationService");
 const studentSvc = require("../services/studentService");
 const { checkIncidentAccess } = require("../middleware/incidentAccess");
 
@@ -130,6 +131,8 @@ router.post("/api/incidents", async (req, res) => {
         deepLink: "/parent-incidents",
       });
     }
+
+    staffNotif.incidentReported(incident, { centerId: student.centerId, actor: req.user });
 
     res.status(201).json({ incident });
   } catch (e) {

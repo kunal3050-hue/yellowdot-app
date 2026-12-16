@@ -111,6 +111,8 @@ export const profileModule = defineModule({
   keywords: ["profile", "my account", "me"],
   routes: [
     { path: "/profile", routeKey: "profile" },
+    // The signed-in person's own alerts. Reached from the bell, not the sidebar.
+    { path: "/notifications", routeKey: "profile", label: "Notifications" },
   ],
 });
 

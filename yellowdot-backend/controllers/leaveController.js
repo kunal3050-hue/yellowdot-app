@@ -4,6 +4,7 @@
 
 const svc       = require("../services/leaveService");
 const staffSvc  = require("../services/staffService");
+const staffNotif = require("../services/staffNotificationService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 const { isBypassRole } = require("../config/permissionsBackend");
 
@@ -166,6 +167,7 @@ async function createRequest(req, res) {
       staffId = staff.staffId;
     }
     const r = await svc.createRequest({ ...req.body, staffId }, ctx);
+    staffNotif.leaveRequested(r, { actor: req.user });
     res.status(201).json({ success: true, request: r });
   } catch (err) { _err(res, "POST /api/leave-requests", err); }
 }
@@ -184,6 +186,7 @@ async function approveRequest(req, res) {
       approverName: ctx.actorName,
     });
     if (!r) return res.status(404).json({ success: false, error: "Leave request not found." });
+    staffNotif.leaveDecided(r, { actor: req.user });
     res.json({ success: true, request: r });
   } catch (err) { _err(res, "POST /api/leave-requests/:id/approve", err); }
 }
@@ -202,6 +205,7 @@ async function rejectRequest(req, res) {
       approverName: ctx.actorName,
     });
     if (!r) return res.status(404).json({ success: false, error: "Leave request not found." });
+    staffNotif.leaveDecided(r, { actor: req.user });
     res.json({ success: true, request: r });
   } catch (err) { _err(res, "POST /api/leave-requests/:id/reject", err); }
 }
@@ -219,6 +223,7 @@ async function cancelRequest(req, res) {
     const ctx = _ctx(req);
     const r = await svc.cancelRequest(req.params.id, { actorUserId: ctx.actorUserId });
     if (!r) return res.status(404).json({ success: false, error: "Leave request not found." });
+    staffNotif.leaveDecided(r, { actor: req.user });
     res.json({ success: true, request: r });
   } catch (err) { _err(res, "POST /api/leave-requests/:id/cancel", err); }
 }

@@ -314,21 +314,26 @@ async function getBalancesForStaff({ schoolId = SCHOOL_ID, staffId, year }) {
 async function _adjustBalance({ schoolId, staffId, leaveTypeId, year, deltaUsed = 0, deltaPending = 0 }) {
   const key = await _balanceKey(staffId, leaveTypeId, year);
   const ref = balances().doc(key);
+  // The first request of a year can come before anyone has opened that year's
+  // balances (January leave applied for in December). Create them properly, so
+  // the year starts with its real entitlement.
+  if (!(await ref.get()).exists) {
+    await ensureBalances({ schoolId, staffId, year })
+      .catch(err => console.warn("[leaveService] ensure balances failed:", err.message));
+  }
   await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    if (!snap.exists) {
-      // Lazily create with zero entitlement so the delta is at least tracked
-      tx.set(ref, {
-        balanceId: key, tenantId: schoolId, schoolId, staffId,
-        leaveTypeId, year, entitled: 0, used: 0, pending: 0, carriedForward: 0,
-        createdAt: nowISO(), updatedAt: nowISO(),
-      });
-    }
-    const fresh = (await tx.get(ref)).data();
-    tx.update(ref, {
-      used:    Math.max(0, Number(fresh.used    || 0) + deltaUsed),
-      pending: Math.max(0, Number(fresh.pending || 0) + deltaPending),
-      updatedAt: nowISO(),
+    const snap = await tx.get(ref);   // the only read: Firestore refuses one after a write
+    const now  = nowISO();
+    // Still missing (leave type switched off, say): track the delta with no entitlement.
+    const base = snap.exists ? snap.data() : {
+      balanceId: key, tenantId: schoolId, schoolId, staffId,
+      leaveTypeId, year, entitled: 0, carriedForward: 0, createdAt: now,
+    };
+    tx.set(ref, {
+      ...base,
+      used:    Math.max(0, Number(base.used    || 0) + deltaUsed),
+      pending: Math.max(0, Number(base.pending || 0) + deltaPending),
+      updatedAt: now,
     });
   });
 }

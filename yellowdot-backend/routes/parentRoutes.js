@@ -36,6 +36,7 @@ const ptmSvc                         = require("../services/ptmService");
 const parentIncidentSvc              = require("../services/parentIncidentService");
 const incidentSvc                    = require("../services/incidentService");
 const notif                          = require("../services/notificationService");
+const staffNotif                     = require("../services/staffNotificationService");
 const parentActivitySvc              = require("../services/parentActivityFeedService");
 const parentHighlightsSvc            = require("../services/parentHighlightsService");
 const careSvc                        = require("../services/careService");
@@ -541,14 +542,9 @@ router.post("/api/parent/incidents/:id/acknowledge", loadParent, async (req, res
     const { acknowledgementNotes = "" } = req.body;
     const ack = await incidentSvc.acknowledge(req.params.id, { parentId: parent.parentId, acknowledgementNotes });
 
-    notif.notifyAsync(() =>
-      notif.fireForStudent(incident.studentId, parent.schoolId, {
-        type:     notif.TYPES.INCIDENT_ACKNOWLEDGED,
-        title:    "Incident Acknowledged",
-        message:  `Parent has acknowledged the incident report: ${incident.incidentType}.`,
-        deepLink: "/incidents",
-      })
-    );
+    // For the staff member who wrote the report. This used to go to the
+    // parents themselves, with a link to a staff page they cannot open.
+    staffNotif.incidentAcknowledged(incident);
 
     res.json({ acknowledgement: ack });
   } catch (e) {

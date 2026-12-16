@@ -116,6 +116,7 @@ const eventRoutes            = require("./routes/eventRoutes");
 const ptmRoutes              = require("./routes/ptmRoutes");
 const incidentRoutes         = require("./routes/incidentRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
+const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const careRoutes             = require("./routes/careRoutes");
 const academicsRoutes        = require("./routes/academicsRoutes");
 const familyRoutes           = require("./routes/familyRoutes");
@@ -168,6 +169,7 @@ app.use(securityRoutes);
 app.use(qrRoutes);             // /api/qr/center/:centerId, /api/qr/validate
 app.use(cctvRoutes);           // /api/cctv/cameras  (CCTV V2 — metadata CRUD, no streaming)
 app.use(notificationRoutes);   // /api/parent/notifications/*  (must be before parentRoutes)
+app.use(staffNotificationRoutes); // /api/staff-notifications/*  (the staff bell)
 app.use(careRoutes);           // /api/care/*  (Care & Hygiene — staff only)
 app.use(academicsRoutes);      // /api/academics/*  (Class Management)
 app.use(eventRoutes);          // /api/events/*  (Events — staff CRUD)

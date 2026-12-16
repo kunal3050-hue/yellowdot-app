@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import incidentService from "../services/incidentService";
 import { uploadIncidentPhotos } from "../services/storageService";
 import { api } from "../services/authService";
@@ -599,6 +600,8 @@ function IncidentCard({ incident, studentMap, deleting, onEdit, onDelete, onStat
 
 export default function Incidents() {
   const isMobile = useIsMobile();
+  const [sp] = useSearchParams();
+  const openId = sp.get("open");      // the report a notification is about
   const [incidents,   setIncidents]   = useState([]);
   const [students,    setStudents]    = useState([]);
   const [staff,       setStaff]       = useState([]);
@@ -633,7 +636,13 @@ export default function Incidents() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  // Again for each linked report: it may be newer than the list on screen.
+  useEffect(() => { load(); }, [load, openId]);
+
+  const linkedRef = useRef(null);
+  useEffect(() => {
+    if (!loading && openId) linkedRef.current?.scrollIntoView({ block: "center" });
+  }, [loading, openId]);
 
   useEffect(() => {
     // Load students and staff lazily (needed for modal)
@@ -697,6 +706,7 @@ export default function Incidents() {
 
       {isMobile ? (
         <PhoneIncidents
+          key={openId} initialOpenId={openId}
           loading={loading} error={loadError} onRetry={load}
           reports={filtered.map(inc => ({
             inc, severity: severityMeta(inc.severity), status: statusMeta(inc.status),
@@ -829,8 +839,9 @@ export default function Incidents() {
                 {(filterSeverity !== "all" || filterStatus !== "all" || searchQuery) ? " (filtered)" : ""}
               </p>
               {filtered.map(inc => (
+                <div key={inc.id} ref={inc.id === openId ? linkedRef : null}
+                  className={inc.id === openId ? "rounded-3xl ring-2 ring-[#f4c400]" : undefined}>
                 <IncidentCard
-                  key={inc.id}
                   incident={inc}
                   studentMap={studentMap}
                   deleting={deleting === inc.id}
@@ -838,6 +849,7 @@ export default function Incidents() {
                   onDelete={handleDelete}
                   onStatusChange={handleStatusChange}
                 />
+                </div>
               ))}
             </div>
           )}
