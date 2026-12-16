@@ -8,6 +8,7 @@
  */
 import { useNavigate } from "react-router-dom";
 import { Home, CheckSquare, User } from "lucide-react";
+import { useStaffUnread } from "../../hooks/useStaffUnread";
 import { colors, radius, shadows, typography, layout } from "../../theme/staffMobile";
 
 // Care is the center, raised/emphasized tab — same treatment and position as
@@ -20,6 +21,7 @@ const TABS = [
 
 export default function StaffDock({ activeTab, replace = false }) {
   const navigate = useNavigate();
+  const unread = useStaffUnread();   // the bell is on Home, so Home carries the dot
   const open = (id) => navigate(id === "home" ? "/staff-mobile" : `/staff-mobile?tab=${id}`, { replace });
 
   return (
@@ -94,6 +96,12 @@ export default function StaffDock({ activeTab, replace = false }) {
               }} />
             )}
             <Icon size={20} strokeWidth={active ? 2.2 : 1.8} style={{ position: "relative" }} />
+            {id === "home" && !active && unread > 0 && (
+              <span role="img" aria-label="Unread notifications" style={{
+                position: "absolute", top: 12, left: "calc(50% + 7px)", width: 9, height: 9, boxSizing: "border-box",
+                borderRadius: radius.pill, background: "#DC2626", border: `1.5px solid ${colors.surface.card}`,
+              }} />
+            )}
             <span style={{
               fontSize: 9.5,
               fontWeight: active ? typography.weight.bold : typography.weight.medium,

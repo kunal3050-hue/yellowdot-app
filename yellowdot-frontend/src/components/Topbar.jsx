@@ -20,6 +20,8 @@ import { useAuth } from "../contexts/AuthContext";
 import { ROLE_LABELS, isBypassRole } from "../config/permissions";
 import settingsService from "../services/settingsService";
 import directImageUrl from "../utils/directImageUrl";
+import StaffNotificationList from "./staffNotifications/StaffNotificationList";
+import UnreadBadge from "./staffNotifications/UnreadBadge";
 
 // ── Searchable nav catalogue ───────────────────────────────────────────────
 // Every page the command palette can navigate to.
@@ -199,64 +201,20 @@ function CommandPalette({ open, onClose }) {
 // NOTIFICATION PANEL
 // ══════════════════════════════════════════════════════════════════════════
 function NotifPanel({ onClose }) {
-  // Placeholder — real notifications wired when backend provides them
-  const MOCK_NOTIFS = [];
-
   return (
-    <div className="yd-tb-dropdown" style={{ width: 300, right: 0 }}>
-      {/* Header */}
-      <div style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        padding: "10px 12px 8px",
-        borderBottom: "1px solid var(--yd-border-light)",
-      }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--yd-charcoal)" }}>
-          Notifications
-        </span>
-        <span style={{
-          fontSize: 10, fontWeight: 700, padding: "2px 7px",
-          borderRadius: "var(--yd-radius-full)",
-          background: "var(--yd-yellow-light)",
-          color: "var(--yd-charcoal)",
-          border: "1px solid var(--yd-yellow)",
-          textTransform: "uppercase",
-          letterSpacing: "0.05em",
-        }}>
-          Soon
-        </span>
-      </div>
-
-      {/* Empty state */}
-      {MOCK_NOTIFS.length === 0 && (
-        <div style={{
-          padding: "32px 20px",
-          textAlign: "center",
-          color: "var(--yd-text-muted)",
-        }}>
-          <div style={{ fontSize: 28, marginBottom: 10, opacity: 0.5 }}>🔔</div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--yd-text-soft)", marginBottom: 4 }}>
-            All caught up
+    <div className="yd-tb-dropdown yd-sn-panel">
+      <StaffNotificationList
+        limit={15}
+        onOpen={onClose}
+        header={({ unread, readAll }) => (
+          <div className="yd-sn-head">
+            <h2>Notifications</h2>
+            {unread > 0 && <button type="button" className="yd-sn-link" onClick={readAll}>Mark all as read</button>}
           </div>
-          <div style={{ fontSize: 11 }}>
-            No new notifications
-          </div>
-        </div>
-      )}
-
-      {/* Footer */}
-      <div style={{
-        padding: "8px 12px",
-        borderTop: "1px solid var(--yd-border-light)",
-        display: "flex",
-        justifyContent: "center",
-      }}>
-        <button style={{
-          fontSize: 11, fontWeight: 600, color: "var(--yd-text-muted)",
-          background: "none", border: "none", cursor: "pointer",
-          fontFamily: "var(--yd-font)",
-        }}>
-          Notification preferences
-        </button>
+        )}
+      />
+      <div className="yd-sn-foot">
+        <Link to="/notifications" className="yd-sn-link" onClick={onClose}>See all</Link>
       </div>
     </div>
   );
@@ -786,8 +744,7 @@ export default function Topbar({ onMenuToggle }) {
               aria-label="Notifications"
             >
               <BellIcon />
-              {/* Unread indicator dot */}
-              <span className="yd-tb-notif-dot" />
+              <UnreadBadge />
             </button>
             {notifOpen && (
               <NotifPanel onClose={() => setNotifOpen(false)} />

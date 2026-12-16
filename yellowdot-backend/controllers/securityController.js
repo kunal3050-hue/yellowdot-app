@@ -11,6 +11,7 @@
 
 const svc     = require("../services/securityService");
 const notif   = require("../services/notificationService");
+const staffNotif = require("../services/staffNotificationService");
 const studentSvc = require("../services/studentService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 const { photoTooLarge } = require("../utils/photo");
@@ -183,6 +184,7 @@ async function approvePickupRequest(req, res) {
       authMethod:          authMethod || "unknown",
       deviceAuthenticated: deviceAuthenticated === true,
     });
+    staffNotif.pickupDecided(updated);
 
     res.json({
       success: true,
@@ -224,6 +226,7 @@ async function rejectPickupRequest(req, res) {
       rejectedReason:  reason || "Rejected by parent.",
       resolvedAt:      new Date().toISOString(),
     });
+    staffNotif.pickupDecided(updated);
 
     res.json({
       success: true,

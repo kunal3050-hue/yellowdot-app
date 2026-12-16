@@ -26,7 +26,8 @@
  * itself holds no role branching, same "no role branch in this file"
  * discipline Dashboard.jsx/Care.jsx already state.
  */
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Bell } from "lucide-react";
 import { colors, spacing, radius, shadows, typography, layout } from "../theme/staffMobile";
 import { PLATFORM_NAME } from "../config/environment";
 import { useAuth } from "../contexts/AuthContext";
@@ -34,6 +35,7 @@ import HomeFeed from "./HomeFeed";
 import CareFeed from "./CareFeed";
 import ProfileTab from "./ProfileTab";
 import StaffDock from "./components/StaffDock";
+import UnreadBadge from "../components/staffNotifications/UnreadBadge";
 
 const TABS = { home: HomeFeed, care: CareFeed, profile: ProfileTab };
 
@@ -41,6 +43,7 @@ export default function StaffHome() {
   const [params, setParams] = useSearchParams();
   const activeTab = TABS[params.get("tab")] ? params.get("tab") : "home";
   const { user } = useAuth();
+  const navigate = useNavigate();
   const firstName = (user?.name || "").split(" ")[0];
   const initial = (user?.name || "?").charAt(0).toUpperCase();
 
@@ -73,6 +76,19 @@ export default function StaffHome() {
           </span>
         </div>
 
+        <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
+        <button
+          onClick={() => navigate("/notifications")}
+          style={{
+            position: "relative", width: 44, height: 44, border: "none", background: "none",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            color: colors.text.primary, cursor: "pointer",
+          }}
+          aria-label="Notifications"
+        >
+          <Bell size={21} strokeWidth={1.9} />
+          <UnreadBadge />
+        </button>
         <button
           onClick={() => setParams({ tab: "profile" }, { replace: true })}
           style={{
@@ -87,6 +103,7 @@ export default function StaffHome() {
         >
           {initial}
         </button>
+        </div>
       </header>
 
       {/* ── Scrollable content ──────────────────────────────────────── */}

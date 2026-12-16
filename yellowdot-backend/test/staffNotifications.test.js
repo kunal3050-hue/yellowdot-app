@@ -1,0 +1,155 @@
+/**
+ * staffNotifications.test.js — who the staff bell tells, and who can read it
+ *
+ * Runs the real service against the Firestore emulator, in a school of its own.
+ */
+const test   = require("node:test");
+const assert = require("node:assert");
+const { db } = require("../firebaseAdmin");
+const svc    = require("../services/staffNotificationService");
+const router = require("../routes/staffNotificationRoutes");
+
+const S = `sn-${Date.now()}`;
+const OTHER = `${S}-other`;
+const id = name => `${S}-${name}`;
+
+const USERS = {
+  owner:     { role: "center_owner" },                          // no centre: whole school
+  adminA:    { role: "center_admin", centerId: "A" },
+  adminB:    { role: "center_admin", centerId: "B" },
+  desk:      { role: "reception", centerId: "A" },
+  teacher:   { role: "teacher", centerId: "A" },
+  teacher2:  { role: "teacher", centerId: "A" },
+  left:      { role: "center_owner", status: "inactive" },
+  parent:    { role: "parent" },
+  mirror:    { role: "center_owner", aliasOf: id("owner") },    // the owner's Google login
+  stripped:  { role: "admin", roleId: id("norole") },           // custom role that grants nothing
+  outsider:  { role: "center_owner", schoolId: OTHER },
+};
+
+test.before(async () => {
+  for (const [name, u] of Object.entries(USERS)) {
+    await db.collection("users").doc(id(name)).set({ schoolId: S, status: "active", name, ...u });
+  }
+  await db.collection("staff").doc(id("stf")).set({ schoolId: S, linkedUserId: id("teacher") });
+  await db.collection("staff").doc(id("stf-owner")).set({ schoolId: S, linkedUserId: id("mirror") });
+});
+
+const names = list => list.map(x => x.slice(S.length + 1)).sort();
+const inbox = (name, schoolId = S) => svc.list({ schoolId, userId: id(name) });
+const actor = name => ({ userId: id(name), accountId: id(name) });
+
+const pickup = over => ({
+  schoolId: S, centerId: "A", studentName: "Diya Patel", personName: "Ravi", relation: "Uncle",
+  requestedBy: id("teacher"), ...over,
+});
+const incident = over => ({
+  id: "INC-1", schoolId: S, incidentType: "Minor Fall", severity: "low", location: "Playground",
+  studentName: "Diya Patel", createdBy: id("teacher"), ...over,
+});
+const leave = over => ({
+  requestId: "LR-1", schoolId: S, centerId: "A", staffId: id("stf"), displayName: "Tara",
+  leaveName: "Casual Leave", fromDate: "2026-12-20", toDate: "2026-12-21", status: "pending", ...over,
+});
+
+test("an approved pickup reaches whoever asked and the front desk, not every teacher", async () => {
+  assert.deepEqual(names(await svc.pickupDecided(pickup({ status: "approved" }))), ["desk", "teacher"]);
+  const [n] = await inbox("teacher");
+  assert.equal(n.title, "Pickup approved for Diya Patel");
+  assert.equal(n.read, false);
+});
+
+test("a refused pickup also reaches the leaders of that centre", async () => {
+  const told = await svc.pickupDecided(pickup({ status: "rejected" }));
+  assert.deepEqual(names(told), ["adminA", "desk", "owner", "teacher"]);
+  assert.equal((await inbox("teacher"))[0].title, "Do not release Diya Patel");
+});
+
+test("an incident reaches leaders who can open Incidents, but not its author", async () => {
+  assert.deepEqual(names(await svc.incidentReported(incident(), { centerId: "A", actor: actor("teacher") })), ["adminA", "owner"]);
+  assert.deepEqual(names(await svc.incidentReported(incident(), { centerId: "B", actor: actor("owner") })), ["adminB"]);
+});
+
+test("high and critical incidents are marked urgent", async () => {
+  await svc.incidentReported(incident({ severity: "critical" }), { centerId: "A", actor: actor("teacher") });
+  const [n] = await inbox("adminA");
+  assert.equal(n.priority, "high");
+  assert.match(n.message, /^Critical severity/);
+});
+
+test("a parent's acknowledgement goes to the report's author", async () => {
+  assert.deepEqual(names(await svc.incidentAcknowledged(incident())), ["teacher"]);
+});
+
+test("a leave request reaches approvers; the answer reaches the employee", async () => {
+  assert.deepEqual(names(await svc.leaveRequested(leave(), { actor: actor("teacher") })), ["adminA", "owner"]);
+  assert.deepEqual(names(await svc.leaveDecided(leave({ status: "rejected", approverComment: "Sports day" }), { actor: actor("owner") })), ["teacher"]);
+  const [n] = await inbox("teacher");
+  assert.equal(n.title, "Your leave was rejected");
+  assert.match(n.message, /Sports day/);
+  assert.match(n.deepLink, /status=rejected&focus=LR-1$/);
+});
+
+test("nobody is told about their own leave, filed or cancelled by themselves", async () => {
+  // Filed by an admin for the owner, whose staff record points at a Google mirror.
+  const forOwner = leave({ staffId: id("stf-owner") });
+  assert.deepEqual(names(await svc.leaveRequested(forOwner, { actor: actor("adminB") })), ["adminA"]);
+  assert.deepEqual(await svc.leaveDecided(leave({ status: "cancelled" }), { actor: actor("teacher") }), []);
+});
+
+test("leave that needs no approval does not bother approvers", async () => {
+  assert.deepEqual(names(await svc.leaveRequested(leave({ status: "approved" }), { actor: actor("adminA") })), ["teacher"]);
+});
+
+test("a failing alert never throws at the caller", async () => {
+  assert.deepEqual(await svc.pickupDecided(null), []);
+  assert.deepEqual(await svc.incidentReported(undefined), []);
+});
+
+// ── The routes ───────────────────────────────────────────────────────
+
+async function call(method, path, user, { params = {}, query = {} } = {}) {
+  const layer = router.stack.find(l => l.route?.path === path && l.route.methods[method]);
+  assert.ok(layer, `no ${method} ${path}`);
+  const res = { code: 200, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+  await layer.route.stack[0].handle({ user, params, query, method, path }, res);
+  return res;
+}
+const BASE = "/api/staff-notifications";
+
+test("the routes are closed to parents and unregistered logins", () => {
+  const guard = router.stack.filter(l => !l.route).at(-1).handle;
+  for (const role of ["parent", "unknown"]) {
+    let code = 0, passed = false;
+    guard({ user: { role } }, { status(c) { code = c; return this; }, json() {} }, () => { passed = true; });
+    assert.equal(code, 403, role);
+    assert.equal(passed, false, role);
+  }
+});
+
+test("a person reads and clears only their own alerts, on either login", async () => {
+  const google = { role: "center_owner", schoolId: S, userId: id("mirror"), accountId: id("owner") };
+  const admin  = { role: "center_admin", schoolId: S, ...actor("adminA") };
+  const mine = (await call("get", BASE, google)).body.notifications;
+  assert.ok(mine.length > 1);
+  assert.deepEqual(mine.map(n => n.createdAt), mine.map(n => n.createdAt).sort().reverse());
+  assert.equal((await call("get", BASE, google, { query: { limit: "1" } })).body.notifications.length, 1);
+  assert.equal((await call("get", `${BASE}/unread-count`, google)).body.count, mine.length);
+
+  assert.equal((await call("patch", `${BASE}/:id/read`, admin, { params: { id: mine[0].id } })).code, 404);
+  assert.equal((await call("patch", `${BASE}/:id/read`, google, { params: { id: mine[0].id } })).code, 200);
+  assert.equal((await call("get", `${BASE}/unread-count`, google)).body.count, mine.length - 1);
+
+  const before = (await call("get", `${BASE}/unread-count`, admin)).body.count;
+  await call("patch", `${BASE}/read-all`, google);
+  assert.equal((await call("get", `${BASE}/unread-count`, google)).body.count, 0);
+  assert.equal((await call("get", `${BASE}/unread-count`, admin)).body.count, before);
+});
+
+test("the same login in another school, and a platform operator, see nothing", async () => {
+  const moved = { role: "center_owner", schoolId: OTHER, ...actor("owner") };
+  assert.deepEqual((await call("get", BASE, moved)).body.notifications, []);
+  const operator = { role: "platform_admin", userId: "op" };
+  assert.deepEqual((await call("get", BASE, operator)).body.notifications, []);
+  assert.equal((await call("get", `${BASE}/unread-count`, operator)).body.count, 0);
+});

@@ -44,10 +44,10 @@ function Detail({ report, statuses, deleting, onStatus, onEdit, onDelete, onClos
 export default function PhoneIncidents({
   loading, error, onRetry, reports, total, counts, statuses, severities,
   status, onStatusFilter, severity, onSeverity, search, onSearch,
-  deletingId, onNew, onEdit, onDelete, onStatus,
+  deletingId, onNew, onEdit, onDelete, onStatus, initialOpenId = null,
 }) {
   const searchBox = useSearch(search, onSearch, "Student or type");
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(initialOpenId);
   const open = openId && reports.find(r => r.inc.id === openId);
 
   return (
