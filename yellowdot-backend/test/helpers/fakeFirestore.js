@@ -124,6 +124,7 @@ function createFakeFirestore() {
         if (!coll.has(id)) throw new Error(`fakeFirestore: no document to update at ${name}/${id}`);
         coll.set(id, applyDottedFields({ ...coll.get(id) }, data));
       },
+      delete: async () => { getCollectionMap(name).delete(id); },
     };
   }
 

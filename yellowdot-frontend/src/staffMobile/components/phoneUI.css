@@ -28,6 +28,8 @@
 .pu-chip--alert { border-color: var(--yd-info); color: var(--yd-info); }
 .pu-chip[aria-pressed="true"] { background: var(--yd-charcoal); border-color: var(--yd-charcoal); color: var(--yd-surface); }
 .pu-chip--class { max-width: 150px; text-overflow: ellipsis; }
+/* mobile.css holds selects at 16px so iPhones do not zoom in; only they need it. */
+@supports not (-webkit-touch-callout: none) { .pu-chip--class { font-size: 13.5px !important; } }
 .pu-chip--set { background: var(--yd-yellow-light); border-color: var(--yd-yellow); }
 
 /* ── The list ─────────────────────────────────────────────────────────── */

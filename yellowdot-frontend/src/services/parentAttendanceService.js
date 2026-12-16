@@ -28,6 +28,10 @@ const parentAttendanceService = {
       method: "POST",
       body:   JSON.stringify(data),
     }),
+
+  // POST /api/parent-attendance/:entryId/undo — within two minutes, by whoever made it
+  undoCheckIn: (entryId) =>
+    request(`/api/parent-attendance/${encodeURIComponent(entryId)}/undo`, { method: "POST" }),
 };
 
 export default parentAttendanceService;

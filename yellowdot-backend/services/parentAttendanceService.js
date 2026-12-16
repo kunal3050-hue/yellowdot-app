@@ -16,6 +16,13 @@ const { schoolToday }   = require("../utils/schoolDate");
 
 const col = () => db.collection("parentAttendance");
 
+// Long enough to notice a wrong tap, too short to rewrite the morning.
+const UNDO_WINDOW_MS = 2 * 60 * 1000;
+
+class UndoRefused extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
 function nowISO() { return new Date().toISOString(); }
 
 function docToEntry(snap) {
@@ -55,7 +62,8 @@ async function getAll({ date, studentId, gate, class: cls, schoolId = SCHOOL_ID,
   if (date)      q = q.where("date",      "==", date);
   if (studentId) q = q.where("studentId", "==", studentId);
   const snap = await q.get();
-  let entries = snap.docs.map(docToEntry);
+  // An undone check-in stays stored, but nothing may count it as an arrival.
+  let entries = snap.docs.filter(d => !d.data().undoneAt).map(docToEntry);
   if (gate)     entries = entries.filter(e => e.gate?.includes(gate));
   if (cls)      entries = entries.filter(e => e.studentClass === cls);
   if (centerId) entries = entries.filter(e => e.centerId === centerId);
@@ -132,8 +140,10 @@ async function syncRegister(doc, { schoolId, actorUserId }) {
   if (!doc.studentId) return {};
 
   try {
+    let undo = {};
     if (isIn) {
-      await attendanceService.markAttendance({
+      const before = await attendanceService.readRaw(doc.date, doc.studentId);
+      const marked = await attendanceService.markAttendance({
         studentId:   doc.studentId,
         studentName: doc.studentName,
         class:       doc.studentClass,
@@ -145,12 +155,13 @@ async function syncRegister(doc, { schoolId, actorUserId }) {
         markedBy:    actorUserId,
         schoolId,
       });
+      undo = { registerUndo: { before, stamp: marked.updatedAt } };
     } else {
       await attendanceService.checkOut(
         attendanceService.buildEntryId(doc.date, doc.studentId),
       );
     }
-    const synced = { registerSynced: true, registerSyncedAt: nowISO() };
+    const synced = { registerSynced: true, registerSyncedAt: nowISO(), ...undo };
     await col().doc(doc.entryId).update(synced);
     return synced;
   } catch (err) {
@@ -166,4 +177,29 @@ async function syncRegister(doc, { schoolId, actorUserId }) {
   }
 }
 
-module.exports = { getAll, record };
+/**
+ * Take back a check-in tapped by mistake. Only the person who made it, only
+ * within UNDO_WINDOW_MS, and only while it is the child's latest gate event.
+ * The event is kept and marked, so the log still shows what happened.
+ */
+async function undoCheckIn(entryId, { schoolId = SCHOOL_ID, actorUserId } = {}) {
+  const ref  = col().doc(entryId);
+  const snap = await ref.get();
+  const event = snap.exists ? snap.data() : null;
+  if (!event || event.schoolId !== schoolId) throw new UndoRefused(404, "Check-in not found.");
+  if (event.action !== "Check_In") throw new UndoRefused(409, "Only a check-in can be undone.");
+  if (event.undoneAt) throw new UndoRefused(409, "This check-in was already undone.");
+  if (event.createdBy !== actorUserId) throw new UndoRefused(403, "Only the person who checked the child in can undo it.");
+  if (Date.now() - new Date(event.createdAt).getTime() > UNDO_WINDOW_MS) {
+    throw new UndoRefused(409, "It is too late to undo this check-in.");
+  }
+  const [latest] = await getAll({ date: event.date, studentId: event.studentId, schoolId });
+  if (latest?.entryId !== entryId) throw new UndoRefused(409, "Something else was recorded for this child since.");
+
+  // The register first: if it fails the check-in still stands, whole, and can be retried.
+  if (event.registerUndo) await attendanceService.undoMark(event.date, event.studentId, event.registerUndo);
+  await ref.update({ undoneAt: nowISO(), undoneBy: actorUserId, updatedAt: nowISO() });
+  return docToEntry({ id: entryId, data: () => event });
+}
+
+module.exports = { getAll, record, undoCheckIn, UndoRefused };

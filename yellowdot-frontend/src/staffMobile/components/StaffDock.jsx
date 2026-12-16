@@ -8,7 +8,7 @@
  */
 import { useNavigate } from "react-router-dom";
 import { Home, CheckSquare, User } from "lucide-react";
-import { colors, spacing, radius, shadows, typography, layout } from "../../theme/staffMobile";
+import { colors, radius, shadows, typography, layout } from "../../theme/staffMobile";
 
 // Care is the center, raised/emphasized tab — same treatment and position as
 // Parent Home's "Daily Care" dock button. It is the "go do something" hub.
@@ -25,16 +25,15 @@ export default function StaffDock({ activeTab, replace = false }) {
   return (
     <nav aria-label="Main" style={{
       position: "fixed",
-      bottom: `calc(${layout.safeBottom} + ${spacing.md}px)`,
-      left: spacing.lg, right: spacing.lg,
+      bottom: 0, left: 0, right: 0,
       // Below the z-50 that sheets and dialogs use, so a form covers the dock.
       zIndex: 40,
       height: layout.dockHeight,
-      background: colors.surface.backgroundTranslucent,
-      backdropFilter: "blur(28px)",
-      WebkitBackdropFilter: "blur(28px)",
-      borderRadius: radius["2xl"],
-      boxShadow: shadows.lg,
+      paddingBottom: layout.safeBottom,
+      boxSizing: "content-box",
+      // Solid: rows scrolling underneath must not show through.
+      background: colors.surface.card,
+      borderTop: `1px solid ${colors.surface.border}`,
       display: "flex", alignItems: "stretch",
     }}>
       {TABS.map(({ id, label, icon: Icon, center }) => {

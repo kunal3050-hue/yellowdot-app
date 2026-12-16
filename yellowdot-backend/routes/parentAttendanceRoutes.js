@@ -1,10 +1,11 @@
 const express          = require("express");
 const router           = express.Router();
-const { authenticate, blockUnknown } = require("../middleware/authMiddleware");
+const { authenticate, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const {
   validateGate,
   getParentAttendance,
   createParentAttendance,
+  undoCheckIn,
 } = require("../controllers/parentAttendanceController");
 
 // Path-scoped: this router is mounted at app root via app.use(router), so a
@@ -18,5 +19,6 @@ router.get ("/api/parent-attendance/validate-gate", validateGate);
 // Core CRUD
 router.get ("/api/parent-attendance", getParentAttendance);   // ?date=&studentId=&gate=
 router.post("/api/parent-attendance", createParentAttendance);
+router.post("/api/parent-attendance/:entryId/undo", staffOnly, undoCheckIn);
 
 module.exports = router;

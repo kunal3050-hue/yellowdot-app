@@ -1304,7 +1304,7 @@ html, body {
 
 /* On :root so toasts drawn outside the frame clear the dock too. */
 :root:has(.yd-app-frame--dock) {
-  --yd-dock-space: calc(62px + 12px + env(safe-area-inset-bottom, 0px));
+  --yd-dock-space: calc(62px + env(safe-area-inset-bottom, 0px));
 }
 
 .yd-mbar {

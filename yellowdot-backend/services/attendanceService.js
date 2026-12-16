@@ -197,6 +197,25 @@ async function getEntry(entryId) {
   return snap.exists ? docToRecord(snap) : null;
 }
 
+/** The day's row exactly as stored, or null: what undoMark() puts back. */
+async function readRaw(date, studentId) {
+  const snap = await col().doc(buildEntryId(date, studentId)).get();
+  return snap.exists ? snap.data() : null;
+}
+
+/**
+ * Put a row back to what it was before a mark. `stamp` is the updatedAt that
+ * mark wrote: if anyone has touched the row since, theirs stands.
+ */
+async function undoMark(date, studentId, { before, stamp }) {
+  const ref  = col().doc(buildEntryId(date, studentId));
+  const snap = await ref.get();
+  if (!snap.exists || snap.data().updatedAt !== stamp) return false;
+  if (before) await ref.set(before);
+  else        await ref.delete();
+  return true;
+}
+
 /**
  * Record check-out for an attendance entry.
  */
@@ -217,6 +236,8 @@ module.exports = {
   getAttendanceHistory,
   getEntry,
   markAttendance,
+  readRaw,
+  undoMark,
   checkOut,
   normalizeDateToISO,
   buildEntryId,
