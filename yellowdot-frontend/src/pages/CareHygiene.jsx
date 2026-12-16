@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { logCare, getCareHistory, getCareSummary } from "../services/careService";
 import { api } from "../services/authService";
 import { classesOf } from "../staffMobile/components/PhoneUI";
+import ChildFace from "../components/ui/ChildFace";
 
 // ─────────────────────────────────────────────────────────────────
 // CONSTANTS
@@ -209,7 +210,7 @@ export default function CareHygiene() {
 
   // ── Open / close sheet ────────────────────────────────────────
   function openSheet(student) {
-    setSheet({ studentId: sid(student), studentName: sname(student), class: scls(student) });
+    setSheet({ studentId: sid(student), studentName: sname(student), class: scls(student), photo: student.Profile_Image });
     setSheetNote(""); setShowNote(false); setSheetLogging(null);
   }
   function closeSheet() { if (!sheetLogging) { setSheet(null); } }
@@ -313,6 +314,7 @@ export default function CareHygiene() {
           {/* ── ACTIVITY LOG ────────────────────────────────────── */}
           <ActivityLog
             history={history} loading={histLoading}
+            photoOf={id => students.find(s => sid(s) === id)?.Profile_Image}
             histDate={histDate} onDateChange={d => setHistDate(d)}
           />
 
@@ -353,7 +355,7 @@ function ChildCard({ student, last, animDelay, onLog }) {
       {/* Avatar */}
       <div className="w-10 h-10 rounded-[11px] flex-shrink-0 flex items-center justify-center text-white font-black text-[11px] select-none"
         style={{ background: `linear-gradient(135deg,${from},${to})`, boxShadow: "0 2px 6px rgba(31,26,23,.12)" }}>
-        {initials(name)}
+        <ChildFace photo={student.Profile_Image}>{initials(name)}</ChildFace>
       </div>
 
       {/* Info */}
@@ -407,7 +409,7 @@ function LogSheet({ student, loggingType, note, showNote, onNote, onToggleNote, 
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-[10px] flex-shrink-0 flex items-center justify-center text-white font-black text-[10px]"
               style={{ background: `linear-gradient(135deg,${from},${to})` }}>
-              {initials(student.studentName)}
+              <ChildFace photo={student.photo}>{initials(student.studentName)}</ChildFace>
             </div>
             <div>
               <p className="text-[14px] font-bold leading-tight" style={{ color: W.charcoal1 }}>{student.studentName}</p>
@@ -464,7 +466,7 @@ function LogSheet({ student, loggingType, note, showNote, onNote, onToggleNote, 
 // ─────────────────────────────────────────────────────────────────
 // ACTIVITY LOG
 // ─────────────────────────────────────────────────────────────────
-function ActivityLog({ history, loading, histDate, onDateChange }) {
+function ActivityLog({ history, photoOf, loading, histDate, onDateChange }) {
   return (
     <div className="ch-card rounded-[24px] p-4 mb-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
@@ -503,7 +505,7 @@ function ActivityLog({ history, loading, histDate, onDateChange }) {
                   <span className="text-[10px] font-mono tabular-nums flex-shrink-0 w-12 text-right" style={{ color: W.muted1 }}>{fmtTime(r.loggedAt)}</span>
                   <div className="w-6 h-6 rounded-lg flex-shrink-0 flex items-center justify-center text-white font-black text-[8px]"
                     style={{ background: `linear-gradient(135deg,${from},${to})` }}>
-                    {initials(r.studentName || "")}
+                    <ChildFace photo={photoOf(r.studentId)}>{initials(r.studentName || "")}</ChildFace>
                   </div>
                   <span className="text-[12px] font-semibold truncate flex-shrink-0 max-w-[110px]" style={{ color: W.charcoal1 }}>{r.studentName}</span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0"

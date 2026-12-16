@@ -10,6 +10,7 @@ import { getStudents } from "../services/studentService";
 import { currentAcademicYear } from "../utils/academicYear";
 import { useIsMobile } from "../hooks/useIsMobile";
 import PhoneRecords from "../staffMobile/screens/PhoneRecords";
+import ChildFace from "../components/ui/ChildFace";
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const W = {
@@ -80,7 +81,7 @@ function avatarGradient(name = "") {
 }
 
 // ── EntryCard ─────────────────────────────────────────────────────────────────
-function EntryCard({ entry, onDelete }) {
+function EntryCard({ entry, photo, onDelete }) {
   const [confirming, setConfirming] = useState(false);
   const k = KIND_META[entry.kind] || KIND_META.observation;
   const stars = entry.level ? "⭐".repeat(entry.level) : null;
@@ -100,7 +101,7 @@ function EntryCard({ entry, onDelete }) {
           display: "flex", alignItems: "center", justifyContent: "center",
           color: "#fff", fontWeight: 800, fontSize: 14, flexShrink: 0,
         }}>
-          {(entry.studentName || "?")[0].toUpperCase()}
+          <ChildFace photo={photo}>{(entry.studentName || "?")[0].toUpperCase()}</ChildFace>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 14, color: W.charcoal1 }}>
@@ -241,6 +242,8 @@ export default function ChildJourney() {
     return kinds ? allEntries.filter(e => kinds.includes(e.kind)) : allEntries;
   }, [allEntries, category]);
 
+  const photoOf = entry => students.find(s => s.Student_ID === entry.studentId)?.Profile_Image;
+
   async function handleDelete(id) {
     try {
       await deleteEntry(id);
@@ -265,7 +268,7 @@ export default function ChildJourney() {
             const kind = KIND_META[e.kind] || KIND_META.observation;
             return {
               id: e.id, title: e.studentName || "Student", 
-              lead: { name: e.studentName || "Student", photo: students.find(s => s.Student_ID === e.studentId)?.Profile_Image },
+              lead: { name: e.studentName || "Student", photo: photoOf(e) },
               meta: [kind.label, DOMAIN_LABELS[e.domain] || ARTWORK_LABELS[e.artworkCategory], fmtDate(e.date)].filter(Boolean).join(" · "),
               text: e.observationText || e.milestoneTitle || e.artworkTitle || e.caption,
               media: e.mediaUrl && { kind: e.kind, url: e.mediaUrl, thumb: e.kind === "video" ? e.thumbnailUrl : e.thumbnailUrl || e.mediaUrl },
@@ -445,7 +448,7 @@ export default function ChildJourney() {
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14 }}>
               {entries.map(e => (
-                <EntryCard key={e.id} entry={e} onDelete={handleDelete} />
+                <EntryCard key={e.id} entry={e} photo={photoOf(e)} onDelete={handleDelete} />
               ))}
             </div>
           </>

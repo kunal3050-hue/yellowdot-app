@@ -18,6 +18,7 @@ import { useAuth } from "../contexts/AuthContext";
 import securityService from "../services/securityService";
 import pickupAuthorizationService from "../services/pickupAuthorizationService";
 import capturePhotoFrom from "../utils/capturePhoto";
+import ChildFace from "../components/ui/ChildFace";
 
 // ── Helpers ────────────────────────────────────────────────────────
 function initials(name) {
@@ -97,7 +98,7 @@ export default function StaffCheckout() {
     const id   = stu.Student_ID || stu.id;
     const name = stu.Student_Name || stu.name;
     const cls  = stu.Class || stu.class;
-    setSelectedStu({ id, name, cls });
+    setSelectedStu({ id, name, cls, photo: stu.Profile_Image });
     setStep("status");
     setStatusLoading(true);
     setChildStatus(null);
@@ -301,7 +302,7 @@ export default function StaffCheckout() {
                         fontSize: 13, fontWeight: 800, color: "#1E40AF",
                         flexShrink: 0,
                       }}>
-                        {initials(name)}
+                        <ChildFace photo={s.Profile_Image}>{initials(name)}</ChildFace>
                       </div>
                       <div>
                         <p style={{ fontSize: 13, fontWeight: 700, color: "#111", margin: 0 }}>{name}</p>
@@ -333,7 +334,7 @@ export default function StaffCheckout() {
                   display: "flex", alignItems: "center", justifyContent: "center",
                   fontSize: 18, fontWeight: 800, color: "#1E40AF",
                 }}>
-                  {initials(selectedStu?.name)}
+                  <ChildFace photo={selectedStu?.photo}>{initials(selectedStu?.name)}</ChildFace>
                 </div>
                 <div>
                   <h2 style={{ fontSize: 16, fontWeight: 800, color: "#111", margin: 0 }}>
