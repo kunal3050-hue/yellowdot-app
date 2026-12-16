@@ -8,6 +8,18 @@ const assert = require("node:assert");
 const { db } = require("../firebaseAdmin");
 const svc    = require("../services/staffNotificationService");
 const router = require("../routes/staffNotificationRoutes");
+const roleSvc = require("../services/roleService");
+
+// Role documents are shared by every test file and CI starts without any, so
+// built-in roles answer with the permissions a new school is given. Custom
+// roles still go through the real lookup.
+const realAccess = roleSvc.getLoginAccess;
+roleSvc.getLoginAccess = async (role, roleId, schoolId) => {
+  const builtIn = !roleId && roleSvc.SYSTEM_ROLES.find(r => r.roleId === role);
+  return builtIn
+    ? { roleId: role, permissions: roleSvc.deriveRouteKeys(builtIn.permissions), roleMatrix: builtIn.permissions }
+    : realAccess(role, roleId, schoolId);
+};
 
 const S = `sn-${Date.now()}`;
 const OTHER = `${S}-other`;
