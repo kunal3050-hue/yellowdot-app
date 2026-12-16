@@ -186,13 +186,14 @@ function ParentLayoutInner({ children }) {
       }}>
         {/* Logo mark */}
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div style={{
-            width: 30, height: 30, borderRadius: radius.sm,
-            background: colors.brand.gradient,
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontWeight: typography.weight.extra, fontSize: typography.size.sm, color: colors.text.onYellow,
-            boxShadow: shadows.primary,
-          }}>{PLATFORM_NAME.charAt(0)}</div>
+          {/* Decorative: the product name is written right beside it. */}
+          <img
+            src="/icons/logo-original.png"
+            alt=""
+            width={36}
+            height={36}
+            style={{ display: "block", objectFit: "contain", flexShrink: 0 }}
+          />
           <span style={{ fontWeight: typography.weight.bold, fontSize: typography.size.sm, color: T.text, letterSpacing: typography.tracking.tight }}>
             {PLATFORM_NAME}
           </span>
