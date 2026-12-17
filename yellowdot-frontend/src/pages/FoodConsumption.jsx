@@ -28,6 +28,8 @@ import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { classesOf } from "../staffMobile/components/PhoneUI";
 import PhoneMeals from "../staffMobile/screens/PhoneMeals";
+import { MEAL_ICONS } from "../staffMobile/components/phoneFood";
+import { schoolToday } from "../utils/schoolDate";
 import ChildFace from "../components/ui/ChildFace";
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -57,7 +59,17 @@ const CLASS_PILLS = {
 
 // ── Utilities ─────────────────────────────────────────────────────────────
 
-function todayISO() { return new Date().toISOString().split("T")[0]; }
+function todayISO() { return schoolToday(); }
+
+/**
+ * One slot per meal, in the order they are eaten; the server returns them in no
+ * particular order. A day entered twice keeps the last, as Food Menu shows it.
+ */
+function mealSlots(rows) {
+  const order = Object.keys(MEAL_ICONS);
+  return [...new Map(rows.map(m => [m.mealType, m])).values()]
+    .sort((a, b) => order.indexOf(a.mealType) - order.indexOf(b.mealType));
+}
 
 function initials(name = "") {
   return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase() || "?";
@@ -507,6 +519,7 @@ export default function FoodConsumption() {
   // Per-cell save state
   const [savingCells, setSavingCells] = useState(new Set());
   const [savedCells,  setSavedCells]  = useState(new Set());
+  const [failedCells, setFailedCells] = useState(new Set());  // `${date}__${key}`
 
   // The classes children are really in. A fixed list here said "Junior K.G."
   // while admissions saves "LKG", so those children could never be logged.
@@ -518,6 +531,9 @@ export default function FoodConsumption() {
   const mountedRef   = useRef(true);
   const fetchingRef  = useRef(false);
   const debounceRefs = useRef({});
+  // What is on screen now, so a slow answer for another day or class is dropped.
+  const wantedDay    = useRef("");
+  const wantedLog    = useRef("");
   const { canDo }     = useAuth();
   const canCreateMenu = canDo("food_menu", "create");
 
@@ -537,6 +553,7 @@ export default function FoodConsumption() {
     if (fetchingRef.current) return;
     fetchingRef.current = true;
     setStudentsLoading(true);
+    setBootError(false);
     try {
       const data = await api.get("/students").then(r => r.data);
       if (!mountedRef.current) return;
@@ -556,26 +573,29 @@ export default function FoodConsumption() {
   // ── Load food menu for date (stable, receives date as arg) ───────────────
 
   const loadMenu = useCallback(async (date) => {
+    wantedDay.current = date;
     setMenuLoading(true);
     try {
       const data = await foodMenuService.getMenus({ date });
-      if (!mountedRef.current) return;
-      setMenuSlots(Array.isArray(data) ? data : []);
+      if (!mountedRef.current || wantedDay.current !== date) return;
+      setMenuSlots(mealSlots(Array.isArray(data) ? data : []));
     } catch {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || wantedDay.current !== date) return;
       setMenuSlots([]);
     } finally {
-      if (mountedRef.current) setMenuLoading(false);
+      if (mountedRef.current && wantedDay.current === date) setMenuLoading(false);
     }
   }, []);
 
   // ── Load consumption for date + class (stable) ───────────────────────────
 
   const loadConsumption = useCallback(async (date, cls) => {
+    const wanted = `${date}__${cls}`;
+    wantedLog.current = wanted;
     setConsumptionLoading(true);
     try {
       const data = await foodConsumptionService.getConsumption({ date, class: cls });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || wantedLog.current !== wanted) return;
       const map = {};
       (Array.isArray(data) ? data : []).forEach(e => {
         // Backend returns camelCase (studentId, mealType) — support both forms defensively
@@ -588,10 +608,10 @@ export default function FoodConsumption() {
       setConsumptionMap(map);
     } catch (err) {
       console.error("[food-consumption] GET failed:", err.message);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || wantedLog.current !== wanted) return;
       setConsumptionMap({});
     } finally {
-      if (mountedRef.current) setConsumptionLoading(false);
+      if (mountedRef.current && wantedLog.current === wanted) setConsumptionLoading(false);
     }
   }, []);
 
@@ -715,6 +735,7 @@ export default function FoodConsumption() {
       } catch (err) {
         console.error("[food-consumption] save FAILED ✗", err.message, "payload:", payload);
         if (!mountedRef.current) return;
+        setFailedCells(prev => new Set(prev).add(`${payload.date}__${key}`));
         toast.error("Save failed — please check connection and retry.");
 
       } finally {
@@ -736,6 +757,7 @@ export default function FoodConsumption() {
     // eslint-disable-next-line react-hooks/purity
     const now    = Date.now();
     setConsumptionMap(prev => ({ ...prev, [key]: { quantity: String(newQty), status, lastUpdated: now } }));
+    setFailedCells(prev => { const n = new Set(prev); n.delete(`${selectedDate}__${key}`); return n; });
     scheduleAutosave(key, {
       date:         selectedDate,
       student_id:   student.Student_ID,
@@ -764,17 +786,23 @@ export default function FoodConsumption() {
       {isMobile ? (
         <PhoneMeals
           loading={showSkeleton || showMenuSkeleton} error={bootError} onRetry={loadStudents} refreshing={dimOverlay}
-          noMenu={menuSlots.length === 0 && <NoMenuState date={selectedDate} canCreateMenu={canCreateMenu} />}
+          canCreateMenu={canCreateMenu}
           date={selectedDate} today={todayISO()} onDate={setSelectedDate}
           classes={classes} cls={selectedClass} onClass={setSelectedClass}
-          meals={menuSlots.map(m => m.mealType)} meal={activeMeal} mealInfo={activeMealSlot} onMeal={setActiveMeal}
+          meals={menuSlots.map(m => ({
+            type: m.mealType,
+            done: filteredStudents.length > 0 && filteredStudents.every(s => {
+              const key = `${s.Student_ID}__${m.mealType}`;
+              return consumptionMap[key]?.status && !failedCells.has(`${selectedDate}__${key}`);
+            }),
+          }))} meal={activeMeal} mealInfo={activeMealSlot} onMeal={setActiveMeal}
           quantities={QTY_OPTIONS}
           rows={filteredStudents.map(s => {
             const key = `${s.Student_ID}__${activeMeal}`;
             const entry = consumptionMap[key];
             return {
               id: s.Student_ID, name: s.Student_Name, photo: s.Profile_Image, quantity: entry?.quantity, status: entry?.status || "",
-              saving: savingCells.has(key), saved: savedCells.has(key),
+              saving: savingCells.has(key), saved: savedCells.has(key), failed: failedCells.has(`${selectedDate}__${key}`),
             };
           })}
           onQuantity={(id, qty) => handleQuantityChange(filteredStudents.find(s => s.Student_ID === id), activeMealSlot, qty)}

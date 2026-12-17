@@ -135,22 +135,10 @@
 .pu-act--end { margin-right: 12px; }
 
 /* ── Food ─────────────────────────────────────────────────────────────── */
-.pu-pick { display: flex; gap: 8px; padding: 10px 16px 0; }
-.pu-pick .pu-field { flex: 0 0 152px; padding: 0 10px; font-size: 15px; }
-.pu-pick .pu-chip--class { flex: 1; min-width: 0; max-width: none; }
 .pu-lead { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 16px; font-size: 13.5px; color: var(--yd-text-soft); }
 .pu-lead b { color: var(--yd-charcoal); }
 .pu-lead span { flex-shrink: 0; margin-left: auto; }
-.pu-row--tall { flex-wrap: wrap; row-gap: 10px; padding-right: 16px; }
-.pu-row--tall .pu-open { flex-basis: 100%; cursor: default; }
 .pu-row--top { align-items: flex-start; }
-.pu-qty { width: 100%; display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
-.pu-qty button {
-  height: 44px; padding: 0; border: 1px solid var(--yd-border); border-radius: 10px; background: var(--yd-surface);
-  font: inherit; font-size: 14px; font-weight: 600; color: var(--yd-text); cursor: pointer;
-}
-.pu-qty button[aria-pressed="true"] { background: var(--yd-yellow); border-color: var(--yd-yellow-dark); color: var(--yd-charcoal); }
-.pu-qty button:disabled { opacity: 0.4; }
 
 /* ── Incidents and pickup people ──────────────────────────────────────── */
 .pu-open .pu-name, .pu-open .pu-meta { display: block; }
