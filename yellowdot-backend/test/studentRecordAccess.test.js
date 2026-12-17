@@ -108,7 +108,7 @@ test("Medical: student doesn't exist at all → 404, regardless of caller role",
 // ── Role classification sanity ──────────────────────────────────────
 
 test("isStaffRole classifies roles correctly", () => {
-  for (const r of ["developer", "super_admin", "admin", "center_admin", "teacher", "accountant", "reception"]) {
+  for (const r of ["developer", "super_admin", "admin", "center_owner", "center_admin", "teacher", "accountant", "reception"]) {
     assert.equal(isStaffRole(r), true, `${r} should be staff`);
   }
   for (const r of ["parent", "unknown", "cctv_viewer", undefined]) {

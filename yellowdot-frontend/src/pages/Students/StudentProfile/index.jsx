@@ -96,7 +96,7 @@ export default function StudentProfile({ studentId, students, onEdit, onDelete, 
         {activeTab === "attendance" && <AttendanceCard  student={student} />}
         {activeTab === "pickup"     && <PickupCard      student={student} toast={toast} />}
         {activeTab === "medical"    && <MedicalCard     student={student} toast={toast} />}
-        {activeTab === "documents"  && <DocumentsCard   student={student} toast={toast} />}
+        {activeTab === "documents"  && <DocumentsCard   key={student.Student_ID} student={student} toast={toast} />}
         {activeTab === "journey"    && <JourneyTimeline student={student} />}
         {activeTab === "notes"      && <StudentNotes    student={student} toast={toast} />}
         {activeTab === "food"       && <FoodCard        student={student} />}

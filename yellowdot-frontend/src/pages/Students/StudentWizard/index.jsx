@@ -9,21 +9,21 @@
  * schema.js and the Phase 2.2b audit for the field-by-field mapping.
  *
  * Add mode: 6 steps (Student Info, Parent Details, Medical, Pickup,
- * Fees, Documents), matching NewAdmission.jsx exactly, including its
- * two UI-only steps (Fees/Documents were never persisted to any API in
- * the original either -- not a regression, a preserved fact).
+ * Fees, Documents), matching NewAdmission.jsx. Documents are uploaded
+ * once the student exists.
  * Edit mode: 2 steps (Student Info, Parent Details), matching
  * EditStudent.jsx's actual field set -- no photo/medical/pickup/fee/
  * document steps, since EditStudent.jsx never had them.
  * ─────────────────────────────────────────────────────────────────
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, ArrowLeft } from "lucide-react";
 import { Wizard, ToastProvider, useToast } from "../../../components/ui";
 import { api } from "../../../services/authService";
 import familyService from "../../../services/familyService";
-import { admissionSchema, editSchema, EMPTY_DRAFT } from "./schema";
+import { staffDocuments } from "../../../services/studentDocumentService";
+import { admissionSchema, editSchema, EMPTY_DRAFT, DOC_ROWS } from "./schema";
 import { StepStudentInfo, StepParentDetails, EditParentDetails, StepMedical, StepPickup, StepDocuments } from "./steps";
 
 function formatDateForInput(raw) {
@@ -45,6 +45,10 @@ function WizardInner() {
   const [loading, setLoading] = useState(isEdit);
   const [defaultValues, setDefaultValues] = useState(isEdit ? null : EMPTY_DRAFT);
   const [completedName, setCompletedName] = useState("");
+  const [pickedFiles] = useState(() => new Map());
+  const [unsaved, setUnsaved] = useState([]);
+  // One stable component: a new one each render would remount an open file picker.
+  const DocumentsStep = useMemo(() => props => <StepDocuments {...props} pickedFiles={pickedFiles} />, [pickedFiles]);
 
   useEffect(() => {
     if (!isEdit) return;
@@ -81,7 +85,7 @@ function WizardInner() {
     { key: "parents", label: "Parent Details", fields: StepParentDetails.fields, render: StepParentDetails },
     { key: "medical", label: "Medical", optional: true, fields: StepMedical.fields, render: StepMedical },
     { key: "pickup", label: "Pickup Auth", optional: true, fields: StepPickup.fields, render: StepPickup },
-    { key: "documents", label: "Documents", optional: true, fields: StepDocuments.fields, render: StepDocuments },
+    { key: "documents", label: "Documents", optional: true, fields: StepDocuments.fields, render: DocumentsStep },
   ];
   const editSteps = [
     { key: "student", label: "Student Info", fields: StepStudentInfo.fields, render: StepStudentInfo },
@@ -125,6 +129,17 @@ function WizardInner() {
         if (familyId) await familyService.linkStudent(familyId, studentId).catch(() => {});
       }
     }
+
+    // One at a time: a slow phone connection copes better. The student is
+    // already saved, so a paper that fails is named instead of failing it all.
+    const failed = [];
+    for (const { key, type, label } of DOC_ROWS) {
+      const file = pickedFiles.get(key);
+      if (!file) continue;
+      try { await staffDocuments.upload(studentId, file, type); }
+      catch { failed.push(label); }
+    }
+    setUnsaved(failed);
     return draft.studentName;
   }
 
@@ -171,7 +186,9 @@ function WizardInner() {
         successState={{
           icon: <CheckCircle2 size={28} strokeWidth={2} />,
           title: isEdit ? "Student updated!" : "Admission submitted!",
-          description: isEdit ? "The student's details have been saved." : "The new student has been enrolled successfully.",
+          description: isEdit ? "The student's details have been saved."
+            : unsaved.length ? `The student is enrolled, but these documents were not saved: ${unsaved.join(", ")}. Add them from the student's Documents tab.`
+            : "The new student has been enrolled successfully.",
           action: { label: "Back to Students", onClick: () => navigate("/students", isEdit ? undefined : { state: { admissionSuccess: completedName } }) },
         }}
       />

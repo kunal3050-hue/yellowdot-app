@@ -32,6 +32,7 @@ const TYPES = {
   LEAVE_APPROVED:        "leave_approved",
   LEAVE_REJECTED:        "leave_rejected",
   LEAVE_CANCELLED:       "leave_cancelled",
+  DOCUMENT_RECEIVED:     "document_received",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -139,6 +140,19 @@ const incidentReported = quietly(async (incident, { centerId, actor } = {}) => {
   });
 });
 
+/** A parent sent a paper for their child's file. */
+const documentReceived = quietly(async (document, { student }) => {
+  const { schoolId, centerId, studentId, studentName } = student;
+  const to = await staffWith({ schoolId, centerId, routeKey: "students", match: u => LEADERS.has(u.role) });
+  return send({
+    schoolId, to,
+    type:     TYPES.DOCUMENT_RECEIVED,
+    title:    `${document.type} received for ${studentName || "a child"}`,
+    message:  `Sent by ${document.uploadedByName || "a parent"} from the parent app.`,
+    deepLink: `/student-profile/${encodeURIComponent(studentId)}?tab=documents`,
+  });
+});
+
 /** The parent has seen the report: tell whoever wrote it. */
 const incidentAcknowledged = quietly(async (incident) => send({
   schoolId: incident.schoolId,
@@ -221,6 +235,6 @@ async function markAllRead({ schoolId, userId }) {
 
 module.exports = {
   TYPES,
-  pickupDecided, incidentReported, incidentAcknowledged, leaveRequested, leaveDecided,
+  pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
   list, unreadCount, markRead, markAllRead,
 };

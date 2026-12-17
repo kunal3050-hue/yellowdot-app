@@ -117,6 +117,7 @@ const ptmRoutes              = require("./routes/ptmRoutes");
 const incidentRoutes         = require("./routes/incidentRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
+const studentDocumentRoutes  = require("./routes/studentDocumentRoutes");
 const careRoutes             = require("./routes/careRoutes");
 const academicsRoutes        = require("./routes/academicsRoutes");
 const familyRoutes           = require("./routes/familyRoutes");
@@ -138,6 +139,7 @@ const billingScheduler       = require("./services/billingScheduler");
 const studentSvc        = require("./services/studentService");
 const studentMedicalSvc = require("./services/studentMedicalService");
 const studentNotesSvc   = require("./services/studentNotesService");
+const studentDocSvc     = require("./services/studentDocumentService");
 const settingsSvc       = require("./services/settingsService");
 const { studentLimitFor } = require("./services/planLimits");
 const pickupAuthSvc     = require("./services/pickupAuthorizationService");
@@ -170,6 +172,7 @@ app.use(qrRoutes);             // /api/qr/center/:centerId, /api/qr/validate
 app.use(cctvRoutes);           // /api/cctv/cameras  (CCTV V2 — metadata CRUD, no streaming)
 app.use(notificationRoutes);   // /api/parent/notifications/*  (must be before parentRoutes)
 app.use(staffNotificationRoutes); // /api/staff-notifications/*  (the staff bell)
+app.use(studentDocumentRoutes); // /api/students/:id/documents + /api/parent/child/:id/documents  (must be before parentRoutes)
 app.use(careRoutes);           // /api/care/*  (Care & Hygiene — staff only)
 app.use(academicsRoutes);      // /api/academics/*  (Class Management)
 app.use(eventRoutes);          // /api/events/*  (Events — staff CRUD)
@@ -367,6 +370,8 @@ app.delete("/delete-student/:id", authenticate, authorize("admin","super_admin",
     }
 
     const { actorUserId } = resolveContext(req);
+    // First, so a failure leaves the child in place and the delete can be retried.
+    await studentDocSvc.removeAllFor({ schoolId: student.schoolId, studentId: student.studentId });
     const deleted = await studentSvc.remove(req.params.id, { actorUserId });
     if (!deleted) return res.status(404).json({ success: false, message: "Student not found" });
     res.json({ success: true, message: "Student deleted successfully" });

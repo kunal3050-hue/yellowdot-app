@@ -14,7 +14,7 @@
  */
 
 const STAFF_ROLES = [
-  "developer", "super_admin", "admin", "center_admin",
+  "developer", "super_admin", "admin", "center_owner", "center_admin",
   "teacher", "accountant", "reception",
 ];
 
