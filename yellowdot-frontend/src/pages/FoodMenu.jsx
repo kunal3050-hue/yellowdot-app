@@ -17,10 +17,11 @@ import foodMenuService    from "../services/foodMenuService";
 import { useAuth }        from "../contexts/AuthContext";
 import { useIsMobile }    from "../hooks/useIsMobile";
 import PhoneMenus         from "../staffMobile/screens/PhoneMenus";
+import { schoolDaysAgo, schoolToday } from "../utils/schoolDate";
 
 // ── Helpers ───────────────────────────────────────────────────────
 
-function todayISO() { return new Date().toISOString().split("T")[0]; }
+function todayISO() { return schoolToday(); }
 
 function cutoffISO() {
   const d = new Date();
@@ -36,10 +37,7 @@ function fmtTableDate(iso) {
 }
 
 function isToday(iso)     { return iso === todayISO(); }
-function isYesterday(iso) {
-  const y = new Date(); y.setDate(y.getDate() - 1);
-  return iso === y.toISOString().split("T")[0];
-}
+function isYesterday(iso) { return iso === schoolDaysAgo(1); }
 
 // ── Toast hook ────────────────────────────────────────────────────
 
@@ -219,6 +217,8 @@ export default function FoodMenu() {
 
   // Modal state
   const [showEntryModal, setShowEntryModal] = useState(false);
+  const [enterFor,       setEnterFor]       = useState(null);  // phone: { date, mealMap } to start from
+  const [day,            setDay]            = useState(todayISO);  // phone: the day on screen
   const [editTarget,     setEditTarget]     = useState(null);  // { date, mealMap }
   const [deleteTarget,   setDeleteTarget]   = useState(null);  // { date, count }
 
@@ -283,6 +283,16 @@ export default function FoodMenu() {
       .map(([date, mealMap]) => ({ date, mealMap }));
   }, [menus]);
 
+  /** Every day that has a menu, however old: the phone screen can open any date. */
+  const menuByDay = useMemo(() => {
+    const map = {};
+    menus.forEach(m => {
+      if (m.itemName) (map[m.date] ||= {})[m.mealType] = { itemName: m.itemName, unitType: m.unitType };
+    });
+    return map;
+  }, [menus]);
+  const rowFor = date => ({ date, mealMap: menuByDay[date] });
+
   // ── Stats ───────────────────────────────────────────────────────
   const totalMenus   = tableRows.length;
   const thisWeekCount = useMemo(() => {
@@ -294,16 +304,20 @@ export default function FoodMenu() {
 
   // ── Enter Menu ──────────────────────────────────────────────────
 
-  const openEnterModal = () => {
+  const openEnterModal = (start) => {
     setEditTarget(null);
+    setEnterFor(start?.date ? start : null);
     setShowEntryModal(true);
   };
 
   const handleEnterSave = async (date, mealsArray) => {
     try {
-      const result = await foodMenuService.saveMenu({ date, meals: mealsArray });
-      toast.success(result.message || "Menu saved! 🍽️");
+      // Saving only ever adds rows, so a day that has a menu must be updated instead.
+      if (menus.some(m => m.date === date)) await foodMenuService.updateMenu(date, { meals: mealsArray });
+      else await foodMenuService.saveMenu({ date, meals: mealsArray });
+      toast.success(`Menu for ${fmtTableDate(date)} saved`);
       setShowEntryModal(false);
+      setDay(date);
       await loadMenus();
     } catch (err) {
       toast.error(err.message || "Could not save menu.");
@@ -320,8 +334,8 @@ export default function FoodMenu() {
 
   const handleEditSave = async (date, mealsArray) => {
     try {
-      const result = await foodMenuService.updateMenu(date, { meals: mealsArray });
-      toast.success(result.message || "Menu updated! ✓");
+      await foodMenuService.updateMenu(date, { meals: mealsArray });
+      toast.success(`Menu for ${fmtTableDate(date)} updated`);
       setEditTarget(null);
       await loadMenus();
     } catch (err) {
@@ -340,7 +354,7 @@ export default function FoodMenu() {
   const handleDeleteConfirm = async () => {
     try {
       await foodMenuService.deleteMenu(deleteTarget.date);
-      toast.success(`Menu for ${deleteTarget.date} deleted.`);
+      toast.success(`Menu for ${fmtTableDate(deleteTarget.date)} deleted`);
       setDeleteTarget(null);
       await loadMenus();
     } catch (err) {
@@ -358,15 +372,14 @@ export default function FoodMenu() {
 
       {isMobile ? (
         <PhoneMenus
-          loading={loading} error={bootError} onRetry={loadMenus}
-          days={tableRows.map(row => ({
-            row,
-            label: `${isToday(row.date) ? "Today, " : isYesterday(row.date) ? "Yesterday, " : ""}${fmtTableDate(row.date)}`,
-            meals: MEAL_TYPES.filter(m => row.mealMap[m.type]?.itemName).map(m => ({ type: m.type, item: row.mealMap[m.type].itemName })),
-          }))}
-          onAdd={perm.create ? openEnterModal : null}
-          onEdit={perm.edit ? openEditModal : null}
-          onDelete={perm.delete ? openDeleteModal : null}
+          loading={loading && menus.length === 0} error={bootError} onRetry={loadMenus}
+          days={Object.fromEntries(Object.entries(menuByDay).map(([date, mealMap]) => [
+            date, MEAL_TYPES.filter(m => mealMap[m.type]).map(m => ({ type: m.type, item: mealMap[m.type].itemName })),
+          ]))}
+          today={todayISO()} day={day} maxDay={schoolDaysAgo(-30)} onDay={setDay}
+          onAdd={perm.create ? (date, copyFrom) => openEnterModal({ date, mealMap: menuByDay[copyFrom] || null }) : null}
+          onEdit={perm.edit ? date => openEditModal(rowFor(date)) : null}
+          onDelete={perm.delete ? date => openDeleteModal(rowFor(date)) : null}
         />
       ) : (
       <div className="min-w-0">
@@ -594,8 +607,8 @@ export default function FoodMenu() {
       {showEntryModal && (
         <MenuEntryModal
           mode="enter"
-          initialDate={todayISO()}
-          initialMeals={null}
+          initialDate={enterFor?.date || todayISO()}
+          initialMeals={enterFor?.mealMap || null}
           allMenus={menus}
           onSave={handleEnterSave}
           onClose={() => setShowEntryModal(false)}
@@ -611,6 +624,7 @@ export default function FoodMenu() {
           allMenus={menus}
           onSave={handleEditSave}
           onClose={() => setEditTarget(null)}
+          onDelete={isMobile && perm.delete ? () => { setEditTarget(null); openDeleteModal(editTarget); } : undefined}
         />
       )}
 

@@ -206,9 +206,10 @@ async function main() {
     // `npx firebase` resolves the npm package named "firebase" — the web SDK,
     // which ships no binary — whenever firebase-tools isn't a local dependency,
     // failing with "could not determine executable to run". Name the CLI
-    // package explicitly.
+    // package explicitly. Pinned to the version ci.yml uses: an unpinned one
+    // stopped working overnight when a release began to require a newer Java.
     run("emulators", "npx", [
-      "--yes", "--package=firebase-tools", "firebase", "emulators:start",
+      "--yes", "--package=firebase-tools@15.30.1", "firebase", "emulators:start",
       "--project", PROJECT_ID,
       "--only", "auth,firestore,storage",
     ], ".");

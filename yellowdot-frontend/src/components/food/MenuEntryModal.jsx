@@ -5,9 +5,11 @@
 //   mode          "enter" | "edit"
 //   initialDate   string (YYYY-MM-DD) — pre-selected date
 //   initialMeals  { [mealType]: { itemName, unitType } } | null
+//                 in "enter" mode: dishes copied from another day, for initialDate
 //   allMenus      flat array of all saved meal rows (for date-change auto-fill)
 //   onSave        (date, mealsArray) => Promise<void>
 //   onClose       () => void
+//   onDelete      () => void, optional: offers "Delete menu" in the footer
 // ─────────────────────────────────────────────────────────────────
 
 import { useState, useCallback, useEffect } from "react";
@@ -59,7 +61,7 @@ function extractMealMap(allMenus, date) {
   return map;
 }
 
-export default function MenuEntryModal({ mode, initialDate, initialMeals, allMenus, onSave, onClose }) {
+export default function MenuEntryModal({ mode, initialDate, initialMeals, allMenus, onSave, onClose, onDelete }) {
   const [date,      setDate]      = useState(initialDate || todayISO());
   const [meals,     setMeals]     = useState(() => buildMeals(initialMeals));
   const [validated, setValidated] = useState(false);
@@ -71,9 +73,9 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
   useEffect(() => {
     if (isEdit) return;  // in edit mode, date is fixed
     const existingMap = extractMealMap(allMenus, date);
-    setMeals(buildMeals(existingMap));
+    setMeals(buildMeals(existingMap || (date === initialDate ? initialMeals : null)));
     setValidated(false);
-  }, [date, isEdit, allMenus]);
+  }, [date, isEdit, allMenus, initialDate, initialMeals]);
 
   const dateHasMenu = !isEdit && allMenus?.some(m => m.date === date);
 
@@ -163,14 +165,14 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
           {/* Date picker (only in enter mode) */}
           {!isEdit && (
             <div className="relative mt-4">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9a7a18] text-sm pointer-events-none select-none">📅</span>
+              <span className="hidden sm:inline absolute left-3 top-1/2 -translate-y-1/2 text-[#9a7a18] text-sm pointer-events-none select-none">📅</span>
               <input
                 type="date"
                 value={date}
                 max={maxFutureDate()}
                 onChange={e => setDate(e.target.value)}
                 className="
-                  bg-white/80 rounded-xl pl-9 pr-4 py-2
+                  bg-white/80 rounded-xl pl-4 sm:pl-9 pr-4 py-2
                   text-[#3a2a08] text-sm font-medium
                   outline-none border border-[#F1F1F1] focus:border-[#c9a830] focus:bg-white
                   transition-all cursor-pointer shadow-sm
@@ -189,7 +191,7 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
         </div>
 
         {/* ── Meal rows (scrollable) ── */}
-        <div className="flex-1 overflow-y-auto px-7 py-4 space-y-2.5">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-7 py-4 space-y-2.5">
           {validated && filledCount === 0 && (
             <div className="flex items-center gap-2.5 p-3.5 bg-[#fee8e2] border border-[#e0a898] rounded-2xl text-sm text-[#7a2018] font-medium">
               <span>⚠️</span> Add at least one food item before saving.
@@ -236,6 +238,12 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
               </button>
             )}
           </div>
+
+          {onDelete && (
+            <button onClick={onDelete} disabled={saving} className="w-full py-2.5 mb-2 text-sm font-semibold text-[#c0402a] disabled:opacity-50">
+              Delete menu
+            </button>
+          )}
 
           <div className="flex gap-3">
             {/* Cancel */}
