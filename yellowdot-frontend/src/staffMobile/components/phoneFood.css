@@ -66,6 +66,7 @@
 .fc-amounts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 2px 16px 16px; scroll-margin: 100px 0 calc(var(--yd-dock-space, 0px) + 36px); }
 .fc-amounts button { height: 48px; padding: 0; border: 1px solid var(--yd-border); border-radius: 13px; background: var(--yd-surface); font: inherit; font-size: 16px; font-weight: 700; color: var(--yd-charcoal); cursor: pointer; }
 .fc-amounts .fc-nil { grid-column: span 2; font-size: 14px; color: #B42318; }
+.fc-amounts .fc-clear { grid-column: 1 / -1; height: 44px; margin-bottom: -8px; border: none; background: none; font-size: 14px; color: var(--yd-text-soft); text-decoration: underline; text-underline-offset: 3px; }
 .fc-amounts button[aria-pressed="true"] { background: var(--yd-yellow); border-color: var(--yd-yellow-dark); }
 .fc-amounts .fc-nil[aria-pressed="true"] { background: #FDECEC; border-color: #B42318; }
 .fc-meals button:focus-visible, .fc-row .pu-open:focus-visible, .fc-amounts button:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: -2px; }

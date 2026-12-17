@@ -5,6 +5,7 @@ const {
   getConsumption,
   saveConsumption,
   updateConsumption,
+  clearConsumption,
 } = require("../controllers/foodConsumptionController");
 
 const router = express.Router();
@@ -16,5 +17,6 @@ router.use("/api/food-consumption", authenticate, staffOnly);
 router.get ("/api/food-consumption", getConsumption);
 router.post("/api/food-consumption", saveConsumption);
 router.put ("/api/food-consumption", updateConsumption);
+router.delete("/api/food-consumption", clearConsumption);
 
 module.exports = router;
