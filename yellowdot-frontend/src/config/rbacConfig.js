@@ -331,6 +331,9 @@ export function normalizePermissions(raw = {}) {
       }
     }
   }
+  // Built-in roles were seeded with "create" for what this screen calls "upload".
+  const docs = raw?.documents;
+  if (docs && docs.upload === undefined) base.documents.upload = Boolean(docs.create);
   return base;
 }
 
@@ -385,10 +388,10 @@ export function countGrantedPermissions(permissions) {
 export const PERMISSION_DESCRIPTIONS = {
   dashboard:   { view: "See the home dashboard and key metrics" },
   documents:   {
-    view:   "Browse uploaded school documents",
-    upload: "Upload new files and documents",
-    delete: "Remove uploaded files permanently",
-    export: "Download documents to a device",
+    view:   "See and open children's documents (anyone who can edit students can too)",
+    upload: "Add documents and choose what parents see (anyone who can edit students can too)",
+    delete: "Remove documents permanently",
+    export: "Not used yet: opening a document already allows downloading it",
   },
   students: {
     view:   "Browse and search student profiles",

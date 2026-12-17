@@ -17,12 +17,13 @@ export const CENTERS  = ["Seawoods", "Vashi", "Kharghar", "Belapur"];
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"];
 export const RELATIONS = ["Father", "Mother", "Guardian", "Grandparent", "Uncle", "Aunt", "Sibling", "Other"];
 // than a hardcoded placeholder list here.
+// `type` is the kind the server files it under (studentDocumentService.TYPES).
 export const DOC_ROWS = [
-  { key: "birthCertUpload",       label: "Birth Certificate",         hint: "PDF or image accepted" },
-  { key: "addressProofUpload",    label: "Address Proof",             hint: "Aadhaar, utility bill, etc." },
-  { key: "vaccineCardUpload",     label: "Vaccination Card",          hint: "Immunisation record" },
-  { key: "previousSchoolUpload",  label: "Previous School Records",   hint: "Transfer certificate if applicable" },
-  { key: "otherDocUpload",        label: "Other Documents",           hint: "Any additional documents" },
+  { key: "birthCertUpload",       type: "Birth Certificate",    label: "Birth Certificate",         hint: "Photo, PDF or Word file" },
+  { key: "addressProofUpload",    type: "Address Proof",        label: "Address Proof",             hint: "Aadhaar, utility bill, etc." },
+  { key: "vaccineCardUpload",     type: "Vaccination Card",     label: "Vaccination Card",          hint: "Immunisation record" },
+  { key: "previousSchoolUpload",  type: "Transfer Certificate", label: "Previous School Records",   hint: "Transfer certificate if applicable" },
+  { key: "otherDocUpload",        type: "Other",                label: "Other Documents",           hint: "Any additional documents" },
 ];
 
 export const admissionSchema = z.object({

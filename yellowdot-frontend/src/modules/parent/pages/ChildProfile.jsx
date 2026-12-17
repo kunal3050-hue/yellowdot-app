@@ -1,7 +1,7 @@
 /**
  * ChildProfile.jsx — Parent Module · Phase 1
  * ──────────────────────────────────────────────────────────────────
- * Read-only profile of a single linked child.
+ * Profile of a single linked child, with their documents.
  *
  * Data: GET /api/parent/child/:studentId  (ownership enforced server-side)
  * All visuals use centralized theme tokens — no hardcoded colours.
@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import parentService from "../services/parentService";
+import ChildDocuments from "../components/ChildDocuments";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { PLATFORM_NAME } from "../../../config/environment";
 
@@ -106,6 +107,11 @@ export default function ChildProfile() {
             <SectionTitle>Guardians</SectionTitle>
             <DetailRow label="Father" value={child.fatherName || "—"} />
             <DetailRow label="Mother" value={child.motherName || "—"} />
+          </Card>
+
+          <Card>
+            <SectionTitle>Documents</SectionTitle>
+            <ChildDocuments studentId={child.studentId} />
           </Card>
 
           {/* Quick link to this child's memories */}

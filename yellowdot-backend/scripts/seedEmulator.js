@@ -177,7 +177,7 @@ async function seedRoles() {
                 "staff", "settings", "roles_permissions", "notifications",
                 "incidents", "care_hygiene", "observations", "nap_tracking",
                 "food_menu", "pickup_auth", "classes_batches", "staff_management",
-                "certificates", "billing"),
+                "certificates", "billing", "documents"),
       },
     },
     center_owner: {
@@ -187,7 +187,7 @@ async function seedRoles() {
                 "staff", "settings", "notifications", "incidents", "care_hygiene",
                 "observations", "nap_tracking", "food_menu", "pickup_auth",
                 "classes_batches", "staff_management", "certificates",
-                "billing"),
+                "billing", "documents"),
       },
     },
     center_admin: {
@@ -196,12 +196,13 @@ async function seedRoles() {
         ...full("students", "attendance", "analytics",
                 "incidents", "care_hygiene", "observations", "pickup_auth", "food_menu",
                 "certificates", "billing"),
+        documents: { view: true, create: true, delete: false },
       },
     },
     teacher: {
       name: "Teacher",
       permissions: {
-        ...viewOnly("students", "classes_batches"),
+        ...viewOnly("students", "classes_batches", "documents"),
         attendance:   { view: true, mark: true, edit: true },
         care_hygiene: { view: true, mark: true, edit: true },
         observations: { view: true, create: true, edit: true },
@@ -235,6 +236,7 @@ async function seedRoles() {
       permissions: {
         ...viewOnly("students"),
         ...full("analytics"),
+        documents:   { view: true, create: true },
         // The finance specialist: catalogue, invoices and payments, but no
         // "delete", so voids, credit notes and reversals stay admin-tier.
         billing:     { view: true, create: true, edit: true },
