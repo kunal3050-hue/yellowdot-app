@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useLocation } from "react-router-dom";
 import MenuEntryModal, { MEAL_TYPES } from "../components/food/MenuEntryModal";
 import DeleteConfirmModal from "../components/food/DeleteConfirmModal";
 import foodMenuService    from "../services/foodMenuService";
@@ -218,7 +219,8 @@ export default function FoodMenu() {
   // Modal state
   const [showEntryModal, setShowEntryModal] = useState(false);
   const [enterFor,       setEnterFor]       = useState(null);  // phone: { date, mealMap } to start from
-  const [day,            setDay]            = useState(todayISO);  // phone: the day on screen
+  const location = useLocation();
+  const [day,            setDay]            = useState(() => location.state?.day || todayISO());  // phone: the day on screen
   const [editTarget,     setEditTarget]     = useState(null);  // { date, mealMap }
   const [deleteTarget,   setDeleteTarget]   = useState(null);  // { date, count }
 
