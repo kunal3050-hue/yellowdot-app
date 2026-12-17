@@ -151,10 +151,6 @@
 }
 .pu-qty button[aria-pressed="true"] { background: var(--yd-yellow); border-color: var(--yd-yellow-dark); color: var(--yd-charcoal); }
 .pu-qty button:disabled { opacity: 0.4; }
-.pu-meals { margin: 4px 0 0; }
-.pu-meals div { display: flex; gap: 12px; padding: 3px 0; font-size: 14px; }
-.pu-meals dt { flex: 0 0 96px; color: var(--yd-text-muted); }
-.pu-meals dd { margin: 0; min-width: 0; color: var(--yd-text); overflow-wrap: anywhere; }
 
 /* ── Incidents and pickup people ──────────────────────────────────────── */
 .pu-open .pu-name, .pu-open .pu-meta { display: block; }
