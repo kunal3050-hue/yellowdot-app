@@ -392,7 +392,7 @@ function ErrorState({ onRetry }) {
 // The nine quantity chips need ~330px, so below xl they wrap to their own line.
 // On one line they squeeze the student's name to nothing on a phone.
 
-function StudentCard({ student, meal, entry, saving, saved, onQuantityChange }) {
+function StudentCard({ student, meal, entry, saving, saved, onQuantityChange, onClear }) {
   const grad   = avatarGradient(student.Student_Name);
   const qty    = entry?.quantity ?? null;
   const status = entry?.status  ?? "";
@@ -433,6 +433,12 @@ function StudentCard({ student, meal, entry, saving, saved, onQuantityChange }) 
       <div className="flex-shrink-0 w-[68px] text-right">
         <StatusPill status={status} />
       </div>
+
+      {/* Clear */}
+      <button
+        type="button" onClick={onClear} title="Clear this entry" aria-label={`Clear entry for ${student.Student_Name}`}
+        className={`flex-shrink-0 w-7 h-7 rounded-lg text-[#a3957e] hover:text-[#c0402a] hover:bg-[#fee8e2] transition-colors ${hasQty ? "" : "invisible"}`}
+      >×</button>
 
       {/* Save indicator */}
       <div className="w-4 flex-shrink-0 flex items-center justify-center">
@@ -711,7 +717,8 @@ export default function FoodConsumption() {
   // IMPORTANT: mountedRef.current only gates state updates, NOT the API call.
   // The save must reach the backend even if the teacher navigates away quickly.
 
-  function scheduleAutosave(key, payload) {
+  // `send` does the request, `onFail` says what to show if it does not go through.
+  function scheduleAutosave(key, send, onFail) {
     if (debounceRefs.current[key]) clearTimeout(debounceRefs.current[key]);
     debounceRefs.current[key] = setTimeout(async () => {
       delete debounceRefs.current[key];
@@ -722,7 +729,7 @@ export default function FoodConsumption() {
       }
 
       try {
-        const result = await foodConsumptionService.saveConsumption(payload);
+        await send();
 
         // Update UI only if still mounted
         if (!mountedRef.current) return;
@@ -733,10 +740,9 @@ export default function FoodConsumption() {
         }, 2000);
 
       } catch (err) {
-        console.error("[food-consumption] save FAILED ✗", err.message, "payload:", payload);
+        console.error("[food-consumption] save FAILED ✗", err.message);
         if (!mountedRef.current) return;
-        setFailedCells(prev => new Set(prev).add(`${payload.date}__${key}`));
-        toast.error("Save failed — please check connection and retry.");
+        onFail();
 
       } finally {
         if (mountedRef.current) {
@@ -758,7 +764,7 @@ export default function FoodConsumption() {
     const now    = Date.now();
     setConsumptionMap(prev => ({ ...prev, [key]: { quantity: String(newQty), status, lastUpdated: now } }));
     setFailedCells(prev => { const n = new Set(prev); n.delete(`${selectedDate}__${key}`); return n; });
-    scheduleAutosave(key, {
+    const payload = {
       date:         selectedDate,
       student_id:   student.Student_ID,
       student_name: student.Student_Name,
@@ -769,6 +775,24 @@ export default function FoodConsumption() {
       unit:         meal.unitType  || "pcs",
       status,
       updated_by:   "Teacher",
+    };
+    scheduleAutosave(key, () => foodConsumptionService.saveConsumption(payload), () => {
+      setFailedCells(prev => new Set(prev).add(`${payload.date}__${key}`));
+      toast.error("Save failed — please check connection and retry.");
+    });
+  }
+
+  function handleClear(student, meal) {
+    const key    = `${student.Student_ID}__${meal.mealType}`;
+    const before = consumptionMap[key];
+    const onScreen = wantedLog.current;
+    setConsumptionMap(prev => { const next = { ...prev }; delete next[key]; return next; });
+    setFailedCells(prev => { const n = new Set(prev); n.delete(`${selectedDate}__${key}`); return n; });
+    const entry = { date: selectedDate, studentId: student.Student_ID, mealType: meal.mealType };
+    scheduleAutosave(key, () => foodConsumptionService.clearConsumption(entry), () => {
+      // Still recorded, so show it again, unless another day or class is open.
+      if (wantedLog.current === onScreen) setConsumptionMap(prev => ({ ...prev, [key]: before }));
+      toast.error(`Could not clear ${student.Student_Name}'s entry. Check your connection and try again.`);
     });
   }
 
@@ -806,6 +830,7 @@ export default function FoodConsumption() {
             };
           })}
           onQuantity={(id, qty) => handleQuantityChange(filteredStudents.find(s => s.Student_ID === id), activeMealSlot, qty)}
+          onClear={id => handleClear(filteredStudents.find(s => s.Student_ID === id), activeMealSlot)}
           summary={recentEntries}
         />
       ) : (
@@ -934,6 +959,7 @@ export default function FoodConsumption() {
                       saving={savingCells.has(key)}
                       saved={savedCells.has(key)}
                       onQuantityChange={newQty => handleQuantityChange(student, fallbackMeal, newQty)}
+                      onClear={() => handleClear(student, fallbackMeal)}
                     />
                   );
                 })}

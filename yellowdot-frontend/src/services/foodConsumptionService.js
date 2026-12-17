@@ -27,6 +27,10 @@ const foodConsumptionService = {
       body:   JSON.stringify(data),
     }),
 
+  // DELETE /api/food-consumption?date=&studentId=&mealType=
+  clearConsumption: ({ date, studentId, mealType }) =>
+    request(`/api/food-consumption${qs({ date, studentId, mealType })}`, { method: "DELETE" }),
+
   // PUT /api/food-consumption  (same append-only upsert)
   updateConsumption: (data) =>
     request("/api/food-consumption", {

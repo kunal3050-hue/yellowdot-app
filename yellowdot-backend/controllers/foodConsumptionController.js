@@ -4,6 +4,7 @@
  * GET  /api/food-consumption?date=&class=  — read entries with filters
  * POST /api/food-consumption               — upsert a consumption entry
  * PUT  /api/food-consumption               — alias for POST (same upsert)
+ * DELETE /api/food-consumption?date=&studentId=&mealType= — clear one entry
  */
 
 const svc   = require("../services/foodConsumptionService");
@@ -19,19 +20,24 @@ function resolveCtx(req) {
   };
 }
 
+/** The centre a caller is held to; undefined for roles that span centres. */
+function centreScope(req) {
+  const spansCentres = ["developer", "super_admin", "admin"].includes(req.user?.role);
+  return spansCentres ? undefined : resolveCtx(req).centerId;
+}
+
 function logErr(route, e) { console.error(`[${route}]`, e.message); }
 
 // ── GET /api/food-consumption ─────────────────────────────────────
 
 async function getConsumption(req, res) {
   try {
-    const { schoolId, centerId } = resolveCtx(req);
-    const bypassCenter = ["developer", "super_admin", "admin"].includes(req.user?.role);
+    const { schoolId } = resolveCtx(req);
     const { date, class: cls, studentId } = req.query;
     const entries = await svc.getConsumption({
       date, class: cls, studentId,
       schoolId,
-      centerId: bypassCenter ? undefined : centerId,
+      centerId: centreScope(req),
     });
     res.json(entries);
   } catch (e) {
@@ -107,4 +113,22 @@ async function saveConsumption(req, res) {
 // PUT is the same upsert
 const updateConsumption = saveConsumption;
 
-module.exports = { getConsumption, saveConsumption, updateConsumption };
+// ── DELETE /api/food-consumption ──────────────────────────────────
+
+async function clearConsumption(req, res) {
+  try {
+    const { schoolId, actorUserId } = resolveCtx(req);
+    const { date, studentId, mealType } = req.query;
+    if (![date, studentId, mealType].every(v => typeof v === "string" && v)) {
+      return res.status(400).json({ success: false, message: "date, studentId and mealType are required." });
+    }
+    const cleared = await svc.clearConsumption({ date, studentId, mealType, schoolId, centerId: centreScope(req) });
+    console.log(`[food-consumption DELETE] ${date} ${studentId} ${mealType} cleared=${cleared} by=${actorUserId}`);
+    res.json({ success: true, cleared });
+  } catch (e) {
+    logErr("DELETE /api/food-consumption", e);
+    res.status(500).json({ success: false, message: "Could not clear this entry." });
+  }
+}
+
+module.exports = { getConsumption, saveConsumption, updateConsumption, clearConsumption };

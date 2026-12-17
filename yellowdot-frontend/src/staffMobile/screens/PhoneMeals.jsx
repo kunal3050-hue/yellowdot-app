@@ -12,7 +12,7 @@ import { DayHead, DayPicker } from "../components/PhoneDay";
 import { MEAL_ICONS } from "../components/phoneFood";
 
 /** The amounts for one child; scrolls itself clear of the dock when it opens. */
-function Amounts({ row, quantities, onPick }) {
+function Amounts({ row, quantities, onPick, onClear }) {
   const ref = useRef(null);
   useEffect(() => { ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, []);
   return (
@@ -21,11 +21,12 @@ function Amounts({ row, quantities, onPick }) {
         <button key={q} aria-pressed={row.status !== "" && Number(row.quantity) === q} onClick={() => onPick(q)}>{q}</button>
       ))}
       <button className="fc-nil" aria-pressed={row.status !== "" && Number(row.quantity) === 0} onClick={() => onPick(0)}>Didn't eat</button>
+      {row.status && <button className="fc-clear" onClick={onClear}>Clear entry</button>}
     </div>
   );
 }
 
-function MealLog({ rows, mealInfo, quantities, onQuantity }) {
+function MealLog({ rows, mealInfo, quantities, onQuantity, onClear }) {
   const isLogged = r => !!r.status && !r.failed;
   const next = (from) => rows.slice(from).find(r => !isLogged(r))?.id ?? null;
   const [openId, setOpenId] = useState(() => next(0));
@@ -50,7 +51,7 @@ function MealLog({ rows, mealInfo, quantities, onQuantity }) {
       <ul className="pu-list">
         {rows.map(r => {
           const open = r.id === openId && !!mealInfo?.itemName;
-          const note = r.saving ? "Saving…" : r.failed ? "Not saved. Choose the amount again." : r.saved ? "Saved" : "";
+          const note = r.saving ? "Saving…" : r.failed ? "Not saved. Choose the amount again." : r.saved ? (r.status ? "Saved" : "Cleared") : "";
           return (
             <li key={r.id} className={`fc-row${open ? " fc-row--open" : ""}`}>
               <button className="pu-open" aria-expanded={open} disabled={!mealInfo?.itemName} onClick={() => setOpenId(open ? null : r.id)}>
@@ -63,7 +64,7 @@ function MealLog({ rows, mealInfo, quantities, onQuantity }) {
                   : r.status === "Ate" ? <span className="fc-value">{r.quantity} {mealInfo?.unitType}</span>
                   : <span className="fc-value fc-value--nil">Didn't eat</span>}
               </button>
-              {open && <Amounts row={r} quantities={quantities} onPick={q => pick(r, q)} />}
+              {open && <Amounts row={r} quantities={quantities} onPick={q => pick(r, q)} onClear={() => { onClear(r.id); setOpenId(null); }} />}
             </li>
           );
         })}
@@ -75,7 +76,7 @@ function MealLog({ rows, mealInfo, quantities, onQuantity }) {
 export default function PhoneMeals({
   loading, error, onRetry, canCreateMenu, refreshing,
   date, today, onDate, classes, cls, onClass,
-  meals, meal, mealInfo, onMeal, quantities, rows, onQuantity, summary,
+  meals, meal, mealInfo, onMeal, quantities, rows, onQuantity, onClear, summary,
 }) {
   const [showSummary, setShowSummary] = useState(false);
   const isToday = date === today;
@@ -113,7 +114,7 @@ export default function PhoneMeals({
             })}
           </div>
           {refreshing ? <GhostList /> : rows.length === 0 ? <Empty>No students in this class.</Empty> : (
-            <MealLog key={`${date} ${cls} ${meal}`} rows={rows} mealInfo={mealInfo} quantities={quantities} onQuantity={onQuantity} />
+            <MealLog key={`${date} ${cls} ${meal}`} rows={rows} mealInfo={mealInfo} quantities={quantities} onQuantity={onQuantity} onClear={onClear} />
           )}
         </>
       )}
