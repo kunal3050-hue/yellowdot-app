@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 import cctvService from "../../../services/cctvService";
 import { createTokenLoader, withStreamToken } from "../../../services/hlsStreamToken";
+import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 
 const REFRESH_INTERVAL_MS = 90_000; // token refresh (30 s before 120 s TTL)
@@ -78,6 +79,25 @@ function errIcon(reason) {
   return "⚠️";
 }
 
+// ── Camera label ─────────────────────────────────────────────────────
+// Names are typed by staff, so "cam 01", "CAm 07" and "Cam 9" all turn up.
+// Bare numbered names read as "Camera 1"; a real name ("Play Area") is kept.
+function cameraLabel(cam) {
+  const name = (cam?.cameraName || "").trim();
+  const numbered = name.match(/^cam(?:era)?[\s._-]*0*(\d+)$/i);
+  if (numbered) return `Camera ${numbered[1]}`;
+  return name || "Camera";
+}
+
+// Reasons that hold for every camera, so switching camera changes nothing.
+const CHILD_WIDE_REASONS = new Set([
+  "parent-cctv-disabled", "master-switch-off",
+  "outside-hours", "not-school-hours", "outside-school-hours",
+  "child-not-present", "not-checked-in", "child-checked-out",
+  "not-linked", "no-linked-child", "child-missing", "not-parent",
+  "engine-not-provisioned",
+]);
+
 // ── Main component ───────────────────────────────────────────────────
 
 export default function LiveView() {
@@ -94,6 +114,14 @@ export default function LiveView() {
   const [cameras,   setCameras]   = useState([]);
   const [classroom, setClassroom] = useState("");
   const [activeCam, setActiveCam] = useState(null);
+
+  // The server streams the account's linked child. With one child that is
+  // certainly the one named here; with siblings it may not be, so say "your child".
+  const { children } = useParentProfile();
+  const childFirst = children?.length === 1
+    ? (children[0].studentName || "").trim().split(" ")[0]
+    : "";
+  const childRef = childFirst || "your child";
 
   // Player state: "loading" | "live" | "reconnecting" | "error"
   const [status,  setStatus]  = useState("loading");
@@ -313,7 +341,7 @@ export default function LiveView() {
       </div>
 
       {/* Camera picker — only shown when multiple cameras */}
-      {cameras.length > 1 && (
+      {cameras.length > 1 && !(status === "error" && CHILD_WIDE_REASONS.has(reason)) && (
         <div style={{ display: "flex", gap: spacing.sm, overflowX: "auto", padding: `0 ${spacing.xl}px ${spacing.sm}px`, scrollbarWidth: "none" }}>
           {cameras.map(cam => {
             const sel = cam.cameraId === activeCam?.cameraId;
@@ -327,7 +355,7 @@ export default function LiveView() {
                 boxShadow: sel ? shadows.primary : "none",
                 transition: "all 0.15s",
               }}>
-                {cam.cameraName}
+                {cameraLabel(cam)}
               </button>
             );
           })}
@@ -374,20 +402,26 @@ export default function LiveView() {
       {/* Manual retry — only for permanent errors, not transient ones */}
       {status === "error" && !["not-linked", "child-missing"].includes(reason) && (
         <div style={{ margin: `${spacing.lg}px ${spacing.lg}px 0` }}>
+          {/* Nothing the parent can fix, so a quiet link, not a big button. */}
           <button
             onClick={() => { retryCount.current = 0; setStatus("loading"); startStream(activeCam?.cameraId || null); }}
-            style={{ width: "100%", padding: spacing.md, borderRadius: radius.lg, border: "none", background: colors.brand.gradient, color: colors.text.onYellow, fontSize: typography.size.base, fontWeight: typography.weight.semibold, cursor: "pointer", boxShadow: shadows.primary }}
+            style={{ display: "block", margin: "0 auto", padding: `${spacing.sm}px ${spacing.md}px`, border: "none", background: "none", color: colors.text.secondary, fontSize: typography.size.sm, fontWeight: typography.weight.semibold, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}
           >
-            Try Again
+            Check again
           </button>
           {(reason === "outside-hours" || reason === "outside-school-hours") && (
             <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
               Live view opens when school starts and closes after dismissal.
             </p>
           )}
-          {(reason === "child-not-present" || reason === "child-checked-out") && (
+          {(reason === "child-not-present" || reason === "not-checked-in") && (
             <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
-              Your child's attendance is recorded by staff at check-in.
+              Live view opens once {childRef} is checked in at school.
+            </p>
+          )}
+          {reason === "child-checked-out" && (
+            <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
+              Live view opens again when {childRef} is next checked in.
             </p>
           )}
           {reason === "no-active-slot" && (
