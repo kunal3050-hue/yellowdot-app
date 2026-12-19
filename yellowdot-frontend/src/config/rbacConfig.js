@@ -94,6 +94,7 @@ export const PERMISSION_CATEGORIES = [
       { id: "medical",      label: "Medical Records",  actions: ["view", "edit"] },
       { id: "food_menu",    label: "Food & Menu",      actions: ["view", "create", "edit", "delete"] },
       { id: "care_hygiene", label: "Care & Hygiene",   actions: ["view", "mark", "edit"] },
+      { id: "medication",   label: "Medication Log",   actions: ["view", "mark", "edit"] },
     ],
   },
 {
@@ -236,6 +237,7 @@ const MODULE_ROUTE_MAP = {
   cctv:              ["cctv"],
   incidents:         ["incidents"],
   care_hygiene:      ["care-hygiene"],
+  medication:        ["medication"],
   qr_management:     ["qr-management"],
   staff_checkout:    ["staff-checkout"],
   classes_batches:   ["academics-classes", "academics-batches"],
@@ -466,6 +468,11 @@ export const PERMISSION_DESCRIPTIONS = {
     view: "View diaper change and hygiene logs",
     mark: "Log a hygiene or care routine",
     edit: "Correct hygiene log entries",
+  },
+  medication: {
+    view: "See medicine requests from parents and the doses due today",
+    mark: "Record a dose as given or not given",
+    edit: "Stop a parent's medicine request",
   },
   parent_app: {
     view:   "Access parent-facing app features",

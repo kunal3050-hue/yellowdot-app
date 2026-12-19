@@ -119,6 +119,7 @@ const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const studentDocumentRoutes  = require("./routes/studentDocumentRoutes");
 const careRoutes             = require("./routes/careRoutes");
+const medicationRoutes       = require("./routes/medicationRoutes");
 const academicsRoutes        = require("./routes/academicsRoutes");
 const familyRoutes           = require("./routes/familyRoutes");
 const journeyRoutes          = require("./routes/journeyRoutes");
@@ -174,6 +175,7 @@ app.use(notificationRoutes);   // /api/parent/notifications/*  (must be before p
 app.use(staffNotificationRoutes); // /api/staff-notifications/*  (the staff bell)
 app.use(studentDocumentRoutes); // /api/students/:id/documents + /api/parent/child/:id/documents  (must be before parentRoutes)
 app.use(careRoutes);           // /api/care/*  (Care & Hygiene — staff only)
+app.use(medicationRoutes);     // /api/medication/*  (Medication Log — staff only)
 app.use(academicsRoutes);      // /api/academics/*  (Class Management)
 app.use(eventRoutes);          // /api/events/*  (Events — staff CRUD)
 app.use(ptmRoutes);            // /api/ptm/*       (PTM — staff CRUD + slot management)

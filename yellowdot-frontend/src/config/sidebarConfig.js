@@ -232,6 +232,13 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.CARE_HYGIENE,
         icon:     "Heart",
       },
+      {
+        id:       "medication",
+        label:    "Medication Log",
+        path:     "/medication",
+        routeKey: ROUTES.MEDICATION,
+        icon:     "Pill",
+      },
     ],
   },
 
