@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, CalendarCheck, CalendarClock, CalendarX, CheckCheck, FileText, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Bell, CalendarCheck, CalendarClock, CalendarX, CheckCheck, FileText, Pill, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import service from "../../services/staffNotificationService";
 import { setStaffUnread, useStaffUnread } from "../../hooks/useStaffUnread";
 import "./staffNotifications.css";
@@ -19,6 +19,8 @@ const LOOK = {
   leave_rejected:        [CalendarX,     "bad"],
   leave_cancelled:       [CalendarX,     "plain"],
   document_received:     [FileText,      "info"],
+  medication_requested:  [Pill,          "info"],
+  medication_stopped:    [Pill,          "bad"],
 };
 
 function when(iso) {

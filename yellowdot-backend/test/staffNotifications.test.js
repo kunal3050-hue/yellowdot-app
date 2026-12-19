@@ -93,6 +93,25 @@ test("a parent's acknowledgement goes to the report's author", async () => {
   assert.deepEqual(names(await svc.incidentAcknowledged(incident())), ["teacher"]);
 });
 
+const medicine = over => ({
+  id: "MED-1", schoolId: S, centerId: "A", studentName: "Diya Patel", medicineName: "Calpol",
+  dosage: "5 ml", times: ["11:00", "14:00"], startDate: "2026-12-20", endDate: "2026-12-20", ...over,
+});
+
+test("a medicine request reaches everyone in that centre who gives doses, urgently", async () => {
+  assert.deepEqual(names(await svc.medicationRequested(medicine())), ["adminA", "owner", "teacher", "teacher2"]);
+  const [n] = await inbox("teacher2");
+  assert.equal(n.type, "medication_requested");
+  assert.equal(n.priority, "high");
+  assert.equal(n.title, "Medicine for Diya Patel");
+  assert.match(n.message, /Calpol, 5 ml at 11:00, 14:00 on 2026-12-20/);
+});
+
+test("a parent stopping a medicine tells the same people not to give it", async () => {
+  assert.deepEqual(names(await svc.medicationStopped(medicine({ centerId: "B" }))), ["adminB", "owner"]);
+  assert.equal((await inbox("adminB"))[0].type, "medication_stopped");
+});
+
 test("a leave request reaches approvers; the answer reaches the employee", async () => {
   assert.deepEqual(names(await svc.leaveRequested(leave(), { actor: actor("teacher") })), ["adminA", "owner"]);
   assert.deepEqual(names(await svc.leaveDecided(leave({ status: "rejected", approverComment: "Sports day" }), { actor: actor("owner") })), ["teacher"]);

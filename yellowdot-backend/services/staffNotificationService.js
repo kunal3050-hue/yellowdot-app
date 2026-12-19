@@ -33,6 +33,8 @@ const TYPES = {
   LEAVE_REJECTED:        "leave_rejected",
   LEAVE_CANCELLED:       "leave_cancelled",
   DOCUMENT_RECEIVED:     "document_received",
+  MEDICATION_REQUESTED:  "medication_requested",
+  MEDICATION_STOPPED:    "medication_stopped",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -204,6 +206,33 @@ const leaveDecided = quietly(async (request, { actor } = {}) => send({
   deepLink: leaveLink(request),
 }));
 
+// ── Medication ───────────────────────────────────────────────────────
+
+const timesText = t => (t || []).join(", ");
+
+/** A parent asked for a medicine to be given: everyone who gives doses there. */
+const medicationRequested = quietly(async (request, { actor } = {}) => send({
+  schoolId: request.schoolId, actor,
+  to:       await staffWith({ schoolId: request.schoolId, centerId: request.centerId, routeKey: "medication" }),
+  type:     TYPES.MEDICATION_REQUESTED,
+  title:    `Medicine for ${request.studentName || "a child"}`,
+  message:  `${request.medicineName}, ${request.dosage} at ${timesText(request.times)}` +
+            `${request.startDate === request.endDate ? ` on ${request.startDate}` : `, ${request.startDate} to ${request.endDate}`}.`,
+  deepLink: "/medication",
+  priority: "high",
+}));
+
+/** The parent stopped a request: no more doses are due from it. */
+const medicationStopped = quietly(async (request, { actor } = {}) => send({
+  schoolId: request.schoolId, actor,
+  to:       await staffWith({ schoolId: request.schoolId, centerId: request.centerId, routeKey: "medication" }),
+  type:     TYPES.MEDICATION_STOPPED,
+  title:    `Stop ${request.medicineName} for ${request.studentName || "a child"}`,
+  message:  "The parent cancelled this medicine. Do not give further doses.",
+  deepLink: "/medication",
+  priority: "high",
+}));
+
 // ── One person's list ────────────────────────────────────────────────
 
 async function list({ schoolId, userId, limit = 50 }) {
@@ -236,5 +265,6 @@ async function markAllRead({ schoolId, userId }) {
 module.exports = {
   TYPES,
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
+  medicationRequested, medicationStopped,
   list, unreadCount, markRead, markAllRead,
 };

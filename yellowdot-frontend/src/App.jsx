@@ -46,6 +46,7 @@ const NapTracker          = lazy(() => import("./pages/NapTracker"));
 const FoodMenu            = lazy(() => import("./pages/FoodMenu"));
 const FoodConsumption     = lazy(() => import("./pages/FoodConsumption"));
 const CareHygiene         = lazy(() => import("./pages/CareHygiene"));
+const Medication          = lazy(() => import("./pages/Medication"));
 
 
 
@@ -513,6 +514,14 @@ function App() {
               element={
                 <ProtectedRoute routeKey="care-hygiene">
                   <CareHygieneRoute />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/medication"
+              element={
+                <ProtectedRoute routeKey="medication">
+                  <MainLayout><Medication /></MainLayout>
                 </ProtectedRoute>
               }
             />

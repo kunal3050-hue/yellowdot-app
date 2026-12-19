@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award,
+  Repeat, Undo2, ScrollText, Award, Pill,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -104,6 +104,7 @@ export const SECTIONS = [
       { id: "food_menu",        label: "Food Menu",        path: "/food-menu",        routeKey: "food-menu",        icon: Utensils,      description: "Plan daily and weekly meal menus." },
       { id: "food_consumption", label: "Food Consumption", path: "/food-consumption", routeKey: "food-consumption", icon: ClipboardList, description: "Record what each child ate today." },
       { id: "care_hygiene",     label: "Care & Hygiene",   path: "/care-hygiene",     routeKey: "care-hygiene",     icon: Heart,         description: "Log diaper changes and hygiene routines." },
+      { id: "medication",       label: "Medication Log",   path: "/medication",       routeKey: "medication",       icon: Pill,          description: "Give the medicines parents have asked for, and record each dose." },
     ],
   },
   {

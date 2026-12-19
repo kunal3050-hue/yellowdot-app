@@ -200,6 +200,7 @@ const MODULE_ROUTE_MAP = {
   // always had this entry; this backend copy simply never did.
   incidents:          ["incidents"],
   care_hygiene:       ["care-hygiene"],
+  medication:         ["medication"],
   observations:       ["child-journey"],
   journey_media:      ["child-journey"],
   artwork:            ["child-journey"],
@@ -367,6 +368,7 @@ const SYSTEM_ROLES = [
       // of what STATIC_ROLE_PERMS or the sidebar said.
       incidents:         { view: true, create: true, edit: true, approve: true },
       care_hygiene:      { view: true, mark: true, edit: true },
+      medication:        { view: true, mark: true, edit: true },
       observations:      { view: true, create: true, edit: true, delete: true },
       holidays:      { view: true },
       notices:       { view: true },
@@ -418,6 +420,7 @@ const SYSTEM_ROLES = [
       communications:    { view: true, create: true, edit: true, delete: true },
       incidents:         { view: true, create: true, edit: true, approve: true },
       care_hygiene:      { view: true, mark: true, edit: true },
+      medication:        { view: true, mark: true, edit: true },
       observations:      { view: true, create: true, edit: true, delete: true },
       holidays:      { view: true },
       notices:       { view: true },
@@ -462,6 +465,7 @@ const SYSTEM_ROLES = [
       communications:    { view: true, create: true, edit: true, delete: false },
       incidents:         { view: true, create: true, edit: true, approve: true },
       care_hygiene:      { view: true, mark: true, edit: true },
+      medication:        { view: true, mark: true, edit: true },
       observations:      { view: true, create: true, edit: true, delete: true },
       holidays:      { view: true },
       notices:       { view: true },
@@ -501,6 +505,8 @@ const SYSTEM_ROLES = [
       // Classroom) — these three were the ones with nowhere to be granted.
       incidents:         { view: true, create: true },
       care_hygiene:      { view: true, mark: true, edit: true },
+      // Teachers give doses; stopping a parent's request is admin-tier.
+      medication:        { view: true, mark: true },
       observations:      { view: true, create: true, edit: true },
       holidays:      { view: true },
       notices:       { view: true },

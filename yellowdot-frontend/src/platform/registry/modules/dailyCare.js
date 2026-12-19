@@ -138,7 +138,32 @@ export const careHygieneModule = defineModule({
   ],
 });
 
+/**
+ * Medication Log — parents ask the school to give a medicine, staff record
+ * each dose as given or not. Its own permission module: a dose record is a
+ * consent trail, not a hygiene entry.
+ */
+export const medicationModule = defineModule({
+  id: "medication",
+  label: "Medication Log",
+  icon: "Pill",
+  category: "daily_ops",
+  capability: "medication.view",
+  featureFlag: "DAILY_CARE",
+  actions: ["view", "mark", "edit"],
+  keywords: ["medication", "medicine", "dose", "tablet", "syrup", "prescription", "fever"],
+  surfaces: { care: { order: 22, roles: { teacher: 22 } } },
+  routes: [
+    {
+      path: "/medication", routeKey: "medication", label: "Medication Log", icon: "Pill",
+      nav: [{ category: "daily_ops", order: 45 }],
+      grid: { section: "daily_care", label: "Medication Log", icon: "Pill",
+              description: "Give the medicines parents have asked for." },
+    },
+  ],
+});
+
 export default [
   attendanceModule, napTrackerModule, foodMenuModule,
-  foodConsumptionModule, careHygieneModule,
+  foodConsumptionModule, careHygieneModule, medicationModule,
 ];

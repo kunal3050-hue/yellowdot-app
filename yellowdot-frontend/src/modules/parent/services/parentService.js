@@ -206,3 +206,26 @@ export async function markAllNotificationsRead() {
 
 export default {
   getBilling, getInvoiceDocument, getReceipt, getParentProfile, getChildren, getChild, getFeed, getActivity, getChildAttendance, getMemories, getFoodMenu, getConsumption, getNaps, getHolidays, getNotices, getEvents, submitRsvp, getPtms, bookPtmSlot, reschedulePtmBooking, cancelPtmBooking, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead };
+
+// ── Medication Log ──────────────────────────────────────────────────
+/** { today, requests, doses } for one linked child (doses: last 14 days). */
+export async function getMedication(studentId) {
+  const { data } = await api.get("/api/parent/medication", { params: studentId ? { studentId } : {} });
+  return data;
+}
+
+/** Ask the school to give a medicine. `consent: true` is required. */
+export async function requestMedication(payload) {
+  const { data } = await api.post("/api/parent/medication", payload);
+  return data;
+}
+
+export async function cancelMedication(id) {
+  const { data } = await api.post(`/api/parent/medication/${encodeURIComponent(id)}/cancel`);
+  return data;
+}
+
+export async function getMedicationPrescription(id) {
+  const { data } = await api.get(`/api/parent/medication/${encodeURIComponent(id)}/prescription`);
+  return data;
+}

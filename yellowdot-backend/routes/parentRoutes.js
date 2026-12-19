@@ -40,6 +40,8 @@ const staffNotif                     = require("../services/staffNotificationSer
 const parentActivitySvc              = require("../services/parentActivityFeedService");
 const parentHighlightsSvc            = require("../services/parentHighlightsService");
 const careSvc                        = require("../services/careService");
+const medicationSvc                  = require("../services/medicationService");
+const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
 
 // ── Parent-only guard ──────────────────────────────────────────────
@@ -551,6 +553,86 @@ router.post("/api/parent/incidents/:id/acknowledge", loadParent, async (req, res
     console.error("[POST /api/parent/incidents/:id/acknowledge]", e.message);
     res.status(500).json({ error: "Failed to acknowledge incident." });
   }
+});
+
+// ── Medication Log ─────────────────────────────────────────────────
+// A parent asks the school to give a medicine; staff record each dose.
+// Ownership: the child must be linked to this parent, and the request must
+// belong to the parent's school, on every route.
+
+function sendMedicationError(res, e, where) {
+  if (e && e.name === "MedicationError") return res.status(e.status).json({ error: e.message, code: e.code });
+  console.error(`[${where}]`, e?.message);
+  return res.status(500).json({ error: "Could not complete the medication request." });
+}
+
+/** The parent's own request, or null (wrong school or not their child). */
+async function ownRequest(req) {
+  const request = await medicationSvc.getRequest(req.params.id);
+  if (!request || request.schoolId !== req.parent.schoolId) return null;
+  if (!(req.parent.studentIds || []).includes(request.studentId)) return null;
+  return request;
+}
+
+// GET /api/parent/medication?studentId= — requests and the last 14 days of doses.
+router.get("/api/parent/medication", loadParent, async (req, res) => {
+  try {
+    const studentId = req.query.studentId || req.parent.studentIds?.[0];
+    if (!studentId || !req.parent.studentIds?.includes(studentId)) {
+      return res.status(404).json({ error: "Child not found or not linked to this account.", code: "CHILD_NOT_FOUND" });
+    }
+    const today = schoolToday();
+    const [requests, doses] = await Promise.all([
+      medicationSvc.listForStudent(studentId, req.parent.schoolId),
+      medicationSvc.dosesForStudent(studentId, req.parent.schoolId, { from: schoolDaysAgo(13), to: today }),
+    ]);
+    res.json({ today, requests, doses });
+  } catch (e) { sendMedicationError(res, e, "GET /api/parent/medication"); }
+});
+
+// POST /api/parent/medication — ask the school to give a medicine.
+router.post("/api/parent/medication", loadParent, async (req, res) => {
+  try {
+    const { studentId } = req.body || {};
+    if (!studentId || !req.parent.studentIds?.includes(studentId)) {
+      return res.status(404).json({ error: "Child not found or not linked to this account.", code: "CHILD_NOT_FOUND" });
+    }
+    const student = await studentSvc.getOne(studentId);
+    if (!student || student.schoolId !== req.parent.schoolId) {
+      return res.status(404).json({ error: "Child not found or not linked to this account.", code: "CHILD_NOT_FOUND" });
+    }
+    const request = await medicationSvc.createRequest(req.body, {
+      student: { ...student, studentId: student.studentId || studentId },
+      parent:  { userId: req.parent.uid || req.user.userId, name: req.parent.name || req.user.name || "" },
+    });
+    staffNotif.medicationRequested(request);
+    res.status(201).json({ request });
+  } catch (e) { sendMedicationError(res, e, "POST /api/parent/medication"); }
+});
+
+// POST /api/parent/medication/:id/cancel — stop a request.
+router.post("/api/parent/medication/:id/cancel", loadParent, async (req, res) => {
+  try {
+    const request = await ownRequest(req);
+    if (!request) return res.status(404).json({ error: "Request not found." });
+    const wasActive = request.status === "active";
+    const updated = await medicationSvc.cancelRequest(request.id, {
+      schoolId: req.parent.schoolId,
+      actor:    { userId: req.parent.uid || req.user.userId, name: req.parent.name || req.user.name || "" },
+      reason:   req.body?.reason || "Cancelled by parent",
+    });
+    if (wasActive) staffNotif.medicationStopped(updated);
+    res.json({ request: updated });
+  } catch (e) { sendMedicationError(res, e, "POST /api/parent/medication/:id/cancel"); }
+});
+
+// GET /api/parent/medication/:id/prescription — the photo the parent sent.
+router.get("/api/parent/medication/:id/prescription", loadParent, async (req, res) => {
+  try {
+    const request = await ownRequest(req);
+    if (!request) return res.status(404).json({ error: "Request not found." });
+    res.json({ photo: await medicationSvc.getPrescription(request.id) });
+  } catch (e) { sendMedicationError(res, e, "GET /api/parent/medication/:id/prescription"); }
 });
 
 router.parentOnly = parentOnly;

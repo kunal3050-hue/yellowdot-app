@@ -23,6 +23,7 @@ const NapTracker     = lazy(() => import("../pages/NapTracker"));
 const Holidays       = lazy(() => import("../pages/Holidays"));
 const Notifications  = lazy(() => import("../pages/Notifications"));
 const CareHygiene    = lazy(() => import("../pages/CareHygiene"));
+const Medication     = lazy(() => import("../pages/Medication"));
 const ParentEvents   = lazy(() => import("../pages/Events"));
 const ParentPTM      = lazy(() => import("../pages/PTM"));
 const ParentIncidents  = lazy(() => import("../pages/Incidents"));
@@ -55,6 +56,7 @@ export const parentRoutes = [
   <Route key="parent-holidays"        path="/parent-holidays"          element={wrap(<Holidays />, "dashboard")} />,
   <Route key="parent-notifications"   path="/parent-notifications"     element={wrap(<Notifications />, "dashboard")} />,
   <Route key="parent-care"            path="/parent-care"              element={wrap(<CareHygiene />, "dashboard")} />,
+  <Route key="parent-medication"      path="/parent-medication"        element={wrap(<Medication />, "dashboard")} />,
   <Route key="parent-events"          path="/parent-events"            element={wrap(<ParentEvents />, "dashboard", "EVENTS")} />,
   <Route key="parent-ptm"             path="/parent-ptm"               element={wrap(<ParentPTM />, "dashboard", "PTM")} />,
   <Route key="parent-incidents"       path="/parent-incidents"         element={wrap(<ParentIncidents />, "dashboard")} />,

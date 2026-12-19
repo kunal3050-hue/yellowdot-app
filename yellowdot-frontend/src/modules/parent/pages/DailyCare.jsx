@@ -7,7 +7,7 @@
  *   Active:      📅 Attendance  → /parent-attendance
  *   Coming Soon: 😴 Nap Tracker · 🍽️ Food Menu · 🍎 Consumption Log
  *
- * Future modules (Mood / Water / Toilet / Medication) are intentionally NOT
+ * Future modules (Mood / Water / Toilet) are intentionally NOT
  * shown yet — add them to MODULES when built.
  * Theme tokens only — no hardcoded colours.
  */
@@ -29,6 +29,7 @@ const MODULES = [
   { emoji: "😴", label: "Nap Tracker",     to: "/parent-nap",         active: true },
   { emoji: "📅", label: "Holidays",        to: "/parent-holidays",    active: true },
   { emoji: "🩺", label: "Care & Hygiene",  to: "/parent-care",        active: true },
+  { emoji: "💊", label: "Medication",      to: "/parent-medication",  active: true },
   { emoji: "💳", label: "Fees",            to: "/parent-fees",        active: true, feature: "BILLING" },
 ];
 
