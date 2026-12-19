@@ -27,6 +27,8 @@
  *
  * Parent endpoint (authenticate + blockUnknown + requireOwnChild):
  *   GET    /api/parent/billing                        — own child's bills and receipts
+ *   GET    /api/parent/billing/invoices/:id/document  — own child's printable invoice
+ *   GET    /api/parent/billing/receipts/:paymentId    — own child's printable receipt
  *
  * ── Mount order matters ───────────────────────────────────────────────────────
  * parentRoutes applies a blanket `router.use("/api/parent", authenticate,
@@ -323,6 +325,86 @@ router.get("/api/parent/billing", ...parentGate, async (req, res) => {
     const { schoolId } = resolveCtx(req);
     const result = await billing.getForStudent({ schoolId, studentId: req.ownChildId });
     res.json({ success: true, ...result });
+  } catch (err) { sendError(res, err); }
+});
+
+/**
+ * The printable bill and receipt, for a family.
+ *
+ * The staff document routes cannot simply be opened to parents: they take an
+ * id and return whichever school record it names. These load the same payload
+ * through the same service functions, so the family's copy is the staff copy,
+ * then refuse it unless it belongs to the parent's own linked child.
+ *
+ * A record that belongs to another child answers 404, not 403, the same as a
+ * cross-school id does in _requireOwned: a parent probing ids learns nothing
+ * about whether another family's bill exists. A voided invoice or a reversed
+ * payment is also 404 here, because GET /api/parent/billing already hides
+ * both and the documents must not show a family what the list does not.
+ *
+ * Bypass roles (developer / super_admin) pass requireOwnChild with no
+ * ownChildId; they may open any document, as they can on the staff routes.
+ */
+const PARENT_DOC_NOT_FOUND = { success: false, error: "That document could not be found.", code: "NOT_FOUND" };
+
+function _ownsRecord(req, studentId) {
+  // requireOwnChild only lets a request through without ownChildId for a
+  // bypass role; a parent always arrives with one. Checked again regardless.
+  if (!req.ownChildId) return Boolean(req.user) && req.user.role !== "parent";
+  return Boolean(studentId) && studentId === req.ownChildId;
+}
+
+/** Fields that describe staff bookkeeping rather than the family's bill. */
+function _forFamily({ invoice, payment, settings, school }) {
+  const out = { school };
+  if (invoice) {
+    const rest = { ...invoice };
+    delete rest.createdBy; delete rest.voidedBy; delete rest.generatedBy;
+    rest.adjustments = (rest.adjustments || []).map(a => {
+      const copy = { ...a };
+      delete copy.createdBy;
+      return copy;
+    });
+    out.invoice = rest;
+  }
+  if (payment) {
+    const rest = { ...payment };
+    delete rest.createdBy; delete rest.reversedBy;
+    out.payment = rest;
+  }
+  if (settings) {
+    out.settings = {
+      schoolName:    settings.schoolName,
+      upiId:         settings.upiId,
+      upiName:       settings.upiName,
+      receiptFooter: settings.receiptFooter,
+    };
+  }
+  return out;
+}
+
+router.get("/api/parent/billing/invoices/:invoiceId/document", ...parentGate, async (req, res) => {
+  try {
+    const { schoolId } = resolveCtx(req);
+    const result = await billing.getInvoiceDocument(req.params.invoiceId, { schoolId });
+    if (!_ownsRecord(req, result?.invoice?.studentId) || (req.ownChildId && result.invoice.voided)) {
+      return res.status(404).json(PARENT_DOC_NOT_FOUND);
+    }
+    res.json({ success: true, ..._forFamily(result) });
+  } catch (err) { sendError(res, err); }
+});
+
+router.get("/api/parent/billing/receipts/:paymentId", ...parentGate, async (req, res) => {
+  try {
+    const { schoolId } = resolveCtx(req);
+    const result = await billing.getReceipt(req.params.paymentId, { schoolId });
+    // Both the payment and the bill it settled must be this child's.
+    const owned = _ownsRecord(req, result?.payment?.studentId) &&
+                  _ownsRecord(req, result?.invoice?.studentId);
+    if (!owned || (req.ownChildId && result.payment.reversed)) {
+      return res.status(404).json(PARENT_DOC_NOT_FOUND);
+    }
+    res.json({ success: true, ..._forFamily(result) });
   } catch (err) { sendError(res, err); }
 });
 

@@ -12,6 +12,9 @@
  *      without ringing the school.
  *   4. Every receipt, so "did you get it?" is answerable too.
  *
+ * Each bill opens as the school's own printed invoice, and each payment as its
+ * receipt (FeeDocument.jsx), both downloadable as a PDF to keep or forward.
+ *
  * Reads GET /api/parent/billing. Void invoices and reversed payments are
  * filtered out server-side: a withdrawn bill would raise a question about
  * money the family never owed.
@@ -20,6 +23,7 @@
  */
 
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import useBilling from "../hooks/useBilling";
 import { colors, spacing, radius, shadows, typography } from "../theme";
@@ -85,9 +89,32 @@ const card = {
   padding: spacing.lg,
 };
 
-function Bill({ invoice }) {
+/** A small outlined action under a bill. 44px tall: a thumb, not a cursor. */
+function Action({ children, onClick, primary = false, label }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      style={{
+        flex: 1, minHeight: 44, padding: `0 ${spacing.md}px`,
+        background: primary ? colors.yellow50 : colors.surface.card,
+        border: `1px solid ${primary ? colors.yellow200 : colors.surface.border}`,
+        borderRadius: radius.pill, cursor: "pointer", font: "inherit",
+        fontSize: typography.size.sm, fontWeight: typography.weight.semibold,
+        color: colors.text.primary, whiteSpace: "nowrap",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Bill({ invoice, receipts = [] }) {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
   const meta = statusMeta(invoice.status);
+  const docPath = `/parent-fees/invoice/${encodeURIComponent(invoice.invoiceId)}`;
 
   return (
     <li style={{ ...card, padding: 0, overflow: "hidden", listStyle: "none" }}>
@@ -209,12 +236,91 @@ function Bill({ invoice }) {
           )}
         </div>
       )}
+
+      {/* The bill as a document, always in reach — not only once expanded. */}
+      <div style={{
+        display: "flex", gap: spacing.sm,
+        padding: `${spacing.md}px ${spacing.lg}px`,
+        borderTop: `1px solid ${colors.surface.border}`,
+      }}>
+        <Action primary onClick={() => navigate(docPath)}
+                label={`View invoice ${invoice.invoiceNumber}`}>
+          View invoice
+        </Action>
+        <Action onClick={() => navigate(`${docPath}?download=1`)}
+                label={`Download invoice ${invoice.invoiceNumber} as PDF`}>
+          ↓ Download
+        </Action>
+      </div>
+
+      {/* Paid or part paid: the receipt for each payment against this bill. */}
+      {receipts.length > 0 && (
+        <ul style={{
+          margin: 0, padding: `0 ${spacing.lg}px ${spacing.sm}px`, listStyle: "none",
+        }}>
+          {receipts.map(p => {
+            const path = `/parent-fees/receipt/${encodeURIComponent(p.paymentId)}`;
+            return (
+              <li key={p.paymentId} style={{
+                display: "flex", alignItems: "center", gap: spacing.sm,
+                padding: `${spacing.sm}px 0`,
+                borderTop: `1px dashed ${colors.surface.border}`,
+              }}>
+                <span aria-hidden="true" style={{
+                  width: 26, height: 26, flexShrink: 0, display: "grid",
+                  placeItems: "center", borderRadius: radius.pill,
+                  background: colors.successSoft, color: colors.successStrong,
+                  fontSize: typography.size.xs,
+                }}>✓</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{
+                    display: "block", fontSize: typography.size.sm,
+                    fontWeight: typography.weight.semibold, color: colors.text.primary,
+                  }}>
+                    Receipt · {inr(p.amount)}
+                  </span>
+                  <span style={{
+                    display: "block", fontSize: typography.size.xs, color: colors.text.muted,
+                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                  }}>
+                    {prettyDate(p.paymentDate)} · {p.receiptNumber}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate(path)}
+                  aria-label={`View receipt ${p.receiptNumber}`}
+                  style={linkButton}
+                >
+                  View
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(`${path}?download=1`)}
+                  aria-label={`Download receipt ${p.receiptNumber} as PDF`}
+                  style={linkButton}
+                >
+                  ↓ PDF
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </li>
   );
 }
 
+const linkButton = {
+  minHeight: 44, minWidth: 44, padding: `0 ${spacing.sm}px`,
+  background: "none", border: "none", cursor: "pointer", font: "inherit",
+  fontSize: typography.size.sm, fontWeight: typography.weight.semibold,
+  color: colors.yellow700,
+};
+
 export default function Fees() {
   const { data, loading, error, reload } = useBilling();
+  const navigate = useNavigate();
 
   const summary  = data?.summary;
   const invoices = data?.invoices || [];
@@ -376,7 +482,13 @@ export default function Fees() {
           </div>
         ) : (
           <ul style={{ display: "grid", gap: spacing.md, margin: 0, padding: 0 }}>
-            {invoices.map(inv => <Bill key={inv.invoiceId} invoice={inv} />)}
+            {invoices.map(inv => (
+              <Bill
+                key={inv.invoiceId}
+                invoice={inv}
+                receipts={payments.filter(p => p.invoiceId === inv.invoiceId)}
+              />
+            ))}
           </ul>
         )}
       </section>
@@ -396,9 +508,17 @@ export default function Fees() {
               <li
                 key={p.paymentId}
                 style={{
-                  display: "flex", alignItems: "center", gap: spacing.md,
-                  padding: spacing.lg,
                   borderTop: i === 0 ? "none" : `1px solid ${colors.surface.border}`,
+                }}
+              >
+               <button
+                type="button"
+                onClick={() => navigate(`/parent-fees/receipt/${encodeURIComponent(p.paymentId)}`)}
+                aria-label={`Open receipt ${p.receiptNumber}`}
+                style={{
+                  width: "100%", display: "flex", alignItems: "center", gap: spacing.md,
+                  padding: spacing.lg, background: "none", border: "none",
+                  cursor: "pointer", font: "inherit", textAlign: "left",
                 }}
               >
                 <span aria-hidden="true" style={{
@@ -424,6 +544,10 @@ export default function Fees() {
                     {" · "}{p.receiptNumber}
                   </span>
                 </span>
+                <span aria-hidden="true" style={{
+                  color: colors.text.faint, fontSize: typography.size.lg, flexShrink: 0,
+                }}>›</span>
+               </button>
               </li>
             ))}
           </ul>
