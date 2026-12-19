@@ -5,10 +5,17 @@
  * knows what it is sending; callers hand it a subject, a body and attachments.
  *
  * ── Why SMTP and not a provider SDK ──────────────────────────────────────────
- * The school already owns a mailbox on its own domain, so SMTP needs no vendor
- * account and no DNS work to start, and leaves no provider coupling in the
- * code. A provider API can replace `_transport()` later without any caller
+ * SMTP is what every provider speaks, so the choice of provider stays a
+ * matter of environment variables and leaves no vendor coupling in the code.
+ * A provider API can replace `_transport()` later without any caller
  * changing: everything above this file speaks in subjects and bodies.
+ *
+ * ── One sender, many tenants ─────────────────────────────────────────────────
+ * `MAIL_FROM` is the platform's own address and is the same for every school:
+ * one domain to authenticate, and no school handing over mailbox credentials.
+ * Replies belong elsewhere, so callers pass a per-message `replyTo` (and Cc)
+ * naming the school the mail is about — `MAIL_REPLY_TO` is only the fallback
+ * when a caller gives none. See billingMailService for the reasoning.
  *
  * ── Three rails that matter more than the sending ────────────────────────────
  *   1. **It never throws.** Every call returns a result object. A mail server
@@ -106,10 +113,15 @@ function reset() {
  * attempted, which is not an error (a student with no parent email on file is
  * a data gap for staff to fix, not a failure of the billing run).
  */
-async function sendMail({ to, subject, text, html, attachments = [] } = {}) {
-  const recipients = (Array.isArray(to) ? to : [to])
+async function sendMail({
+  to, cc, replyTo, subject, text, html, attachments = [],
+} = {}) {
+  const clean = (v) => (Array.isArray(v) ? v : [v])
     .map(a => String(a || "").trim())
     .filter(Boolean);
+
+  const recipients = clean(to);
+  const copied     = clean(cc);
 
   if (recipients.length === 0) {
     return { sent: false, skipped: true, reason: "No recipient address." };
@@ -123,7 +135,10 @@ async function sendMail({ to, subject, text, html, attachments = [] } = {}) {
       console.warn(`[mail] not sending — ${blocked}`);
       _warnedUnconfigured = true;
     }
-    console.log(`[mail] would send "${subject}" to ${recipients.length} recipient(s)`);
+    console.log(
+      `[mail] would send "${subject}" to ${recipients.length} recipient(s)`
+      + `${copied.length ? ` cc ${copied.length}` : ""}`,
+    );
     return { sent: false, skipped: true, reason: blocked };
   }
 
@@ -132,12 +147,16 @@ async function sendMail({ to, subject, text, html, attachments = [] } = {}) {
     to: recipients.join(", "),
     subject: String(subject || "").slice(0, 200),
     text: text || "",
+    ...(copied.length ? { cc: copied.join(", ") } : {}),
     ...(html ? { html } : {}),
     ...(attachments.length ? { attachments } : {}),
   };
 
-  const replyTo = env("MAIL_REPLY_TO");
-  if (replyTo) message.replyTo = replyTo;
+  // Per-message first. The envelope sender is the platform's own address and
+  // is the same for every tenant, but a reply belongs to the school the mail
+  // is about — see billingMailService for why that matters.
+  const reply = String(replyTo || "").trim() || env("MAIL_REPLY_TO");
+  if (reply) message.replyTo = reply;
 
   try {
     const info = await _transport().sendMail(message);
