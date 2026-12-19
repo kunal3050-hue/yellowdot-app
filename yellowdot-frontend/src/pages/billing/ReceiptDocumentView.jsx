@@ -18,7 +18,11 @@ import BillingDocument from "../../components/billing/BillingDocument";
 import billingService from "../../services/billingService";
 import { inr, prettyDate, prettyPeriod, labelFor } from "./billingMeta";
 
-export default function ReceiptDocumentView({ paymentId, onLoaded }) {
+// `load` lets a caller fetch the same payload from another endpoint — the
+// parent app reads it from a parent-scoped route that checks the child is
+// theirs. The mapping onto BillingDocument stays here either way, so the
+// family's copy cannot drift from the staff copy.
+export default function ReceiptDocumentView({ paymentId, onLoaded, load: fetchDoc = billingService.getReceipt }) {
   const [data,    setData]    = useState(null);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState("");
@@ -27,7 +31,7 @@ export default function ReceiptDocumentView({ paymentId, onLoaded }) {
     setLoading(true);
     setError("");
     try {
-      const res = await billingService.getReceipt(paymentId);
+      const res = await fetchDoc(paymentId);
       if (res?.success) {
         setData(res);
         onLoaded?.(res);

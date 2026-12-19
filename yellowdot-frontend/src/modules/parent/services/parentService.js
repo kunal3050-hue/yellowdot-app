@@ -102,6 +102,21 @@ export async function getBilling() {
   return data;
 }
 
+/**
+ * The printable invoice and receipt — the same payload the staff document
+ * views render, served from parent-scoped routes that answer 404 unless the
+ * record is this family's own linked child's.
+ */
+export async function getInvoiceDocument(invoiceId) {
+  const { data } = await api.get(`/api/parent/billing/invoices/${encodeURIComponent(invoiceId)}/document`);
+  return data;
+}
+
+export async function getReceipt(paymentId) {
+  const { data } = await api.get(`/api/parent/billing/receipts/${encodeURIComponent(paymentId)}`);
+  return data;
+}
+
 // Notices (read-only, filtered to child's class)
 export async function getNotices(studentId) {
   const params = {};
@@ -190,4 +205,4 @@ export async function markAllNotificationsRead() {
 }
 
 export default {
-  getBilling, getParentProfile, getChildren, getChild, getFeed, getActivity, getChildAttendance, getMemories, getFoodMenu, getConsumption, getNaps, getHolidays, getNotices, getEvents, submitRsvp, getPtms, bookPtmSlot, reschedulePtmBooking, cancelPtmBooking, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead };
+  getBilling, getInvoiceDocument, getReceipt, getParentProfile, getChildren, getChild, getFeed, getActivity, getChildAttendance, getMemories, getFoodMenu, getConsumption, getNaps, getHolidays, getNotices, getEvents, submitRsvp, getPtms, bookPtmSlot, reschedulePtmBooking, cancelPtmBooking, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead };

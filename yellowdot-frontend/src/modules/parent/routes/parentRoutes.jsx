@@ -29,6 +29,7 @@ const ParentIncidents  = lazy(() => import("../pages/Incidents"));
 const PickupApproval   = lazy(() => import("../pages/PickupApproval"));
 const LiveView         = lazy(() => import("../pages/LiveView"));
 const Fees             = lazy(() => import("../pages/Fees"));
+const FeeDocument      = lazy(() => import("../pages/FeeDocument"));
 
 // Wrap with ParentLayout; guard with ProtectedRoute unless in DEV.
 // `feature` names the plan-limited feature a screen belongs to, if any.
@@ -64,6 +65,10 @@ export const parentRoutes = [
   // server-side, where GET /api/parent/billing resolves the child from the
   // parent's own link and ignores any studentId in the query.
   <Route key="parent-fees"            path="/parent-fees"              element={wrap(<Fees />,           "dashboard", "BILLING")} />,
+  // One bill or receipt, to read and download. The parent-scoped document
+  // routes behind these answer 404 for anything not this family's own child's.
+  <Route key="parent-fee-invoice"     path="/parent-fees/invoice/:invoiceId" element={wrap(<FeeDocument kind="invoice" />, "dashboard", "BILLING")} />,
+  <Route key="parent-fee-receipt"     path="/parent-fees/receipt/:paymentId" element={wrap(<FeeDocument kind="receipt" />, "dashboard", "BILLING")} />,
 ];
 
 export default parentRoutes;
