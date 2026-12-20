@@ -22,8 +22,8 @@
  *   - One allocation per room and class; a room's active, timed
  *     allocations may not overlap (a room is double-booked otherwise).
  *   - Only an Active room can be allocated. A room with active allocations
- *     cannot be retired, and a room with any allocation cannot be deleted
- *     (retire it instead), so no allocation ever points at nothing.
+ *     cannot be retired, and a room with any allocation, or named by any
+ *     batch, cannot be deleted (retire it instead), so nothing points at nothing.
  *   - Capacity is advisory: the page warns when a class has more children
  *     than its room holds; the server does not refuse it.
  *
@@ -118,6 +118,10 @@ async function deleteRoom(id, { schoolId }) {
   if (!snap) throw new AllocationError("Room not found.", 404, "NOT_FOUND");
   if ((await allocationsOfRoom(schoolId, id)).length) {
     throw new AllocationError("This room has allocations. Remove them first, or retire the room instead.", 409, "ROOM_IN_USE");
+  }
+  const batches = await require("./batchService").countUsingRoom(schoolId, id);
+  if (batches) {
+    throw new AllocationError(`${batches} batch${batches === 1 ? " names" : "es name"} this room. Change ${batches === 1 ? "its" : "their"} room first, or retire the room instead.`, 409, "ROOM_IN_USE");
   }
   await rooms().doc(id).delete();
   return true;
