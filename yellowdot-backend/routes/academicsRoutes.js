@@ -18,14 +18,23 @@
  *   POST   /api/academics/classrooms                 — add a room
  *   PUT    /api/academics/classrooms/:id             — rename, resize, retire
  *   DELETE /api/academics/classrooms/:id             — delete an unallocated room
+ *
+ * Batches (named sessions of a class), staff holding the "academics-batches"
+ * page; only the centre's leaders may change them:
+ *   GET    /api/academics/batches      — batches, rooms, class sizes, canEdit
+ *   POST   /api/academics/batches      — add a batch
+ *   PUT    /api/academics/batches/:id  — change one
+ *   DELETE /api/academics/batches/:id  — delete one
  */
 
 const express = require("express");
 const router  = express.Router();
-const { authenticate, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
+const { authenticate, authorize, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
+const { isBypassRole } = require("../config/permissionsBackend");
 const svc = require("../services/academicsService");
 const allocSvc = require("../services/teacherAllocationService");
 const roomSvc  = require("../services/classroomAllocationService");
+const batchSvc = require("../services/batchService");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -126,5 +135,32 @@ router.put("/api/academics/classrooms/:id", handle("PUT classrooms", 200,
   async req => ({ room: await roomSvc.updateRoom(req.params.id, req.body || {}, ctx(req)) })));
 router.delete("/api/academics/classrooms/:id", handle("DELETE classrooms", 200,
   async req => ({ ok: await roomSvc.deleteRoom(req.params.id, ctx(req)) })));
+
+// ── Batches ─────────────────────────────────────────────────────────
+
+router.use("/api/academics/batches", authenticate, blockUnknown, staffOnly, authorizeRoute("academics-batches"));
+
+// The module's only permission is "view" (teachers hold it), so changing
+// batches is kept to the centre's leaders; bypass roles pass authorize().
+const BATCH_EDITORS = ["admin", "center_owner", "center_admin"];
+const editBatches = authorize(...BATCH_EDITORS);
+const canEditBatches = role => isBypassRole(role) || BATCH_EDITORS.includes(role);
+
+router.get("/api/academics/batches", handle("GET batches", 200, async req => {
+  const { schoolId } = req.user;
+  const [batches, rooms] = await Promise.all([batchSvc.list(schoolId), roomSvc.listRooms(schoolId)]);
+  const classes = await allocSvc.classOptions(schoolId, batches);
+  return {
+    batches, classes, maxCapacity: batchSvc.MAX_CAPACITY,
+    rooms: rooms.map(r => ({ id: r.id, name: r.name, capacity: r.capacity, status: r.status })),
+    canEdit: canEditBatches(req.user.role),
+  };
+}));
+router.post("/api/academics/batches", editBatches, handle("POST batches", 201,
+  async req => ({ batch: await batchSvc.create(req.body || {}, ctx(req)) })));
+router.put("/api/academics/batches/:id", editBatches, handle("PUT batches", 200,
+  async req => ({ batch: await batchSvc.update(req.params.id, req.body || {}, ctx(req)) })));
+router.delete("/api/academics/batches/:id", editBatches, handle("DELETE batches", 200,
+  async req => ({ ok: await batchSvc.remove(req.params.id, ctx(req)) })));
 
 module.exports = router;
