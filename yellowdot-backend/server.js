@@ -137,6 +137,7 @@ const certificateRoutes      = require("./routes/certificateRoutes");
 const billingRoutes          = require("./routes/billingRoutes");
 const billingScheduler       = require("./services/billingScheduler");
 const medicationReminders    = require("./services/medicationReminders");
+const billingNotifications   = require("./services/billingNotifications");
 
 // ── Services (for inline routes below) ────────────────────────────
 const studentSvc        = require("./services/studentService");
@@ -643,6 +644,7 @@ if (require.main === module) {
     billingScheduler.start();
     // Same guard: tests import `app` and must never ring the staff bell.
     medicationReminders.start();
+    billingNotifications.start();
   });
 
 }

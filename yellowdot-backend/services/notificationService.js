@@ -81,6 +81,8 @@ const TYPES = {
   PTM_REMINDER:       "ptm_reminder",
   // Security
   PICKUP_REQUEST:     "pickup_request",
+  FEE_INVOICE:        "fee_invoice",
+  FEE_PAYMENT:        "payment_received",   // the parent app's Billing filter already uses this name
   FEE_REMINDER:       "fee_reminder",
   FEE_DUE_TODAY:      "fee_due_today",
   FEE_OVERDUE:        "fee_overdue",
@@ -128,6 +130,8 @@ const TYPE_META = {
   [TYPES.PTM_RESCHEDULED]:   { priority: PRIORITY.MEDIUM },
   [TYPES.PTM_CANCELLED]:     { priority: PRIORITY.MEDIUM },
   [TYPES.PTM_REMINDER]:      { priority: PRIORITY.HIGH   },
+  [TYPES.FEE_INVOICE]:       { priority: PRIORITY.MEDIUM },
+  [TYPES.FEE_PAYMENT]:       { priority: PRIORITY.MEDIUM },
   [TYPES.FEE_REMINDER]:      { priority: PRIORITY.LOW    },
   [TYPES.FEE_DUE_TODAY]:     { priority: PRIORITY.MEDIUM },
   [TYPES.FEE_OVERDUE]:       { priority: PRIORITY.HIGH   },
