@@ -5,6 +5,7 @@
  *   GET  /api/medication/requests?status=         — the school's requests
  *   GET  /api/medication/requests/:id/prescription — the prescription photo
  *   POST /api/medication/doses                    — record a dose given / skipped
+ *   POST /api/medication/doses/:doseId/undo       — withdraw today's record of a dose
  *   POST /api/medication/requests/:id/cancel      — stop a request (admin tier)
  *
  * Parents ask for medicine through /api/parent/medication* in parentRoutes.js,
@@ -12,7 +13,8 @@
  *
  * Every route needs a staff account holding the "medication" module. Recording
  * a dose is classroom work; stopping a parent's request is not, so cancel is
- * kept to the admin tier.
+ * kept to the admin tier. A record made by mistake can be withdrawn the same
+ * day by whoever recorded it, or by the admin tier.
  */
 
 const express = require("express");
@@ -21,10 +23,14 @@ const svc     = require("../services/medicationService");
 const notif   = require("../services/notificationService");
 const { authenticate, authorize, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const { schoolToday } = require("../utils/schoolDate");
+const { isBypassRole } = require("../config/permissionsBackend");
 
 const CANCEL_ROLES = ["admin", "center_admin", "center_owner"];
 
 router.use("/api/medication", authenticate, blockUnknown, staffOnly, authorizeRoute("medication"));
+
+// Withdrawing someone else's dose record is an admin-tier decision.
+const canUndoAny = req => CANCEL_ROLES.includes(req.user.role) || isBypassRole(req.user.role);
 
 const actorOf = req => ({ userId: req.user.accountId || req.user.userId, name: req.user.name || "" });
 
@@ -44,8 +50,15 @@ function fmt12(time) {
 router.get("/api/medication/today", async (req, res) => {
   try {
     const date = req.query.date || schoolToday();
-    const rows = await svc.dueOn(req.user.schoolId, date);
-    res.json({ date, today: schoolToday(), rows });
+    const today = schoolToday();
+    const me = actorOf(req).userId;
+    const undoAny = canUndoAny(req);
+    const rows = (await svc.dueOn(req.user.schoolId, date)).map(({ dose, ...row }) => {
+      if (!dose) return { ...row, dose: null, canUndo: false };
+      const { recordedBy, ...shown } = dose;
+      return { ...row, dose: shown, canUndo: dose.date === today && (undoAny || recordedBy === me) };
+    });
+    res.json({ date, today, rows });
   } catch (e) { sendError(res, e, "GET /api/medication/today"); }
 });
 
@@ -88,6 +101,25 @@ router.post("/api/medication/doses", async (req, res) => {
 
     res.status(201).json({ dose });
   } catch (e) { sendError(res, e, "POST /api/medication/doses"); }
+});
+
+router.post("/api/medication/doses/:doseId/undo", async (req, res) => {
+  try {
+    const { undo, studentId } = await svc.undoDose(req.params.doseId, {
+      schoolId:   req.user.schoolId,
+      actor:      actorOf(req),
+      reason:     req.body?.reason,
+      canUndoAny: canUndoAny(req),
+    });
+    notif.notifyAsync(() => notif.fireForStudent(studentId, req.user.schoolId, {
+      type:     notif.TYPES.MEDICATION_CORRECTED,
+      childId:  studentId,
+      title:    `💊 Correction: ${undo.medicineName} ${fmt12(undo.time)} dose`,
+      message:  `The school withdrew the "${undo.previousStatus === "given" ? "given" : "not given"}" record: ${undo.reason}`,
+      deepLink: "/parent-medication",
+    }));
+    res.json({ undo });
+  } catch (e) { sendError(res, e, "POST /api/medication/doses/:doseId/undo"); }
 });
 
 router.post("/api/medication/requests/:id/cancel", authorize(...CANCEL_ROLES), async (req, res) => {

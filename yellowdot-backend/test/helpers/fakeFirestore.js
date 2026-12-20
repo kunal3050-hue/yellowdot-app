@@ -3,7 +3,7 @@
  * Firestore Admin SDK the Finance Foundation services actually use:
  * collection().doc().get/set/update, collection().add(), collection()
  * .where(...).where(...).limit(n).get(), and db.runTransaction(fn) with
- * tx.get()/tx.set()/tx.update() supporting both a DocumentReference and a
+ * tx.get()/tx.set()/tx.update()/tx.delete() supporting both a DocumentReference and a
  * (multi-)where Query as the target of tx.get().
  *
  * This exists specifically for financeBillingEngineValidation.test.js and
@@ -203,6 +203,7 @@ function createFakeFirestore() {
         const coll = getCollectionMap(ref.__collection);
         coll.set(ref.id, applyDottedFields({ ...(coll.get(ref.id) || {}) }, data));
       },
+      delete: (ref) => { getCollectionMap(ref.__collection).delete(ref.id); },
     };
     return fn(tx);
   }

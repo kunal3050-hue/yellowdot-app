@@ -2,7 +2,8 @@
  * medicationAccess.test.js — Medication Log · who may do what
  *
  * Staff side: only staff holding the "medication" module get in; teachers
- * record doses; only the admin tier stops a parent's request.
+ * record doses; only the admin tier stops a parent's request. A record made
+ * by mistake is withdrawn by whoever made it, or by the admin tier.
  * Parent side: a parent can ask for, see and stop medicine for their own
  * child only, never another family's.
  *
@@ -29,6 +30,7 @@ function stub(rel, exports) {
 const USERS = {
   admin:     { userId: "a1", role: "admin",   schoolId: "school-A", name: "Principal", permissions: ["medication"] },
   teacher:   { userId: "t1", role: "teacher", schoolId: "school-A", name: "Priya",     permissions: ["medication"] },
+  teacher2:  { userId: "t4", role: "teacher", schoolId: "school-A", name: "Asha",      permissions: ["medication"] },
   noModule:  { userId: "t2", role: "teacher", schoolId: "school-A", name: "Ravi",      permissions: ["care-hygiene"] },
   otherSchl: { userId: "t3", role: "teacher", schoolId: "school-B", name: "Other",     permissions: ["medication"] },
   parent:    { userId: "p1", role: "parent",  schoolId: "school-A", name: "Meera" },
@@ -53,7 +55,8 @@ stub("services/studentService.js", { getOne: async id => STUDENTS[id] || null })
 const sent = [];
 stub("services/notificationService.js", {
   notifyAsync: fn => fn(), fireForStudent: async (studentId, schoolId, p) => { sent.push({ studentId, ...p }); },
-  TYPES: { MEDICATION_GIVEN: "medication_given", MEDICATION_SKIPPED: "medication_skipped", MEDICATION_CANCELLED: "medication_cancelled" },
+  TYPES: { MEDICATION_GIVEN: "medication_given", MEDICATION_SKIPPED: "medication_skipped", MEDICATION_CANCELLED: "medication_cancelled",
+    MEDICATION_CORRECTED: "medication_corrected" },
 });
 const bell = [];
 stub("services/staffNotificationService.js", {
@@ -134,6 +137,45 @@ test("another school's staff cannot see or record it", async () => {
   assert.equal((await call("otherSchl", "GET", "/api/medication/today")).body.rows.length, 0);
   assert.equal((await call("otherSchl", "POST", "/api/medication/doses",
     { requestId, date: TODAY, time: "23:59", status: "given" })).status, 404);
+});
+
+test("a record is withdrawn by its recorder or the admin tier only; staff see it, the parent is told", async () => {
+  const doseId = `${requestId}__${TODAY}__2359`;
+  const rowFor = async who => (await call(who, "GET", "/api/medication/today")).body.rows.find(r => r.doseId === doseId);
+
+  // The recorder's account id never reaches the browser; canUndo says who may.
+  const mine = await rowFor("teacher");
+  assert.equal(mine.dose.recordedBy, undefined);
+  assert.equal(mine.canUndo, true);
+  assert.equal((await rowFor("teacher2")).canUndo, false);
+  assert.equal((await rowFor("admin")).canUndo, true);
+
+  const reason = { reason: "Recorded for the wrong child" };
+  assert.equal((await call("teacher2", "POST", `/api/medication/doses/${doseId}/undo`, reason)).status, 403);
+  assert.equal((await call("otherSchl", "POST", `/api/medication/doses/${doseId}/undo`, reason)).status, 404);
+  assert.equal((await call("parent", "POST", `/api/medication/doses/${doseId}/undo`, reason)).status, 403);
+  assert.equal((await call("teacher", "POST", `/api/medication/doses/${doseId}/undo`, {})).body.code, "REASON_REQUIRED");
+
+  const ok = await call("teacher", "POST", `/api/medication/doses/${doseId}/undo`, reason);
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(sent.at(-1).type, "medication_corrected");
+  assert.equal(sent.at(-1).studentId, "YD001");
+
+  const after = await rowFor("teacher2");
+  assert.equal(after.dose, null);
+  assert.equal(after.undos[0].previousStatus, "given");
+  assert.equal(after.undos[0].reason, "Recorded for the wrong child");
+
+  const seen = await call("parent", "GET", "/api/parent/medication?studentId=YD001");
+  assert.deepEqual(seen.body.doses, []);
+  assert.equal(seen.body.corrections[0].undoneByName, "Priya");
+
+  // Recorded again by Asha: Priya can no longer withdraw it, the principal can.
+  const dose = { requestId, date: TODAY, time: "23:59", status: "given" };
+  assert.equal((await call("teacher2", "POST", "/api/medication/doses", dose)).status, 201);
+  assert.equal((await call("teacher", "POST", `/api/medication/doses/${doseId}/undo`, reason)).status, 403);
+  assert.equal((await call("admin", "POST", `/api/medication/doses/${doseId}/undo`, reason)).status, 200);
+  assert.equal((await call("teacher", "POST", "/api/medication/doses", dose)).status, 201);
 });
 
 test("only the admin tier stops a request from the staff side", async () => {

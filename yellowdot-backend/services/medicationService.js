@@ -25,6 +25,15 @@
  *     date, time, status ("given" | "skipped"), note,
  *     recordedAt, recordedBy, recordedByName
  *
+ *   medicationDoseUndos/{doseId}__{epochMs}
+ *     A record withdrawn by staff (recorded by mistake). The dose doc is
+ *     deleted so the dose can be recorded again, and this keeps what was
+ *     there, who withdrew it and why. Staff see it on the dose row, so a
+ *     withdrawn "given" is never silently given a second time.
+ *     doseId, requestId, schoolId, studentId, studentName, medicineName,
+ *     dosage, date, time, previousStatus, previousNote, recordedAt,
+ *     recordedBy, recordedByName, undoneAt, undoneBy, undoneByName, reason
+ *
  *   medicationPrescriptions/{requestId}
  *     photo (inline base64, same size rule as gate photos), schoolId, studentId
  *     Kept apart so listing requests never ships the pictures.
@@ -40,6 +49,7 @@ const { photoTooLarge } = require("../utils/photo");
 const requests      = () => db.collection("medicationRequests");
 const doses         = () => db.collection("medicationDoses");
 const prescriptions = () => db.collection("medicationPrescriptions");
+const undos         = () => db.collection("medicationDoseUndos");
 const nowISO = () => new Date().toISOString();
 
 const MAX_TIMES      = 6;
@@ -129,6 +139,27 @@ function shapeDose(snap) {
     recordedByName: d.recordedByName || "",
   };
 }
+
+function shapeUndo(snap) {
+  const d = snap.data ? snap.data() : snap;
+  return {
+    id:             snap.id || d.id,
+    doseId:         d.doseId || "",
+    requestId:      d.requestId || "",
+    medicineName:   d.medicineName || "",
+    date:           d.date || "",
+    time:           d.time || "",
+    previousStatus: d.previousStatus || "",
+    previousNote:   d.previousNote || "",
+    recordedAt:     d.recordedAt || "",
+    recordedByName: d.recordedByName || "",
+    undoneAt:       d.undoneAt || "",
+    undoneByName:   d.undoneByName || "",
+    reason:         d.reason || "",
+  };
+}
+
+const newestFirst = (a, b) => b.undoneAt.localeCompare(a.undoneAt);
 
 /** True when the request is meant to be given on `date`. */
 function coversDate(req, date) {
@@ -247,28 +278,42 @@ async function dosesForStudent(studentId, schoolId, { from, to }) {
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 }
 
+/** Withdrawn records for a child in a date window, newest first. */
+async function undosForStudent(studentId, schoolId, { from, to }) {
+  const snap = await undos().where("studentId", "==", studentId).get();
+  return snap.docs.filter(d => d.data().schoolId === schoolId).map(shapeUndo)
+    .filter(u => u.date >= from && u.date <= to)
+    .sort(newestFirst);
+}
+
 /**
  * Every dose due at the school on `date`, one row per request and time,
- * with what was recorded for it (or null). Sorted by time, then child.
+ * with what was recorded for it (or null) and any records withdrawn from
+ * it (newest first). Sorted by time, then child.
+ *
+ * The dose carries recordedBy (an account id) for the staff screen to
+ * decide who may withdraw it; parent reads never use this function.
  */
 async function dueOn(schoolId, date) {
-  const [active, recorded] = await Promise.all([
+  const [active, recorded, withdrawn] = await Promise.all([
     listForSchool(schoolId, { status: "active" }),
     doses().where("schoolId", "==", schoolId).where("date", "==", date).get(),
+    undos().where("schoolId", "==", schoolId).where("date", "==", date).get(),
   ]);
-  const byId = new Map(recorded.docs.map(d => [d.id, shapeDose(d)]));
+  const byId = new Map(recorded.docs.map(d => [d.id, { ...shapeDose(d), recordedBy: d.data().recordedBy || "" }]));
+  const undosOf = id => withdrawn.docs.filter(d => d.data().doseId === id).map(shapeUndo).sort(newestFirst);
   const rows = [];
   for (const req of active.filter(r => coversDate(r, date))) {
     for (const time of req.times) {
       const id = doseId(req.id, date, time);
-      rows.push({ doseId: id, date, time, request: req, dose: byId.get(id) || null });
+      rows.push({ doseId: id, date, time, request: req, dose: byId.get(id) || null, undos: undosOf(id) });
     }
   }
   // A dose recorded before its request was cancelled still belongs to the day.
   for (const dose of byId.values()) {
     if (!rows.some(r => r.doseId === dose.id)) {
       const req = await getRequest(dose.requestId);
-      if (req) rows.push({ doseId: dose.id, date, time: dose.time, request: req, dose });
+      if (req) rows.push({ doseId: dose.id, date, time: dose.time, request: req, dose, undos: undosOf(dose.id) });
     }
   }
   return rows.sort((a, b) => a.time.localeCompare(b.time) || a.request.studentName.localeCompare(b.request.studentName));
@@ -327,9 +372,57 @@ async function recordDose({ requestId, date, time, status, note }, { schoolId, a
   return { dose: shapeDose({ id: ref.id, data: () => written }), request: req };
 }
 
+// ── Staff: withdraw a dose recorded by mistake ────────────────────────
+
+/**
+ * Withdraw today's record of one dose. Only the person who recorded it may
+ * withdraw it, unless `canUndoAny` (the admin tier). A reason is required.
+ * The record moves to medicationDoseUndos and the dose can be recorded
+ * again. Earlier days are history and cannot be changed.
+ */
+async function undoDose(id, { schoolId, actor, reason, canUndoAny = false, today = schoolToday() }) {
+  const cleanReason = text(reason, 200);
+  if (cleanReason.length < 3) {
+    throw new MedicationError("Say why this record is being withdrawn.", 400, "REASON_REQUIRED");
+  }
+  const ref = doses().doc(String(id || ""));
+  const undoneAt = nowISO();
+
+  const undo = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.data().schoolId !== schoolId) {
+      throw new MedicationError("That dose has no record to withdraw.", 404, "NOT_FOUND");
+    }
+    const d = snap.data();
+    if (d.date !== today) {
+      throw new MedicationError("Only today's records can be withdrawn.", 400, "NOT_TODAY");
+    }
+    if (!canUndoAny && d.recordedBy !== (actor?.userId || "")) {
+      throw new MedicationError(
+        `Only ${d.recordedByName || "the person who recorded it"} or an admin can withdraw this record.`,
+        403, "NOT_YOURS",
+      );
+    }
+    const record = {
+      doseId: ref.id,
+      requestId: d.requestId, schoolId, studentId: d.studentId, studentName: d.studentName || "",
+      medicineName: d.medicineName || "", dosage: d.dosage || "",
+      date: d.date, time: d.time,
+      previousStatus: d.status, previousNote: d.note || "",
+      recordedAt: d.recordedAt || "", recordedBy: d.recordedBy || "", recordedByName: d.recordedByName || "",
+      undoneAt, undoneBy: actor?.userId || "", undoneByName: actor?.name || "",
+      reason: cleanReason,
+    };
+    tx.set(undos().doc(`${ref.id}__${Date.parse(undoneAt)}`), record);
+    tx.delete(ref);
+    return record;
+  });
+  return { undo: shapeUndo({ id: `${ref.id}__${Date.parse(undoneAt)}`, data: () => undo }), studentId: undo.studentId };
+}
+
 module.exports = {
   MedicationError, MAX_TIMES, MAX_SPAN_DAYS,
   createRequest, getRequest, cancelRequest, getPrescription,
-  listForStudent, listForSchool, dosesForStudent, dueOn, recordDose,
+  listForStudent, listForSchool, dosesForStudent, undosForStudent, dueOn, recordDose, undoDose,
   doseId, coversDate,
 };
