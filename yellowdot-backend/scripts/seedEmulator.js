@@ -175,7 +175,7 @@ async function seedRoles() {
       permissions: {
         ...full("students", "attendance", "analytics",
                 "staff", "settings", "roles_permissions", "notifications",
-                "incidents", "care_hygiene", "medication", "observations", "nap_tracking",
+                "incidents", "care_hygiene", "medication", "parent_chat", "observations", "nap_tracking",
                 "food_menu", "pickup_auth", "classes_batches", "staff_management",
                 "certificates", "billing", "documents"),
       },
@@ -184,7 +184,7 @@ async function seedRoles() {
       name: "Centre Owner",
       permissions: {
         ...full("students", "attendance", "analytics",
-                "staff", "settings", "notifications", "incidents", "care_hygiene", "medication",
+                "staff", "settings", "notifications", "incidents", "care_hygiene", "medication", "parent_chat",
                 "observations", "nap_tracking", "food_menu", "pickup_auth",
                 "classes_batches", "staff_management", "certificates",
                 "billing", "documents"),
@@ -194,7 +194,7 @@ async function seedRoles() {
       name: "Centre Admin",
       permissions: {
         ...full("students", "attendance", "analytics",
-                "incidents", "care_hygiene", "medication", "observations", "pickup_auth", "food_menu",
+                "incidents", "care_hygiene", "medication", "parent_chat", "observations", "pickup_auth", "food_menu",
                 "certificates", "billing"),
         documents: { view: true, create: true, delete: false },
       },
@@ -206,6 +206,7 @@ async function seedRoles() {
         attendance:   { view: true, mark: true, edit: true },
         care_hygiene: { view: true, mark: true, edit: true },
         medication:   { view: true, mark: true },
+        parent_chat:  { view: true },
         observations: { view: true, create: true, edit: true },
         nap_tracking: { view: true, mark: true },
         food_menu:    { view: true, mark: true },

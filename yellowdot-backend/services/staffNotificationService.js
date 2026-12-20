@@ -40,6 +40,7 @@ const TYPES = {
   MEDICATION_STOPPED:    "medication_stopped",
   MEDICATION_DUE:        "medication_due",
   MEDICATION_OVERDUE:    "medication_overdue",
+  CHAT_MESSAGE:          "chat_message",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -98,7 +99,7 @@ async function loginOfStaff(staffId, schoolId) {
 // now. The two reminder types come from medicationReminders.js.
 const PUSHED_TYPES = new Set([
   TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, TYPES.MEDICATION_DUE, TYPES.MEDICATION_OVERDUE,
-  TYPES.INCIDENT_REPORTED,
+  TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
 
@@ -243,6 +244,18 @@ const medicationRequested = quietly(async (request, { actor } = {}) => send({
   priority: "high",
 }));
 
+// ── Parent Chat ──────────────────────────────────────────────────────
+
+/** A parent wrote to the centre: everyone there who answers parent messages. */
+const chatMessageReceived = quietly(async (message, { student, actor } = {}) => send({
+  schoolId: student.schoolId, actor,
+  to:       await staffWith({ schoolId: student.schoolId, centerId: student.centerId, routeKey: "parent-chat" }),
+  type:     TYPES.CHAT_MESSAGE,
+  title:    `${message.senderName || "A parent"} · ${student.studentName || "a child"}'s parent`,
+  message:  message.text ? message.text.slice(0, 160) : "📷 Sent a photo",
+  deepLink: `/chat?child=${encodeURIComponent(student.studentId)}`,
+}));
+
 /** The parent stopped a request: no more doses are due from it. */
 const medicationStopped = quietly(async (request, { actor } = {}) => send({
   schoolId: request.schoolId, actor,
@@ -309,6 +322,7 @@ module.exports = {
   TYPES,
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
   medicationRequested, medicationStopped, medicationReminder,
+  chatMessageReceived,
   list, unreadCount, markRead, markAllRead,
   shouldPush,
 };

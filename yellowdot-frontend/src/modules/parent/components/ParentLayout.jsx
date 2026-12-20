@@ -22,6 +22,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { colors, spacing, radius, shadows, typography, layout } from "../theme";
 import { useUnreadCount } from "../hooks/useNotifications";
+import useChatUnread from "../hooks/useChatUnread";
 import usePushNotifications from "../hooks/usePushNotifications";
 import { ActiveChildProvider, useActiveChild } from "../contexts/ActiveChildContext";
 import { PLATFORM_NAME } from "../../../config/environment";
@@ -163,6 +164,7 @@ function ChildSwitcher() {
 function ParentLayoutInner({ children }) {
   const { pathname } = useLocation();
   const { count: unreadCount } = useUnreadCount();
+  const { any: chatUnread } = useChatUnread();
 
   // Register FCM push notification token once on session start.
   // The hook is fully safe: exits early if the browser doesn't support push,
@@ -199,9 +201,27 @@ function ParentLayoutInner({ children }) {
           </span>
         </div>
 
-        {/* Right: child switcher (multi-child only) + notification bell */}
+        {/* Right: child switcher (multi-child only) + messages + notification bell */}
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <ChildSwitcher />
+          {/* Messages with the centre; a dot when a reply is unread */}
+          <Link to="/parent-chat" aria-label={chatUnread ? "Messages, new reply" : "Messages"} style={{
+            position: "relative",
+            width: 34, height: 34, borderRadius: radius.sm,
+            background: pathname === "/parent-chat" ? colors.yellow100 : colors.surface.raised,
+            border: `1px solid ${colors.surface.border}`,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            textDecoration: "none",
+          }}>
+            <ChatIcon active={chatUnread || pathname === "/parent-chat"} />
+            {chatUnread && (
+              <span style={{
+                position: "absolute", top: -3, right: -3, width: 10, height: 10,
+                background: colors.danger, borderRadius: radius.pill,
+                border: `2px solid ${colors.surface.background}`,
+              }} />
+            )}
+          </Link>
           {/* Bell icon with unread badge */}
           <Link to="/parent-notifications" style={{
             position: "relative",
@@ -359,6 +379,16 @@ function BellIcon({ hasUnread }) {
       strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
       <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  );
+}
+
+function ChatIcon({ active }) {
+  return (
+    <svg viewBox="0 0 24 24" width={18} height={18} fill="none"
+      stroke={active ? colors.yellow600 : colors.gray500}
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.9 8.9 0 0 1-3.8-.8L3 21l1.9-5A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z" />
     </svg>
   );
 }

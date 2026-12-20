@@ -229,3 +229,30 @@ export async function getMedicationPrescription(id) {
   const { data } = await api.get(`/api/parent/medication/${encodeURIComponent(id)}/prescription`);
   return data;
 }
+
+// ── Parent Chat ─────────────────────────────────────────────────────
+/** [{ studentId, unread, lastMessageAt, lastText }] for linked children with a conversation. */
+export async function getChatSummary() {
+  const { data } = await api.get("/api/parent/chat/summary");
+  return data;
+}
+/**
+ * One child's conversation: { thread, messages, hasMore }. Marks it read.
+ * `before` pages back; `since` returns { unchanged: true } when nothing is new.
+ */
+export async function getChat(studentId, { before, since } = {}) {
+  const params = { studentId };
+  if (before) params.before = before;
+  if (since) params.since = since;
+  const { data } = await api.get("/api/parent/chat", { params });
+  return data;
+}
+/** { studentId, text?, photo? } */
+export async function sendChatMessage(payload) {
+  const { data } = await api.post("/api/parent/chat", payload);
+  return data;
+}
+export async function getChatPhoto(messageId) {
+  const { data } = await api.get(`/api/parent/chat/photo/${encodeURIComponent(messageId)}`);
+  return data;
+}

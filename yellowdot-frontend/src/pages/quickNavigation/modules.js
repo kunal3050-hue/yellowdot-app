@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -115,6 +115,7 @@ export const SECTIONS = [
       { id: "holidays",      label: "Holidays",      path: "/holidays",      routeKey: "holidays",      icon: CalendarDays, description: "Plan and publish the academic holiday calendar." },
       { id: "notices",       label: "Notices",       path: "/notices",       routeKey: "notices",       icon: Bell,         description: "Share important notices with staff and parents." },
       { id: "announcements", label: "Announcements", path: "/announcements", routeKey: "announcements", icon: Megaphone,    description: "Broadcast school-wide announcements instantly." },
+      { id: "parent-chat",   label: "Parent Chat",   path: "/chat",          routeKey: "parent-chat",   icon: MessageCircle, description: "Read and answer messages from parents." },
     ],
   },
   {

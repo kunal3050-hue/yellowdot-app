@@ -271,6 +271,13 @@ export const SIDEBAR_GROUPS = [
         icon:     "Megaphone",
       },
       {
+        id:       "parent-chat",
+        label:    "Parent Chat",
+        path:     "/chat",
+        routeKey: ROUTES.PARENT_CHAT,
+        icon:     "MessageCircle",
+      },
+      {
         id:       "events",
         label:    "Events",
         path:     "/events",

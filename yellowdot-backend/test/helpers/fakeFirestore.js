@@ -73,8 +73,16 @@ function createFakeFirestore() {
 
   function matchesFilters(data, filters) {
     return filters.every(([field, op, value]) => {
-      if (op !== "==") throw new Error(`fakeFirestore only supports "==" filters (got "${op}" on "${field}")`);
-      return data[field] === value;
+      const v = data[field];
+      switch (op) {
+        case "==": return v === value;
+        // Range filters, as Firestore applies them: a missing field never matches.
+        case "<":  return v !== undefined && v <  value;
+        case "<=": return v !== undefined && v <= value;
+        case ">":  return v !== undefined && v >  value;
+        case ">=": return v !== undefined && v >= value;
+        default: throw new Error(`fakeFirestore does not support "${op}" filters (on "${field}")`);
+      }
     });
   }
 

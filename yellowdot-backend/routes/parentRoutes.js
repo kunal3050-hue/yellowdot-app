@@ -41,6 +41,7 @@ const parentActivitySvc              = require("../services/parentActivityFeedSe
 const parentHighlightsSvc            = require("../services/parentHighlightsService");
 const careSvc                        = require("../services/careService");
 const medicationSvc                  = require("../services/medicationService");
+const chatSvc                        = require("../services/chatService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
 
@@ -636,6 +637,76 @@ router.get("/api/parent/medication/:id/prescription", loadParent, async (req, re
     if (!request) return res.status(404).json({ error: "Request not found." });
     res.json({ photo: await medicationSvc.getPrescription(request.id) });
   } catch (e) { sendMedicationError(res, e, "GET /api/parent/medication/:id/prescription"); }
+});
+
+// ── Parent Chat ────────────────────────────────────────────────────
+// One conversation per child with the centre. A parent reads and writes
+// only their own linked children's conversations, in their own school.
+
+function sendChatError(res, e, where) {
+  if (e && e.name === "ChatError") return res.status(e.status).json({ error: e.message, code: e.code });
+  console.error(`[${where}]`, e?.message);
+  return res.status(500).json({ error: "Could not complete the chat request." });
+}
+
+const parentUserId = req => req.parent.uid || req.user.userId;
+
+/** The linked child's record, if in the parent's school; null otherwise. */
+async function ownChild(req, studentId) {
+  if (!studentId || !req.parent.studentIds?.includes(studentId)) return null;
+  const student = await studentSvc.getOne(studentId);
+  if (!student || student.schoolId !== req.parent.schoolId) return null;
+  return { ...student, studentId: student.studentId || studentId };
+}
+const CHILD_NOT_FOUND = { error: "Child not found or not linked to this account.", code: "CHILD_NOT_FOUND" };
+
+// GET /api/parent/chat/summary — which linked children have unread replies.
+router.get("/api/parent/chat/summary", loadParent, async (req, res) => {
+  try {
+    const found = await chatSvc.threadsForStudents(req.parent.schoolId, req.parent.studentIds, parentUserId(req));
+    res.json({ threads: found.map(t => ({ studentId: t.studentId, unread: t.unread, lastMessageAt: t.lastMessageAt, lastText: t.lastText })) });
+  } catch (e) { sendChatError(res, e, "GET /api/parent/chat/summary"); }
+});
+
+// GET /api/parent/chat?studentId=&before=&since= — the child's conversation (marks it read).
+router.get("/api/parent/chat", loadParent, async (req, res) => {
+  try {
+    const studentId = req.query.studentId || req.parent.studentIds?.[0];
+    if (!(await ownChild(req, studentId))) return res.status(404).json(CHILD_NOT_FOUND);
+    const { schoolId } = req.parent;
+    const thread = await chatSvc.getThread(schoolId, studentId, parentUserId(req));
+    if (req.query.since && (!thread || thread.lastMessageAt <= req.query.since)) {
+      return res.json({ unchanged: true, thread: thread || null });
+    }
+    const page = thread ? await chatSvc.listMessages(schoolId, studentId, { before: req.query.before }) : { messages: [], hasMore: false };
+    if (thread && !req.query.before) await chatSvc.markRead(schoolId, studentId, { userId: parentUserId(req), side: "parent" });
+    res.json({ thread: thread ? { ...thread, unread: false } : null, ...page });
+  } catch (e) { sendChatError(res, e, "GET /api/parent/chat"); }
+});
+
+// POST /api/parent/chat — { studentId, text, photo } write to the centre.
+router.post("/api/parent/chat", loadParent, async (req, res) => {
+  try {
+    const student = await ownChild(req, req.body?.studentId);
+    if (!student) return res.status(404).json(CHILD_NOT_FOUND);
+    const { message } = await chatSvc.postMessage(req.body, {
+      student,
+      sender: { userId: parentUserId(req), name: req.parent.name || req.user.name || "", role: "parent", side: "parent" },
+    });
+    staffNotif.chatMessageReceived(message, { student });
+    res.status(201).json({ message });
+  } catch (e) { sendChatError(res, e, "POST /api/parent/chat"); }
+});
+
+// GET /api/parent/chat/photo/:messageId — a photo in one of the parent's conversations.
+router.get("/api/parent/chat/photo/:messageId", loadParent, async (req, res) => {
+  try {
+    const photo = await chatSvc.getPhoto(req.params.messageId, {
+      schoolId: req.parent.schoolId, studentIds: req.parent.studentIds || [],
+    });
+    if (photo === null) return res.status(404).json({ error: "Message not found." });
+    res.json({ photo });
+  } catch (e) { sendChatError(res, e, "GET /api/parent/chat/photo/:messageId"); }
 });
 
 router.parentOnly = parentOnly;

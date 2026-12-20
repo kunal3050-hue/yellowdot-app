@@ -106,6 +106,30 @@ export const ptmModule = defineModule({
   ],
 });
 
+/**
+ * Parent Chat — one conversation per child between the parents and the
+ * centre. Its own permission module: unlike the broadcast modules above it
+ * reads private messages, so it must be grantable on its own.
+ */
+export const parentChatModule = defineModule({
+  id: "parent-chat",
+  label: "Parent Chat",
+  icon: "MessageCircle",
+  category: "communications",
+  capability: "parent_chat.view",
+  actions: ["view"],
+  keywords: ["chat", "message", "messages", "parent", "conversation", "reply", "inbox", "whatsapp"],
+  surfaces: { care: { order: 58, roles: { teacher: 58, admin: 58 } } },
+  routes: [
+    {
+      path: "/chat", routeKey: "parent-chat", label: "Parent Chat", icon: "MessageCircle",
+      nav: [{ category: "communications", order: 35 }],
+      grid: { section: "communication", label: "Parent Chat", icon: "MessageCircle",
+              description: "Read and answer messages from parents." },
+    },
+  ],
+});
+
 export default [
-  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule,
+  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule, parentChatModule,
 ];

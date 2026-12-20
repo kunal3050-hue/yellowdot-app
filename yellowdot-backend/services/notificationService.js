@@ -62,6 +62,8 @@ const TYPES = {
   HOLIDAY_ANNOUNCED:  "holiday_announced",
   CIRCULAR_PUBLISHED: "circular_published",
   ANNOUNCEMENT:       "announcement",
+  // Parent Chat
+  CHAT_MESSAGE:       "chat_message",
   EMERGENCY_CLOSURE:  "emergency_closure",
   // Events
   EVENT_CREATED:      "event_created",
@@ -113,6 +115,7 @@ const TYPE_META = {
   [TYPES.HOLIDAY_ANNOUNCED]: { priority: PRIORITY.LOW    },
   [TYPES.CIRCULAR_PUBLISHED]:{ priority: PRIORITY.LOW    },
   [TYPES.ANNOUNCEMENT]:      { priority: PRIORITY.LOW    },
+  [TYPES.CHAT_MESSAGE]:      { priority: PRIORITY.HIGH   },
   [TYPES.EMERGENCY_CLOSURE]: { priority: PRIORITY.HIGH   },
   [TYPES.EVENT_CREATED]:     { priority: PRIORITY.MEDIUM },
   [TYPES.EVENT_UPDATED]:     { priority: PRIORITY.LOW    },
