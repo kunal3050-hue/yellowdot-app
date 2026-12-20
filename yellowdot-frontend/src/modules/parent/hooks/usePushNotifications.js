@@ -19,6 +19,10 @@ import { useCallback, useEffect, useRef } from "react";
 import { obtainPushToken, onForegroundPush } from "../../../services/pushDevice";
 import { registerFcmToken } from "../services/notificationService";
 
+// One foreground listener per page: the layout that calls this hook can mount
+// more than once, and every listener left behind would show the push again.
+let stopListening = null;
+
 export default function usePushNotifications({ onForegroundMessage } = {}) {
   const initialized = useRef(false);
   const handler = useRef(onForegroundMessage);
@@ -30,7 +34,8 @@ export default function usePushNotifications({ onForegroundMessage } = {}) {
     try {
       await registerFcmToken(device.token);
       console.info("[usePushNotifications] FCM token registered. ✅");
-      onForegroundPush(device.messaging, p => handler.current?.(p));
+      stopListening?.();
+      stopListening = onForegroundPush(device.messaging, p => handler.current?.(p));
       return true;
     } catch (e) {
       console.warn("[usePushNotifications] Setup error:", e?.message, e);
