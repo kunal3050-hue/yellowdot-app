@@ -8,6 +8,16 @@
  *   POST   /api/academics/teacher-allocations      — allocate a staff member to a class
  *   PUT    /api/academics/teacher-allocations/:id  — change one
  *   DELETE /api/academics/teacher-allocations/:id  — remove one
+ *
+ * Classroom Allocation (the school's rooms, and which class uses each),
+ * staff holding the "academics-classroom-allocation" page:
+ *   GET    /api/academics/classroom-allocations      — rooms, allocations, class picker
+ *   POST   /api/academics/classroom-allocations      — allocate a room to a class
+ *   PUT    /api/academics/classroom-allocations/:id  — change one
+ *   DELETE /api/academics/classroom-allocations/:id  — remove one
+ *   POST   /api/academics/classrooms                 — add a room
+ *   PUT    /api/academics/classrooms/:id             — rename, resize, retire
+ *   DELETE /api/academics/classrooms/:id             — delete an unallocated room
  */
 
 const express = require("express");
@@ -15,6 +25,7 @@ const router  = express.Router();
 const { authenticate, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const svc = require("../services/academicsService");
 const allocSvc = require("../services/teacherAllocationService");
+const roomSvc  = require("../services/classroomAllocationService");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -82,5 +93,38 @@ router.delete("/api/academics/teacher-allocations/:id", async (req, res) => {
     res.json({ ok: true });
   } catch (e) { sendAllocError(res, e, "DELETE /api/academics/teacher-allocations/:id"); }
 });
+
+// ── Classroom Allocation ────────────────────────────────────────────
+
+for (const base of ["/api/academics/classroom-allocations", "/api/academics/classrooms"]) {
+  router.use(base, authenticate, blockUnknown, staffOnly, authorizeRoute("academics-classroom-allocation"));
+}
+
+/** Route handler that runs `fn(req)` and answers with its result, or the refusal. */
+const handle = (where, status, fn) => async (req, res) => {
+  try { res.status(status).json(await fn(req)); }
+  catch (e) { sendAllocError(res, e, where); }
+};
+const ctx = req => ({ schoolId: req.user.schoolId, actorId: actorOf(req) });
+
+router.get("/api/academics/classroom-allocations", handle("GET classroom-allocations", 200, async req => {
+  const { schoolId } = req.user;
+  const [rooms, allocations] = await Promise.all([roomSvc.listRooms(schoolId), roomSvc.listAllocations(schoolId)]);
+  const classes = await allocSvc.classOptions(schoolId, allocations);
+  return { rooms, allocations, classes, maxCapacity: roomSvc.MAX_CAPACITY };
+}));
+router.post("/api/academics/classroom-allocations", handle("POST classroom-allocations", 201,
+  async req => ({ allocation: await roomSvc.createAllocation(req.body || {}, ctx(req)) })));
+router.put("/api/academics/classroom-allocations/:id", handle("PUT classroom-allocations", 200,
+  async req => ({ allocation: await roomSvc.updateAllocation(req.params.id, req.body || {}, ctx(req)) })));
+router.delete("/api/academics/classroom-allocations/:id", handle("DELETE classroom-allocations", 200,
+  async req => ({ ok: await roomSvc.deleteAllocation(req.params.id, ctx(req)) })));
+
+router.post("/api/academics/classrooms", handle("POST classrooms", 201,
+  async req => ({ room: await roomSvc.createRoom(req.body || {}, ctx(req)) })));
+router.put("/api/academics/classrooms/:id", handle("PUT classrooms", 200,
+  async req => ({ room: await roomSvc.updateRoom(req.params.id, req.body || {}, ctx(req)) })));
+router.delete("/api/academics/classrooms/:id", handle("DELETE classrooms", 200,
+  async req => ({ ok: await roomSvc.deleteRoom(req.params.id, ctx(req)) })));
 
 module.exports = router;
