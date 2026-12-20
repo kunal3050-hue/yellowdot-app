@@ -32,7 +32,7 @@ export function chatWhen(iso, now = new Date()) {
 
 const ROLE_LABELS = {
   teacher: "Teacher", admin: "Principal", center_owner: "Centre Owner", center_admin: "Centre Admin",
-  reception: "Reception", developer: "Centre", super_admin: "Centre",
+  reception: "Reception", accountant: "Accounts", developer: "Centre", super_admin: "Centre",
 };
 export const staffRoleLabel = role => ROLE_LABELS[role] || "Staff";
 

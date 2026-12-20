@@ -127,6 +127,23 @@ test("a parent's chat message reaches everyone in that centre who answers parent
   assert.equal((await inbox("teacher"))[0].message, "📷 Sent a photo");
 });
 
+test("with a class teacher allocated, a chat message alerts that teacher and the leaders only", async () => {
+  await db.collection("teacherAllocations").doc(id("alloc-dc")).set({
+    schoolId: S, userId: id("teacher2"), className: "Daycare", classKey: "daycare", status: "Active",
+  });
+  await db.collection("teacherAllocations").doc(id("alloc-off")).set({
+    schoolId: S, userId: id("teacher"), className: "Daycare", classKey: "daycare", status: "Inactive",
+  });
+  const student = { schoolId: S, centerId: "A", studentId: "YD002", studentName: "Kabir", class: "Daycare " };
+  const told = await svc.chatMessageReceived({ id: "m3", senderName: "Ravi", text: "Running late." }, { student });
+  assert.deepEqual(names(told), ["adminA", "owner", "teacher2"], "inactive allocations and other teachers are not alerted");
+
+  // A class nobody is allocated to still reaches everyone who answers parents.
+  const other = { ...student, studentId: "YD003", class: "Nursery" };
+  assert.deepEqual(names(await svc.chatMessageReceived({ id: "m4", senderName: "Ravi", text: "Hi" }, { student: other })),
+    ["adminA", "owner", "teacher", "teacher2"]);
+});
+
 test("a leave request reaches approvers; the answer reaches the employee", async () => {
   assert.deepEqual(names(await svc.leaveRequested(leave(), { actor: actor("teacher") })), ["adminA", "owner"]);
   assert.deepEqual(names(await svc.leaveDecided(leave({ status: "rejected", approverComment: "Sports day" }), { actor: actor("owner") })), ["teacher"]);
