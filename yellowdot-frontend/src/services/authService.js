@@ -82,6 +82,9 @@ const REQUEST_TIMEOUT_MS = 30_000;
 // is unreachable is far worse than saying so quickly and offering a retry.
 const BOOT_TIMEOUT_MS = 12_000;
 
+// Error code for a /api/auth/me reply that is not a profile (see me()).
+const BAD_PROFILE_RESPONSE = "yd/bad-profile-response";
+
 // ── Shared axios instance ──────────────────────────────────────────────────────
 // All other frontend service files import this `api` object.
 // baseURL: "" (empty string) makes axios use relative paths → same origin.
@@ -100,6 +103,10 @@ const api = axios.create({ baseURL: API_BASE, timeout: REQUEST_TIMEOUT_MS });
  */
 export function isUnreachableError(err) {
   if (!err) return false;
+  // Something answered, but it was not our API (see me()). The session may be
+  // fine; what we cannot do is ask the backend about it. Checked before the
+  // `response` test below because this error carries the response it rejected.
+  if (err.code === BAD_PROFILE_RESPONSE) return true;
   if (err.response) return false;             // server replied; not a reachability problem
   return err.code === "ECONNABORTED"          // axios timeout
       || err.code === "ERR_NETWORK"           // DNS/TLS/connection refused
@@ -165,7 +172,27 @@ api.interceptors.response.use(
  * Firebase ID token. Returns { user, permissions, homeRoute, requiresCenterSelect }.
  */
 async function me() {
-  const { data } = await api.get("/api/auth/me", { timeout: BOOT_TIMEOUT_MS });
+  const res = await api.get("/api/auth/me", { timeout: BOOT_TIMEOUT_MS });
+  const { data } = res;
+  // A build without VITE_API_URL sends this to the hosting domain, whose SPA
+  // fallback answers 200 with index.html. Accepted as-is, that string has no
+  // `user`, so every caller silently treated the person as signed out and
+  // login looped back to /login with no error anywhere (2026-12-19). Every
+  // real answer from this endpoint, blocked and profile-missing included,
+  // is a JSON object with a `user` object, so anything else is refused.
+  const isProfile = data !== null && typeof data === "object"
+    && data.user !== null && typeof data.user === "object";
+  if (!isProfile) {
+    const contentType = res.headers?.["content-type"] || "unknown";
+    console.error(
+      `[authService] /api/auth/me returned a non-profile response (status ${res.status}, ` +
+      `content-type ${contentType}). Is VITE_API_URL set for this build? baseURL=${API_BASE ?? "(same origin)"}`,
+    );
+    const err = new Error("The app could not reach its server. Please try again shortly.");
+    err.code = BAD_PROFILE_RESPONSE;
+    err.response = res;
+    throw err;
+  }
   return data;
 }
 
