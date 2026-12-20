@@ -11,7 +11,7 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { Navigate, useSearchParams, Link } from "react-router-dom";
 import teacherAllocationService, { allocationError } from "../../services/teacherAllocationService";
 import { staffRoleLabel } from "../../utils/chatFormat";
-import { timesOverlap, fmt12, fmtDate, PAGE_SIZE } from "./allocationFormat";
+import { timesOverlap, fmt12, fmtDate, todayLocal, PAGE_SIZE } from "./allocationFormat";
 import {
   StatTile, StatusBadge, SortIcon, FormField, InfoRow, ConflictWarning,
   ConfirmDialog, EmptyState, Pagination,
@@ -43,7 +43,7 @@ function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, on
     ? { userId: alloc.userId, className: alloc.className, startTime: alloc.startTime, endTime: alloc.endTime,
         effectiveDate: alloc.effectiveDate, notes: alloc.notes, status: alloc.status }
     : { userId: "", className: "", startTime: "", endTime: "",
-        effectiveDate: new Date().toISOString().slice(0, 10), notes: "", status: "Active" });
+        effectiveDate: todayLocal(), notes: "", status: "Active" });
   const [errors, setErrors]   = useState({});
   const [refused, setRefused] = useState(null);
   const [saving, setSaving]   = useState(false);

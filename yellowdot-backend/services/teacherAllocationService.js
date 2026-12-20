@@ -26,28 +26,12 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { AllocationError, text, classKey, cleanSchedule, clashWith } = require("./allocationRules");
 
 const col = () => db.collection("teacherAllocations");
 const nowISO = () => new Date().toISOString();
 
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const STATUSES = ["Active", "Inactive"];
 const NOT_STAFF = new Set(["parent", "unknown", "platform_admin"]);
-
-class AllocationError extends Error {
-  constructor(message, status = 400, code = "INVALID") {
-    super(message);
-    this.name = "AllocationError";
-    this.status = status;
-    this.code = code;
-  }
-}
-
-const text = (v, max) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
-const classKey = name => text(name, 60).toLowerCase();
-const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-const overlaps = (a, b) => mins(a.startTime) < mins(b.endTime) && mins(b.startTime) < mins(a.endTime);
 
 function shape(snap) {
   const d = snap.data ? snap.data() : snap;
@@ -107,26 +91,12 @@ async function classOptions(schoolId, allocations = []) {
 /** Validate and normalise what the page sends. `teacher` is the resolved login. */
 function clean(input, teacher) {
   const className = text(input.className, 60);
-  const startTime = text(input.startTime, 5);
-  const endTime   = text(input.endTime, 5);
-  const effectiveDate = text(input.effectiveDate, 10);
-  const status = STATUSES.includes(input.status) ? input.status : "Active";
-
   if (!teacher) throw new AllocationError("Choose a staff member from this school.", 400, "BAD_TEACHER");
   if (!className) throw new AllocationError("Choose or type a class.", 400, "NO_CLASS");
-  if ((startTime || endTime) && !(TIME_RE.test(startTime) && TIME_RE.test(endTime))) {
-    throw new AllocationError("Give both a start and an end time, or neither.", 400, "BAD_TIME");
-  }
-  if (startTime && mins(endTime) <= mins(startTime)) {
-    throw new AllocationError("The end time must be after the start time.", 400, "BAD_TIME");
-  }
-  if (effectiveDate && !DATE_RE.test(effectiveDate)) throw new AllocationError("Choose a valid date.", 400, "BAD_DATE");
-
   return {
     userId: teacher.userId, teacherName: teacher.name, teacherRole: teacher.role,
     centerId: teacher.centerId || "",
-    className, classKey: classKey(className), startTime, endTime, effectiveDate,
-    notes: text(input.notes, 300), status,
+    className, classKey: classKey(className), ...cleanSchedule(input),
   };
 }
 
@@ -137,12 +107,10 @@ async function checkConflicts(schoolId, doc, selfId) {
   if (others.some(o => o.classKey === doc.classKey)) {
     throw new AllocationError(`${doc.teacherName} is already allocated to ${doc.className}. Edit that allocation instead.`, 409, "DUPLICATE");
   }
-  if (doc.status === "Active" && doc.startTime) {
-    const clash = others.find(o => (o.status || "Active") === "Active" && o.startTime && o.endTime && overlaps(doc, o));
-    if (clash) {
-      throw new AllocationError(
-        `${doc.teacherName} already teaches ${clash.className} from ${clash.startTime} to ${clash.endTime}.`, 409, "TIME_CLASH");
-    }
+  const clash = clashWith(doc, others);
+  if (clash) {
+    throw new AllocationError(
+      `${doc.teacherName} already teaches ${clash.className} from ${clash.startTime} to ${clash.endTime}.`, 409, "TIME_CLASH");
   }
 }
 

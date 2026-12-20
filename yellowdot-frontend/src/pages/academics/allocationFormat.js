@@ -19,3 +19,9 @@ export function fmtDate(d) {
 }
 
 export const PAGE_SIZE = 10;
+
+/** Today as "YYYY-MM-DD" on this device's calendar (not UTC, which is yesterday before 05:30 IST). */
+export function todayLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
