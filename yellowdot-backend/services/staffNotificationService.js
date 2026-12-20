@@ -23,6 +23,7 @@
 
 const { db } = require("../firebaseAdmin");
 const roleSvc = require("./roleService");
+const allocationSvc = require("./teacherAllocationService");
 const devicesSvc = require("./staffDeviceService");
 const { isBypassRole } = require("../config/permissionsBackend");
 
@@ -246,10 +247,32 @@ const medicationRequested = quietly(async (request, { actor } = {}) => send({
 
 // ── Parent Chat ──────────────────────────────────────────────────────
 
-/** A parent wrote to the centre: everyone there who answers parent messages. */
+/**
+ * Who hears about a parent's message: the teachers allocated to the child's
+ * class (Teacher Allocation), plus the centre's leaders. A class with no
+ * allocated teacher falls back to everyone there who answers parent
+ * messages, so a message is never left with no one told. Everyone holding
+ * the module can still read and reply; this only decides who is alerted.
+ */
+async function chatRecipients(student) {
+  const { schoolId, centerId } = student;
+  const routeKey = "parent-chat";
+  const allocated = await allocationSvc.teachersOfClass(schoolId, student.class);
+  if (!allocated.length) return staffWith({ schoolId, centerId, routeKey });
+  const mine = new Set(allocated);
+  const [teachers, leaders] = await Promise.all([
+    // An allocation names the person outright, so no centre filter: a centre
+    // spelled differently on their profile must not silence the class teacher.
+    staffWith({ schoolId, routeKey, match: u => mine.has(u.id) }),
+    staffWith({ schoolId, centerId, routeKey, match: u => LEADERS.has(u.role) }),
+  ]);
+  return [...new Set([...teachers, ...leaders])];
+}
+
+/** A parent wrote to the centre: the child's class teachers and the leaders. */
 const chatMessageReceived = quietly(async (message, { student, actor } = {}) => send({
   schoolId: student.schoolId, actor,
-  to:       await staffWith({ schoolId: student.schoolId, centerId: student.centerId, routeKey: "parent-chat" }),
+  to:       await chatRecipients(student),
   type:     TYPES.CHAT_MESSAGE,
   title:    `${message.senderName || "A parent"} · ${student.studentName || "a child"}'s parent`,
   message:  message.text ? message.text.slice(0, 160) : "📷 Sent a photo",
