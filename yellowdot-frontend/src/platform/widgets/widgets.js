@@ -11,7 +11,7 @@
  * the engine, navigation, or permissions — that is the acceptance test for §3.
  */
 import {
-  CalendarCheck, Car, Cake, AlertTriangle, Heart,
+  CalendarCheck, Car, Cake, AlertTriangle, Heart, MessageCircle,
 } from "lucide-react";
 import { defineWidget } from "./defineWidget.js";
 
@@ -279,6 +279,38 @@ export const incidentsOpen = defineWidget({
   emptyState: "No incidents reported",
 });
 
+// ── Parent messages ───────────────────────────────────────────────────────────
+// So staff see a parent has written without having to open the bell (asked
+// 2026-12-21). Counts conversations whose newest message is from a parent and
+// that this person has not opened since — the server works out `unread` per
+// reader, so one person reading does not clear it for their colleagues.
+export const parentMessages = defineWidget({
+  id: "parent-messages",
+  title: "Parent messages",
+  description: "Conversations with a new message from a parent",
+  icon: MessageCircle,
+  moduleId: "parent-chat",
+  capability: "parent_chat.view",
+  priority: 12,              // a parent waiting on a reply sits near the top
+  destination: "/chat",
+  refreshInterval: 30_000,
+  layouts: ["stat"],
+  reads: {
+    threads: { service: "parent_chat", read: "threads" },
+  },
+  select: ({ threads }) => {
+    const list = Array.isArray(threads?.threads) ? threads.threads : null;
+    if (!list) return { value: "—", sub: "Not available" };
+    const waiting = list.filter(t => t.unread && t.lastSide === "parent").length;
+    return {
+      value: String(waiting),
+      sub:   waiting === 0 ? "No new messages" : waiting === 1 ? "1 new from a parent" : `${waiting} new from parents`,
+      tone:  waiting === 0 ? "good" : "warn",
+    };
+  },
+  emptyState: "No conversations yet",
+});
+
 export default [
-  attendanceToday, incidentsOpen, pickupPending, careHygieneToday, birthdaysToday,
+  attendanceToday, incidentsOpen, parentMessages, pickupPending, careHygieneToday, birthdaysToday,
 ];
