@@ -158,10 +158,39 @@ export async function obtainPushToken({ prompt = false } = {}) {
   }
 }
 
-/** Calls `handler(payload)` for pushes that arrive while the app is in front. */
+/**
+ * Calls `handler(payload)` for pushes that arrive while the app is in front,
+ * and shows the push as a phone notification anyway.
+ *
+ * While any window of the app is visible, the SDK hands a push to the page and
+ * the service worker shows nothing, so a push that came in while someone had
+ * the app open used to vanish (parents had no handler at all). Showing it
+ * through the worker's registration gives the same notification as with the
+ * app closed (lock screen, sound), and the worker's notificationclick opens
+ * its deepLink. Keep the options in step with firebase-messaging-sw.js.
+ */
 export function onForegroundPush(messaging, handler) {
   return onMessage(messaging, (payload) => {
     console.info("[pushDevice] Foreground message received:", payload);
     handler?.(payload);
+    showPushNotification(payload).catch(e =>
+      console.warn("[pushDevice] Could not show the notification:", e?.message));
+  });
+}
+
+async function showPushNotification(payload) {
+  const data  = payload?.data || {};
+  const title = data.title || payload?.notification?.title || "KUE BOXS Care";
+  const body  = data.body  || payload?.notification?.body  || "";
+  const deepLink = data.deepLink || "/";
+  const registration = await navigator.serviceWorker.ready;
+  await registration.showNotification(title, {
+    body,
+    icon:     "/icons/pwa-192x192.png",
+    badge:    "/icons/pwa-192x192.png",
+    tag:      data.type || "yd-notification",
+    renotify: true,
+    data:     { ...data, deepLink },
+    vibrate:  [200, 100, 200],
   });
 }
