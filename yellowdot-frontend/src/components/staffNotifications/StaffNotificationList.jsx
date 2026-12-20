@@ -21,6 +21,8 @@ const LOOK = {
   document_received:     [FileText,      "info"],
   medication_requested:  [Pill,          "info"],
   medication_stopped:    [Pill,          "bad"],
+  medication_due:        [Pill,          "warn"],
+  medication_overdue:    [Pill,          "bad"],
 };
 
 function when(iso) {

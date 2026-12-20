@@ -184,3 +184,22 @@ test("the same login in another school, and a platform operator, see nothing", a
   assert.deepEqual((await call("get", BASE, operator)).body.notifications, []);
   assert.equal((await call("get", `${BASE}/unread-count`, operator)).body.count, 0);
 });
+
+test("a medicine reminder reaches everyone who gives doses in that centre", async () => {
+  const doses = [
+    { studentName: "Aarav", medicineName: "Calpol", dosage: "5 ml" },
+    { studentName: "Mira",  medicineName: "Cough syrup", dosage: "2.5 ml" },
+  ];
+  const due = await svc.medicationReminder({ schoolId: S, centerId: "A", time: "14:00", stage: "due", doses });
+  assert.deepEqual(names(due), ["adminA", "owner", "teacher", "teacher2"]);
+  const [latest] = await inbox("teacher2");
+  assert.equal(latest.type, "medication_due");
+  assert.equal(latest.title, "Medicine due at 2:00 PM");
+  assert.match(latest.message, /Aarav: Calpol 5 ml; Mira: Cough syrup 2.5 ml/);
+  assert.equal(latest.deepLink, "/medication");
+
+  const late = await svc.medicationReminder({ schoolId: S, centerId: "B", time: "09:30", stage: "overdue", doses: doses.slice(0, 1) });
+  assert.deepEqual(names(late), ["adminB", "owner"]);
+  assert.equal((await inbox("adminB"))[0].title, "Overdue: 9:30 AM medicine not recorded");
+});
+
