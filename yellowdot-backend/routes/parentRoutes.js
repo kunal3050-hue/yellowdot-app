@@ -622,6 +622,7 @@ router.post("/api/parent/medication/:id/cancel", loadParent, async (req, res) =>
       schoolId: req.parent.schoolId,
       actor:    { userId: req.parent.uid || req.user.userId, name: req.parent.name || req.user.name || "" },
       reason:   req.body?.reason || "Cancelled by parent",
+      side:     "parent",
     });
     if (wasActive) staffNotif.medicationStopped(updated);
     res.json({ request: updated });

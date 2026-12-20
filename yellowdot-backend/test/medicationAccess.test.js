@@ -183,6 +183,7 @@ test("only the admin tier stops a request from the staff side", async () => {
   const r = await call("admin", "POST", `/api/medication/requests/${requestId}/cancel`, { reason: "Doctor advised" });
   assert.equal(r.status, 200);
   assert.equal(r.body.request.status, "cancelled");
+  assert.equal(r.body.request.cancelledBySide, "school");
   assert.equal(sent.at(-1).type, "medication_cancelled");
 });
 
@@ -191,5 +192,6 @@ test("a parent stops their own request and staff are told", async () => {
   const r = await call("parent", "POST", `/api/parent/medication/${made.body.request.id}/cancel`);
   assert.equal(r.status, 200);
   assert.equal(r.body.request.status, "cancelled");
+  assert.equal(r.body.request.cancelledBySide, "parent");
   assert.deepEqual(bell.at(-1), ["stopped", made.body.request.id]);
 });

@@ -2,7 +2,9 @@
  * Medication.jsx — Parent Module · Daily Care · Medication
  * ────────────────────────────────────────────────────────────────────────────
  * Ask the school to give your child a medicine, see each dose as staff record
- * it (given, or not given and why), and stop a request.
+ * it (given, or not given and why), and stop a request. Requests that were
+ * stopped (by the parent or the school, and why) or have run their course
+ * stay listed under "Stopped and finished".
  *
  * Reads and writes /api/parent/medication* (ownership-scoped). Theme tokens only.
  */
@@ -95,6 +97,39 @@ const STATUS_LOOK = {
   skipped:  { bg: colors.dangerSoft,  border: colors.dangerBorder,  text: colors.dangerStrong,  label: "Not given" },
   waiting:  { bg: colors.surface.raised, border: colors.surface.border, text: colors.text.muted, label: "Scheduled" },
 };
+
+const PAST_SHOWN = 5;
+
+/** "Stopped by you", "Stopped by the school (Priya Principal)" or "Finished". */
+function endedLine(r) {
+  if (r.status !== "cancelled") return `Finished ${fmtDateRange(r.endDate, r.endDate)}`;
+  const by = r.cancelledBySide === "parent"
+    ? `Stopped by ${r.cancelledByName ? r.cancelledByName.split(" ")[0] : "you"}`
+    : `Stopped by the school${r.cancelledByName ? ` (${r.cancelledByName})` : ""}`;
+  return `${by} · ${fmtDateRange(r.endedOn, r.endedOn)}`;
+}
+
+function PastRequest({ r, onPhoto }) {
+  const stopped = r.status === "cancelled";
+  return (
+    <div style={{ padding: spacing.md, borderRadius: radius.lg, background: colors.surface.raised, border: `1px solid ${colors.surface.border}` }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: spacing.sm, alignItems: "baseline" }}>
+        <span style={{ fontWeight: 700, color: colors.text.secondary }}>{r.medicineName} · {r.dosage}</span>
+        <span style={{ fontWeight: 700, fontSize: 12, color: stopped ? colors.dangerStrong : colors.text.muted, flexShrink: 0 }}>
+          {stopped ? "Stopped" : "Finished"}
+        </span>
+      </div>
+      <div style={{ fontSize: 13, color: colors.text.muted, marginTop: 2 }}>
+        {r.times.map(fmtDoseTime).join(", ")} · {fmtDateRange(r.startDate, r.endDate)}
+      </div>
+      <div style={{ fontSize: 13, color: colors.text.secondary, marginTop: spacing.xs }}>
+        {endedLine(r)}
+        {stopped && r.cancelReason && r.cancelReason !== "Cancelled by parent" ? ` · ${r.cancelReason}` : ""}
+      </div>
+      {r.hasPrescription && <TextButton onClick={() => onPhoto(r)}>View photo</TextButton>}
+    </div>
+  );
+}
 
 /** A record the school withdrew, e.g. "given" tapped for the wrong child. */
 function Correction({ c }) {
@@ -229,6 +264,7 @@ export default function Medication() {
   const [asking, setAsking]     = useState(false);
   const [notice, setNotice]     = useState("");
   const [photo, setPhoto]       = useState(null);
+  const [showAllPast, setShowAllPast] = useState(false);
 
   // Pick the first child once the profile arrives (same as the other Daily Care screens).
   useEffect(() => {
@@ -250,6 +286,16 @@ export default function Medication() {
   const child    = children.find(c => c.studentId === activeId);
   const today    = data?.today || "";
   const doses    = useMemo(() => data?.doses || [], [data]);
+  // Stopped, or past their last day: newest first, by when they ended.
+  const past = useMemo(
+    () => (data?.requests || [])
+      .filter(r => r.status === "cancelled" || r.endDate < today)
+      .map(r => ({ ...r, endedOn: r.status === "cancelled" ? (r.cancelledAt || "").slice(0, 10) || r.endDate : r.endDate }))
+      .sort((a, b) => b.endedOn.localeCompare(a.endedOn) || b.createdAt.localeCompare(a.createdAt)),
+    [data, today],
+  );
+  const shownPast = showAllPast ? past : past.slice(0, PAST_SHOWN);
+
   // Records the school withdrew as made by mistake, shown where they belong.
   const corrections = useMemo(() => data?.corrections || [], [data]);
   const correctionsFor = (requestId, date, time) =>
@@ -403,6 +449,20 @@ export default function Medication() {
                   </Card>
                 ))}
               </div>
+            </section>
+          )}
+
+          {past.length > 0 && (
+            <section>
+              <SectionTitle>Stopped and finished</SectionTitle>
+              <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
+                {shownPast.map(r => <PastRequest key={r.id} r={r} onPhoto={viewPhoto} />)}
+              </div>
+              {past.length > PAST_SHOWN && (
+                <TextButton onClick={() => setShowAllPast(v => !v)}>
+                  {showAllPast ? "Show fewer" : `Show ${past.length - PAST_SHOWN} more`}
+                </TextButton>
+              )}
             </section>
           )}
 
