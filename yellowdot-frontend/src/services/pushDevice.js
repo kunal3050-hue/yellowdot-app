@@ -14,6 +14,13 @@
  *     opens its data.deepLink when tapped.
  *
  * Never throws: on any failure it logs and resolves to null.
+ *
+ * ── Asking only from a tap ─────────────────────────────────────────────
+ * Safari on iPhone and iPad shows the permission question only when it is
+ * asked from a tap, and Chrome quiets (and in time auto-blocks) sites that ask
+ * on page load. So nothing here ever asks on its own: obtainPushToken() goes
+ * ahead silently once permission is granted, and only asks when called with
+ * { prompt: true } from a click handler (components/PushAlertsPrompt.jsx).
  */
 
 import { getToken, deleteToken, onMessage } from "firebase/messaging";
@@ -22,38 +29,55 @@ import app, { getMessagingInstance } from "../firebase/firebase";
 
 const VAPID_KEY = import.meta.env.VITE_FCM_VAPID_KEY;
 
-/** Resolves to { token, messaging }, or null when this browser cannot get pushes. */
-export async function obtainPushToken() {
+const hasVapidKey = () => !!VAPID_KEY && VAPID_KEY !== "YOUR_VAPID_KEY_FROM_FIREBASE_CONSOLE";
+
+/**
+ * Where this browser stands, without asking anything:
+ *   "unsupported"  no pushes here (no Notification API, which is also iPhone
+ *                  Safari outside the installed app, no service worker, or no
+ *                  VAPID key in this build)
+ *   "default"      never asked: offer the tap-to-enable prompt
+ *   "granted" | "denied"
+ */
+export function pushPermission() {
+  if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
+  if (!("serviceWorker" in navigator) || !hasVapidKey()) return "unsupported";
+  return Notification.permission;
+}
+
+/**
+ * Resolves to { token, messaging }, or null when this browser cannot get pushes.
+ * With prompt: true it may ask for permission, so call it straight from a tap:
+ * nothing is awaited before the question, or Safari would no longer count it
+ * as coming from the tap.
+ */
+export async function obtainPushToken({ prompt = false } = {}) {
   try {
-    // 1. Feature detection
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      console.warn("[pushDevice] Notification API not available in this environment.");
-      return null;
-    }
-    if (!("serviceWorker" in navigator)) {
-      console.warn("[pushDevice] Service Worker not supported in this browser.");
-      return null;
-    }
-
-    // 2. VAPID key
-    if (!VAPID_KEY || VAPID_KEY === "YOUR_VAPID_KEY_FROM_FIREBASE_CONSOLE") {
-      console.error("[FCM] ERROR — VAPID key missing or unset. Set VITE_FCM_VAPID_KEY in .env and restart Vite.");
+    // 1. Feature detection and VAPID key
+    const state = pushPermission();
+    if (state === "unsupported") {
+      if (hasVapidKey()) console.warn("[pushDevice] Push not available in this browser.");
+      else console.error("[FCM] ERROR — VAPID key missing or unset. Set VITE_FCM_VAPID_KEY in .env and restart Vite.");
       return null;
     }
 
-    // 3. Permission. Calling requestPermission() when already granted/denied is a no-op.
-    const permission = await Notification.requestPermission();
-    console.info("[pushDevice] Notification permission:", permission);
-    if (permission !== "granted") return null;
+    // 2. Permission: asked only from a tap, never on load.
+    if (state === "denied") return null;
+    if (state === "default") {
+      if (!prompt) return null;
+      const permission = await Notification.requestPermission();
+      console.info("[pushDevice] Notification permission:", permission);
+      if (permission !== "granted") return null;
+    }
 
-    // 4. Firebase Messaging instance (null on unsupported browsers)
+    // 3. Firebase Messaging instance (null on unsupported browsers)
     const messaging = await getMessagingInstance();
     if (!messaging) {
       console.warn("[pushDevice] Firebase Messaging not supported (isSupported() returned false).");
       return null;
     }
 
-    // 5. The active service worker. VitePWA uses firebase-messaging-sw.js as the
+    // 4. The active service worker. VitePWA uses firebase-messaging-sw.js as the
     //    single combined SW (Workbox precaching + FCM), so getToken() subscribes
     //    through it with no scope conflict.
     let swRegistration;
@@ -65,7 +89,7 @@ export async function obtainPushToken() {
       return null;
     }
 
-    // 6. The token
+    // 5. The token
     let token;
     try {
       token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: swRegistration });

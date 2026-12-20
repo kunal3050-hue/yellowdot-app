@@ -103,20 +103,29 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 // Background message handler — app is closed or in background
+//
+// The backend sends data-only messages (yellowdot-backend/services/pushMessage.js):
+// title and body are in payload.data, and this is the only place they are shown.
+// A message that still carries a `notification` block (the Firebase console, an
+// old server) has ALREADY been shown by the SDK before this runs, so showing it
+// here as well would put two notifications on the phone.
 messaging.onBackgroundMessage(function (payload) {
   console.log("[firebase-messaging-sw] Background message:", payload);
+  if (payload.notification) return;
 
-  const title    = payload.notification?.title || "KUE BOXS Care";
-  const body     = payload.notification?.body  || "";
-  const deepLink = payload.data?.deepLink      || "/parent-notifications";
+  const data     = payload.data || {};
+  const title    = data.title    || "KUE BOXS Care";
+  const body     = data.body     || "";
+  const deepLink = data.deepLink || "/parent-notifications";
 
   return self.registration.showNotification(title, {
     body,
-    icon:    "/icons/pwa-192x192.png",
-    badge:   "/icons/pwa-192x192.png",
-    tag:     payload.data?.type || "yd-notification",
-    data:    { deepLink, ...payload.data },
-    vibrate: [200, 100, 200],
+    icon:     "/icons/pwa-192x192.png",
+    badge:    "/icons/pwa-192x192.png",
+    tag:      data.type || "yd-notification",
+    renotify: true,   // a newer alert of the same kind replaces the old one, and still buzzes
+    data:     { ...data, deepLink },
+    vibrate:  [200, 100, 200],
   });
 });
 
