@@ -25,7 +25,7 @@ const FILTER_TABS = [
   { key: "daily_care",    label: "Daily Care",     types: ["nap_started","nap_ended","food_consumption","medication_given","medication_skipped","medication_cancelled","medication_corrected"] },
   { key: "memories",      label: "Memories",       types: ["new_memory","new_activity"] },
   { key: "communication", label: "Communication",  types: ["holiday_announced","circular_published","announcement","emergency_closure"] },
-  { key: "billing",       label: "Billing",        types: ["fee_reminder","fee_due_today","fee_overdue","payment_received"] },
+  { key: "billing",       label: "Billing",        types: ["fee_invoice","fee_reminder","fee_due_today","fee_overdue","payment_received"] },
   { key: "security",     label: "Security",       types: ["pickup_request"] },
 ];
 
@@ -54,6 +54,7 @@ const TYPE_ICON = {
   circular_published:  "📋",
   announcement:        "📢",
   emergency_closure:   "⚠️",
+  fee_invoice:         "🧾",
   fee_reminder:        "💰",
   fee_due_today:       "💳",
   fee_overdue:         "🔴",

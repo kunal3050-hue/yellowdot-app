@@ -64,6 +64,7 @@ const M      = require("./billingMoney");
 const tenantSvc = require("./tenantService");
 const settingsSvc = require("./settingsService");
 const { directImageUrl } = require("../utils/directImageUrl");
+const billingNotif = require("./billingNotifications");
 
 const {
   money, sumMoney, addMoney, subtractMoney,
@@ -753,6 +754,7 @@ async function createInvoice(data = {}, ctx = {}) {
   // cannot delay the response to a staff member who just raised a bill. The
   // raise is the money record and must not depend on the courtesy on top.
   _queueMail("invoice", invoice.invoiceId, schoolId);
+  billingNotif.invoiceRaised(invoice, { schoolId });
 
   return invoice;
 }
@@ -926,6 +928,7 @@ async function generateForPeriod({
       lines: item.lines, student: item.student, period,
       invoiceDate: today(), dueDate: due, notes: "", generatedBy: "plan",
     }, { schoolId, centerId, actorUserId });
+    billingNotif.invoiceRaised(invoice, { schoolId });
 
     created.push({
       invoiceId:     invoice.invoiceId,
@@ -1233,8 +1236,10 @@ async function recordPayment(data = {}, ctx = {}) {
   // The receipt, to both parents. A family that has just handed over cash
   // should not have to ask for proof of it.
   _queueMail("receipt", recorded.paymentId, schoolId);
+  const invoice = toInvoice(result.invoice);
+  billingNotif.paymentRecorded(recorded, invoice, { schoolId });
 
-  return { payment: recorded, invoice: toInvoice(result.invoice) };
+  return { payment: recorded, invoice };
 }
 
 /**
