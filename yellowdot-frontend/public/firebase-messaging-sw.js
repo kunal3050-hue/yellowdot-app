@@ -85,7 +85,37 @@ workbox.routing.registerRoute(
   })
 );
 
-// ── 2. Firebase Cloud Messaging ───────────────────────────────────
+// ── 2. Delivery receipts ──────────────────────────────────────────
+// FCM only says it accepted a push. Each push carries data.pushId, and this
+// worker posts a receipt for it to the backend (routes/pushReceiptRoutes.js,
+// one log line each, nothing stored): reached the worker, shown, or failed.
+// Registered before the Firebase scripts load, so a receipt still goes out if
+// they fail. text/plain + no-cors is a simple request: no CORS preflight.
+const RECEIPT_URL =
+  (self.location.hostname.startsWith("app.")
+    ? `https://api.${self.location.hostname.slice(4)}`   // app.kueboxs.com → api.kueboxs.com
+    : self.location.origin) + "/api/push-receipt";
+
+function sendReceipt(receipt) {
+  return fetch(RECEIPT_URL, {
+    method: "POST", mode: "no-cors", keepalive: true,
+    headers: { "content-type": "text/plain" },
+    body: JSON.stringify(receipt),
+  }).catch(() => { /* diagnostics must never break a push */ });
+}
+
+self.addEventListener("push", (event) => {
+  let id = "", type = "";
+  try { const d = event.data?.json()?.data || {}; id = d.pushId || ""; type = d.type || ""; } catch { /* not ours */ }
+  // How many app windows are on screen: with one, the SDK gives the push to
+  // the page (a page-* receipt follows) and this worker shows nothing.
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true })
+      .then(list => sendReceipt({ id, type, stage: "sw-push", visible: list.filter(c => c.visibilityState === "visible").length }))
+  );
+});
+
+// ── 3. Firebase Cloud Messaging ───────────────────────────────────
 importScripts("https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.11.0/firebase-messaging-compat.js");
 
@@ -126,7 +156,10 @@ messaging.onBackgroundMessage(function (payload) {
     renotify: true,   // a newer alert of the same kind replaces the old one, and still buzzes
     data:     { ...data, deepLink },
     vibrate:  [200, 100, 200],
-  });
+  }).then(
+    () => sendReceipt({ id: data.pushId, type: data.type, stage: "sw-shown" }),
+    (err) => sendReceipt({ id: data.pushId, type: data.type, stage: "sw-failed", error: String(err && err.message || err) }),
+  );
 });
 
 // Notification click → deep-link into the app

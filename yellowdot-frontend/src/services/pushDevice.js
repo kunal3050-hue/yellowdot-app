@@ -172,10 +172,27 @@ export async function obtainPushToken({ prompt = false } = {}) {
 export function onForegroundPush(messaging, handler) {
   return onMessage(messaging, (payload) => {
     console.info("[pushDevice] Foreground message received:", payload);
+    const { pushId: id, type } = payload?.data || {};
+    sendReceipt({ id, type, stage: "page-received" });
     handler?.(payload);
-    showPushNotification(payload).catch(e =>
-      console.warn("[pushDevice] Could not show the notification:", e?.message));
+    showPushNotification(payload).then(
+      () => sendReceipt({ id, type, stage: "page-shown" }),
+      (e) => {
+        console.warn("[pushDevice] Could not show the notification:", e?.message);
+        sendReceipt({ id, type, stage: "page-failed", error: String(e?.message || e) });
+      },
+    );
   });
+}
+
+// Same receipt as the service worker posts (see firebase-messaging-sw.js).
+const RECEIPT_URL = `${import.meta.env.VITE_API_URL || ""}/api/push-receipt`;
+function sendReceipt(receipt) {
+  fetch(RECEIPT_URL, {
+    method: "POST", mode: "no-cors", keepalive: true,
+    headers: { "content-type": "text/plain" },
+    body: JSON.stringify(receipt),
+  }).catch(() => { /* diagnostics must never break a push */ });
 }
 
 async function showPushNotification(payload) {

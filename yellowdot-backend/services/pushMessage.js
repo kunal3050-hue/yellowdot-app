@@ -15,9 +15,17 @@
  * Every value in `data` must be a string (FCM rejects anything else).
  */
 
-function webPushMessage({ type, title, message, deepLink }) {
+const crypto = require("crypto");
+
+/** A short random id that follows one push from sender to device receipts. */
+const newPushId = () => crypto.randomBytes(6).toString("hex");
+
+function webPushMessage({ type, title, message, deepLink, pushId = newPushId() }) {
   return {
     data: {
+      // The device posts it back with each receipt (routes/pushReceiptRoutes.js),
+      // and the sender logs it, so the two can be matched in `docker logs`.
+      pushId,
       type:      type || "",
       title:     title || "",
       body:      message || "",
@@ -30,4 +38,4 @@ function webPushMessage({ type, title, message, deepLink }) {
   };
 }
 
-module.exports = { webPushMessage };
+module.exports = { webPushMessage, newPushId };
