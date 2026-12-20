@@ -97,7 +97,7 @@ async function loginOfStaff(staffId, schoolId) {
 // Also pushed to phones whatever their priority: things someone must act on
 // now. The two reminder types come from medicationReminders.js.
 const PUSHED_TYPES = new Set([
-  TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, "medication_due", "medication_overdue",
+  TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, TYPES.MEDICATION_DUE, TYPES.MEDICATION_OVERDUE,
   TYPES.INCIDENT_REPORTED,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
