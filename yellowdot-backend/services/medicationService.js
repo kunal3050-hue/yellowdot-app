@@ -14,6 +14,7 @@
  *     hasPrescription  true when a photo is held in medicationPrescriptions
  *     consentAt, requestedBy, requestedByName,
  *     cancelledAt, cancelledBy, cancelledByName, cancelReason,
+ *     cancelledBySide  "parent" | "school" (older records: inferred)
  *     createdAt, updatedAt
  *
  *   medicationDoses/{requestId}__{date}__{HHmm}
@@ -116,6 +117,8 @@ function shapeRequest(snap) {
     requestedByName: d.requestedByName || "",
     cancelledAt:     d.cancelledAt || "",
     cancelledByName: d.cancelledByName || "",
+    cancelledBySide: d.status !== "cancelled" ? ""
+      : d.cancelledBySide || (d.cancelledBy && d.cancelledBy === d.requestedBy ? "parent" : "school"),
     cancelReason:    d.cancelReason || "",
     createdAt:       d.createdAt || "",
     updatedAt:       d.updatedAt || "",
@@ -213,7 +216,7 @@ async function createRequest(input, { student, parent, today = schoolToday() }) 
     consentAt:       now,
     requestedBy:     parent.userId || "",
     requestedByName: parent.name || "",
-    cancelledAt: "", cancelledBy: "", cancelledByName: "", cancelReason: "",
+    cancelledAt: "", cancelledBy: "", cancelledByName: "", cancelledBySide: "", cancelReason: "",
     createdAt: now, updatedAt: now,
   };
   await ref.set(doc);
@@ -235,7 +238,8 @@ async function getRequest(id) {
  * Stop a request. Doses already recorded stay on the record; no further
  * doses are due from it.
  */
-async function cancelRequest(id, { schoolId, actor, reason = "" }) {
+/** `side` says who stopped it, "parent" or "school", for the parent's history. */
+async function cancelRequest(id, { schoolId, actor, reason = "", side = "school" }) {
   const req = await getRequest(id);
   if (!req || req.schoolId !== schoolId) throw new MedicationError("Request not found.", 404, "NOT_FOUND");
   if (req.status === "cancelled") return req;
@@ -243,6 +247,7 @@ async function cancelRequest(id, { schoolId, actor, reason = "" }) {
   const patch = {
     status: "cancelled", cancelledAt: now,
     cancelledBy: actor?.userId || "", cancelledByName: actor?.name || "",
+    cancelledBySide: side === "parent" ? "parent" : "school",
     cancelReason: text(reason, 200), updatedAt: now,
   };
   await requests().doc(id).update(patch);

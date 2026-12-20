@@ -199,3 +199,22 @@ test("a parent sees corrections for their child only, in the window", () => with
   assert.deepEqual(await svc.undosForStudent("YD001", "school-b", { from: "2026-12-06", to: TODAY }), []);
   assert.deepEqual(await svc.undosForStudent("YD001", "school-a", { from: "2026-12-20", to: "2026-12-21" }), []);
 }));
+
+test("a stopped request records who stopped it; older records are inferred", () => withFakeDb(async (fake) => {
+  const a = await create();
+  const b = await create();
+  const byParent = await svc.cancelRequest(a.id, { schoolId: "school-a", actor: PARENT, reason: "Better now", side: "parent" });
+  const bySchool = await svc.cancelRequest(b.id, { schoolId: "school-a", actor: ADMIN, reason: "Doctor's note expired" });
+  assert.equal(byParent.cancelledBySide, "parent");
+  assert.equal(bySchool.cancelledBySide, "school");
+
+  // Records stopped before the field existed.
+  fake.seed("medicationRequests", "old-p", { schoolId: "school-a", studentId: "YD001", status: "cancelled", requestedBy: "parent-1", cancelledBy: "parent-1", createdAt: "2026-12-01" });
+  fake.seed("medicationRequests", "old-s", { schoolId: "school-a", studentId: "YD001", status: "cancelled", requestedBy: "parent-1", cancelledBy: "admin-1", createdAt: "2026-12-02" });
+  const list = await svc.listForStudent("YD001", "school-a");
+  const side = id => list.find(r => r.id === id).cancelledBySide;
+  assert.equal(side("old-p"), "parent");
+  assert.equal(side("old-s"), "school");
+  assert.equal((await svc.getRequest(a.id)).cancelledBySide, "parent");
+  assert.equal(list.find(r => r.status === "active"), undefined);
+}));
