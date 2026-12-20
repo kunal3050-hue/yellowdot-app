@@ -8,10 +8,23 @@
  *   staff   → components/staffNotifications/StaffPushRegistrar.jsx
  *
  * Requirements:
- *   • VITE_FCM_VAPID_KEY must be set in .env (Firebase Console → Project
- *     Settings → Cloud Messaging → Web Push certificates)
  *   • public/firebase-messaging-sw.js shows the push when the app is closed and
  *     opens its data.deepLink when tapped.
+ *
+ * ── Which push key (VAPID) ─────────────────────────────────────────────
+ * getToken() is given no vapidKey, so Firebase uses its own built-in key. The
+ * key this app used to pass (VITE_FCM_VAPID_KEY) is not a Web Push certificate
+ * of the yellowdot-app project: fcmregistrations.googleapis.com answered every
+ * registration made with it with 401 UNAUTHENTICATED, so no parent or staff
+ * device was ever registered. The same request with the built-in key succeeds.
+ * To use a project key again, generate one under Firebase Console → Project
+ * Settings → Cloud Messaging → Web Push certificates, pass it to getToken(),
+ * and change PUSH_KEY below with it.
+ *
+ * A browser keeps one push subscription per service worker, tied to the key it
+ * was made with, and the SDK reuses whatever subscription it finds. Every
+ * device that tried the old key still holds one, which FCM can never deliver
+ * to, so a subscription made with any other key is dropped before getToken().
  *
  * Never throws: on any failure it logs and resolves to null.
  *
@@ -27,21 +40,33 @@ import { getToken, deleteToken, onMessage } from "firebase/messaging";
 import { getInstallations, deleteInstallations } from "firebase/installations";
 import app, { getMessagingInstance } from "../firebase/firebase";
 
-const VAPID_KEY = import.meta.env.VITE_FCM_VAPID_KEY;
+// Firebase's built-in Web Push key: what getToken() uses when given no vapidKey.
+const PUSH_KEY = "BDOU99-h67HcA6JeFXHbSNMu7e2yNNu3RzoMj8TM4W88jITfq7ZmPvIM1Iv-4_l2LxQcYwhqby2xGpWwzjfAnG4";
 
-const hasVapidKey = () => !!VAPID_KEY && VAPID_KEY !== "YOUR_VAPID_KEY_FROM_FIREBASE_CONSOLE";
+const base64Url = (buf) =>
+  btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+/** Drops this worker's push subscription if it was made with a key other than PUSH_KEY. */
+async function dropForeignSubscription(swRegistration) {
+  const sub = await swRegistration.pushManager?.getSubscription();
+  const key = sub?.options?.applicationServerKey;
+  // No subscription, or a browser that does not say which key: leave it, so a
+  // working device is never re-subscribed (and given a new token) on every load.
+  if (!key || base64Url(key) === PUSH_KEY) return;
+  console.info("[pushDevice] Dropping a push subscription made with another key.");
+  await sub.unsubscribe();
+}
 
 /**
  * Where this browser stands, without asking anything:
  *   "unsupported"  no pushes here (no Notification API, which is also iPhone
- *                  Safari outside the installed app, no service worker, or no
- *                  VAPID key in this build)
+ *                  Safari outside the installed app, or no service worker)
  *   "default"      never asked: offer the tap-to-enable prompt
  *   "granted" | "denied"
  */
 export function pushPermission() {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
-  if (!("serviceWorker" in navigator) || !hasVapidKey()) return "unsupported";
+  if (!("serviceWorker" in navigator)) return "unsupported";
   return Notification.permission;
 }
 
@@ -53,11 +78,10 @@ export function pushPermission() {
  */
 export async function obtainPushToken({ prompt = false } = {}) {
   try {
-    // 1. Feature detection and VAPID key
+    // 1. Feature detection
     const state = pushPermission();
     if (state === "unsupported") {
-      if (hasVapidKey()) console.warn("[pushDevice] Push not available in this browser.");
-      else console.error("[FCM] ERROR — VAPID key missing or unset. Set VITE_FCM_VAPID_KEY in .env and restart Vite.");
+      console.warn("[pushDevice] Push not available in this browser.");
       return null;
     }
 
@@ -89,10 +113,12 @@ export async function obtainPushToken({ prompt = false } = {}) {
       return null;
     }
 
-    // 5. The token
+    // 5. The token, through a subscription made with the right key
+    try { await dropForeignSubscription(swRegistration); }
+    catch (e) { console.warn("[pushDevice] Could not check the push subscription:", e?.message); }
     let token;
     try {
-      token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: swRegistration });
+      token = await getToken(messaging, { serviceWorkerRegistration: swRegistration });
     } catch (tokenErr) {
       // Stale Firebase Installation auth tokens cached in IndexedDB can cause
       // fcmregistrations.googleapis.com to return 401 UNAUTHENTICATED. Delete the
@@ -109,7 +135,7 @@ export async function obtainPushToken({ prompt = false } = {}) {
       try { await deleteToken(messaging); } catch (e) { console.warn("[FCM] deleteToken cleanup:", e?.message); }
       try { await deleteInstallations(getInstallations(app)); } catch (e) { console.warn("[FCM] deleteInstallations cleanup:", e?.message); }
       try {
-        token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: swRegistration });
+        token = await getToken(messaging, { serviceWorkerRegistration: swRegistration });
         console.log("[FCM] Recovered after cache clear ✅");
       } catch (retryErr) {
         console.error("[FCM] ERROR — getToken() failed even after cache clear. Firebase error code:", retryErr?.code, "name:", retryErr?.name, "message:", retryErr?.message);

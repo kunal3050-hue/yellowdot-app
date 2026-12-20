@@ -168,7 +168,7 @@ function ParentLayoutInner({ children }) {
   // Register FCM push notification token once on session start, silently when
   // permission is already granted; the card below asks from a tap otherwise.
   // The hook is fully safe: exits early if the browser doesn't support push,
-  // if permission is denied, or if the VAPID key is not configured.
+  // or if permission is denied.
   const { enable: enablePush } = usePushNotifications();
 
   return (
