@@ -30,6 +30,7 @@
 
 const { db } = require("../firebaseAdmin");
 const { getMessaging } = require("firebase-admin/messaging");
+const { webPushMessage } = require("./pushMessage");
 const { FieldValue } = require("firebase-admin/firestore");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
@@ -183,17 +184,8 @@ async function sendPush(parent, { title, message, type, deepLink }) {
   const token = parent.fcmToken;
   if (!token) return;
   try {
-    await getMessaging().send({
-      token,
-      notification: { title, body: message },
-      data: {
-        type:      type || "",
-        deepLink:  deepLink || "",
-        createdAt: nowISO(),
-      },
-      android: { priority: "high" },
-      apns:    { payload: { aps: { sound: "default" } } },
-    });
+    // Data-only: the service worker shows it once (see pushMessage.js).
+    await getMessaging().send({ token, ...webPushMessage({ type, title, message, deepLink }) });
   } catch (e) {
     // Invalid/expired FCM token — clear it so we stop trying
     if (e.code === "messaging/registration-token-not-registered") {

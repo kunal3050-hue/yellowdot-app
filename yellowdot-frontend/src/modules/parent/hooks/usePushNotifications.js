@@ -3,37 +3,49 @@
  * ──────────────────────────────────────────────────────────────────
  * Call once from ParentLayout when a parent session starts.
  *
- * Gets this browser's push token (services/pushDevice.js: permission prompt,
- * service worker, getToken), stores it on the parent's Firestore doc through
- * the backend so the server can push to this device, and passes pushes that
- * arrive while the app is open to an optional callback.
+ * Gets this browser's push token (services/pushDevice.js: service worker,
+ * getToken), stores it on the parent's Firestore doc through the backend so
+ * the server can push to this device, and passes pushes that arrive while the
+ * app is open to an optional callback.
+ *
+ * Permission is never asked on load: with it already granted the device is
+ * registered silently, and `enable` (for the "Turn on alerts" card's tap) asks.
  *
  * The hook is safe to call in environments where messaging isn't supported —
  * it exits early and never throws.
  */
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { obtainPushToken, onForegroundPush } from "../../../services/pushDevice";
 import { registerFcmToken } from "../services/notificationService";
 
 export default function usePushNotifications({ onForegroundMessage } = {}) {
   const initialized = useRef(false);
+  const handler = useRef(onForegroundMessage);
+  useEffect(() => { handler.current = onForegroundMessage; }, [onForegroundMessage]);
+
+  const register = useCallback(async ({ prompt = false } = {}) => {
+    const device = await obtainPushToken({ prompt });
+    if (!device) return false;
+    try {
+      await registerFcmToken(device.token);
+      console.info("[usePushNotifications] FCM token registered. ✅");
+      onForegroundPush(device.messaging, p => handler.current?.(p));
+      return true;
+    } catch (e) {
+      console.warn("[usePushNotifications] Setup error:", e?.message, e);
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     // Run once per mount — re-registration on every render is wasteful
     if (initialized.current) return;
     initialized.current = true;
+    register();   // silent: does nothing until permission is granted
+  }, [register]);
 
-    (async () => {
-      const device = await obtainPushToken();
-      if (!device) return;
-      try {
-        await registerFcmToken(device.token);
-        console.info("[usePushNotifications] FCM token registered. ✅");
-        onForegroundPush(device.messaging, onForegroundMessage);
-      } catch (e) {
-        console.warn("[usePushNotifications] Setup error:", e?.message, e);
-      }
-    })();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** For a click handler: may ask for permission. */
+  const enable = useCallback(() => register({ prompt: true }), [register]);
+  return { enable };
 }

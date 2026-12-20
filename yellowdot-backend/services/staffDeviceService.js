@@ -20,6 +20,7 @@
 const { db } = require("../firebaseAdmin");
 const { FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { webPushMessage } = require("./pushMessage");
 
 const MAX_DEVICES = 5;
 const MAX_TOKEN_LENGTH = 4096;
@@ -83,11 +84,8 @@ async function push(userIds, { type, title, message, deepLink }) {
     const batch = targets.slice(i, i + FCM_BATCH);
     const res = await messaging().sendEachForMulticast({
       tokens: batch.map(t => t.token),
-      notification: { title, body: message },
-      // The service worker opens data.deepLink when the push is tapped.
-      data: { type: type || "", deepLink: deepLink || "", createdAt: new Date().toISOString() },
-      android: { priority: "high" },
-      apns:    { payload: { aps: { sound: "default" } } },
+      // Data-only: the service worker shows it once and opens data.deepLink.
+      ...webPushMessage({ type, title, message, deepLink }),
     });
     delivered += res.successCount;
 

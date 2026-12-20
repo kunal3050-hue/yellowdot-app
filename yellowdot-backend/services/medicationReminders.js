@@ -113,7 +113,7 @@ function start() {
   if (timer) return timer;
   timer = setInterval(tick, TICK_MS);
   if (typeof timer.unref === "function") timer.unref();
-  console.log(`[medication-reminders] armed — every ${TICK_MS / 60000} min, staff bell only`);
+  console.log(`[medication-reminders] armed — every ${TICK_MS / 60000} min, staff bell and phone push`);
   return timer;
 }
 
