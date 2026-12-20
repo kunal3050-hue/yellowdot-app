@@ -121,6 +121,7 @@ const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
 const studentDocumentRoutes  = require("./routes/studentDocumentRoutes");
 const careRoutes             = require("./routes/careRoutes");
 const medicationRoutes       = require("./routes/medicationRoutes");
+const chatRoutes             = require("./routes/chatRoutes");
 const academicsRoutes        = require("./routes/academicsRoutes");
 const familyRoutes           = require("./routes/familyRoutes");
 const journeyRoutes          = require("./routes/journeyRoutes");
@@ -180,6 +181,7 @@ app.use(pushReceiptRoutes);    // /api/push-receipt  (devices report pushes; no 
 app.use(studentDocumentRoutes); // /api/students/:id/documents + /api/parent/child/:id/documents  (must be before parentRoutes)
 app.use(careRoutes);           // /api/care/*  (Care & Hygiene — staff only)
 app.use(medicationRoutes);     // /api/medication/*  (Medication Log — staff only)
+app.use(chatRoutes);           // /api/chat/*  (Parent Chat — staff side)
 app.use(academicsRoutes);      // /api/academics/*  (Class Management)
 app.use(eventRoutes);          // /api/events/*  (Events — staff CRUD)
 app.use(ptmRoutes);            // /api/ptm/*       (PTM — staff CRUD + slot management)

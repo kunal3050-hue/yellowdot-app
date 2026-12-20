@@ -144,6 +144,7 @@ export const PERMISSION_CATEGORIES = [
       { id: "announcements", label: "Announcements", actions: ["view"] },
       { id: "events",        label: "Events",        actions: ["view"] },
       { id: "ptm",           label: "PTM",           actions: ["view"] },
+      { id: "parent_chat",   label: "Parent Chat",   actions: ["view"] },
     ],
   },
   {
@@ -238,6 +239,7 @@ const MODULE_ROUTE_MAP = {
   incidents:         ["incidents"],
   care_hygiene:      ["care-hygiene"],
   medication:        ["medication"],
+  parent_chat:       ["parent-chat"],
   qr_management:     ["qr-management"],
   staff_checkout:    ["staff-checkout"],
   classes_batches:   ["academics-classes", "academics-batches"],
@@ -483,6 +485,7 @@ export const PERMISSION_DESCRIPTIONS = {
   announcements: { view: "View announcements" },
   events:        { view: "View scheduled events" },
   ptm:           { view: "View parent-teacher meeting scheduling" },
+  parent_chat:   { view: "Read every parent conversation in the school and reply to it" },
   staff_attendance:         { view: "View your own staff attendance record" },
   staff_attendance_manage:  { view: "View and manage staff attendance & shifts for others" },
   staff_leave:              { view: "View your own leave record" },

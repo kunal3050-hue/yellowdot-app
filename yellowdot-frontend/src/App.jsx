@@ -48,6 +48,7 @@ const FoodMenu            = lazy(() => import("./pages/FoodMenu"));
 const FoodConsumption     = lazy(() => import("./pages/FoodConsumption"));
 const CareHygiene         = lazy(() => import("./pages/CareHygiene"));
 const Medication          = lazy(() => import("./pages/Medication"));
+const ParentChat          = lazy(() => import("./pages/ParentChat"));
 
 
 
@@ -525,6 +526,14 @@ function App() {
               element={
                 <ProtectedRoute routeKey="medication">
                   <MainLayout><Medication /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/chat"
+              element={
+                <ProtectedRoute routeKey="parent-chat">
+                  <MainLayout><ParentChat /></MainLayout>
                 </ProtectedRoute>
               }
             />

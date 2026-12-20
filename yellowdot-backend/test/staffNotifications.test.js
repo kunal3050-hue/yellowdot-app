@@ -112,6 +112,21 @@ test("a parent stopping a medicine tells the same people not to give it", async 
   assert.equal((await inbox("adminB"))[0].type, "medication_stopped");
 });
 
+test("a parent's chat message reaches everyone in that centre who answers parents, and is pushed", async () => {
+  const student = { schoolId: S, centerId: "A", studentId: "YD001", studentName: "Diya Patel" };
+  const told = await svc.chatMessageReceived({ id: "m1", senderName: "Meera", text: "Diya has a cough." }, { student });
+  assert.deepEqual(names(told), ["adminA", "owner", "teacher", "teacher2"]);
+  const [n] = await inbox("teacher");
+  assert.equal(n.type, "chat_message");
+  assert.equal(n.title, "Meera · Diya Patel's parent");
+  assert.equal(n.message, "Diya has a cough.");
+  assert.equal(n.deepLink, "/chat?child=YD001");
+  assert.equal(svc.shouldPush(n.type, n.priority), true);
+
+  await svc.chatMessageReceived({ id: "m2", senderName: "Meera", text: "" }, { student });
+  assert.equal((await inbox("teacher"))[0].message, "📷 Sent a photo");
+});
+
 test("a leave request reaches approvers; the answer reaches the employee", async () => {
   assert.deepEqual(names(await svc.leaveRequested(leave(), { actor: actor("teacher") })), ["adminA", "owner"]);
   assert.deepEqual(names(await svc.leaveDecided(leave({ status: "rejected", approverComment: "Sports day" }), { actor: actor("owner") })), ["teacher"]);

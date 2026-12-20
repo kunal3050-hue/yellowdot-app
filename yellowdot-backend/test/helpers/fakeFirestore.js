@@ -73,12 +73,20 @@ function createFakeFirestore() {
 
   function matchesFilters(data, filters) {
     return filters.every(([field, op, value]) => {
-      if (op === "==") return data[field] === value;
-      // Two more, for the parent notification lookup (parents.studentIds) and
-      // the fee reminder pass (status in [...]). Anything else still throws.
-      if (op === "array-contains") return Array.isArray(data[field]) && data[field].includes(value);
-      if (op === "in") return Array.isArray(value) && value.includes(data[field]);
-      throw new Error(`fakeFirestore only supports "==", "array-contains" and "in" filters (got "${op}" on "${field}")`);
+      const v = data[field];
+      switch (op) {
+        case "==": return v === value;
+        // For the parent notification lookup (parents.studentIds) and the fee
+        // reminder pass (status in [...]).
+        case "array-contains": return Array.isArray(v) && v.includes(value);
+        case "in": return Array.isArray(value) && value.includes(v);
+        // Range filters, as Firestore applies them: a missing field never matches.
+        case "<":  return v !== undefined && v <  value;
+        case "<=": return v !== undefined && v <= value;
+        case ">":  return v !== undefined && v >  value;
+        case ">=": return v !== undefined && v >= value;
+        default: throw new Error(`fakeFirestore does not support "${op}" filters (on "${field}")`);
+      }
     });
   }
 
