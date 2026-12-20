@@ -24,6 +24,7 @@ import { colors, spacing, radius, shadows, typography, layout } from "../theme";
 import { useUnreadCount } from "../hooks/useNotifications";
 import useChatUnread from "../hooks/useChatUnread";
 import usePushNotifications from "../hooks/usePushNotifications";
+import PushAlertsPrompt from "../../../components/PushAlertsPrompt";
 import { ActiveChildProvider, useActiveChild } from "../contexts/ActiveChildContext";
 import { PLATFORM_NAME } from "../../../config/environment";
 
@@ -166,13 +167,15 @@ function ParentLayoutInner({ children }) {
   const { count: unreadCount } = useUnreadCount();
   const { any: chatUnread } = useChatUnread();
 
-  // Register FCM push notification token once on session start.
+  // Register FCM push notification token once on session start, silently when
+  // permission is already granted; the card below asks from a tap otherwise.
   // The hook is fully safe: exits early if the browser doesn't support push,
-  // if permission is denied, or if the VAPID key is not configured.
-  usePushNotifications();
+  // or if permission is denied.
+  const { enable: enablePush } = usePushNotifications();
 
   return (
     <div style={{ minHeight: "100vh", background: T.bg, display: "flex", flexDirection: "column" }}>
+      <PushAlertsPrompt onEnable={enablePush} subtitle="Your child's updates" />
 
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <header style={{

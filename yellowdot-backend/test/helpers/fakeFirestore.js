@@ -11,8 +11,8 @@
  * integration by running the REAL, unmodified service code end-to-end
  * (not each function mocked individually, unlike every other Finance
  * Foundation test file) against a realistic multi-step scenario. It is
- * intentionally NOT a faithful Firestore emulator: only "==" filters are
- * supported (the only operator any Finance Foundation query uses), there
+ * intentionally NOT a faithful Firestore emulator: only "==", "array-contains"
+ * and "in" filters are supported, there
  * is no real transactional isolation between concurrent callers (fine
  * for a single-threaded test), but dotted-path field keys in
  * update()/merge-set() calls (e.g. `{"financeAccount.creditBalance": 200}`,
@@ -76,6 +76,10 @@ function createFakeFirestore() {
       const v = data[field];
       switch (op) {
         case "==": return v === value;
+        // For the parent notification lookup (parents.studentIds) and the fee
+        // reminder pass (status in [...]).
+        case "array-contains": return Array.isArray(v) && v.includes(value);
+        case "in": return Array.isArray(value) && value.includes(v);
         // Range filters, as Firestore applies them: a missing field never matches.
         case "<":  return v !== undefined && v <  value;
         case "<=": return v !== undefined && v <= value;

@@ -30,6 +30,7 @@
 
 const { db } = require("../firebaseAdmin");
 const { getMessaging } = require("firebase-admin/messaging");
+const { webPushMessage, newPushId } = require("./pushMessage");
 const { FieldValue } = require("firebase-admin/firestore");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
@@ -82,6 +83,10 @@ const TYPES = {
   PTM_REMINDER:       "ptm_reminder",
   // Security
   PICKUP_REQUEST:     "pickup_request",
+  FEE_INVOICE:        "fee_invoice",
+  FEE_PAYMENT:        "payment_received",   // the parent app's Billing filter already uses this name
+  FEE_INVOICE_VOID:   "fee_invoice_void",
+  FEE_PAYMENT_REVERSED: "payment_reversed",
   FEE_REMINDER:       "fee_reminder",
   FEE_DUE_TODAY:      "fee_due_today",
   FEE_OVERDUE:        "fee_overdue",
@@ -130,6 +135,10 @@ const TYPE_META = {
   [TYPES.PTM_RESCHEDULED]:   { priority: PRIORITY.MEDIUM },
   [TYPES.PTM_CANCELLED]:     { priority: PRIORITY.MEDIUM },
   [TYPES.PTM_REMINDER]:      { priority: PRIORITY.HIGH   },
+  [TYPES.FEE_INVOICE]:       { priority: PRIORITY.MEDIUM },
+  [TYPES.FEE_PAYMENT]:       { priority: PRIORITY.MEDIUM },
+  [TYPES.FEE_INVOICE_VOID]:  { priority: PRIORITY.MEDIUM },
+  [TYPES.FEE_PAYMENT_REVERSED]: { priority: PRIORITY.HIGH },
   [TYPES.FEE_REMINDER]:      { priority: PRIORITY.LOW    },
   [TYPES.FEE_DUE_TODAY]:     { priority: PRIORITY.MEDIUM },
   [TYPES.FEE_OVERDUE]:       { priority: PRIORITY.HIGH   },
@@ -186,17 +195,10 @@ async function sendPush(parent, { title, message, type, deepLink }) {
   const token = parent.fcmToken;
   if (!token) return;
   try {
-    await getMessaging().send({
-      token,
-      notification: { title, body: message },
-      data: {
-        type:      type || "",
-        deepLink:  deepLink || "",
-        createdAt: nowISO(),
-      },
-      android: { priority: "high" },
-      apns:    { payload: { aps: { sound: "default" } } },
-    });
+    // Data-only: the service worker shows it once (see pushMessage.js).
+    const pushId = newPushId();
+    await getMessaging().send({ token, ...webPushMessage({ type, title, message, deepLink, pushId }) });
+    console.log(`[push] sent id=${pushId} to=parent type=${type || "-"} accepted=1`);
   } catch (e) {
     // Invalid/expired FCM token — clear it so we stop trying
     if (e.code === "messaging/registration-token-not-registered") {

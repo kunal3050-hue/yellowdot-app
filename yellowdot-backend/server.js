@@ -117,6 +117,7 @@ const ptmRoutes              = require("./routes/ptmRoutes");
 const incidentRoutes         = require("./routes/incidentRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
+const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
 const studentDocumentRoutes  = require("./routes/studentDocumentRoutes");
 const careRoutes             = require("./routes/careRoutes");
 const medicationRoutes       = require("./routes/medicationRoutes");
@@ -137,6 +138,7 @@ const certificateRoutes      = require("./routes/certificateRoutes");
 const billingRoutes          = require("./routes/billingRoutes");
 const billingScheduler       = require("./services/billingScheduler");
 const medicationReminders    = require("./services/medicationReminders");
+const billingNotifications   = require("./services/billingNotifications");
 
 // ── Services (for inline routes below) ────────────────────────────
 const studentSvc        = require("./services/studentService");
@@ -175,6 +177,7 @@ app.use(qrRoutes);             // /api/qr/center/:centerId, /api/qr/validate
 app.use(cctvRoutes);           // /api/cctv/cameras  (CCTV V2 — metadata CRUD, no streaming)
 app.use(notificationRoutes);   // /api/parent/notifications/*  (must be before parentRoutes)
 app.use(staffNotificationRoutes); // /api/staff-notifications/*  (the staff bell)
+app.use(pushReceiptRoutes);    // /api/push-receipt  (devices report pushes; no auth, logs only)
 app.use(studentDocumentRoutes); // /api/students/:id/documents + /api/parent/child/:id/documents  (must be before parentRoutes)
 app.use(careRoutes);           // /api/care/*  (Care & Hygiene — staff only)
 app.use(medicationRoutes);     // /api/medication/*  (Medication Log — staff only)
@@ -643,6 +646,7 @@ if (require.main === module) {
     billingScheduler.start();
     // Same guard: tests import `app` and must never ring the staff bell.
     medicationReminders.start();
+    billingNotifications.start();
   });
 
 }

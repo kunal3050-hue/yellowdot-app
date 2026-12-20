@@ -127,10 +127,14 @@ test("a medicine request rings the bell and every dose-giver's phone, opening th
   assert.ok(told.length > 0);
   assert.equal(sent.length, 1);
   const [msg] = sent;
-  assert.deepEqual(msg.notification, { title: "Medicine for Diya Patel", body: (await inbox("teacher"))[0].message });
+  // Data-only, or the SDK shows a second, dead copy beside the worker's.
+  assert.equal(msg.notification, undefined);
+  assert.equal(msg.data.title, "Medicine for Diya Patel");
+  assert.equal(msg.data.body, (await inbox("teacher"))[0].message);
   assert.equal(msg.data.type, "medication_requested");
   assert.equal(msg.data.deepLink, "/medication");
-  assert.equal(msg.android.priority, "high");
+  assert.ok(Object.values(msg.data).every(v => typeof v === "string"), "FCM data values must be strings");
+  assert.equal(msg.webpush.headers.Urgency, "high");
   // Each recipient's stored devices, and only theirs.
   const expected = (await Promise.all(told.map(u => tokensOf(u.slice(S.length + 1))))).flat().sort();
   assert.deepEqual(pushedTo(), expected);

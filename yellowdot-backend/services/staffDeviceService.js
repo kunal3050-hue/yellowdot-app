@@ -20,6 +20,7 @@
 const { db } = require("../firebaseAdmin");
 const { FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { webPushMessage, newPushId } = require("./pushMessage");
 
 const MAX_DEVICES = 5;
 const MAX_TOKEN_LENGTH = 4096;
@@ -79,17 +80,18 @@ async function push(userIds, { type, title, message, deepLink }) {
   if (!targets.length) return 0;
 
   let delivered = 0;
+  const pushId = newPushId();
   for (let i = 0; i < targets.length; i += FCM_BATCH) {
     const batch = targets.slice(i, i + FCM_BATCH);
     const res = await messaging().sendEachForMulticast({
       tokens: batch.map(t => t.token),
-      notification: { title, body: message },
-      // The service worker opens data.deepLink when the push is tapped.
-      data: { type: type || "", deepLink: deepLink || "", createdAt: new Date().toISOString() },
-      android: { priority: "high" },
-      apns:    { payload: { aps: { sound: "default" } } },
+      // Data-only: the service worker shows it once and opens data.deepLink.
+      ...webPushMessage({ type, title, message, deepLink, pushId }),
     });
     delivered += res.successCount;
+    const errors = [...new Set(res.responses.map(r => r.error?.code).filter(Boolean))];
+    console.log(`[push] sent id=${pushId} to=staff type=${type || "-"} devices=${batch.length} accepted=${res.successCount}` +
+      (errors.length ? ` errors=${errors.join(",")}` : ""));
 
     const dead = batch.filter((_, j) => DEAD.has(res.responses[j]?.error?.code));
     await Promise.all(dead.map(({ owner, token }) =>
