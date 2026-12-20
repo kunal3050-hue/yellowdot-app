@@ -159,3 +159,38 @@ test("overdue reminders name the due date", () => withFakeDb(async (fake) => {
   assert.equal(sent[0].type, "fee_overdue");
   assert.equal(sent[0].message, "₹2,500.50 for Aarav was due on 20 Dec. Please pay at the earliest.");
 }));
+
+// ── Bill cancelled, payment reversed ─────────────────────────────────────────
+
+test("cancelling a bill tells the parent they need not pay it, without the staff reason", () => withFakeDb(async (fake) => {
+  seedFamily(fake);
+  const invoice = await raiseBill(5000);
+  await notices(fake, 1);
+  await billing.voidInvoice(invoice.invoiceId, "Raised for the wrong child", CTX);
+  const n = (await notices(fake, 2)).find(x => x.type === "fee_invoice_void");
+  assert.ok(n, "a cancellation notice");
+  assert.equal(n.title, "Fee bill cancelled for Aarav");
+  assert.equal(n.message, `The ₹5,000 bill for ${bn.monthName(PERIOD)} has been cancelled. You don't need to pay it.`);
+  assert.doesNotMatch(n.message, /wrong child/);
+  assert.equal(n.deepLink, `/parent-fees/invoice/${invoice.invoiceId}`);
+}));
+
+test("reversing a payment tells the parent what is due again, without the staff reason", () => withFakeDb(async (fake) => {
+  seedFamily(fake);
+  const invoice = await raiseBill(5000);
+  const { payment } = await billing.recordPayment({ invoiceId: invoice.invoiceId, amount: 2000, paymentMode: "cash" }, CTX);
+  await notices(fake, 2);
+  await billing.reversePayment(payment.paymentId, "Cheque bounced", CTX);
+  const n = (await notices(fake, 3)).find(x => x.type === "payment_reversed");
+  assert.ok(n, "a reversal notice");
+  assert.equal(n.title, "Payment reversed for Aarav");
+  assert.match(n.message, /^The ₹2,000 payment recorded on \d+ [A-Z][a-z]+ has been reversed\. ₹5,000 is now due\. Please contact the school if you have questions\.$/);
+  assert.doesNotMatch(n.message, /bounced/i);
+  assert.equal(n.priority, "high");
+  assert.equal(n.deepLink, `/parent-fees/invoice/${invoice.invoiceId}`);
+}));
+
+test("a month name reads as the parent would say it", () => {
+  assert.equal(bn.monthName("2026-12"), "December 2026");
+  assert.equal(bn.monthName("bad"), "");
+});

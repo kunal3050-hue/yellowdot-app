@@ -6,6 +6,8 @@
  *
  *   invoiceRaised     a bill was raised (one at a time, or by a monthly run)
  *   paymentRecorded   staff recorded a payment against a bill
+ *   invoiceVoided     a bill was cancelled
+ *   paymentReversed   a recorded payment was reversed
  *   runReminders      once a day, for each unpaid bill:
  *                       3 days before it is due    "due on <date>"
  *                       on the due date            "due today"
@@ -22,6 +24,10 @@
  * feeReminders/{invoiceId}__{stage} is created in a transaction before anyone
  * is told, as medicationReminders does, so restarts and a second server never
  * send twice. Sent from REMIND_FROM_HOUR school time, not at midnight.
+ *
+ * Cancellations and reversals never quote the staff member's reason: it is
+ * written for the audit trail ("bounced cheque", "wrong child") and is not
+ * always worded for a parent. The notice points them to the school instead.
  *
  * Every notice is fire-and-forget for the caller: a notification problem never
  * fails the billing write that triggered it.
@@ -66,6 +72,12 @@ function schoolHour(d, timeZone = SCHOOL_TIMEZONE) {
   return Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(d));
 }
 
+/** "2026-12" → "December 2026". */
+function monthName(period) {
+  if (!/^\d{4}-\d{2}$/.test(period || "")) return "";
+  return new Date(`${period}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 const firstName = name => String(name || "").trim().split(/\s+/)[0] || "your child";
 
 // ── Event notices ────────────────────────────────────────────────────────────
@@ -94,6 +106,35 @@ function paymentRecorded(payment, invoice, { schoolId } = {}) {
     message:  `${rupees(payment.amount)} received, thank you.` +
               (left > 0 ? ` ${rupees(left)} still due.` : " The bill is fully paid."),
     deepLink: payment.paymentId ? `/parent-fees/receipt/${payment.paymentId}` : "/parent-fees",
+  }));
+}
+
+function invoiceVoided(invoice, { schoolId } = {}) {
+  if (!invoice?.studentId || !schoolId) return;
+  const who = firstName(invoice.studentName);
+  const month = monthName(invoice.period);
+  notif.notifyAsync(() => notif.fireForStudent(invoice.studentId, schoolId, {
+    type:     notif.TYPES.FEE_INVOICE_VOID,
+    childId:  invoice.studentId,
+    title:    `Fee bill cancelled for ${who}`,
+    message:  `The ${rupees(invoice.totalAmount)} bill${month ? ` for ${month}` : ""} has been cancelled. You don't need to pay it.`,
+    deepLink: invoice.invoiceId ? `/parent-fees/invoice/${invoice.invoiceId}` : "/parent-fees",
+  }));
+}
+
+function paymentReversed(payment, invoice, { schoolId } = {}) {
+  if (!payment?.studentId || !schoolId) return;
+  const who = firstName(payment.studentName);
+  const on = shortDate(payment.paymentDate);
+  const due = Number(invoice?.balance) || 0;
+  notif.notifyAsync(() => notif.fireForStudent(payment.studentId, schoolId, {
+    type:     notif.TYPES.FEE_PAYMENT_REVERSED,
+    childId:  payment.studentId,
+    title:    `Payment reversed for ${who}`,
+    message:  `The ${rupees(payment.amount)} payment${on ? ` recorded on ${on}` : ""} has been reversed.` +
+              (due > 0 ? ` ${rupees(due)} is now due.` : "") +
+              " Please contact the school if you have questions.",
+    deepLink: invoice?.invoiceId ? `/parent-fees/invoice/${invoice.invoiceId}` : "/parent-fees",
   }));
 }
 
@@ -192,6 +233,6 @@ function stop() {
 }
 
 module.exports = {
-  invoiceRaised, paymentRecorded, runReminders, tick, start, stop,
-  stageFor, reminderText, rupees, shortDate, REMIND_FROM_HOUR, STAGES,
+  invoiceRaised, paymentRecorded, invoiceVoided, paymentReversed, runReminders, tick, start, stop,
+  stageFor, reminderText, rupees, shortDate, monthName, REMIND_FROM_HOUR, STAGES,
 };

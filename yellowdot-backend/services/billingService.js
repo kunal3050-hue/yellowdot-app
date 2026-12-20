@@ -1009,7 +1009,9 @@ async function voidInvoice(invoiceId, reason, ctx = {}) {
     });
   });
 
-  return toInvoice({ ...snap.data(), ...updates, invoiceId: snap.id });
+  const voided = toInvoice({ ...snap.data(), ...updates, invoiceId: snap.id });
+  billingNotif.invoiceVoided(voided, { schoolId });
+  return voided;
 }
 
 /**
@@ -1323,7 +1325,9 @@ async function reversePayment(paymentId, reason, ctx = {}) {
     };
   });
 
-  return { payment: toPayment(result.payment), invoice: toInvoice(result.invoice) };
+  const reversed = { payment: toPayment(result.payment), invoice: toInvoice(result.invoice) };
+  billingNotif.paymentReversed(reversed.payment, reversed.invoice, { schoolId });
+  return reversed;
 }
 
 /**
