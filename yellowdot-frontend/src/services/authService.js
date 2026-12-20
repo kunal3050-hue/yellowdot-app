@@ -276,7 +276,21 @@ async function loginWithEmail(email, password) {
 /**
  * Sign out from Firebase and notify the backend (audit log).
  */
+// The device StaffPushRegistrar registered for staff alerts. Removed on sign-out,
+// while the session can still prove whose it is, so a shared tablet stops
+// showing one person's alerts once they leave. The path is spelled out here
+// because staffNotificationService imports this file.
+let _staffPushToken = null;
+export function rememberStaffPushToken(token) { _staffPushToken = token || null; }
+
 async function logout() {
+  if (_staffPushToken) {
+    const token = _staffPushToken;
+    _staffPushToken = null;
+    try {
+      await api.delete("/api/staff-notifications/fcm-token", { data: { token } });
+    } catch { /* best-effort: the next person to sign in here takes the token over */ }
+  }
   try {
     await api.post("/api/auth/logout");
   } catch { /* best-effort */ }

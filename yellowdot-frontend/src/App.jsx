@@ -15,6 +15,7 @@ import PlatformLayout    from "./layouts/PlatformLayout";
 import { parentRoutes } from "./modules/parent";
 import DevRoleSwitch     from "./components/DevRoleSwitch";
 import InstallPrompt     from "./components/InstallPrompt";
+import StaffPushRegistrar from "./components/staffNotifications/StaffPushRegistrar";
 import IosInstallGuide   from "./components/IosInstallGuide";
 import SplashScreen      from "./components/SplashScreen";
 import { StaffSection } from "./components/staff/StaffSectionTabs";
@@ -160,6 +161,8 @@ function App() {
         <DevRoleSwitch />
         {/* PWA install banner (shows after 2.5s, respects 30-day dismissal) */}
         <InstallPrompt />
+        {/* Staff only: urgent alerts also reach this device as pushes */}
+        <StaffPushRegistrar />
         {/* iOS "Add to Home Screen" guide — opened from the banner, Login,
             Sidebar footer, or Settings → About; all share InstallContext */}
         <IosInstallGuide />

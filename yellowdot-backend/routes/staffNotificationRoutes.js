@@ -5,6 +5,8 @@
  *   GET    /api/staff-notifications/unread-count
  *   PATCH  /api/staff-notifications/read-all
  *   PATCH  /api/staff-notifications/:id/read
+ *   POST   /api/staff-notifications/fcm-token     this device gets urgent alerts as pushes
+ *   DELETE /api/staff-notifications/fcm-token     ...and stops, on sign-out
  *
  * No permission key: an alert is only ever written for someone allowed to see
  * it, and the inbox is taken from the login, never from the request.
@@ -13,6 +15,7 @@ const express = require("express");
 const router  = express.Router();
 const { authenticate, staffOnly } = require("../middleware/authMiddleware");
 const svc     = require("../services/staffNotificationService");
+const devices = require("../services/staffDeviceService");
 
 const BASE = "/api/staff-notifications";
 router.use(BASE, authenticate, staffOnly);
@@ -49,5 +52,17 @@ router.patch(`${BASE}/:id/read`, handle(async (req, res, me) => {
   }
   res.json({ id: req.params.id, read: true });
 }));
+
+// The device is the login's, not the school's: it is stored on accountId, the
+// original profile, so the Google mirror and the password login share it. A
+// platform operator has no inbox, so nothing is ever pushed to them.
+const device = (fn) => handle(async (req, res, me) => {
+  const { token } = req.body || {};
+  if (typeof token !== "string" || !token) return res.status(400).json({ error: "token is required." });
+  res.json({ success: true, stored: me ? await fn({ userId: me.userId, token }) : false });
+});
+
+router.post(`${BASE}/fcm-token`, device(devices.storeToken));
+router.delete(`${BASE}/fcm-token`, device(devices.removeToken));
 
 module.exports = router;

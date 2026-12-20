@@ -10,6 +10,8 @@
  * composite index and one school's alerts can never be read through another.
  * firestore.rules has no rule for it, so browsers are refused: API only.
  *
+ * Urgent alerts are also pushed to the person's phones: staffDeviceService.js.
+ *
  * userId is always the ORIGINAL login (accountId), never a Google mirror, so a
  * person sees the same list however they sign in.
  *
@@ -21,6 +23,7 @@
 
 const { db } = require("../firebaseAdmin");
 const roleSvc = require("./roleService");
+const devicesSvc = require("./staffDeviceService");
 const { isBypassRole } = require("../config/permissionsBackend");
 
 const TYPES = {
@@ -89,12 +92,28 @@ async function loginOfStaff(staffId, schoolId) {
 
 // ── Sending ──────────────────────────────────────────────────────────
 
-/** Nobody is told about what they did themselves, or told twice. */
+// Also pushed to phones whatever their priority: things someone must act on
+// now. The two reminder types come from medicationReminders.js.
+const PUSHED_TYPES = new Set([
+  TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, "medication_due", "medication_overdue",
+  TYPES.INCIDENT_REPORTED,
+]);
+const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
+
+/**
+ * Nobody is told about what they did themselves, or told twice. Urgent alerts
+ * also go to the recipients' phones, after the bell is written: a push that
+ * fails is logged and changes nothing else.
+ */
 async function send({ schoolId, to, actor, type, title, message, deepLink, priority = "medium" }) {
   const self = new Set([actor?.accountId, actor?.userId].filter(Boolean));
   const recipients = [...new Set(to)].filter(id => !self.has(id));
   const doc = { type, title, message, deepLink, priority, read: false, createdAt: new Date().toISOString() };
   await Promise.all(recipients.map(id => items(schoolId, id).add(doc)));
+  if (recipients.length && shouldPush(type, priority)) {
+    await devicesSvc.push(recipients, doc)
+      .catch(e => console.error("[staffNotification] push failed:", e.message));
+  }
   return recipients;
 }
 
@@ -267,4 +286,5 @@ module.exports = {
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
   medicationRequested, medicationStopped,
   list, unreadCount, markRead, markAllRead,
+  shouldPush,
 };
