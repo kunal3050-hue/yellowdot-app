@@ -29,15 +29,24 @@ function captureLog(fn) {
   return fn().finally(() => { console.log = orig; }).then(r => ({ r, lines }));
 }
 
-test("a receipt is one log line with the push id and stage", async () => {
-  const { r, lines } = await captureLog(() => post({ id: "a1b2c3d4e5f6", stage: "sw-shown", visible: 0, type: "medication_due" }));
+test("a failure is one log line with the push id, stage and error", async () => {
+  const { r, lines } = await captureLog(() => post({ id: "a1b2c3d4e5f6", stage: "sw-failed", type: "medication_due", error: "No permission" }));
   assert.equal(r.status, 204);
-  assert.deepEqual(lines, ["[push-receipt] id=a1b2c3d4e5f6 stage=sw-shown visible=0 type=medication_due"]);
+  assert.deepEqual(lines, ['[push-receipt] id=a1b2c3d4e5f6 stage=sw-failed type=medication_due error="No permission"']);
+});
+
+test("successes from older workers are accepted but not logged", async () => {
+  for (const stage of ["sw-push", "sw-shown", "page-received", "page-shown"]) {
+    const { r, lines } = await captureLog(() => post({ id: "a1b2c3d4e5f6", stage, visible: 0 }));
+    assert.equal(r.status, 204, stage);
+    assert.deepEqual(lines, [], stage);
+  }
 });
 
 test("a JSON body is accepted too", async () => {
-  const { r } = await captureLog(() => post({ id: "x", stage: "page-shown" }, "application/json"));
+  const { r, lines } = await captureLog(() => post({ id: "x", stage: "page-failed" }, "application/json"));
   assert.equal(r.status, 204);
+  assert.equal(lines.length, 1);
 });
 
 test("an unknown stage or a broken body is refused, and nothing is logged", async () => {

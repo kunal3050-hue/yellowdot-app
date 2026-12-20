@@ -1,17 +1,18 @@
 /**
- * pushReceiptRoutes.js — devices saying what became of a push
+ * pushReceiptRoutes.js — devices reporting a push they could not show
  * ─────────────────────────────────────────────────────────────────────
  *   POST /api/push-receipt     { id, stage, visible?, error? }
  *
- * FCM only says it accepted a push, never whether a phone got it or showed
- * it. The service worker (public/firebase-messaging-sw.js) and the open app
- * (services/pushDevice.js) post one small receipt per step, so a push that
- * "never arrived" can be followed: sent (logged by the sender with the same
- * id), reached the worker, handed to the open page, shown, or failed.
+ * FCM only says it accepted a push, never whether a phone showed it. When the
+ * service worker (public/firebase-messaging-sw.js) or the open app
+ * (services/pushDevice.js) fails to show one, it posts a receipt with the
+ * push's id (the sender logs the same id) and the error.
  *
- * Diagnostics only: nothing is stored, each receipt is one log line
- * (`docker logs yd-backend | grep push-receipt`). It carries no personal
- * data: a random push id, a stage name, a count and an error message.
+ * Failures only: a phone sends nothing for a push it showed, and the success
+ * stages below are accepted without a log line, because workers already on
+ * phones from before this was trimmed still send them. Nothing is stored;
+ * each failure is one log line (`docker logs yd-backend | grep push-receipt`)
+ * with no personal data: a random push id, a stage name and an error.
  *
  * No auth: a service worker has no session to send. It is sent as text/plain
  * with mode "no-cors", a simple request with no preflight, so the body is
@@ -55,6 +56,7 @@ router.post("/api/push-receipt", express.text({ type: "*/*", limit: "2kb" }), (r
   }
   const stage = String(body?.stage || "");
   if (!STAGES.has(stage)) return res.status(400).end();
+  if (!stage.endsWith("-failed")) return res.status(204).end();   // successes: not logged
   const parts = [`id=${clip(body.id, 40) || "-"}`, `stage=${stage}`];
   if (body.visible !== undefined) parts.push(`visible=${clip(body.visible, 4)}`);
   if (body.type) parts.push(`type=${clip(body.type, 40)}`);
