@@ -57,3 +57,5 @@
   .yd-sn-msg   { font-size: 14px; }
 }
 @media (min-width: 481px) and (max-width: 768px) { .yd-sn-page { margin: -20px -16px 0; } }
+
+.yd-sn-help { display: flex; justify-content: flex-end; padding: 6px 8px 0; }

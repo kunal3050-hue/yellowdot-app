@@ -8,12 +8,14 @@ import StaffNotificationList from "../components/staffNotifications/StaffNotific
 import { MobileBarActions } from "../staffMobile/components/MobileBar";
 import { BarButton } from "../staffMobile/components/PhoneUI";
 import { useIsMobile } from "../hooks/useIsMobile";
+import PushHelp from "../components/PushHelp";
 
 export default function StaffNotifications() {
   const isMobile = useIsMobile();
 
   const list = (
     <div className="yd-sn-page">
+      <div className="yd-sn-help"><PushHelp /></div>
       <StaffNotificationList
         limit={100}
         header={({ unread, readAll }) => (isMobile ? (

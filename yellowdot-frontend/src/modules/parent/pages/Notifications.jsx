@@ -17,6 +17,7 @@ import { useNavigate } from "react-router-dom";
 import useNotifications from "../hooks/useNotifications";
 import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import PushHelp from "../../../components/PushHelp";
 
 // ── Filter tab definitions ────────────────────────────────────────
 const FILTER_TABS = [
@@ -186,6 +187,10 @@ export default function Notifications() {
               Mark all read
             </button>
           )}
+        </div>
+
+        <div style={{ marginBottom: spacing.xs, marginLeft: -6 }}>
+          <PushHelp />
         </div>
 
         {/* Child filter (only for multi-child families) */}
