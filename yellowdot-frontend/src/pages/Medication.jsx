@@ -4,20 +4,22 @@
  * Parents ask for a medicine in the parent app; this is where staff see each
  * dose as it falls due and record it as given or not given. One dose can be
  * recorded only once (the server refuses a second record), and every record
- * goes straight to the parent.
+ * goes straight to the parent. A record made by mistake can be withdrawn the
+ * same day by whoever made it, or by the admin tier; the dose then shows what
+ * was withdrawn, so a withdrawn "given" is never given again unknowingly.
  *
  * This page owns the data and actions. On a phone it renders
  * staffMobile/screens/PhoneMedication.jsx with the same state.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Pill, X } from "lucide-react";
+import { AlertTriangle, Check, Pill, Undo2, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useNow } from "../hooks/useNow";
 import { schoolToday } from "../utils/schoolDate";
 import { PageShell, PageHeader, KpiRow, KpiCard, Tabs, Button, Modal, Input, Badge, useToast } from "../components/ui";
 import medicationService, {
-  doseState, fmtClock, fmtDateRange, fmtDoseTime, schoolNowHHMM, STATE_LABEL,
+  doseState, fmtClock, fmtDateRange, fmtDoseTime, fmtUndo, schoolNowHHMM, STATE_LABEL,
 } from "../services/medicationService";
 import PhoneMedication from "../staffMobile/screens/PhoneMedication";
 
@@ -48,6 +50,8 @@ export default function Medication() {
   const [photo, setPhoto]         = useState(null);   // { request, src|null }
   const [stopping, setStopping]   = useState(null);
   const [stopReason, setStopReason] = useState("");
+  const [undoing, setUndoing]     = useState(null);   // row
+  const [undoReason, setUndoReason] = useState("");
 
   const loadDay = useCallback(async () => {
     setLoading(true); setError("");
@@ -97,17 +101,34 @@ export default function Medication() {
       const { dose } = await medicationService.recordDose({
         requestId: row.request.id, date: row.date, time: row.time, status, note,
       });
-      setDay(d => ({ ...d, rows: d.rows.map(r => r.doseId === row.doseId ? { ...r, dose } : r) }));
+      setDay(d => ({ ...d, rows: d.rows.map(r => r.doseId === row.doseId ? { ...r, dose, canUndo: true } : r) }));
       toast(status === "given" ? `Recorded: ${row.request.medicineName} given to ${row.request.studentName}` : "Recorded as not given", "success");
       setRecording(null);
     } catch (e) {
       const dose = e?.response?.data?.dose;
       if (dose) {
         // Someone else got there first: show their record, never a second one.
-        setDay(d => ({ ...d, rows: d.rows.map(r => r.doseId === row.doseId ? { ...r, dose } : r) }));
+        setDay(d => ({ ...d, rows: d.rows.map(r => r.doseId === row.doseId ? { ...r, dose, canUndo: false } : r) }));
         setRecording(null);
       }
       toast(errorText(e, "Could not record the dose. Try again."), "error");
+    } finally { setBusy(false); }
+  }
+
+  function openUndo(row) { setUndoReason(""); setUndoing(row); }
+
+  async function confirmUndo() {
+    const row = undoing;
+    setBusy(true);
+    try {
+      const { undo } = await medicationService.undoDose(row.doseId, undoReason);
+      setDay(d => ({ ...d, rows: d.rows.map(r => r.doseId === row.doseId
+        ? { ...r, dose: null, canUndo: false, undos: [undo, ...(r.undos || [])] } : r) }));
+      setUndoing(null);
+      toast("Record withdrawn. The dose is due again and the parent has been told.", "success");
+    } catch (e) {
+      toast(errorText(e, "Could not withdraw the record."), "error");
+      if (e?.response?.status === 404) { setUndoing(null); loadDay(); }
     } finally { setBusy(false); }
   }
 
@@ -162,6 +183,37 @@ export default function Medication() {
         )}
       </Modal>
 
+      <Modal
+        isOpen={!!undoing}
+        onClose={() => !busy && setUndoing(null)}
+        title="Withdraw this record?"
+        footer={
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, width: "100%" }}>
+            <Button variant="outline" size="sm" onClick={() => setUndoing(null)} disabled={busy}>Keep it</Button>
+            <Button variant="danger" size="sm" loading={busy} disabled={undoReason.trim().length < 3} onClick={confirmUndo}>Withdraw record</Button>
+          </div>
+        }
+      >
+        {undoing?.dose && (
+          <>
+            <DoseSummary row={undoing} />
+            <p style={{ marginTop: 0, fontSize: 13, color: "var(--yd-charcoal)" }}>
+              Use this only if the record is wrong. It says <strong>{undoing.dose.status === "given" ? "given" : "not given"}</strong>
+              {undoing.dose.recordedByName ? <> by {undoing.dose.recordedByName}</> : null} at {fmtClock(undoing.dose.recordedAt)}.
+              The dose will show as not recorded again, with this withdrawal noted on it, and the parent is told.
+            </p>
+            {undoing.dose.status === "given" && (
+              <p style={warnLine}>
+                <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                <span>If the medicine was actually given, do not withdraw this. Giving it again would be a double dose.</span>
+              </p>
+            )}
+            <Input label="What was wrong?" placeholder="e.g. recorded for the wrong child" value={undoReason}
+              onChange={e => setUndoReason(e.target.value)} maxLength={200} hint="The parent sees this." />
+          </>
+        )}
+      </Modal>
+
       <Modal isOpen={!!photo} onClose={() => setPhoto(null)} title={photo ? `Prescription · ${photo.request.studentName}` : ""}>
         {photo && (photo.src === null ? <p style={muted}>Loading…</p>
           : photo.src ? <img src={photo.src} alt="Prescription" style={{ width: "100%", borderRadius: 10 }} />
@@ -199,7 +251,7 @@ export default function Medication() {
         <PhoneMedication
           view={view} onView={setView} loading={loading} error={error} onRetry={loadDay}
           date={date} today={today} onDate={setDate} rows={rows} counts={counts}
-          canRecord={canRecord} onRecord={openRecord}
+          canRecord={canRecord} onRecord={openRecord} onUndo={openUndo}
           requests={shownRequests} requestsLoading={reqLoading} activeCount={activeCount}
           showStopped={showStopped} onShowStopped={setShowStopped}
           canStop={canStop} onStop={r => { setStopReason(""); setStopping(r); }} onPhoto={openPhoto}
@@ -271,8 +323,17 @@ export default function Medication() {
                       {r.dose.recordedByName ? ` by ${r.dose.recordedByName}` : ""}{r.dose.note ? ` · ${r.dose.note}` : ""}
                     </div>
                   )}
+                  {(r.undos || []).map(u => (
+                    <div key={u.id} style={{ ...warnLine, margin: "6px 0 0" }}>
+                      <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                      <span>{fmtUndo(u)}</span>
+                    </div>
+                  ))}
                 </div>
                 <Badge variant={STATE_BADGE[r.state]} dot>{STATE_LABEL[r.state]}</Badge>
+                {r.dose && r.canUndo && (
+                  <Button size="sm" variant="ghost" leftIcon={<Undo2 size={13} />} onClick={() => openUndo(r)}>Undo</Button>
+                )}
                 {!r.dose && canRecord && r.request.status === "active" && (
                   <div style={{ display: "flex", gap: 6 }}>
                     {/* Loud only when it is time; an early dose can still be recorded. */}
@@ -327,6 +388,12 @@ function DoseSummary({ row }) {
       <div><strong>{row.request.studentName}</strong> · {row.request.class}</div>
       <div style={{ marginTop: 2 }}>{row.request.medicineName} · <strong>{row.request.dosage}</strong> · {fmtDoseTime(row.time)} dose</div>
       {row.request.instructions && <div style={{ marginTop: 2, color: "var(--yd-text-soft)" }}>{row.request.instructions}</div>}
+      {!row.dose && (row.undos || []).map(u => (
+        <div key={u.id} style={{ ...warnLine, margin: "6px 0 0" }}>
+          <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+          <span>{fmtUndo(u)}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -340,6 +407,7 @@ function Empty({ text }) {
   );
 }
 
+const warnLine = { display: "flex", gap: 6, alignItems: "flex-start", fontSize: 12, color: "var(--yd-charcoal)", background: "var(--yd-warning-soft)", border: "1px solid var(--yd-warning-border)", borderRadius: 8, padding: "6px 8px", margin: "0 0 12px" };
 const muted    = { color: "var(--yd-text-muted)", fontSize: 13 };
 const errorBox = { background: "var(--yd-danger-soft)", color: "var(--yd-danger)", border: "1px solid var(--yd-danger-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 13 };
 const timeCol  = { width: 76, flexShrink: 0, fontWeight: 700, fontSize: 14, color: "var(--yd-charcoal)" };

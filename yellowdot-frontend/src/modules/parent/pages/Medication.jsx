@@ -78,7 +78,7 @@ function TextButton({ children, onClick, tone = "muted" }) {
 
 const field = {
   width: "100%", boxSizing: "border-box", minHeight: 48, padding: `${spacing.sm}px ${spacing.md}px`,
-  borderRadius: radius.md, border: `1.5px solid ${colors.surface.border}`, background: colors.surface.card,
+  borderRadius: radius.sm, border: `1.5px solid ${colors.surface.border}`, background: colors.surface.card,
   fontSize: 16, color: colors.text.primary,
 };
 
@@ -95,6 +95,18 @@ const STATUS_LOOK = {
   skipped:  { bg: colors.dangerSoft,  border: colors.dangerBorder,  text: colors.dangerStrong,  label: "Not given" },
   waiting:  { bg: colors.surface.raised, border: colors.surface.border, text: colors.text.muted, label: "Scheduled" },
 };
+
+/** A record the school withdrew, e.g. "given" tapped for the wrong child. */
+function Correction({ c }) {
+  return (
+    <div style={{
+      marginTop: spacing.xs, padding: `${spacing.xs}px ${spacing.sm}px`, borderRadius: radius.sm,
+      background: colors.warningSoft, border: `1px solid ${colors.warningBorder}`, color: colors.warningStrong, fontSize: 12,
+    }}>
+      School corrected a “{c.previousStatus === "given" ? "Given" : "Not given"}” record{c.recordedAt ? ` from ${fmtClock(c.recordedAt)}` : ""}: {c.reason}
+    </div>
+  );
+}
 
 // ── Request form ────────────────────────────────────────────────────
 
@@ -180,7 +192,7 @@ function RequestForm({ child, today, onDone, onCancel }) {
           <Label hint="optional">Prescription or label photo</Label>
           {photo ? (
             <div style={{ display: "flex", gap: spacing.md, alignItems: "center" }}>
-              <img src={photo} alt="Prescription" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: radius.md, border: `1px solid ${colors.surface.border}` }} />
+              <img src={photo} alt="Prescription" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: radius.sm, border: `1px solid ${colors.surface.border}` }} />
               <TextButton tone="danger" onClick={() => setPhoto("")}>Remove photo</TextButton>
             </div>
           ) : (
@@ -190,7 +202,7 @@ function RequestForm({ child, today, onDone, onCancel }) {
 
         <label style={{
           display: "flex", gap: spacing.sm, alignItems: "flex-start", padding: spacing.md,
-          background: colors.warningSoft, border: `1px solid ${colors.warningBorder}`, borderRadius: radius.md,
+          background: colors.warningSoft, border: `1px solid ${colors.warningBorder}`, borderRadius: radius.sm,
           fontSize: 14, color: colors.text.secondary, cursor: "pointer",
         }}>
           <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} style={{ width: 20, height: 20, marginTop: 1, flexShrink: 0 }} />
@@ -238,6 +250,10 @@ export default function Medication() {
   const child    = children.find(c => c.studentId === activeId);
   const today    = data?.today || "";
   const doses    = useMemo(() => data?.doses || [], [data]);
+  // Records the school withdrew as made by mistake, shown where they belong.
+  const corrections = useMemo(() => data?.corrections || [], [data]);
+  const correctionsFor = (requestId, date, time) =>
+    corrections.filter(c => c.requestId === requestId && c.date === date && c.time === time);
   const active   = useMemo(
     () => (data?.requests || []).filter(r => r.status === "active" && r.endDate >= today),
     [data, today],
@@ -248,21 +264,28 @@ export default function Medication() {
     const rows = [];
     for (const r of active.filter(r => r.startDate <= today)) {
       for (const time of r.times) {
-        rows.push({ key: `${r.id}-${time}`, time, request: r, dose: doses.find(d => d.requestId === r.id && d.date === today && d.time === time) });
+        rows.push({
+          key: `${r.id}-${time}`, time, request: r,
+          dose: doses.find(d => d.requestId === r.id && d.date === today && d.time === time),
+          corrections: correctionsFor(r.id, today, time),
+        });
       }
     }
     // A dose recorded today on a request stopped since then still happened.
     for (const d of doses.filter(d => d.date === today && !rows.some(r => r.dose?.id === d.id))) {
-      rows.push({ key: d.id, time: d.time, request: { medicineName: d.medicineName, dosage: d.dosage }, dose: d });
+      rows.push({ key: d.id, time: d.time, request: { medicineName: d.medicineName, dosage: d.dosage }, dose: d, corrections: correctionsFor(d.requestId, today, d.time) });
     }
     return rows.sort((a, b) => a.time.localeCompare(b.time));
-  }, [active, doses, today]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- correctionsFor reads `corrections`, listed
+  }, [active, doses, corrections, today]);
 
   const history = useMemo(() => {
     const byDate = {};
     for (const d of doses.filter(d => d.date !== today)) (byDate[d.date] ||= []).push(d);
+    for (const c of corrections.filter(c => c.date !== today)) (byDate[c.date] ||= []).push({ ...c, corrected: true });
+    for (const list of Object.values(byDate)) list.sort((a, b) => a.time.localeCompare(b.time));
     return Object.entries(byDate).sort(([a], [b]) => b.localeCompare(a));
-  }, [doses, today]);
+  }, [doses, corrections, today]);
 
   async function stop(r) {
     if (!window.confirm(`Stop ${r.medicineName}? The school will not give any more doses.`)) return;
@@ -348,6 +371,7 @@ export default function Medication() {
                             {fmtClock(row.dose.recordedAt)}{row.dose.recordedByName ? ` · ${row.dose.recordedByName}` : ""}{row.dose.note ? ` · ${row.dose.note}` : ""}
                           </div>
                         )}
+                        {row.corrections.map(c => <Correction key={c.id} c={c} />)}
                       </div>
                       <span style={{ fontWeight: 700, fontSize: 13, color: look.text }}>{look.label}</span>
                     </div>
@@ -389,7 +413,12 @@ export default function Medication() {
                 {history.map(([date, list]) => (
                   <div key={date}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: colors.text.muted, marginBottom: spacing.xs }}>{fmtDateRange(date, date)}</div>
-                    {list.map(d => (
+                    {list.map(d => d.corrected ? (
+                      <div key={d.id} style={{ padding: `${spacing.xs}px 0` }}>
+                        <div style={{ fontSize: 14, color: colors.text.secondary }}>{fmtDoseTime(d.time)} · {d.medicineName}</div>
+                        <Correction c={d} />
+                      </div>
+                    ) : (
                       <div key={d.id} style={{ display: "flex", justifyContent: "space-between", gap: spacing.sm, fontSize: 14, padding: `${spacing.xs}px 0`, color: colors.text.secondary }}>
                         <span>{fmtDoseTime(d.time)} · {d.medicineName} {d.dosage}{d.note ? ` · ${d.note}` : ""}</span>
                         <span style={{ fontWeight: 700, color: STATUS_LOOK[d.status].text }}>{STATUS_LOOK[d.status].label}</span>

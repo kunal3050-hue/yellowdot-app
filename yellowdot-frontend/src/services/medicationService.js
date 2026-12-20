@@ -16,6 +16,8 @@ const medicationService = {
   /** { requestId, date, time, status: "given" | "skipped", note } */
   recordDose:      (dose) => post("/api/medication/doses", dose),
   cancelRequest:   (id, reason) => post(`/api/medication/requests/${encodeURIComponent(id)}/cancel`, { reason }),
+  /** Withdraw today's record of a dose made by mistake; the dose is due again. */
+  undoDose:        (doseId, reason) => post(`/api/medication/doses/${encodeURIComponent(doseId)}/undo`, { reason }),
 };
 
 export default medicationService;
@@ -68,4 +70,16 @@ export function fmtDateRange(from, to) {
 export function fmtClock(iso) {
   if (!iso) return "";
   return new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+}
+
+/**
+ * "Recorded as given by Priya at 9:02 PM, withdrawn by Principal: wrong child"
+ * for a record that staff withdrew. Shown on the dose so nobody gives a
+ * withdrawn "given" dose again without knowing.
+ */
+export function fmtUndo(u) {
+  const was = u.previousStatus === "given" ? "given" : "not given";
+  const by  = u.recordedByName ? ` by ${u.recordedByName}` : "";
+  const at  = u.recordedAt ? ` at ${fmtClock(u.recordedAt)}` : "";
+  return `Recorded as ${was}${by}${at}, withdrawn${u.undoneByName ? ` by ${u.undoneByName}` : ""}: ${u.reason}`;
 }

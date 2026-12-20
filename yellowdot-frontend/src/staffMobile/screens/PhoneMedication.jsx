@@ -7,13 +7,13 @@ import { useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { MobileBarActions } from "../components/MobileBar";
 import { Avatar, BarButton, Chip, Empty, GhostList, PhoneTools, Problem, Sheet } from "../components/PhoneUI";
-import { fmtClock, fmtDateRange, fmtDoseTime, STATE_LABEL } from "../../services/medicationService";
+import { fmtClock, fmtDateRange, fmtDoseTime, fmtUndo, STATE_LABEL } from "../../services/medicationService";
 
 const NOTE = { overdue: "pu-note--bad", due: "pu-note--wait", given: "pu-note--good", skipped: "pu-note--bad" };
 
 export default function PhoneMedication({
   view, onView, loading, error, onRetry, date, today, onDate, rows, counts,
-  canRecord, onRecord, requests, requestsLoading, activeCount, showStopped, onShowStopped,
+  canRecord, onRecord, onUndo, requests, requestsLoading, activeCount, showStopped, onShowStopped,
   canStop, onStop, onPhoto,
 }) {
   const [pickDay, setPickDay] = useState(false);
@@ -76,7 +76,7 @@ export default function PhoneMedication({
       ) : (
         <ul className="pu-list">
           {list.map((r, i) => (
-            <Row key={r.doseId} r={r} header={i === 0 || list[i - 1].time !== r.time} canRecord={canRecord} onRecord={onRecord} />
+            <Row key={r.doseId} r={r} header={i === 0 || list[i - 1].time !== r.time} canRecord={canRecord} onRecord={onRecord} onUndo={onUndo} />
           ))}
         </ul>
       )}
@@ -93,7 +93,7 @@ export default function PhoneMedication({
   );
 }
 
-function Row({ r, header, canRecord, onRecord }) {
+function Row({ r, header, canRecord, onRecord, onUndo }) {
   const q = r.request;
   return (
     <>
@@ -111,7 +111,13 @@ function Row({ r, header, canRecord, onRecord }) {
                 {r.dose.note ? ` · ${r.dose.note}` : ""}
               </span>
             ) : r.state !== "upcoming" && <span className={`pu-note ${NOTE[r.state]}`}>{STATE_LABEL[r.state]}</span>}
+            {(r.undos || []).map(u => <span key={u.id} className="pu-note pu-note--wait">⚠ {fmtUndo(u)}</span>)}
           </div>
+          {r.dose && r.canUndo && (
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button className="pu-act pu-act--plain" style={{ height: 36 }} onClick={() => onUndo(r)} aria-label={`Undo record for ${q.studentName}`}>Undo</button>
+            </div>
+          )}
           {!r.dose && canRecord && q.status === "active" && (
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               <button className="pu-act pu-act--in" onClick={() => onRecord(r, "given")} aria-label={`Given to ${q.studentName}`}>Given</button>

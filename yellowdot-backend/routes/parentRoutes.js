@@ -574,7 +574,7 @@ async function ownRequest(req) {
   return request;
 }
 
-// GET /api/parent/medication?studentId= — requests and the last 14 days of doses.
+// GET /api/parent/medication?studentId= — requests, plus the last 14 days of doses and corrections.
 router.get("/api/parent/medication", loadParent, async (req, res) => {
   try {
     const studentId = req.query.studentId || req.parent.studentIds?.[0];
@@ -582,11 +582,13 @@ router.get("/api/parent/medication", loadParent, async (req, res) => {
       return res.status(404).json({ error: "Child not found or not linked to this account.", code: "CHILD_NOT_FOUND" });
     }
     const today = schoolToday();
-    const [requests, doses] = await Promise.all([
+    const window = { from: schoolDaysAgo(13), to: today };
+    const [requests, doses, corrections] = await Promise.all([
       medicationSvc.listForStudent(studentId, req.parent.schoolId),
-      medicationSvc.dosesForStudent(studentId, req.parent.schoolId, { from: schoolDaysAgo(13), to: today }),
+      medicationSvc.dosesForStudent(studentId, req.parent.schoolId, window),
+      medicationSvc.undosForStudent(studentId, req.parent.schoolId, window),
     ]);
-    res.json({ today, requests, doses });
+    res.json({ today, requests, doses, corrections });
   } catch (e) { sendMedicationError(res, e, "GET /api/parent/medication"); }
 });
 

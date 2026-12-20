@@ -49,6 +49,7 @@ const TYPES = {
   MEDICATION_GIVEN:     "medication_given",
   MEDICATION_SKIPPED:   "medication_skipped",
   MEDICATION_CANCELLED: "medication_cancelled",
+  MEDICATION_CORRECTED: "medication_corrected",
   // Memories & Activities
   NEW_MEMORY:         "new_memory",
   NEW_ACTIVITY:       "new_activity",
@@ -102,6 +103,7 @@ const TYPE_META = {
   [TYPES.MEDICATION_GIVEN]:     { priority: PRIORITY.HIGH   },
   [TYPES.MEDICATION_SKIPPED]:   { priority: PRIORITY.HIGH   },
   [TYPES.MEDICATION_CANCELLED]: { priority: PRIORITY.HIGH   },
+  [TYPES.MEDICATION_CORRECTED]: { priority: PRIORITY.HIGH   },
   [TYPES.NEW_MEMORY]:        { priority: PRIORITY.MEDIUM },
   [TYPES.NEW_ACTIVITY]:      { priority: PRIORITY.MEDIUM },
   [TYPES.NEW_OBSERVATION]:   { priority: PRIORITY.MEDIUM },

@@ -133,3 +133,69 @@ test("a parent sees their child's doses within the window, newest first", () => 
   assert.deepEqual(seen.map(d => [d.time, d.status]), [["14:00", "skipped"], ["11:00", "given"]]);
   assert.equal((await svc.dosesForStudent("YD002", "school-a", { from: "2026-12-06", to: TODAY })).length, 0);
 }));
+
+// ── Withdrawing a record made by mistake ─────────────────────────────
+
+const ADMIN = { userId: "admin-1", name: "Principal" };
+const record = (r, over = {}) => svc.recordDose(
+  { requestId: r.id, date: TODAY, time: "11:00", status: "given", ...over },
+  { schoolId: "school-a", actor: TEACHER, today: TODAY },
+);
+const undo = (id, over = {}) => svc.undoDose(id, {
+  schoolId: "school-a", actor: TEACHER, reason: "Tapped the wrong child", today: TODAY, ...over,
+});
+
+test("the recorder can withdraw today's record; it is kept and the dose can be recorded again", () => withFakeDb(async (fake) => {
+  const r = await create();
+  const { dose } = await record(r);
+  const { undo: u, studentId } = await undo(dose.id);
+
+  assert.equal(studentId, "YD001");
+  assert.equal(u.previousStatus, "given");
+  assert.equal(u.recordedByName, "Priya");
+  assert.equal(u.undoneByName, "Priya");
+  assert.equal(u.reason, "Tapped the wrong child");
+  assert.equal(fake.peek("medicationDoses", dose.id), null);
+  assert.equal(fake.all("medicationDoseUndos").length, 1);
+
+  // The row is due again and shows what was withdrawn.
+  const row = (await svc.dueOn("school-a", TODAY)).find(x => x.doseId === dose.id);
+  assert.equal(row.dose, null);
+  assert.equal(row.undos.length, 1);
+  assert.equal(row.undos[0].previousStatus, "given");
+
+  const again = await record(r, { status: "skipped", note: "Child was asleep" });
+  assert.equal(again.dose.status, "skipped");
+}));
+
+test("a withdrawal needs a reason, an existing record and the same school", () => withFakeDb(async () => {
+  const r = await create();
+  const { dose } = await record(r);
+  await rejects(undo(dose.id, { reason: " " }), "REASON_REQUIRED");
+  await rejects(undo(dose.id, { schoolId: "school-b" }), "NOT_FOUND");
+  await rejects(undo("nope__2026-12-19__1100"), "NOT_FOUND");
+  await undo(dose.id);
+  await rejects(undo(dose.id), "NOT_FOUND");
+}));
+
+test("someone else's record needs the admin tier; earlier days cannot be withdrawn", () => withFakeDb(async () => {
+  const r = await create();
+  const { dose } = await record(r);
+  await rejects(undo(dose.id, { actor: { userId: "teacher-2", name: "Asha" } }), "NOT_YOURS");
+  await rejects(undo(dose.id, { today: "2026-12-20" }), "NOT_TODAY");
+  await rejects(undo(dose.id, { actor: ADMIN, canUndoAny: true, today: "2026-12-20" }), "NOT_TODAY");
+  const { undo: u } = await undo(dose.id, { actor: ADMIN, canUndoAny: true });
+  assert.equal(u.undoneByName, "Principal");
+}));
+
+test("a parent sees corrections for their child only, in the window", () => withFakeDb(async () => {
+  const r = await create();
+  const other = await create({}, { ...STUDENT, studentId: "YD002" });
+  await undo((await record(r)).dose.id);
+  await undo((await record(other)).dose.id);
+  const mine = await svc.undosForStudent("YD001", "school-a", { from: "2026-12-06", to: TODAY });
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].medicineName, "Paracetamol");
+  assert.deepEqual(await svc.undosForStudent("YD001", "school-b", { from: "2026-12-06", to: TODAY }), []);
+  assert.deepEqual(await svc.undosForStudent("YD001", "school-a", { from: "2026-12-20", to: "2026-12-21" }), []);
+}));

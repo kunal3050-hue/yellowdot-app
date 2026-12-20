@@ -22,7 +22,7 @@ import { colors, spacing, radius, shadows, typography } from "../theme";
 const FILTER_TABS = [
   { key: "all",           label: "All",           types: null },
   { key: "attendance",    label: "Attendance",     types: ["attendance_checkin","attendance_checkout","attendance_marked"] },
-  { key: "daily_care",    label: "Daily Care",     types: ["nap_started","nap_ended","food_consumption","medication_given","medication_skipped","medication_cancelled"] },
+  { key: "daily_care",    label: "Daily Care",     types: ["nap_started","nap_ended","food_consumption","medication_given","medication_skipped","medication_cancelled","medication_corrected"] },
   { key: "memories",      label: "Memories",       types: ["new_memory","new_activity"] },
   { key: "communication", label: "Communication",  types: ["holiday_announced","circular_published","announcement","emergency_closure"] },
   { key: "billing",       label: "Billing",        types: ["fee_reminder","fee_due_today","fee_overdue","payment_received"] },
@@ -47,6 +47,7 @@ const TYPE_ICON = {
   medication_given:    "💊",
   medication_skipped:  "💊",
   medication_cancelled:"💊",
+  medication_corrected:"💊",
   new_memory:          "📸",
   new_activity:        "🎨",
   holiday_announced:   "🗓️",
