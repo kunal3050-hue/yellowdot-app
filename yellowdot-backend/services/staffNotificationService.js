@@ -35,6 +35,8 @@ const TYPES = {
   DOCUMENT_RECEIVED:     "document_received",
   MEDICATION_REQUESTED:  "medication_requested",
   MEDICATION_STOPPED:    "medication_stopped",
+  MEDICATION_DUE:        "medication_due",
+  MEDICATION_OVERDUE:    "medication_overdue",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -233,6 +235,28 @@ const medicationStopped = quietly(async (request, { actor } = {}) => send({
   priority: "high",
 }));
 
+const fmt12 = t => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+
+/**
+ * Doses falling due (or overdue and still not recorded) at one time in one
+ * centre: everyone there who gives doses. Sent by medicationReminders.js.
+ */
+const medicationReminder = quietly(async ({ schoolId, centerId, time, stage, doses }) => {
+  const overdue = stage === "overdue";
+  const who = doses.map(d => `${d.studentName || "A child"}: ${d.medicineName} ${d.dosage}`.trim());
+  return send({
+    schoolId,
+    to:       await staffWith({ schoolId, centerId, routeKey: "medication" }),
+    type:     overdue ? TYPES.MEDICATION_OVERDUE : TYPES.MEDICATION_DUE,
+    title:    overdue
+      ? `Overdue: ${fmt12(time)} medicine not recorded`
+      : `Medicine due at ${fmt12(time)}`,
+    message:  who.join("; ") + (overdue ? ". Give it or record why not." : "."),
+    deepLink: "/medication",
+    priority: "high",
+  });
+});
+
 // ── One person's list ────────────────────────────────────────────────
 
 async function list({ schoolId, userId, limit = 50 }) {
@@ -265,6 +289,6 @@ async function markAllRead({ schoolId, userId }) {
 module.exports = {
   TYPES,
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
-  medicationRequested, medicationStopped,
+  medicationRequested, medicationStopped, medicationReminder,
   list, unreadCount, markRead, markAllRead,
 };
