@@ -290,6 +290,7 @@ function EmulatorSignIn({ onSubmit }) {
     ["principal@demo.local",   "Principal"],
     ["centeradmin@demo.local", "Centre admin"],
     ["teacher@demo.local",     "Teacher"],
+    ["reception@demo.local",   "Reception"],  // the front desk: Gate Register, Pickup, Visitors
     ["owner@demo.local",       "Owner"],
     ["super@demo.local",       "Super admin"],
     ["parent@demo.local",      "Parent"],   // seeded too; needed to check parent screens locally

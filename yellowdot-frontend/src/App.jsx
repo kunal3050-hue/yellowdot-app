@@ -95,6 +95,7 @@ const Announcements       = lazy(() => import("./pages/Announcements"));
 const Events              = lazy(() => import("./pages/Events"));
 const PTM                 = lazy(() => import("./pages/PTM"));
 const Incidents           = lazy(() => import("./pages/Incidents"));
+const Visitors            = lazy(() => import("./pages/visitors/Visitors"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
@@ -704,6 +705,14 @@ function App() {
               element={
                 <ProtectedRoute routeKey="incidents">
                   <MainLayout><Incidents /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/visitors"
+              element={
+                <ProtectedRoute routeKey="visitors">
+                  <MainLayout><Visitors /></MainLayout>
                 </ProtectedRoute>
               }
             />

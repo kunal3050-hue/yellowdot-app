@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, CalendarCheck, CalendarClock, CalendarX, CheckCheck, FileText, MessageCircle, Pill, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Bell, CalendarCheck, CalendarClock, CalendarX, CheckCheck, FileText, IdCard, MessageCircle, Pill, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import service from "../../services/staffNotificationService";
 import { setStaffUnread, useStaffUnread } from "../../hooks/useStaffUnread";
 import "./staffNotifications.css";
@@ -24,6 +24,7 @@ const LOOK = {
   medication_due:        [Pill,          "warn"],
   medication_overdue:    [Pill,          "bad"],
   chat_message:          [MessageCircle, "info"],
+  visitor_arrived:       [IdCard,        "info"],
 };
 
 function when(iso) {

@@ -207,6 +207,7 @@ const MODULE_ROUTE_MAP = {
   artwork:            ["child-journey"],
   certificates:       ["certificates"],
   billing:            ["billing"],
+  visitors:           ["visitors"],
   // Staff Management module — view grants dashboard + directory + dept/desig.
   // Sub-actions (create/edit/delete) are governed by manage flag in matrix.
   staff_management:  ["staff-dashboard","staff-management","departments","designations"],
@@ -386,6 +387,9 @@ const SYSTEM_ROLES = [
       // invoice, crediting one and reversing a payment, which is why the
       // accountant below has every other action but not this one.
       billing:       { view: true, create: true, edit: true, delete: true },
+      // Visitor Management: the front desk's gate log. One permission: whoever
+      // holds the page signs visitors in and out and books expected ones.
+      visitors:      { view: true },
     },
   },
   {
@@ -439,6 +443,9 @@ const SYSTEM_ROLES = [
       // invoice, crediting one and reversing a payment, which is why the
       // accountant below has every other action but not this one.
       billing:       { view: true, create: true, edit: true, delete: true },
+      // Visitor Management: the front desk's gate log. One permission: whoever
+      // holds the page signs visitors in and out and books expected ones.
+      visitors:      { view: true },
     },
   },
   {
@@ -485,6 +492,9 @@ const SYSTEM_ROLES = [
       // invoice, crediting one and reversing a payment, which is why the
       // accountant below has every other action but not this one.
       billing:       { view: true, create: true, edit: true, delete: true },
+      // Visitor Management: the front desk's gate log. One permission: whoever
+      // holds the page signs visitors in and out and books expected ones.
+      visitors:      { view: true },
     },
   },
   {
@@ -558,6 +568,9 @@ const SYSTEM_ROLES = [
       // cash or UPI payment just handed over. Cannot raise an invoice, edit
       // the catalogue, or unwind a payment once recorded.
       billing:     { view: true, create: true, edit: false, delete: false },
+      // Visitor Management: the front desk's gate log. One permission: whoever
+      // holds the page signs visitors in and out and books expected ones.
+      visitors:      { view: true },
     },
   },
 ];

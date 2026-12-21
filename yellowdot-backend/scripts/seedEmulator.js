@@ -178,6 +178,7 @@ async function seedRoles() {
                 "incidents", "care_hygiene", "medication", "parent_chat", "observations", "nap_tracking",
                 "food_menu", "pickup_auth", "classes_batches", "staff_management",
                 "certificates", "billing", "documents"),
+        ...viewOnly("visitors"),
       },
     },
     center_owner: {
@@ -188,6 +189,7 @@ async function seedRoles() {
                 "observations", "nap_tracking", "food_menu", "pickup_auth",
                 "classes_batches", "staff_management", "certificates",
                 "billing", "documents"),
+        ...viewOnly("visitors"),
       },
     },
     center_admin: {
@@ -196,6 +198,7 @@ async function seedRoles() {
         ...full("students", "attendance", "analytics",
                 "incidents", "care_hygiene", "medication", "parent_chat", "observations", "pickup_auth", "food_menu",
                 "certificates", "billing"),
+        ...viewOnly("visitors"),
         documents: { view: true, create: true, delete: false },
       },
     },
@@ -231,6 +234,8 @@ async function seedRoles() {
         // roleService.SYSTEM_ROLES. Granting a module in only one of the two
         // maps leaves it invisible locally to every non-bypass account.
         billing:     { view: true, create: true },
+        // Visitor Management, mirroring roleService.SYSTEM_ROLES (one permission).
+        visitors:    { view: true },
       },
     },
     accountant: {
@@ -423,6 +428,37 @@ async function seedIncidents(students) {
   return rows.filter(r => r.status !== "resolved").length;
 }
 
+/** Visitor Management: one visitor on site, one expected later today, one gone. */
+async function seedVisitors() {
+  const batch = db.batch();
+  const base = {
+    schoolId: SCHOOL_ID, centerId: CENTER_ID, day: TODAY_ISO, partySize: 1, vehicleNumber: "", notes: "",
+    createdBy: "demo-reception", createdByName: "Rhea Reception", updatedBy: "demo-reception",
+  };
+  const rows = [
+    { id: "vis-001", status: "on_site", name: "Ravi Kumar", phone: "9876543210", company: "Sunrise Stationers",
+      visitorType: "vendor", purpose: "Delivering the term's art supplies", hostUserId: "demo-principal", hostName: "Priya Principal",
+      badgeNumber: "V1", expectedDate: "", expectedTime: "",
+      signedInAt: atTime(9, 40), signedInBy: "demo-reception", signedInByName: "Rhea Reception" },
+    { id: "vis-002", status: "expected", name: "Anita Desai", phone: "9123456780", company: "",
+      visitorType: "prospective_parent", purpose: "School tour for Playgroup admission", hostUserId: "demo-principal", hostName: "Priya Principal",
+      badgeNumber: "", expectedDate: TODAY_ISO, expectedTime: "15:30" },
+    { id: "vis-003", status: "signed_out", name: "Suresh Patil", phone: "9988776655", company: "CoolAir Services",
+      visitorType: "service", purpose: "AC servicing, Room 2", hostUserId: "", hostName: "",
+      badgeNumber: "V2", expectedDate: "", expectedTime: "",
+      signedInAt: atTime(8, 15), signedInBy: "demo-reception", signedInByName: "Rhea Reception",
+      signedOutAt: atTime(9, 5), signedOutBy: "demo-reception", signedOutByName: "Rhea Reception" },
+  ];
+  for (const r of rows) {
+    const { id, ...rest } = r;
+    batch.set(db.collection("visitorLog").doc(id), {
+      ...base, ...rest, createdAt: r.signedInAt || atTime(8, 0), updatedAt: r.signedOutAt || r.signedInAt || atTime(8, 0),
+    });
+  }
+  await batch.commit();
+  return rows.length;
+}
+
 
 /** Daily Care: hygiene logs, meals and naps for today. */
 async function seedDailyCare(students) {
@@ -503,6 +539,7 @@ async function main() {
     attendance: await seedAttendance(students),
     pickups:   await seedPickupRequests(students),
     incidents: await seedIncidents(students),
+    visitors:  await seedVisitors(),
     dailyCare: await seedDailyCare(students),
     enquiries: await seedCrmEnquiries(),
   };
@@ -515,6 +552,7 @@ async function main() {
   console.log(`   pickups         ${counts.pickups} pending → pickup widget + task fire`);
   console.log(`   incidents       ${counts.incidents} unresolved → incident widget + task fire`);
   console.log(`   daily care      ${counts.dailyCare} children logged`);
+  console.log(`   visitors        ${counts.visitors} (one on site, one expected, one signed out)`);
   console.log(`   CRM enquiries   ${counts.enquiries} (no module consumes these yet)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 

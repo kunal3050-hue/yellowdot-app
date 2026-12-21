@@ -23,6 +23,26 @@ export const incidentsModule = defineModule({
   ],
 });
 
+export const visitorsModule = defineModule({
+  id: "visitors",
+  label: "Visitors",
+  icon: "IdCard",
+  category: "presence_safety",
+  capability: "visitors.view",
+  featureFlag: "GATE_MANAGEMENT",
+  actions: ["view"],
+  keywords: ["visitor", "guest", "vendor", "inspector", "delivery", "front desk", "sign in", "badge"],
+  surfaces: { care: { order: 45, roles: { reception: 45 } } },
+  routes: [
+    {
+      path: "/visitors", routeKey: "visitors", label: "Visitors", icon: "IdCard",
+      nav: [{ category: "presence_safety", order: 22 }],
+      grid: { section: "security", label: "Visitors", icon: "IdCard",
+              description: "Sign visitors in and out and see who is on site now." },
+    },
+  ],
+});
+
 export const pickupAuthorizationModule = defineModule({
   id: "pickup_auth",
   label: "Pickup Authorization",
@@ -139,6 +159,6 @@ export const cctvModule = defineModule({
  */
 
 export default [
-  incidentsModule, pickupAuthorizationModule, pickupHistoryModule,
+  incidentsModule, visitorsModule, pickupAuthorizationModule, pickupHistoryModule,
   qrManagementModule, staffCheckoutModule, parentCheckinModule, cctvModule,
 ];

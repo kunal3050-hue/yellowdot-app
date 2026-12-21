@@ -40,7 +40,8 @@
     "settings",
     "staff-checkout",
     "students",
-    "user-management"
+    "user-management",
+    "visitors"
   ],
   "center_admin": [
     "academics-batches",
@@ -77,7 +78,8 @@
     "settings",
     "staff-checkout",
     "students",
-    "user-management"
+    "user-management",
+    "visitors"
   ],
   "center_owner": [
     "academics-batches",
@@ -114,7 +116,8 @@
     "settings",
     "staff-checkout",
     "students",
-    "user-management"
+    "user-management",
+    "visitors"
   ],
   "teacher": [
     "academics-batches",
@@ -160,7 +163,8 @@
     "pickup-history",
     "profile",
     "staff-checkout",
-    "students"
+    "students",
+    "visitors"
   ],
   "parent": [
     "dashboard",

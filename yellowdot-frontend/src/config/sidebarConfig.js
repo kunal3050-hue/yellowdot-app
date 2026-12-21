@@ -386,6 +386,13 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.ATTENDANCE,
         icon:     "UserCheck",
       },
+      {
+        id:       "visitors",
+        label:    "Visitors",
+        path:     "/visitors",
+        routeKey: ROUTES.VISITORS,
+        icon:     "IdCard",
+      },
       // Same finding, second instance: Reception's highest-frequency screen,
       // previously reachable only via the Control Center grid.
       {
