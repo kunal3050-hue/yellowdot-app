@@ -205,7 +205,9 @@ function AnswerSummary({ form, response }) {
     <div style={{ padding: spacing.md, borderRadius: radius.lg, background: look.bg, border: `1.5px solid ${look.border}` }}>
       <div style={{ fontWeight: 700, color: look.text }}>{look.label}</div>
       <div style={{ fontSize: 13, color: colors.text.secondary, marginTop: 2 }}>
-        Signed by {response.signedName} · {fmtWhen(response.signedAt)}
+        {response.signedVia === "paper"
+          ? <>From your paper slip, signed {response.signedName} · recorded by the school {fmtWhen(response.signedAt)}</>
+          : <>Signed by {response.signedName} · {fmtWhen(response.signedAt)}</>}
       </div>
       {response.decision === "agreed" && form.questions.length > 0 && (
         <dl style={{ margin: `${spacing.sm}px 0 0`, display: "grid", gap: spacing.xs }}>
@@ -346,7 +348,7 @@ function FormRow({ f, onOpen }) {
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontWeight: 700, color: colors.text.primary, fontSize: 15 }}>{f.title}</span>
         <span style={{ display: "block", fontSize: 13, color: f.overdue ? colors.dangerStrong : colors.text.muted, marginTop: 2 }}>
-          {f.response ? `Signed ${fmtWhen(f.response.signedAt)}`
+          {f.response ? `${f.response.signedVia === "paper" ? "Paper slip recorded" : "Signed"} ${fmtWhen(f.response.signedAt)}`
             : f.dueDate ? `${f.overdue ? "Was due" : "Answer by"} ${fmtDay(f.dueDate)}` : "Waiting for your answer"}
           {f.status === "closed" ? " · closed" : ""}
         </span>

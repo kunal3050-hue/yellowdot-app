@@ -40,18 +40,28 @@
  *     decision: "agreed"|"declined", answers: { [questionId]: value },
  *     signedName, hasSignature, parentUserId, parentName, signedAt,
  *     history: [{ decision, answers, signedName, parentName, signedAt }]
+ *     signedVia: "parent_app"|"paper", recordedBy/ByName (paper only), hasSlipPhoto
  *   consentSignatures/{formId}__{studentId}
- *     image (a PNG data URL), kept apart so lists never carry it
+ *     image: the drawn signature (a PNG data URL) or, for a paper slip, a
+ *     photo of the slip (kind: "slip"); kept apart so lists never carry it
+ *   consentRemovals/{auto}
+ *     a paper record removed as a mistake: the record, who removed it, when
+ *
+ * Paper slips: staff record the answer from a slip a parent sent back. It
+ * never overwrites an answer the parent gave in the app; the parent is told
+ * and can still answer in the app, which then replaces the paper record.
  *
  * Only "==" queries are used, so no composite index is needed.
  */
 
 const { db } = require("../firebaseAdmin");
 const { schoolToday } = require("../utils/schoolDate");
+const { photoTooLarge } = require("../utils/photo");
 
 const forms      = () => db.collection("consentForms");
 const responses  = () => db.collection("consentResponses");
 const signatures = () => db.collection("consentSignatures");
+const removals   = () => db.collection("consentRemovals");
 const nowISO = () => new Date().toISOString();
 
 const STATUSES    = ["draft", "published", "closed"];
@@ -191,12 +201,23 @@ const shapeResponse = d => ({
   answers: d.answers || {},
   signedName: d.signedName || "",
   hasSignature: !!d.hasSignature,
+  hasSlipPhoto: !!d.hasSlipPhoto,
+  signedVia: d.signedVia === "paper" ? "paper" : "parent_app",
+  recordedByName: d.signedVia === "paper" ? d.recordedByName || "" : "",
   parentName: d.parentName || "",
   signedAt: d.signedAt || "",
   changed: (d.history || []).length,
   history: (d.history || []).map(h => ({
     decision: h.decision, signedName: h.signedName || "", parentName: h.parentName || "", signedAt: h.signedAt || "",
+    signedVia: h.signedVia === "paper" ? "paper" : "parent_app", recordedByName: h.recordedByName || "",
   })),
+});
+
+/** The earlier answer, as a history entry. */
+const historyEntry = r => ({
+  decision: r.decision, answers: r.answers || {}, signedName: r.signedName || "",
+  parentName: r.parentName || "", parentUserId: r.parentUserId || "", signedAt: r.signedAt || "",
+  signedVia: r.signedVia === "paper" ? "paper" : "parent_app", recordedByName: r.recordedByName || "",
 });
 
 // ── Validation ───────────────────────────────────────────────────────
@@ -563,7 +584,8 @@ async function formForChild(id, child, schoolId) {
   return { form, response };
 }
 
-function cleanAnswers(form, input) {
+/** Answers given for the form's questions. `strict`: required ones must be there (the app); a paper slip records what is on it. */
+function cleanAnswers(form, input, { strict = true } = {}) {
   const given = input && typeof input === "object" ? input : {};
   const out = {};
   for (const q of form.questions) {
@@ -576,7 +598,7 @@ function cleanAnswers(form, input) {
     } else {
       value = text(raw, 500);
     }
-    if (!value && q.required) throw new ConsentError(`Answer: “${q.label}”`, 400, "MISSING_ANSWER");
+    if (!value && q.required && strict) throw new ConsentError(`Answer: “${q.label}”`, 400, "MISSING_ANSWER");
     if (value) out[q.id] = value;
   }
   return out;
@@ -607,12 +629,7 @@ async function sign(id, input, { child, schoolId, parent }) {
   if (form.requireSignature && !hasImage) throw new ConsentError("Draw your signature in the box.", 400, "NEEDS_SIGNATURE");
 
   const now = nowISO();
-  const history = previous
-    ? [...(previous.history || []), {
-        decision: previous.decision, answers: previous.answers || {}, signedName: previous.signedName || "",
-        parentName: previous.parentName || "", parentUserId: previous.parentUserId || "", signedAt: previous.signedAt || "",
-      }].slice(-MAX_HISTORY)
-    : [];
+  const history = previous ? [...(previous.history || []), historyEntry(previous)].slice(-MAX_HISTORY) : [];
   const doc = {
     formId: form.id, schoolId, studentId: child.studentId, studentName: child.studentName || "",
     classId: child.classId || "", className: child.className || "",
@@ -629,6 +646,84 @@ async function sign(id, input, { child, schoolId, parent }) {
   return { form: parentForm(form), response: shapeResponse(doc), changed: !!previous };
 }
 
+// ── Staff: paper slips ───────────────────────────────────────────────
+
+/** The child, if this open form asks them today; otherwise 404. */
+async function askedChild(form, studentId, schoolId) {
+  const id = text(studentId, 64);
+  const child = id && (await targetChildren(form, schoolId)).find(c => c.studentId === id);
+  if (!child) throw new ConsentError("This form does not ask that child.", 404, "CHILD_NOT_ASKED");
+  return child;
+}
+
+/**
+ * Record the answer on a paper slip a parent sent back. Refused when the
+ * parent has answered in the app; a paper record can be recorded again to
+ * correct it (the earlier one is kept in history).
+ */
+async function recordPaper(id, input, { schoolId, actor }) {
+  const form = await getForm(id, schoolId);
+  if (form.status !== "published") throw new ConsentError("Reopen the form to record a slip.", 409, "NOT_OPEN");
+  const child = await askedChild(form, input.studentId, schoolId);
+  const rid = responseId(form.id, child.studentId);
+  const prevSnap = await responses().doc(rid).get();
+  const previous = prevSnap.exists && prevSnap.data().schoolId === schoolId ? prevSnap.data() : null;
+  if (previous && previous.signedVia !== "paper") {
+    throw new ConsentError("The parent has already answered in the app. Their answer stands.", 409, "ANSWERED_IN_APP");
+  }
+
+  const decision = DECISIONS.includes(input.decision) ? input.decision : null;
+  if (!decision) throw new ConsentError("Choose what the slip says.", 400, "NEEDS_DECISION");
+  if (decision === "declined" && !form.allowDecline) throw new ConsentError("This form can only be agreed to.", 400, "NEEDS_DECISION");
+  const answers = decision === "agreed" ? cleanAnswers(form, input.answers, { strict: false }) : {};
+  const signedName = text(input.signedName, 80);
+  if (signedName.length < 2) throw new ConsentError("Type the name the parent signed with.", 400, "NEEDS_NAME");
+
+  const photo = typeof input.slipPhoto === "string" ? input.slipPhoto : "";
+  const hasPhoto = /^data:image\/(jpeg|png|webp);base64,/.test(photo) && photo.length > 200;
+  if (photo && !hasPhoto) throw new ConsentError("The slip photo could not be read. Take it again.", 400, "BAD_PHOTO");
+  if (photoTooLarge(photo)) throw new ConsentError("The slip photo is too large.", 413, "PHOTO_TOO_LARGE");
+
+  const now = nowISO();
+  const doc = {
+    formId: form.id, schoolId, studentId: child.studentId, studentName: child.studentName || "",
+    classId: child.classId || "", className: child.className || "",
+    decision, answers, signedName, hasSignature: false, hasSlipPhoto: hasPhoto,
+    parentUserId: "", parentName: "",
+    signedAt: now, signedVia: "paper", recordedBy: actor.id, recordedByName: actor.name,
+    history: previous ? [...(previous.history || []), historyEntry(previous)].slice(-MAX_HISTORY) : [],
+  };
+  const batch = db.batch();
+  batch.set(responses().doc(rid), doc);
+  if (hasPhoto) batch.set(signatures().doc(rid), { image: photo, kind: "slip", formId: form.id, studentId: child.studentId, schoolId, signedAt: now });
+  else batch.delete(signatures().doc(rid));
+  await batch.commit();
+  return { form, child, response: shapeResponse(doc), corrected: !!previous };
+}
+
+/**
+ * Take back a paper record made by mistake (wrong child, misread slip). Only
+ * paper records; only by whoever recorded it or the admin tier (canRemoveAny).
+ * The child goes back to "not answered"; the record is kept in consentRemovals.
+ */
+async function removePaper(id, studentId, { schoolId, actor, canRemoveAny }) {
+  const form = await getForm(id, schoolId);
+  const rid = responseId(form.id, text(studentId, 64));
+  const snap = await responses().doc(rid).get();
+  const r = snap.exists && snap.data().schoolId === schoolId ? snap.data() : null;
+  if (!r) throw new ConsentError("There is no answer to remove.", 404, "NOT_FOUND");
+  if (r.signedVia !== "paper") throw new ConsentError("Only a paper slip record can be removed. The parent's own answer stands.", 409, "NOT_PAPER");
+  if (!canRemoveAny && r.recordedBy !== actor.id) {
+    throw new ConsentError("Only whoever recorded this slip, or the centre's admins, can remove it.", 403, "NOT_YOURS");
+  }
+  const batch = db.batch();
+  batch.set(removals().doc(), { ...r, responseId: rid, removedAt: nowISO(), removedBy: actor.id, removedByName: actor.name });
+  batch.delete(responses().doc(rid));
+  batch.delete(signatures().doc(rid));
+  await batch.commit();
+  return { studentId: r.studentId };
+}
+
 module.exports = {
   ConsentError,
   TEMPLATES, CATEGORIES, QUESTION_TYPES, STATUSES, MAX_QUESTIONS, MAX_OPTIONS, REMIND_COOLDOWN_MS,
@@ -636,4 +731,5 @@ module.exports = {
   list, detail, getForm, getSignature,
   create, update, remove, publish, close, reopen, remind,
   forChild, formForChild, sign, parentForm,
+  recordPaper, removePaper,
 };
