@@ -11,13 +11,17 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft, Camera, MessageCircle, Plus, Search, Send, X } from "lucide-react";
+import { ArrowLeft, Camera, MessageCircle, Plus, RefreshCw, Search, Send, X } from "lucide-react";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useMobileFrame } from "../staffMobile/mobileFrame";
 import { PageShell, PageHeader, Button, Modal } from "../components/ui";
 import chatService from "../services/chatService";
 import { getStudents } from "../services/studentService";
 import { shrinkPhoto } from "../utils/shrinkPhoto";
 import { chatTime, chatWhen, fetchNewPhotos, mergeMessages, staffRoleLabel, withDayDividers } from "../utils/chatFormat";
+
+/** Height left by the staff phone app's top bar and bottom dock (measured, Dec 2026). */
+const FRAME_HEIGHT = "calc(100dvh - 150px)";
 
 const INBOX_POLL_MS  = 20_000;
 const THREAD_POLL_MS = 8_000;
@@ -26,6 +30,8 @@ const errorText = (e, fallback) => e?.response?.data?.error || fallback;
 
 export default function ParentChat() {
   const isMobile = useIsMobile();
+  // Inside the staff phone app, which already shows the title and a back button.
+  const inFrame = !!useMobileFrame();
   const [params, setParams] = useSearchParams();
   const [threads, setThreads]   = useState([]);
   const [loading, setLoading]   = useState(true);
@@ -79,9 +85,14 @@ export default function ParentChat() {
       <div style={{ display: "flex", gap: 8, padding: 12, borderBottom: "1px solid var(--yd-border)", alignItems: "center" }}>
         <div style={{ position: "relative", flex: 1 }}>
           <Search size={14} style={{ position: "absolute", left: 10, top: 11, color: "var(--yd-text-muted)" }} aria-hidden="true" />
-          <input className="yd-input" placeholder="Search child or parent" value={filter} onChange={e => setFilter(e.target.value)}
+          <input className="yd-input" placeholder="Search" value={filter} onChange={e => setFilter(e.target.value)}
             aria-label="Search conversations" style={{ paddingLeft: 30, width: "100%" }} />
         </div>
+        {inFrame && (
+          <button type="button" onClick={loadInbox} aria-label="Refresh" className="yd-close-btn" style={{ width: 34, height: 34, flexShrink: 0 }}>
+            <RefreshCw size={15} aria-hidden="true" />
+          </button>
+        )}
         <Button size="sm" variant="primary" onClick={() => setPicking(true)} aria-label="New conversation"><Plus size={14} /> New</Button>
       </div>
       <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, color: "var(--yd-text-soft)", padding: "8px 12px" }}>
@@ -137,6 +148,21 @@ export default function ParentChat() {
       </div>
     );
 
+  const errorLine = error && <div style={errorBox}>{error} <Button size="xs" variant="ghost" onClick={loadInbox}>Try again</Button></div>;
+  const picker = picking && <StudentPicker onClose={() => setPicking(false)} onPick={id => { setPicking(false); open(id); }} />;
+
+  // Staff phone app: no page header or card frame — the app bar already
+  // titles the page, so the list and conversation fill the screen edge to edge.
+  if (inFrame) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", height: FRAME_HEIGHT, background: "var(--yd-surface)" }}>
+        {errorLine}
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>{openId ? conversation : inbox}</div>
+        {picker}
+      </div>
+    );
+  }
+
   return (
     <PageShell
       header={
@@ -148,7 +174,7 @@ export default function ParentChat() {
         />
       }
     >
-      {error && <div style={errorBox}>{error} <Button size="xs" variant="ghost" onClick={loadInbox}>Try again</Button></div>}
+      {errorLine}
       <div style={{
         display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(280px, 360px) 1fr",
         height: isMobile ? "calc(100vh - 190px)" : "calc(100vh - 230px)", minHeight: 420,
@@ -158,7 +184,7 @@ export default function ParentChat() {
         {(!isMobile || openId) && <div style={{ minHeight: 0, display: "flex", flexDirection: "column" }}>{conversation}</div>}
       </div>
 
-      {picking && <StudentPicker onClose={() => setPicking(false)} onPick={id => { setPicking(false); open(id); }} />}
+      {picker}
     </PageShell>
   );
 }
