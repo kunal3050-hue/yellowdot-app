@@ -179,6 +179,7 @@ async function seedRoles() {
                 "food_menu", "pickup_auth", "classes_batches", "staff_management",
                 "certificates", "billing", "documents"),
         ...viewOnly("visitors"),
+        consent_forms: { view: true, create: true, edit: true, delete: true },
       },
     },
     center_owner: {
@@ -190,6 +191,7 @@ async function seedRoles() {
                 "classes_batches", "staff_management", "certificates",
                 "billing", "documents"),
         ...viewOnly("visitors"),
+        consent_forms: { view: true, create: true, edit: true, delete: true },
       },
     },
     center_admin: {
@@ -199,6 +201,7 @@ async function seedRoles() {
                 "incidents", "care_hygiene", "medication", "parent_chat", "observations", "pickup_auth", "food_menu",
                 "certificates", "billing"),
         ...viewOnly("visitors"),
+        consent_forms: { view: true, create: true, edit: true, delete: true },
         documents: { view: true, create: true, delete: false },
       },
     },
@@ -210,6 +213,8 @@ async function seedRoles() {
         care_hygiene: { view: true, mark: true, edit: true },
         medication:   { view: true, mark: true },
         parent_chat:  { view: true },
+        // Mirroring roleService.SYSTEM_ROLES: teachers track and remind only.
+        consent_forms: { view: true },
         observations: { view: true, create: true, edit: true },
         nap_tracking: { view: true, mark: true },
         food_menu:    { view: true, mark: true },
@@ -428,6 +433,54 @@ async function seedIncidents(students) {
   return rows.filter(r => r.status !== "resolved").length;
 }
 
+/**
+ * Digital Forms & Consent: photo consent open to the whole school with most
+ * parents answered, a trip form for Butterfly Room (parent@demo.local's child,
+ * stu-001, has answered neither), and a draft.
+ */
+async function seedConsentForms(students) {
+  const { TEMPLATES } = require("../services/consentFormService");
+  const tpl = id => TEMPLATES.find(t => t.id === id);
+  const qs = t => t.questions.map((q, i) => ({ id: `q${i + 1}`, options: [], ...q }));
+  const inDays = n => { const d = new Date(TODAY); d.setDate(d.getDate() + n); return iso(d); };
+  const by = { createdBy: "demo-principal", createdByName: "Priya Principal", updatedBy: "demo-principal" };
+  const batch = db.batch();
+  const photo = tpl("photo"), trip = tpl("trip"), medical = tpl("medical");
+  const forms = [
+    { id: "cf-photo", status: "published", templateId: "photo", category: "photo", title: photo.title,
+      description: photo.description, questions: qs(photo), appliesTo: "all", classIds: [], classNames: [],
+      dueDate: inDays(5), publishedAt: atTime(8, 30), publishedBy: "demo-principal", publishedByName: "Priya Principal" },
+    { id: "cf-trip", status: "published", templateId: "trip", category: "trip", title: "Butterfly Room visit to the farm",
+      description: trip.description.replace("Where: ", "Where: Green Acres Farm, Panvel").replace("Date: ", `Date: ${inDays(7)}`),
+      questions: qs(trip), appliesTo: "selected", classIds: ["cls-butterfly"], classNames: ["Butterfly Room"],
+      dueDate: inDays(3), publishedAt: atTime(9, 0), publishedBy: "demo-principal", publishedByName: "Priya Principal" },
+    { id: "cf-medical", status: "draft", templateId: "medical", category: "medical", title: medical.title,
+      description: medical.description, questions: qs(medical), appliesTo: "all", classIds: [], classNames: [], dueDate: "" },
+  ];
+  for (const { id, ...f } of forms) {
+    batch.set(db.collection("consentForms").doc(id), {
+      schoolId: SCHOOL_ID, centerId: CENTER_ID, allowDecline: true, requireSignature: true,
+      ...by, ...f, createdAt: atTime(8, 0), updatedAt: f.publishedAt || atTime(8, 0),
+    });
+  }
+  // Photo consent: every child but stu-001 and two others answered; one declined.
+  let answered = 0;
+  students.forEach((st, i) => {
+    if (i === 0 || i === 7 || i === 13) return;
+    const declined = i === 4;
+    batch.set(db.collection("consentResponses").doc(`cf-photo__${st.studentId}`), {
+      formId: "cf-photo", schoolId: SCHOOL_ID, studentId: st.studentId, studentName: st.studentName,
+      classId: st.classId, className: st.class, decision: declined ? "declined" : "agreed",
+      answers: declined ? {} : { q1: i % 3 ? "yes" : "no", q2: "yes", q3: "yes" },
+      signedName: `Parent of ${st.studentName.split(" ")[0]}`, hasSignature: false,
+      parentUserId: "", parentName: "", signedAt: atTime(9, 10 + i), signedVia: "parent_app", history: [],
+    });
+    answered++;
+  });
+  await batch.commit();
+  return { forms: forms.length, answered };
+}
+
 /** Visitor Management: one visitor on site, one expected later today, one gone. */
 async function seedVisitors() {
   const batch = db.batch();
@@ -524,7 +577,7 @@ async function main() {
 
   await wipe([
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "roles", "users",
-    "staff", "classes", "tenants",
+    "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures",
   ]);
 
   const students = buildStudents();
@@ -540,6 +593,7 @@ async function main() {
     pickups:   await seedPickupRequests(students),
     incidents: await seedIncidents(students),
     visitors:  await seedVisitors(),
+    consent:   await seedConsentForms(students),
     dailyCare: await seedDailyCare(students),
     enquiries: await seedCrmEnquiries(),
   };
@@ -553,6 +607,7 @@ async function main() {
   console.log(`   incidents       ${counts.incidents} unresolved → incident widget + task fire`);
   console.log(`   daily care      ${counts.dailyCare} children logged`);
   console.log(`   visitors        ${counts.visitors} (one on site, one expected, one signed out)`);
+  console.log(`   consent forms   ${counts.consent.forms} (two open, one draft), ${counts.consent.answered} answers`);
   console.log(`   CRM enquiries   ${counts.enquiries} (no module consumes these yet)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 

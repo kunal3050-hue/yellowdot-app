@@ -208,6 +208,7 @@ const MODULE_ROUTE_MAP = {
   certificates:       ["certificates"],
   billing:            ["billing"],
   visitors:           ["visitors"],
+  consent_forms:      ["consent-forms"],
   // Staff Management module — view grants dashboard + directory + dept/desig.
   // Sub-actions (create/edit/delete) are governed by manage flag in matrix.
   staff_management:  ["staff-dashboard","staff-management","departments","designations"],
@@ -390,6 +391,9 @@ const SYSTEM_ROLES = [
       // Visitor Management: the front desk's gate log. One permission: whoever
       // holds the page signs visitors in and out and books expected ones.
       visitors:      { view: true },
+      // Digital Forms & Consent: writing, sending and closing forms speaks for
+      // the school (routes/consentFormRoutes.js keeps those to this tier).
+      consent_forms: { view: true, create: true, edit: true, delete: true },
     },
   },
   {
@@ -446,6 +450,9 @@ const SYSTEM_ROLES = [
       // Visitor Management: the front desk's gate log. One permission: whoever
       // holds the page signs visitors in and out and books expected ones.
       visitors:      { view: true },
+      // Digital Forms & Consent: writing, sending and closing forms speaks for
+      // the school (routes/consentFormRoutes.js keeps those to this tier).
+      consent_forms: { view: true, create: true, edit: true, delete: true },
     },
   },
   {
@@ -495,6 +502,9 @@ const SYSTEM_ROLES = [
       // Visitor Management: the front desk's gate log. One permission: whoever
       // holds the page signs visitors in and out and books expected ones.
       visitors:      { view: true },
+      // Digital Forms & Consent: writing, sending and closing forms speaks for
+      // the school (routes/consentFormRoutes.js keeps those to this tier).
+      consent_forms: { view: true, create: true, edit: true, delete: true },
     },
   },
   {
@@ -521,6 +531,8 @@ const SYSTEM_ROLES = [
       care_hygiene:      { view: true, mark: true, edit: true },
       // Teachers give doses; stopping a parent's request is admin-tier.
       medication:        { view: true, mark: true },
+      // Teachers see who in their class has signed and remind the rest.
+      consent_forms:     { view: true },
       // Conversations belong to the centre: teachers read and reply too.
       parent_chat:       { view: true },
       observations:      { view: true, create: true, edit: true },

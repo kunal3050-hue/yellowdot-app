@@ -291,6 +291,13 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.PTM,
         icon:     "UsersRound",
       },
+      {
+        id:       "consent-forms",
+        label:    "Forms & Consent",
+        path:     "/consent-forms",
+        routeKey: ROUTES.CONSENT_FORMS,
+        icon:     "FileSignature",
+      },
     ],
   },
 

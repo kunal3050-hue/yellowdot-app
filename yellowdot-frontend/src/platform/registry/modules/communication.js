@@ -107,6 +107,29 @@ export const ptmModule = defineModule({
 });
 
 /**
+ * Digital Forms & Consent — replaces paper slips for trips, photos and
+ * medical care. Parents sign on the phone; staff track who has not.
+ */
+export const consentFormsModule = defineModule({
+  id: "consent-forms",
+  label: "Forms & Consent",
+  icon: "FileSignature",
+  category: "communications",
+  capability: "consent_forms.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["consent", "form", "forms", "permission", "slip", "signature", "sign", "trip", "outing", "photo consent", "medical consent"],
+  surfaces: { care: { order: 62, roles: { teacher: 62, admin: 62 } } },
+  routes: [
+    {
+      path: "/consent-forms", routeKey: "consent-forms", label: "Forms & Consent", icon: "FileSignature",
+      nav: [{ category: "communications", order: 55 }],
+      grid: { section: "parents", label: "Forms & Consent", icon: "FileSignature",
+              description: "Trip, photo and medical consent, signed on parents' phones." },
+    },
+  ],
+});
+
+/**
  * Parent Chat — one conversation per child between the parents and the
  * centre. Its own permission module: unlike the broadcast modules above it
  * reads private messages, so it must be grantable on its own.
@@ -131,5 +154,5 @@ export const parentChatModule = defineModule({
 });
 
 export default [
-  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule, parentChatModule,
+  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule, consentFormsModule, parentChatModule,
 ];

@@ -22,7 +22,7 @@ import {
   LayoutDashboard, UserPlus, ListChecks, Users, Sparkles, CalendarCheck,
   DoorOpen, BookOpen, Layers, GraduationCap, School, Moon, Utensils,
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
-  Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck,
+  Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
   Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard,
 } from "lucide-react";
@@ -124,6 +124,7 @@ export const SECTIONS = [
     accent: ACCENT.parents,
     items: [
       { id: "ptm",              label: "PTM",              path: "/ptm",                          routeKey: "ptm",              icon: Handshake,         description: "Schedule and manage parent-teacher meetings." },
+      { id: "consent-forms",    label: "Forms & Consent",  path: "/consent-forms",                routeKey: "consent-forms",    icon: FileSignature,     description: "Trip, photo and medical consent, signed on parents' phones." },
       { id: "parent_feedback",  label: "Parent Feedback",  path: "/staff/performance/feedback",  routeKey: "staff-performance", icon: MessageSquareText, description: "Read feedback and ratings submitted by parents." },
     ],
   },

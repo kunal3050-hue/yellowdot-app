@@ -35,6 +35,11 @@ const ACCESS = {
     routeKeys: ["events"],
     modules: ["events"],
   },
+  CONSENT_FORMS: {
+    paths: ["/api/consent-forms", "/api/parent/consent-forms"],
+    routeKeys: ["consent-forms"],
+    modules: ["consent_forms"],
+  },
   PTM: {
     paths: ["/api/ptm", "/api/parent/ptm"],
     routeKeys: ["ptm"],
