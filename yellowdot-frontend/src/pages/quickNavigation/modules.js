@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -143,6 +143,7 @@ export const SECTIONS = [
     accent: ACCENT.security,
     items: [
       { id: "pickup_authorization", label: "Pickup Authorization", path: "/pickup-authorization", routeKey: "pickup-authorization", icon: Car,           description: "Manage the people authorised to pick up each child." },
+      { id: "visitors",             label: "Visitors",             path: "/visitors",             routeKey: "visitors",             icon: IdCard,        description: "Sign visitors in and out and see who is on site now." },
       { id: "pickup_history",       label: "Pickup History",       path: "/pickup-history",       routeKey: "pickup-history",       icon: History,       description: "Review past pickup records and timings." },
       { id: "qr_management",        label: "QR Management",        path: "/qr-management",        routeKey: "qr-management",        icon: QrCode,        description: "Generate and print gate check-in QR codes." },
       { id: "cctv",                 label: "CCTV",                  path: "/cctv",                  routeKey: "cctv",                 icon: Camera,        description: "Manage camera coverage and surveillance zones." },

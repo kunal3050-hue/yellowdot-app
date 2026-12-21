@@ -177,6 +177,9 @@ export const PERMISSION_CATEGORIES = [
       { id: "incidents", label: "Incidents", actions: ["view", "create", "edit", "approve"] },
       { id: "qr_management",  label: "QR Management",  actions: ["view"] },
       { id: "staff_checkout", label: "Staff Checkout", actions: ["view"] },
+      // One permission: whoever holds the page signs visitors in and out and
+      // books expected ones. routes/visitorRoutes.js checks the same routeKey.
+      { id: "visitors",       label: "Visitor Management", actions: ["view"] },
     ],
   },
   {
@@ -237,6 +240,7 @@ const MODULE_ROUTE_MAP = {
   settings:          ["settings"],
   cctv:              ["cctv"],
   incidents:         ["incidents"],
+  visitors:          ["visitors"],
   care_hygiene:      ["care-hygiene"],
   medication:        ["medication"],
   parent_chat:       ["parent-chat"],
@@ -465,6 +469,9 @@ export const PERMISSION_DESCRIPTIONS = {
     create:  "Report a new incident",
     edit:    "Update incident details and status",
     approve: "Acknowledge or close incident reports",
+  },
+  visitors: {
+    view: "Sign visitors in and out at the front desk and book expected visitors",
   },
   care_hygiene: {
     view: "View diaper change and hygiene logs",

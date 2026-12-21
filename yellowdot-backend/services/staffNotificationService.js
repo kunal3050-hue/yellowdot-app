@@ -42,6 +42,7 @@ const TYPES = {
   MEDICATION_DUE:        "medication_due",
   MEDICATION_OVERDUE:    "medication_overdue",
   CHAT_MESSAGE:          "chat_message",
+  VISITOR_ARRIVED:       "visitor_arrived",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -100,7 +101,7 @@ async function loginOfStaff(staffId, schoolId) {
 // now. The two reminder types come from medicationReminders.js.
 const PUSHED_TYPES = new Set([
   TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, TYPES.MEDICATION_DUE, TYPES.MEDICATION_OVERDUE,
-  TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE,
+  TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
 
@@ -162,6 +163,25 @@ const incidentReported = quietly(async (incident, { centerId, actor } = {}) => {
     message:  `${serious ? `${incident.severity === "critical" ? "Critical" : "High"} severity. ` : ""}${incident.location}.${by}`,
     deepLink: `/incidents?open=${encodeURIComponent(incident.id)}`,
     priority: serious ? "high" : "medium",
+  });
+});
+
+/**
+ * A visitor was signed in at the desk: tell the person they came to see, so
+ * nobody is left waiting in reception. The host may not hold Visitor
+ * Management at all (a teacher, say), so the alert opens nothing.
+ */
+const visitorArrived = quietly(async (visit, { schoolId, actor } = {}) => {
+  const who = visit.company ? `${visit.name} (${visit.company})` : visit.name;
+  const party = visit.partySize > 1 ? ` with ${visit.partySize - 1} other${visit.partySize > 2 ? "s" : ""}` : "";
+  return send({
+    schoolId, actor,
+    to:       await resolveStaff(visit.hostUserId, schoolId),
+    type:     TYPES.VISITOR_ARRIVED,
+    title:    "Your visitor has arrived",
+    message:  `${who}${party} is at reception: ${visit.purpose}`,
+    deepLink: "",
+    priority: "high",
   });
 });
 
@@ -345,7 +365,7 @@ module.exports = {
   TYPES,
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
   medicationRequested, medicationStopped, medicationReminder,
-  chatMessageReceived,
+  chatMessageReceived, visitorArrived,
   list, unreadCount, markRead, markAllRead,
   shouldPush,
 };

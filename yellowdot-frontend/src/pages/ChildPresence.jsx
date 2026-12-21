@@ -116,7 +116,7 @@ function sortPersons(persons) {
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function ChildPresence() {
-  const { user, canDo } = useAuth();
+  const { user, canDo, can } = useAuth();
   const canMark = canDo("attendance", "mark");
   const navigate  = useNavigate();
   const isMobile  = useIsMobile();
@@ -1087,7 +1087,11 @@ export default function ChildPresence() {
           setStatusFilter("NOT_ARRIVED");
           setTimeout(focusSearch, 80);
         }}
-        onVisitorEntry={() => { setFabOpen(false); showToast("Visitor log coming soon", "warn"); }}
+        onVisitorEntry={() => {
+          setFabOpen(false);
+          if (can("visitors")) navigate("/visitors?new=1");
+          else showToast("Visitors are signed in by reception", "warn");
+        }}
         onEmergencyPickup={() => { setFabOpen(false); showToast("Select a student card to initiate emergency pickup", "warn"); }}
       />}
 
