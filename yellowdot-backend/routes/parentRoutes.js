@@ -44,6 +44,7 @@ const medicationSvc                  = require("../services/medicationService");
 const chatSvc                        = require("../services/chatService");
 const consentSvc                     = require("../services/consentFormService");
 const lessonSvc                      = require("../services/lessonPlanService");
+const assessSvc                      = require("../services/assessmentService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
 
@@ -781,6 +782,39 @@ router.get("/api/parent/lesson-plans", loadParent, async (req, res) => {
     console.error("[GET /api/parent/lesson-plans]", e?.message);
     res.status(500).json({ error: "Could not load the lesson plan." });
   }
+});
+
+// ── Assessments & Progress Reports ─────────────────────────────────
+// Published progress reports of a linked child, and each as a PDF. A report
+// that is not published, or is another child's, answers 404.
+
+function sendReportError(res, e, where) {
+  if (e && e.name === "AssessmentError") return res.status(e.status).json({ error: e.message, code: e.code });
+  console.error(`[${where}]`, e?.message);
+  return res.status(500).json({ error: "Could not load the progress report." });
+}
+
+function linkedChildId(req, studentId) {
+  return studentId && req.parent.studentIds?.includes(studentId) ? studentId : null;
+}
+
+// GET /api/parent/progress-reports?studentId=
+router.get("/api/parent/progress-reports", loadParent, async (req, res) => {
+  try {
+    const id = linkedChildId(req, req.query.studentId || req.parent.studentIds?.[0]);
+    if (!id || !(await assessSvc.childById(id, req.parent.schoolId))) return res.status(404).json(CHILD_NOT_FOUND);
+    res.json({ reports: await assessSvc.publishedFor(id, req.parent.schoolId) });
+  } catch (e) { sendReportError(res, e, "GET /api/parent/progress-reports"); }
+});
+
+// GET /api/parent/progress-reports/:id/pdf?studentId=
+router.get("/api/parent/progress-reports/:id/pdf", loadParent, async (req, res) => {
+  try {
+    const id = linkedChildId(req, req.query.studentId);
+    if (!id) return res.status(404).json(CHILD_NOT_FOUND);
+    const report = await assessSvc.publishedReport(req.params.id, id, req.parent.schoolId);
+    await require("./assessmentRoutes").sendPdf(res, report, req.parent.schoolId);
+  } catch (e) { sendReportError(res, e, "GET /api/parent/progress-reports/:id/pdf"); }
 });
 
 router.parentOnly = parentOnly;

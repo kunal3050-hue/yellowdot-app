@@ -184,8 +184,32 @@ export const lessonPlansModule = defineModule({
   ],
 });
 
+/**
+ * Assessments & Progress Reports — a skills checklist by age group and
+ * learning area, ratings and remarks by term with moments from Child Journey,
+ * principal review, and a progress report PDF for parents.
+ */
+export const assessmentsModule = defineModule({
+  id: "assessments",
+  label: "Assessments",
+  icon: "ClipboardCheck",
+  category: "academics",
+  capability: "assessments.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["assessment", "progress report", "report card", "skills", "checklist", "rating", "term", "remarks", "evaluation", "portfolio"],
+  surfaces: { care: { order: 65, roles: { teacher: 21, admin: 65 } } },
+  routes: [
+    {
+      path: "/assessments", routeKey: "assessments", label: "Assessments", icon: "ClipboardCheck",
+      nav: [{ category: "academics", order: 61 }],
+      grid: { section: "academics", label: "Assessments", icon: "ClipboardCheck",
+              description: "Skills ratings by term, teacher remarks, review, and progress report PDFs for parents." },
+    },
+  ],
+});
+
 export default [
   academicsClassesModule, academicsBatchesModule, academicsTeacherAllocationModule,
   academicsClassroomAllocationModule, academicsStudentAllocationModule, childJourneyModule,
-  certificatesModule, lessonPlansModule,
+  certificatesModule, lessonPlansModule, assessmentsModule,
 ];

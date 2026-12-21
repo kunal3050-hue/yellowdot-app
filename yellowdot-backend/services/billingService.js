@@ -1739,6 +1739,8 @@ module.exports = {
   // payments
   listPayments, getPayment, recordPayment, reversePayment, getReceipt,
   getInvoiceDocument,
+  // Also used by progress reports, so every document a school sends carries the same header.
+  getLetterhead,
   // rollups
   getOutstanding, getSummary,
   // parent

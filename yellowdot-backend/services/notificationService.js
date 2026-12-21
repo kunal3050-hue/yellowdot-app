@@ -96,6 +96,8 @@ const TYPES = {
   CONSENT_RECORDED:   "consent_recorded",
   // Lesson Plans & Curriculum
   LESSON_PLAN_SHARED: "lesson_plan_shared",
+  // Assessments & Progress Reports
+  PROGRESS_REPORT_PUBLISHED: "progress_report_published",
 };
 
 // ── Priority levels ───────────────────────────────────────────────
@@ -152,6 +154,7 @@ const TYPE_META = {
   [TYPES.CONSENT_REMINDER]:  { priority: PRIORITY.HIGH   },
   [TYPES.CONSENT_RECORDED]:  { priority: PRIORITY.MEDIUM },
   [TYPES.LESSON_PLAN_SHARED]: { priority: PRIORITY.LOW  },
+  [TYPES.PROGRESS_REPORT_PUBLISHED]: { priority: PRIORITY.MEDIUM },
 };
 
 // Anti-spam: within this window, batch notifications with the same batchKey

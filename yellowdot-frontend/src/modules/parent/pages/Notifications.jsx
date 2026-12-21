@@ -25,7 +25,7 @@ const FILTER_TABS = [
   { key: "attendance",    label: "Attendance",     types: ["attendance_checkin","attendance_checkout","attendance_marked"] },
   { key: "daily_care",    label: "Daily Care",     types: ["nap_started","nap_ended","food_consumption","medication_given","medication_skipped","medication_cancelled","medication_corrected"] },
   { key: "memories",      label: "Memories",       types: ["new_memory","new_activity"] },
-  { key: "communication", label: "Communication",  types: ["holiday_announced","circular_published","announcement","emergency_closure","chat_message","consent_requested","consent_reminder","consent_recorded","lesson_plan_shared"] },
+  { key: "communication", label: "Communication",  types: ["holiday_announced","circular_published","announcement","emergency_closure","chat_message","consent_requested","consent_reminder","consent_recorded","lesson_plan_shared","progress_report_published"] },
   { key: "billing",       label: "Billing",        types: ["fee_invoice","fee_invoice_void","fee_reminder","fee_due_today","fee_overdue","payment_received","payment_reversed"] },
   { key: "security",     label: "Security",       types: ["pickup_request"] },
 ];
@@ -68,6 +68,7 @@ const TYPE_ICON = {
   consent_reminder:    "✍️",
   consent_recorded:    "📝",
   lesson_plan_shared:  "📚",
+  progress_report_published: "📊",
 };
 
 // ── Date grouping helpers ─────────────────────────────────────────

@@ -181,6 +181,7 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        assessments:   { view: true, create: true, edit: true, delete: true },
       },
     },
     center_owner: {
@@ -194,6 +195,7 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        assessments:   { view: true, create: true, edit: true, delete: true },
       },
     },
     center_admin: {
@@ -205,6 +207,7 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        assessments:   { view: true, create: true, edit: true, delete: true },
         documents: { view: true, create: true, delete: false },
       },
     },
@@ -220,6 +223,8 @@ async function seedRoles() {
         consent_forms: { view: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers plan, tick and share weeks.
         lesson_plans: { view: true, create: true, edit: true },
+        // Mirroring roleService.SYSTEM_ROLES: teachers rate, remark and submit.
+        assessments:  { view: true, create: true, edit: true },
         observations: { view: true, create: true, edit: true },
         nap_tracking: { view: true, mark: true },
         food_menu:    { view: true, mark: true },
@@ -649,6 +654,7 @@ async function main() {
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "roles", "users",
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
     "lessonPlans", "curriculumActivities",
+    "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
   ]);
 
   const students = buildStudents();
@@ -666,6 +672,7 @@ async function main() {
     visitors:  await seedVisitors(),
     consent:   await seedConsentForms(students),
     lessons:   await seedLessonPlans(),
+    assess:    await require("./seedAssessmentsDemo").seedAssessments({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
     dailyCare: await seedDailyCare(students),
     enquiries: await seedCrmEnquiries(),
   };
@@ -681,6 +688,7 @@ async function main() {
   console.log(`   visitors        ${counts.visitors} (one on site, one expected, one signed out)`);
   console.log(`   consent forms   ${counts.consent.forms} (two open, one draft), ${counts.consent.answered} answers`);
   console.log(`   lesson plans    ${counts.lessons.plans} (year, month, two weeks; Butterfly Room shared)`);
+  console.log(`   assessments     ${counts.assess.reports} progress reports (published, draft, submitted, returned), ${counts.assess.observations} observations`);
   console.log(`   CRM enquiries   ${counts.enquiries} (no module consumes these yet)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
