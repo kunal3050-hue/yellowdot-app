@@ -4,8 +4,9 @@
  * Replaces paper consent slips for trips, photos and medical care. The admin
  * tier writes a form (usually from a template), picks the classes and sends
  * it; parents agree or decline and sign on their phone. Everyone holding the
- * page sees, class by class, who has agreed, declined or not answered, and can
- * remind the parents who have not.
+ * page sees, class by class, who has agreed, declined or not answered, can
+ * remind the parents who have not, and can record a paper slip a parent sent
+ * back instead (PaperSlipDialog.jsx).
  *
  * Saved on the server (/api/consent-forms). A draft changes freely; a sent
  * form's wording is frozen (signatures refer to it), only its due date moves.
@@ -16,13 +17,14 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, BellRing, Copy, Download, FilePlus2, FileSignature, Lock, Pencil, Plus, Search, Send, Trash2, Unlock,
+  ArrowDown, ArrowLeft, ArrowUp, BellRing, Copy, Download, FilePlus2, FileSignature, FileText, Lock, Pencil, Plus, Search, Send, Trash2, Unlock,
 } from "lucide-react";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { schoolToday } from "../../utils/schoolDate";
 import { PageShell, PageHeader, KpiRow, KpiCard, Tabs, Button, Modal, Input, Select, Switch, Badge, useToast } from "../../components/ui";
 import consentFormService, { consentError } from "../../services/consentFormService";
 import PhoneConsentForms from "../../staffMobile/screens/PhoneConsentForms";
+import PaperSlipDialog from "./PaperSlipDialog";
 import {
   CATEGORY, CATEGORY_OPTIONS, QUESTION_TYPES, ANSWER, fmtDay, fmtWhen, audienceText, dueText, isOverdue, answerText, trackerCsv,
 } from "./consentMeta";
@@ -195,7 +197,7 @@ export default function ConsentForms() {
         <PhoneConsentForms
           forms={byStatus.published.concat(byStatus.closed)} loading={loading} error={error} onRetry={load}
           openId={openId} onOpen={setOpenId} detail={detail} detailLoading={detailLoading}
-          busy={busy} onRemind={remind}
+          busy={busy} onRemind={remind} onChanged={refresh} toast={toast}
         />
         {dialogs}
       </>
@@ -231,7 +233,7 @@ export default function ConsentForms() {
               onDue={(form, reopen) => setDueEdit({ form, value: form.dueDate || "", reopen })} />
           </div>
         )}
-        {detailLoading && !detail ? <p style={muted}>Loading…</p> : detail && <Tracker d={detail} />}
+        {detailLoading && !detail ? <p style={muted}>Loading…</p> : detail && <Tracker d={detail} onChanged={refresh} toast={toast} />}
         {dialogs}
       </PageShell>
     );
@@ -381,8 +383,11 @@ function TrackerActions({ d, busy, canManage, onClose, onDuplicate, onDue }) {
   );
 }
 
-function Tracker({ d }) {
+function Tracker({ d, onChanged, toast }) {
   const { form, counts, rows } = d;
+  const [slipRow, setSlipRow] = useState(null);   // the child whose paper slip is being recorded
+  const [removing, setRemoving] = useState("");
+  const open = form.status === "published";
   const [filter, setFilter]   = useState(counts.pending ? "pending" : "all");
   const [classId, setClassId] = useState("");
   const [search, setSearch]   = useState("");
@@ -405,6 +410,14 @@ function Tracker({ d }) {
     setSig({ row, src: null });
     try { setSig({ row, src: (await consentFormService.signature(form.id, row.studentId)) || "" }); }
     catch { setSig({ row, src: "" }); }
+  }
+
+  async function removeSlip(row) {
+    if (!window.confirm(`Remove the paper slip recorded for ${row.studentName}? They go back to “not answered”.`)) return;
+    setRemoving(row.studentId);
+    try { await consentFormService.removePaper(form.id, row.studentId); toast("Paper slip record removed.", "success"); onChanged(); }
+    catch (e) { toast(consentError(e), "error"); }
+    finally { setRemoving(""); }
   }
 
   return (
@@ -475,12 +488,17 @@ function Tracker({ d }) {
                     <td style={td}>{r.className || "—"}</td>
                     <td style={td}><Badge variant={ANSWER[r.status].badge}>{ANSWER[r.status].label}</Badge>
                       {r.response?.changed > 0 && <span style={muted}> · changed</span>}</td>
-                    <td style={td}>{r.response?.signedName || "—"}</td>
+                    <td style={td}>{r.response?.signedName || "—"}
+                      {r.response?.signedVia === "paper" && <span style={muted}> · paper slip</span>}</td>
                     <td style={td}>{r.response ? fmtWhen(r.response.signedAt) : "—"}</td>
                     <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
+                      {open && !r.former && !r.response && (
+                        <Button size="xs" variant="ghost" leftIcon={<FileText size={12} />} onClick={() => setSlipRow(r)}>Record paper slip</Button>
+                      )}
                       {r.response && (
                         <>
                           {r.response.hasSignature && <Button size="xs" variant="ghost" onClick={() => viewSignature(r)}>Signature</Button>}
+                          {r.response.hasSlipPhoto && <Button size="xs" variant="ghost" onClick={() => viewSignature(r)}>Slip photo</Button>}
                           <Button size="xs" variant="ghost" onClick={() => setOpenRow(expanded ? null : r.studentId)}>{expanded ? "Hide" : "Answers"}</Button>
                         </>
                       )}
@@ -499,9 +517,16 @@ function Tracker({ d }) {
                               ])}
                             </dl>
                           )}
+                        {r.response.signedVia === "paper" && (
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                            <span style={muted}>Recorded from a paper slip by {r.response.recordedByName || "staff"}, {fmtWhen(r.response.signedAt)}.</span>
+                            {open && !r.former && <Button size="xs" variant="ghost" onClick={() => setSlipRow(r)}>Correct</Button>}
+                            <Button size="xs" variant="ghost" loading={removing === r.studentId} onClick={() => removeSlip(r)}>Remove</Button>
+                          </div>
+                        )}
                         {r.response.history.length > 0 && (
                           <p style={{ ...muted, margin: "8px 0 0" }}>
-                            Earlier: {r.response.history.map(h => `${ANSWER[h.decision]?.label} by ${h.signedName} (${fmtWhen(h.signedAt)})`).join("; ")}
+                            Earlier: {r.response.history.map(h => `${ANSWER[h.decision]?.label} by ${h.signedName}${h.signedVia === "paper" ? " on paper" : ""} (${fmtWhen(h.signedAt)})`).join("; ")}
                           </p>
                         )}
                       </td>
@@ -514,10 +539,16 @@ function Tracker({ d }) {
         </div>
       )}
 
-      <Modal isOpen={!!sig} onClose={() => setSig(null)} title={sig ? `Signature for ${sig.row.studentName}` : ""} footer={null}>
+      {slipRow && (
+        <PaperSlipDialog form={form} row={slipRow} toast={toast}
+          onClose={() => setSlipRow(null)} onSaved={() => { setSlipRow(null); onChanged(); }} />
+      )}
+
+      <Modal isOpen={!!sig} onClose={() => setSig(null)}
+        title={sig ? `${sig.row.response.hasSlipPhoto ? "Paper slip" : "Signature"} for ${sig.row.studentName}` : ""} footer={null}>
         {sig && (sig.src === null ? <p style={muted}>Loading…</p> : sig.src ? (
           <div>
-            <img src={sig.src} alt={`Signature of ${sig.row.response.signedName}`} style={{ width: "100%", background: "#fff", border: "1px solid var(--yd-border)", borderRadius: 10 }} />
+            <img src={sig.src} alt={sig.row.response.hasSlipPhoto ? "The paper slip" : `Signature of ${sig.row.response.signedName}`} style={{ width: "100%", background: "#fff", border: "1px solid var(--yd-border)", borderRadius: 10 }} />
             <p style={{ ...muted, marginBottom: 0 }}>{sig.row.response.signedName} · {fmtWhen(sig.row.response.signedAt)}</p>
           </div>
         ) : <p style={muted}>No signature was drawn.</p>)}

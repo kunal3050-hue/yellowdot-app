@@ -26,6 +26,9 @@ const consentFormService = {
   reopen:    (id, data)    => api.post(`${BASE}/${enc(id)}/reopen`, data || {}).then(r => r.data.form),
   /** → { form, reminded } */
   remind:    (id)          => api.post(`${BASE}/${enc(id)}/remind`).then(r => r.data),
+  /** A paper slip: { studentId, decision, answers, signedName, slipPhoto? } → { response, corrected } */
+  recordPaper: (id, data)  => api.post(`${BASE}/${enc(id)}/paper`, data).then(r => r.data),
+  removePaper: (id, studentId) => api.delete(`${BASE}/${enc(id)}/paper/${enc(studentId)}`).then(r => r.data),
 };
 
 /** The server's reason, or a plain fallback. */

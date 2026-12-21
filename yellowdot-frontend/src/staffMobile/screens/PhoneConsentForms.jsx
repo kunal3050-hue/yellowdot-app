@@ -1,17 +1,21 @@
 /**
  * PhoneConsentForms.jsx — Digital Forms & Consent as a phone screen: each sent
  * form with how many parents have answered, and in a sheet the children still
- * to answer, class by class, with a button to remind their parents. Forms are
- * written on the desktop. Display only; pages/consentForms/ConsentForms.jsx
+ * to answer, class by class, with a button to remind their parents; tap a
+ * child to record the paper slip their parent sent back. Forms are written on
+ * the desktop. Display only; pages/consentForms/ConsentForms.jsx
  * owns the data and actions.
  */
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Chip, Empty, GhostList, PhoneTools, Problem, Sheet } from "../components/PhoneUI";
 import { CATEGORY, ANSWER, audienceText, dueText, isOverdue, fmtWhen } from "../../pages/consentForms/consentMeta";
+import PaperSlipDialog from "../../pages/consentForms/PaperSlipDialog";
 
-function Detail({ form, detail, loading, busy, onRemind, onClose }) {
+function Detail({ form, detail, loading, busy, onRemind, onClose, onChanged, toast }) {
   const [filter, setFilter] = useState("pending");
+  const [slipRow, setSlipRow] = useState(null);
+  const canRecord = r => form.status === "published" && !r.former && (!r.response || r.response.signedVia === "paper");
   const groups = useMemo(() => {
     const m = new Map();
     (detail?.rows || []).filter(r => filter === "all" || r.status === filter).forEach(r => {
@@ -22,6 +26,14 @@ function Detail({ form, detail, loading, busy, onRemind, onClose }) {
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [detail, filter]);
   const counts = detail?.counts;
+
+  // The shared dialog layers below a phone sheet, so it stands in for the sheet while open.
+  if (slipRow) {
+    return (
+      <PaperSlipDialog form={form} row={slipRow} toast={toast}
+        onClose={() => setSlipRow(null)} onSaved={() => { setSlipRow(null); onChanged(); }} />
+    );
+  }
 
   return (
     <Sheet title={form.title} onClose={onClose}>
@@ -41,9 +53,14 @@ function Detail({ form, detail, loading, busy, onRemind, onClose }) {
                 <div key={cls}>
                   <h3>{cls} · {list.length}</h3>
                   {list.map(r => (
-                    <p key={r.studentId}>
-                      {r.studentName}
-                      {r.response && <span style={{ color: "var(--yd-text-muted)" }}> · {r.response.signedName}, {fmtWhen(r.response.signedAt)}</span>}
+                    <p key={r.studentId} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ flex: 1 }}>
+                        {r.studentName}
+                        {r.response && <span style={{ color: "var(--yd-text-muted)" }}> · {r.response.signedName}{r.response.signedVia === "paper" ? " (paper)" : ""}, {fmtWhen(r.response.signedAt)}</span>}
+                      </span>
+                      {canRecord(r) && (
+                        <button type="button" onClick={() => setSlipRow(r)} style={slipBtn}>{r.response ? "Correct slip" : "Paper slip"}</button>
+                      )}
                     </p>
                   ))}
                 </div>
@@ -60,7 +77,12 @@ function Detail({ form, detail, loading, busy, onRemind, onClose }) {
   );
 }
 
-export default function PhoneConsentForms({ forms, loading, error, onRetry, openId, onOpen, detail, detailLoading, busy, onRemind }) {
+const slipBtn = {
+  flexShrink: 0, padding: "4px 10px", borderRadius: 99, border: "1px solid var(--yd-border)", background: "var(--yd-bg)",
+  fontSize: 12, fontWeight: 600, color: "var(--yd-charcoal)", cursor: "pointer",
+};
+
+export default function PhoneConsentForms({ forms, loading, error, onRetry, openId, onOpen, detail, detailLoading, busy, onRemind, onChanged, toast }) {
   const [view, setView] = useState("published");
   const shown = forms.filter(f => f.status === view);
   const open = openId && forms.find(f => f.id === openId);
@@ -99,7 +121,7 @@ export default function PhoneConsentForms({ forms, loading, error, onRetry, open
 
       {open && (
         <Detail form={open} detail={detail?.form.id === open.id ? detail : null} loading={detailLoading}
-          busy={busy} onRemind={onRemind} onClose={() => onOpen(null)} />
+          busy={busy} onRemind={onRemind} onClose={() => onOpen(null)} onChanged={onChanged} toast={toast} />
       )}
     </div>
   );

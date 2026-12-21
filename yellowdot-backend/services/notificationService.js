@@ -93,6 +93,7 @@ const TYPES = {
   // Digital Forms & Consent
   CONSENT_REQUESTED:  "consent_requested",
   CONSENT_REMINDER:   "consent_reminder",
+  CONSENT_RECORDED:   "consent_recorded",
 };
 
 // ── Priority levels ───────────────────────────────────────────────
@@ -147,6 +148,7 @@ const TYPE_META = {
   [TYPES.FEE_OVERDUE]:       { priority: PRIORITY.HIGH   },
   [TYPES.CONSENT_REQUESTED]: { priority: PRIORITY.HIGH   },
   [TYPES.CONSENT_REMINDER]:  { priority: PRIORITY.HIGH   },
+  [TYPES.CONSENT_RECORDED]:  { priority: PRIORITY.MEDIUM },
 };
 
 // Anti-spam: within this window, batch notifications with the same batchKey
