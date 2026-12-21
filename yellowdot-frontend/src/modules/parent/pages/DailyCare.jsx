@@ -10,10 +10,15 @@
  * Future modules (Mood / Water / Toilet) are intentionally NOT
  * shown yet — add them to MODULES when built.
  * Theme tokens only — no hardcoded colours.
+ *
+ * Grid or list (2026-12-21): a switch beside "Modules" shows the same modules
+ * as tiles or as compact rows, matching the staff Care tab. The choice is kept
+ * on this device.
  */
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ChevronRight, LayoutGrid, List } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
 import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
@@ -33,6 +38,12 @@ const MODULES = [
   { emoji: "💳", label: "Fees",            to: "/parent-fees",        active: true, feature: "BILLING" },
 ];
 
+const VIEW_KEY = "yd.parent.care.view";
+
+function readView() {
+  try { return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid"; } catch { return "grid"; }
+}
+
 export default function DailyCare() {
   const { children } = useParentProfile();
   const [activeId, setActiveId] = useState(null);
@@ -40,6 +51,12 @@ export default function DailyCare() {
   // Tiles for modules the school's plan does not include are not shown.
   const { planLocks } = useAuth();
   const modules = MODULES.filter(m => !planLocks?.some(l => l.feature === m.feature));
+  const [view, setView] = useState(readView);
+  const changeView = (v) => {
+    setView(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: keep it for this visit */ }
+  };
+  const open = (m) => m.active && m.to && navigate(m.to);
 
   useEffect(() => {
     if (!activeId && children.length) setActiveId(children[0].studentId);
@@ -58,11 +75,30 @@ export default function DailyCare() {
       {/* Child selector (future-ready: switcher when multi-child, chip when single) */}
       <ChildSelector children={children} activeId={activeId} onSelect={setActiveId} />
 
-      {/* Module grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md }}>
-        {modules.map(m => (
-          <ModuleCard key={m.label} module={m} onOpen={() => m.active && m.to && navigate(m.to)} />
-        ))}
+      {/* Modules, as a grid or a list */}
+      <div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm }}>
+          <span style={{ ...typography.caption, fontWeight: typography.weight.semibold, color: colors.text.muted, paddingLeft: spacing.xs }}>
+            Modules
+          </span>
+          <ViewSwitch view={view} onChange={changeView} />
+        </div>
+        {view === "list" ? (
+          <div style={{
+            background: colors.surface.card, border: `1px solid ${colors.surface.border}`,
+            borderRadius: radius.card, boxShadow: shadows.card, overflow: "hidden",
+          }}>
+            {modules.map((m, i) => (
+              <ModuleRow key={m.label} module={m} last={i === modules.length - 1} onOpen={() => open(m)} />
+            ))}
+          </div>
+        ) : (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md }}>
+            {modules.map(m => (
+              <ModuleCard key={m.label} module={m} onOpen={() => open(m)} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -109,6 +145,77 @@ function ChildSelector({ children, activeId, onSelect }) {
         );
       })}
     </div>
+  );
+}
+
+// ── View switch ─────────────────────────────────────────────────────
+function ViewSwitch({ view, onChange }) {
+  const btn = (value, Icon, label) => {
+    const on = view === value;
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={on}
+        onClick={() => onChange(value)}
+        style={{
+          width: 40, height: 36, display: "flex", alignItems: "center", justifyContent: "center",
+          border: "none", borderRadius: radius.md, cursor: "pointer",
+          background: on ? colors.yellow100 : "transparent",
+          WebkitTapHighlightColor: "transparent",
+        }}
+      >
+        <Icon size={18} strokeWidth={1.9} color={on ? colors.yellow700 : colors.text.muted} />
+      </button>
+    );
+  };
+  return (
+    <div role="group" aria-label="Module layout" style={{
+      display: "flex", gap: 2, padding: 2,
+      border: `1px solid ${colors.surface.border}`, borderRadius: radius.md + 2, background: colors.surface.card,
+    }}>
+      {btn("grid", LayoutGrid, "Grid view")}
+      {btn("list", List, "List view")}
+    </div>
+  );
+}
+
+// ── Module row (list view) ──────────────────────────────────────────
+function ModuleRow({ module, onOpen, last }) {
+  const { emoji, label, active, live } = module;
+  return (
+    <button
+      onClick={onOpen}
+      disabled={!active}
+      style={{
+        display: "flex", alignItems: "center", gap: spacing.md, width: "100%", minHeight: 60,
+        padding: `${spacing.sm}px ${spacing.lg}px`, background: "none", border: "none",
+        borderBottom: last ? "none" : `1px solid ${colors.surface.border}`,
+        cursor: active ? "pointer" : "default", opacity: active ? 1 : 0.7,
+        textAlign: "left", WebkitTapHighlightColor: "transparent",
+      }}
+    >
+      <span style={{
+        width: 38, height: 38, borderRadius: radius.md, flexShrink: 0,
+        background: active ? colors.yellow100 : colors.gray100,
+        border: `1px solid ${active ? colors.yellow200 : colors.surface.border}`,
+        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 19,
+      }}>{emoji}</span>
+      <span style={{ ...typography.body, fontWeight: typography.weight.semibold, color: active ? colors.text.primary : colors.text.secondary, flex: 1, minWidth: 0 }}>
+        {label}
+      </span>
+      {live && (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 8px", borderRadius: radius.pill, background: "#FEE2E2", border: "1px solid #FCA5A5", flexShrink: 0 }}>
+          <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#EF4444" }} />
+          <span style={{ fontSize: 10, fontWeight: typography.weight.bold, color: "#B91C1C", letterSpacing: "0.06em" }}>LIVE</span>
+        </span>
+      )}
+      {active ? (
+        <ChevronRight size={16} color={colors.text.faint} style={{ flexShrink: 0 }} />
+      ) : (
+        <span style={{ ...typography.meta, color: colors.text.muted, flexShrink: 0 }}>Coming Soon</span>
+      )}
+    </button>
   );
 }
 
