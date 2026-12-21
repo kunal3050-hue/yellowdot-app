@@ -22,11 +22,12 @@ export const LEGAL_VERSIONS = Object.freeze({
  * A blank value renders as "to be announced" rather than a fake address.
  */
 export const OPERATOR = Object.freeze({
-  legalName:       "",   // registered name of the company that operates KUE BOXS Care
-  address:         "",   // registered office address
-  grievanceName:   "",   // Grievance Officer's name
+  // From the GST registration (proprietorship, GSTIN 27AINPG8340A1ZG).
+  legalName:       "Kunal Dilip Gudhka, trading as KUE BOXS",
+  address:         "3rd Floor, 232/26 Kangra Bhavan 1, Dr Annie Besant Road, Worli, Mumbai, Maharashtra 400030",
+  grievanceName:   "Kunal Dilip Gudhka (Proprietor)",
   grievanceEmail:  "",   // address that receives privacy requests and complaints
-  jurisdictionCity: "",  // city whose courts hear disputes, e.g. "Navi Mumbai"
+  jurisdictionCity: "Mumbai",
 });
 
 export function formatVersion(v) {
