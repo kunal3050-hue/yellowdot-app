@@ -7,6 +7,7 @@
  * GET  /api/auth/me            — Verify Firebase token, return profile + permissions
  * POST /api/auth/logout        — Write audit log (token revoked client-side)
  * POST /api/auth/select-center — Switch active center (multi-center staff)
+ * POST /api/auth/accept-policies — Record agreement to the Privacy Policy + Terms
  */
 
 const express = require("express");
@@ -20,6 +21,7 @@ const tenantSvc  = require("../services/tenantService");
 const { resolveAll } = require("../platform/features/resolveFeatures");
 const { planLocks, withoutLocked } = require("../platform/features/planAccess");
 const { buildScope } = require("../platform/scope/resolveScope");
+const policySvc  = require("../services/policyAcceptanceService");
 
 // ── Tenant feature resolution (PLATFORM ARCHITECTURE §2c.2) ───────────────────
 // 60 s in-process cache, matching roleService's cadence, so adding feature
@@ -171,6 +173,9 @@ router.get("/api/auth/me", authenticate, async (req, res) => {
       features: await resolveFeaturesForUser(req.user),
       scope:    buildScope(req.user, { isBypass: isBypassRole(role) }),
       planLocks: locks,
+      // Whether this person still has to agree to the current Privacy Policy
+      // and Terms. ProtectedRoute sends them to /accept-terms while required.
+      legal: await policySvc.statusForUser(req.user),
     };
 
     return res.json(response);
@@ -240,6 +245,29 @@ router.post("/api/auth/select-center", authenticate, async (req, res) => {
   } catch (err) {
     console.error("[AUTH /select-center]", err);
     return res.status(500).json({ error: "Failed to switch center." });
+  }
+});
+
+// ── POST /api/auth/accept-policies ───────────────────────────────────────────
+// Records that the signed-in person agreed to the current Privacy Policy and
+// Terms of Use. The body must name the exact versions they were shown, so an
+// agreement to text that has since changed is refused instead of recorded.
+router.post("/api/auth/accept-policies", authenticate, async (req, res) => {
+  try {
+    if (req.user.profileMissing || req.user.role === "unknown") {
+      return res.status(403).json({ error: "Your profile is not set up yet." });
+    }
+    const problem = policySvc.validateAcceptance(req.body);
+    if (problem) return res.status(409).json({ error: problem });
+
+    const legal = await policySvc.recordAcceptance(req.user, {
+      ip: req.ip || "",
+      userAgent: req.get("user-agent") || "",
+    });
+    return res.json({ success: true, legal });
+  } catch (err) {
+    console.error("[AUTH /accept-policies]", err);
+    return res.status(500).json({ error: "Could not save your agreement. Please try again." });
   }
 });
 

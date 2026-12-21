@@ -279,6 +279,15 @@ export default function Login() {
         <InstallAppButton variant="link" />
       </div>
 
+      {/* ── 7. Legal ─────────────────────────────────────────────────────────
+           Readable before signing in: Google's sign-in verification and the
+           DPDP Act both expect the policy to be reachable from here. */}
+      <div style={{ marginTop: 28, fontSize: 12, color: "#9A9A9A", animation: rise(0.6) }}>
+        <a href="/privacy" style={{ color: "inherit" }}>Privacy Policy</a>
+        <span aria-hidden="true" style={{ margin: "0 8px" }}>·</span>
+        <a href="/terms" style={{ color: "inherit" }}>Terms of Use</a>
+      </div>
+
     </div>
   );
 }

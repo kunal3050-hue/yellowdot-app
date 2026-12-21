@@ -64,6 +64,10 @@ export function AuthProvider({ children }) {
   // [{ feature, label, requiredPlan, routeKeys }]. `permissions` already has
   // them removed; this exists so a direct link can say why.
   const [planLocks,      setPlanLocks]     = useState([]);
+  // Privacy Policy / Terms acceptance from the server:
+  // { required, privacyVersion, termsVersion, acceptedAt } — or null when
+  // the server did not send it (an older backend), which never gates anyone.
+  const [legal,          setLegal]         = useState(null);
   const [loading,        setLoading]       = useState(true);  // always starts loading (SplashScreen needs true→false)
   const [devRole,        setDevRoleState]  = useState(null);
   const [profileMissing, setProfileMissing] = useState(false);
@@ -111,6 +115,7 @@ export function AuthProvider({ children }) {
             setFeatures(null);
             setServerScope(null);
             setPlanLocks([]);
+            setLegal(null);
             setProfileMissing(false);
             setTenantBlocked(data.tenantBlocked);
           } else if (data.profileMissing) {
@@ -121,6 +126,7 @@ export function AuthProvider({ children }) {
             setFeatures(null);
             setServerScope(null);
             setPlanLocks([]);
+            setLegal(null);
             setProfileMissing(true);
           } else {
             setUser(data.user);
@@ -129,6 +135,7 @@ export function AuthProvider({ children }) {
             setFeatures(data.features ?? null);
             setServerScope(data.scope ?? null);
             setPlanLocks(data.planLocks ?? []);
+            setLegal(data.legal ?? null);
             setProfileMissing(false);
             setTenantBlocked(null);
           }
@@ -158,6 +165,7 @@ export function AuthProvider({ children }) {
           setFeatures(null);
           setServerScope(null);
           setPlanLocks([]);
+          setLegal(null);
           setProfileMissing(false);
           setTenantBlocked(null);
       }
@@ -196,6 +204,7 @@ export function AuthProvider({ children }) {
         setFeatures(null);
         setServerScope(null);
         setPlanLocks([]);
+        setLegal(null);
         setDevRoleState(null);
         setProfileMissing(false);
         setTenantBlocked(null);
@@ -276,6 +285,7 @@ export function AuthProvider({ children }) {
     setFeatures(data.features ?? null);
     setServerScope(data.scope ?? null);
     setPlanLocks(data.planLocks ?? []);
+    setLegal(data.legal ?? null);
     return data;
   }
 
@@ -288,6 +298,7 @@ export function AuthProvider({ children }) {
     setFeatures(data.features ?? null);
     setServerScope(data.scope ?? null);
     setPlanLocks(data.planLocks ?? []);
+    setLegal(data.legal ?? null);
     return data;
   }
 
@@ -311,6 +322,20 @@ export function AuthProvider({ children }) {
     // State is cleared by the onAuthStateChanged listener (Firebase fires it after signOut)
     if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
     window.location.href = "/login" + (reason === "inactivity" ? "?reason=inactivity" : "");
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // PRIVACY POLICY / TERMS ACCEPTANCE
+  // ════════════════════════════════════════════════════════════════════════
+
+  /** Records agreement to the versions the server asked for; lifts the gate. */
+  async function acceptPolicies() {
+    const data = await authService.acceptPolicies({
+      privacyVersion: legal?.privacyVersion,
+      termsVersion:   legal?.termsVersion,
+    });
+    setLegal(data.legal ?? { ...legal, required: false });
+    return data;
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -419,6 +444,9 @@ export function AuthProvider({ children }) {
     features,      // §2c.2 server-resolved flags, or null if the backend is older
     serverScope,   // §2c.1 hierarchical scope, or null
     planLocks,     // modules outside the school's plan
+    legal,         // { required, privacyVersion, termsVersion, acceptedAt } or null
+    policyAcceptanceRequired: !!legal?.required,
+    acceptPolicies,
     loading,
     isAuthenticated: !!user,
     profileMissing,
