@@ -40,6 +40,11 @@ const ACCESS = {
     routeKeys: ["consent-forms"],
     modules: ["consent_forms"],
   },
+  LESSON_PLANS: {
+    paths: ["/api/lesson-plans", "/api/parent/lesson-plans"],
+    routeKeys: ["lesson-plans"],
+    modules: ["lesson_plans"],
+  },
   PTM: {
     paths: ["/api/ptm", "/api/parent/ptm"],
     routeKeys: ["ptm"],

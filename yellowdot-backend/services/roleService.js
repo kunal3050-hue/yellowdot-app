@@ -209,6 +209,7 @@ const MODULE_ROUTE_MAP = {
   billing:            ["billing"],
   visitors:           ["visitors"],
   consent_forms:      ["consent-forms"],
+  lesson_plans:       ["lesson-plans"],
   // Staff Management module — view grants dashboard + directory + dept/desig.
   // Sub-actions (create/edit/delete) are governed by manage flag in matrix.
   staff_management:  ["staff-dashboard","staff-management","departments","designations"],
@@ -394,6 +395,9 @@ const SYSTEM_ROLES = [
       // Digital Forms & Consent: writing, sending and closing forms speaks for
       // the school (routes/consentFormRoutes.js keeps those to this tier).
       consent_forms: { view: true, create: true, edit: true, delete: true },
+      // Lesson Plans & Curriculum: the year plan, deleting plans and other
+      // people's library activities are this tier (routes/lessonPlanRoutes.js).
+      lesson_plans:  { view: true, create: true, edit: true, delete: true },
     },
   },
   {
@@ -453,6 +457,9 @@ const SYSTEM_ROLES = [
       // Digital Forms & Consent: writing, sending and closing forms speaks for
       // the school (routes/consentFormRoutes.js keeps those to this tier).
       consent_forms: { view: true, create: true, edit: true, delete: true },
+      // Lesson Plans & Curriculum: the year plan, deleting plans and other
+      // people's library activities are this tier (routes/lessonPlanRoutes.js).
+      lesson_plans:  { view: true, create: true, edit: true, delete: true },
     },
   },
   {
@@ -505,6 +512,9 @@ const SYSTEM_ROLES = [
       // Digital Forms & Consent: writing, sending and closing forms speaks for
       // the school (routes/consentFormRoutes.js keeps those to this tier).
       consent_forms: { view: true, create: true, edit: true, delete: true },
+      // Lesson Plans & Curriculum: the year plan, deleting plans and other
+      // people's library activities are this tier (routes/lessonPlanRoutes.js).
+      lesson_plans:  { view: true, create: true, edit: true, delete: true },
     },
   },
   {
@@ -533,6 +543,8 @@ const SYSTEM_ROLES = [
       medication:        { view: true, mark: true },
       // Teachers see who in their class has signed and remind the rest.
       consent_forms:     { view: true },
+      // Teachers plan their class's weeks, tick activities done and share them.
+      lesson_plans:      { view: true, create: true, edit: true },
       // Conversations belong to the centre: teachers read and reply too.
       parent_chat:       { view: true },
       observations:      { view: true, create: true, edit: true },

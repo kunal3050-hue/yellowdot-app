@@ -191,6 +191,13 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.ACADEMICS_STUDENT_ALLOCATION,
         icon:     "UserCheck",
       },
+      {
+        id:       "lesson-plans",
+        label:    "Lesson Plans",
+        path:     "/lesson-plans",
+        routeKey: ROUTES.LESSON_PLANS,
+        icon:     "NotebookPen",
+      },
     ],
   },
 

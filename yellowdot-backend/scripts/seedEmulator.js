@@ -180,6 +180,7 @@ async function seedRoles() {
                 "certificates", "billing", "documents"),
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
+        lesson_plans:  { view: true, create: true, edit: true, delete: true },
       },
     },
     center_owner: {
@@ -192,6 +193,7 @@ async function seedRoles() {
                 "billing", "documents"),
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
+        lesson_plans:  { view: true, create: true, edit: true, delete: true },
       },
     },
     center_admin: {
@@ -202,6 +204,7 @@ async function seedRoles() {
                 "certificates", "billing"),
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
+        lesson_plans:  { view: true, create: true, edit: true, delete: true },
         documents: { view: true, create: true, delete: false },
       },
     },
@@ -215,6 +218,8 @@ async function seedRoles() {
         parent_chat:  { view: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers track and remind only.
         consent_forms: { view: true },
+        // Mirroring roleService.SYSTEM_ROLES: teachers plan, tick and share weeks.
+        lesson_plans: { view: true, create: true, edit: true },
         observations: { view: true, create: true, edit: true },
         nap_tracking: { view: true, mark: true },
         food_menu:    { view: true, mark: true },
@@ -481,6 +486,71 @@ async function seedConsentForms(students) {
   return { forms: forms.length, answered };
 }
 
+/**
+ * Lesson Plans & Curriculum: a year plan and this month's plan for the whole
+ * school, this week's plan for Butterfly Room (shared with parents, so
+ * parent@demo.local sees it, earlier days ticked) and a draft for Sunflower Room.
+ */
+async function seedLessonPlans() {
+  const svc = require("../services/lessonPlanService");
+  const { week, month, year } = svc.currentPeriods(TODAY_ISO);
+  const lib = Object.fromEntries(svc.STARTER_ACTIVITIES.map(a => [a.id, a]));
+  const by = { createdBy: "demo-teacher", createdByName: "Tara Teacher", updatedBy: "demo-teacher", updatedByName: "Tara Teacher" };
+  const todayKey = svc.dayKeyOf(TODAY_ISO);
+  const dayIdx = d => svc.DAYS.indexOf(d);
+  let n = 0;
+  const item = (day, id, note = "") => {
+    const a = lib[id];
+    const done = todayKey && dayIdx(day) < dayIdx(todayKey);
+    return { id: `it-${++n}`, activityId: id, title: a.title, learningArea: a.learningArea, durationMins: a.durationMins,
+      note, done, doneAt: done ? atTime(11, 0) : "", doneBy: done ? "demo-teacher" : "", doneByName: done ? "Tara Teacher" : "" };
+  };
+  const butterflyDays = {
+    mon: [item("mon", "lib-rhyme-circle"), item("mon", "lib-fruit-veg-sort"), item("mon", "lib-freeze-dance")],
+    tue: [item("tue", "lib-count-collect"), item("tue", "lib-finger-painting", "Red and yellow only")],
+    wed: [item("wed", "lib-picture-talk", "Use the vegetable market picture"), item("wed", "lib-obstacle-course")],
+    thu: [item("thu", "lib-feely-bag"), item("thu", "lib-action-songs")],
+    fri: [item("fri", "lib-feelings-faces"), item("fri", "lib-sand-tray")],
+    sat: [],
+  };
+  const batch = db.batch();
+  const put = (level, classId, className, period, extra) => batch.set(
+    db.collection("lessonPlans").doc(svc.planId(SCHOOL_ID, level, classId, period)),
+    { schoolId: SCHOOL_ID, centerId: CENTER_ID, level, classId, className, period, goals: "", notes: "",
+      ...by, createdAt: atTime(8, 0), updatedAt: atTime(8, 0), ...extra });
+  const themes = ["Me and my family", "My body", "Colours around us", "Water and rain", "Animals", "Festivals of India",
+                  "Community helpers", "Food we eat", "Plants and trees", "Transport", "Shapes everywhere", "Summer is here"];
+  put("year", "", "", year, {
+    theme: "Curious explorers", createdBy: "demo-principal", createdByName: "Priya Principal",
+    // This month's row says the same as the month plan below.
+    months: svc.monthsOfYear(year).map((m, i) => ({ month: m, theme: m === month ? "Food we eat" : themes[i], focus: "" })),
+  });
+  put("month", "", "", month, {
+    theme: "Food we eat",
+    goals: "Name and sort common foods; healthy and unhealthy choices; table manners at snack time.",
+    areaGoals: { language: "New food words; rhymes about fruit", numeracy: "Count to 10 with fruits and vegetables",
+      evs: "Where food comes from: farm, market, kitchen", physical: "", socio_emotional: "Sharing snacks; waiting for a turn",
+      creative: "Vegetable printing", music: "", sensory: "Tasting: sweet, sour, salty" },
+  });
+  put("week", "cls-butterfly", "Butterfly Room", week, {
+    theme: "Fruits and vegetables", days: butterflyDays,
+    shared: true, sharedAt: atTime(8, 30), sharedBy: "demo-teacher", sharedByName: "Tara Teacher",
+  });
+  put("week", "cls-sunflower", "Sunflower Room", week, {
+    theme: "Fruits and vegetables", shared: false, sharedAt: "", sharedBy: "", sharedByName: "",
+    days: { mon: [item("mon", "lib-sound-basket")], tue: [item("tue", "lib-shape-hunt")], wed: [], thu: [], fri: [], sat: [] },
+  });
+  batch.set(db.collection("curriculumActivities").doc("act-veg-print"), {
+    schoolId: SCHOOL_ID, title: "Vegetable printing", learningArea: "creative", ageGroups: ["playgroup", "nursery"],
+    durationMins: 25, objective: "Make patterns by printing with cut vegetables.",
+    materials: "Halved okra, potato and capsicum; poster paint; chart paper",
+    steps: "Show the cut vegetables and the shapes inside them.\nDip in paint and press on paper.\nMake a row pattern with two vegetables.",
+    ...by, createdAt: atTime(8, 0), updatedAt: atTime(8, 0),
+  });
+  await batch.commit();
+  return { plans: 4, activities: 1 };
+}
+
 /** Visitor Management: one visitor on site, one expected later today, one gone. */
 async function seedVisitors() {
   const batch = db.batch();
@@ -578,6 +648,7 @@ async function main() {
   await wipe([
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "roles", "users",
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures",
+    "lessonPlans", "curriculumActivities",
   ]);
 
   const students = buildStudents();
@@ -594,6 +665,7 @@ async function main() {
     incidents: await seedIncidents(students),
     visitors:  await seedVisitors(),
     consent:   await seedConsentForms(students),
+    lessons:   await seedLessonPlans(),
     dailyCare: await seedDailyCare(students),
     enquiries: await seedCrmEnquiries(),
   };
@@ -608,6 +680,7 @@ async function main() {
   console.log(`   daily care      ${counts.dailyCare} children logged`);
   console.log(`   visitors        ${counts.visitors} (one on site, one expected, one signed out)`);
   console.log(`   consent forms   ${counts.consent.forms} (two open, one draft), ${counts.consent.answered} answers`);
+  console.log(`   lesson plans    ${counts.lessons.plans} (year, month, two weeks; Butterfly Room shared)`);
   console.log(`   CRM enquiries   ${counts.enquiries} (no module consumes these yet)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 

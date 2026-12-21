@@ -160,8 +160,32 @@ export const certificatesModule = defineModule({
   ],
 });
 
+/**
+ * Lesson Plans & Curriculum — week, month and year plans, the activity
+ * library by age and learning area, ticking activities done, and sharing the
+ * week with parents. Teachers plan; the year plan is admin-tier.
+ */
+export const lessonPlansModule = defineModule({
+  id: "lesson-plans",
+  label: "Lesson Plans",
+  icon: "NotebookPen",
+  category: "academics",
+  capability: "lesson_plans.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["lesson", "lesson plan", "curriculum", "weekly plan", "activity", "activities", "theme", "syllabus", "planner", "learning area"],
+  surfaces: { care: { order: 64, roles: { teacher: 20, admin: 64 } } },
+  routes: [
+    {
+      path: "/lesson-plans", routeKey: "lesson-plans", label: "Lesson Plans", icon: "NotebookPen",
+      nav: [{ category: "academics", order: 60 }],
+      grid: { section: "academics", label: "Lesson Plans", icon: "NotebookPen",
+              description: "Week, month and year plans, the activity library, and sharing with parents." },
+    },
+  ],
+});
+
 export default [
   academicsClassesModule, academicsBatchesModule, academicsTeacherAllocationModule,
   academicsClassroomAllocationModule, academicsStudentAllocationModule, childJourneyModule,
-  certificatesModule,
+  certificatesModule, lessonPlansModule,
 ];

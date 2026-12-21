@@ -43,6 +43,7 @@ const careSvc                        = require("../services/careService");
 const medicationSvc                  = require("../services/medicationService");
 const chatSvc                        = require("../services/chatService");
 const consentSvc                     = require("../services/consentFormService");
+const lessonSvc                      = require("../services/lessonPlanService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
 
@@ -761,6 +762,25 @@ router.post("/api/parent/consent-forms/:id/sign", loadParent, async (req, res) =
     });
     res.json(result);
   } catch (e) { sendConsentError(res, e, "POST /api/parent/consent-forms/:id/sign"); }
+});
+
+// ── Lesson Plans & Curriculum ──────────────────────────────────────
+// The week's plan for the child's class, once a teacher has shared it, with
+// the month's theme. Only a linked child in the parent's school.
+
+// GET /api/parent/lesson-plans?studentId=&week=YYYY-MM-DD
+router.get("/api/parent/lesson-plans", loadParent, async (req, res) => {
+  try {
+    const studentId = req.query.studentId || req.parent.studentIds?.[0];
+    if (!studentId || !req.parent.studentIds?.includes(studentId)) return res.status(404).json(CHILD_NOT_FOUND);
+    const child = await lessonSvc.childById(studentId, req.parent.schoolId);
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    res.json(await lessonSvc.forParent(child, req.parent.schoolId, req.query.week || ""));
+  } catch (e) {
+    if (e && e.name === "LessonPlanError") return res.status(e.status).json({ error: e.message, code: e.code });
+    console.error("[GET /api/parent/lesson-plans]", e?.message);
+    res.status(500).json({ error: "Could not load the lesson plan." });
+  }
 });
 
 router.parentOnly = parentOnly;
