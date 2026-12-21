@@ -138,11 +138,20 @@ test("a teacher opens and replies; the parent is pushed and sees it seen", async
 
 test("the admin tier reads and replies to the same conversation", async () => {
   const inbox = await call("admin", "GET", "/api/chat/threads");
-  assert.equal(inbox.body.threads[0].unread, true, "admin has not opened it yet");
+  assert.equal(inbox.body.threads[0].unread, false, "the newest message is a colleague's, so nothing waits for the admin");
   const r = await call("admin", "POST", "/api/chat/threads/YD001/messages", { text: "Principal here, noted." });
   assert.equal(r.status, 201);
   const after = await call("admin", "GET", "/api/chat/threads");
   assert.equal(after.body.threads[0].unread, false, "your own message is never unread to you");
+});
+
+test("a colleague's reply is not unread in the staff inbox; a parent's is", async () => {
+  await call("teacher", "POST", "/api/chat/threads/YD001/messages", { text: "Colleague reply." });
+  const admin = await call("admin", "GET", "/api/chat/threads");
+  assert.equal(admin.body.threads.find(t => t.studentId === "YD001").unread, false, "only a colleague wrote since");
+  await call("parent", "POST", "/api/parent/chat", { studentId: "YD001", text: "One more thing" });
+  const again = await call("admin", "GET", "/api/chat/threads");
+  assert.equal(again.body.threads.find(t => t.studentId === "YD001").unread, true, "a parent is waiting");
 });
 
 test("staff can start a conversation a parent never opened", async () => {

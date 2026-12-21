@@ -64,7 +64,13 @@ function preview(message) {
   return message.hasPhoto ? "📷 Photo" : "";
 }
 
-function shapeThread(snap, viewerId) {
+/**
+ * `side` is the viewer's side when known. Staff pass "school": a colleague's
+ * reply is not something waiting for them, only a parent's message is, so the
+ * inbox's dot means a parent is waiting (matches the Home "Parent messages"
+ * card). Parents' views leave it out and keep per-person unread.
+ */
+function shapeThread(snap, viewerId, side = "") {
   const d = snap.data ? snap.data() : snap;
   const readAt = (d.readBy || {})[viewerId] || "";
   const lastAt = d.lastMessageAt || "";
@@ -82,7 +88,8 @@ function shapeThread(snap, viewerId) {
     parentReadAt:   d.parentReadAt || "",
     staffReadAt:    d.staffReadAt || "",
     // Unread for this viewer: something newer than their last look that they did not write.
-    unread:         !!lastAt && lastAt > readAt && d.lastSenderId !== viewerId,
+    unread:         !!lastAt && lastAt > readAt && d.lastSenderId !== viewerId
+                    && (!side || d.lastSide !== side),
   };
 }
 
@@ -106,11 +113,11 @@ async function getThread(schoolId, studentId, viewerId) {
   return snap.exists ? shapeThread(snap, viewerId) : null;
 }
 
-/** Every conversation in a school, most recent first. */
+/** Every conversation in a school, most recent first: the staff inbox. */
 async function listThreads(schoolId, viewerId) {
   const snap = await threads().where("schoolId", "==", schoolId).get();
   return snap.docs
-    .map(d => shapeThread(d, viewerId))
+    .map(d => shapeThread(d, viewerId, "school"))
     .filter(t => t.lastMessageAt)
     .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
 }
