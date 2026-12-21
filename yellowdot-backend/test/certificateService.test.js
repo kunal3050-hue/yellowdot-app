@@ -76,16 +76,16 @@ test("serial numbers are sequential, gap-free and scoped to the academic year", 
     assert.deepEqual([a.serialSeq, b.serialSeq, c.serialSeq], [1, 2, 3]);
   }));
 
-test("academic year comes from the award date, not from today (June boundary)", () =>
+test("academic year comes from the award date, not from today (April boundary)", () =>
   withFakeDb(async () => {
-    const may  = await certSvc.issueCertificate({ ...GRAD, ...child(1), awardDate: "2027-05-31" }, CTX);
-    const june = await certSvc.issueCertificate({ ...GRAD, ...child(2), awardDate: "2027-06-01" }, CTX);
+    const march = await certSvc.issueCertificate({ ...GRAD, ...child(1), awardDate: "2027-03-31" }, CTX);
+    const april = await certSvc.issueCertificate({ ...GRAD, ...child(2), awardDate: "2027-04-01" }, CTX);
 
-    assert.equal(may.academicYear,  "2026-27");
-    assert.equal(june.academicYear, "2027-28");
+    assert.equal(march.academicYear, "2026-27");
+    assert.equal(april.academicYear, "2027-28");
     // Each year numbers from 1 again — the serial is only unique within a year.
-    assert.equal(may.serialNumber,  "YD/2026-27/0001");
-    assert.equal(june.serialNumber, "YD/2027-28/0001");
+    assert.equal(march.serialNumber, "YD/2026-27/0001");
+    assert.equal(april.serialNumber, "YD/2027-28/0001");
   }));
 
 test("a rejected payload burns no serial — the register has no unexplained gap", () =>

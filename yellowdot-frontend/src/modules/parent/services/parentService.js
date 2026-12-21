@@ -285,3 +285,18 @@ export async function getLessonPlan(studentId, week) {
   const { data } = await api.get("/api/parent/lesson-plans", { params });
   return data;
 }
+
+// ── Assessments & Progress Reports ──────────────────────────────────
+/** { reports: [published report] } — newest term first */
+export async function getProgressReports(studentId) {
+  const { data } = await api.get("/api/parent/progress-reports", { params: studentId ? { studentId } : {} });
+  return data;
+}
+
+/** The published report as a PDF Blob. */
+export async function getProgressReportPdf(id, studentId) {
+  const { data } = await api.get(`/api/parent/progress-reports/${encodeURIComponent(id)}/pdf`, {
+    params: { studentId }, responseType: "blob", timeout: 60_000,
+  });
+  return data;
+}

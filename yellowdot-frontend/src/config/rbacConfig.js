@@ -279,6 +279,7 @@ const MODULE_ROUTE_MAP = {
   ptm:           ["ptm"],
   consent_forms: ["consent-forms"],
   lesson_plans:  ["lesson-plans"],
+  assessments:   ["assessments"],
 };
 
 /** Derive sidebar route keys from a granular permission matrix. */
@@ -508,6 +509,12 @@ export const PERMISSION_DESCRIPTIONS = {
     create: "Plan weeks and months and add activities to the library",
     edit:   "Change plans, tick activities done and share weeks with parents",
     delete: "Delete plans and anyone's library activities (the year plan needs the admin tier)",
+  },
+  assessments: {
+    view:   "Open the class's progress reports and Child Journey observations for them",
+    create: "Start a child's progress report for the term",
+    edit:   "Rate skills, write remarks and submit reports (reviewing, publishing and the checklist need the admin tier)",
+    delete: "Change terms, class age groups and the skills checklist",
   },
   parent_chat:   { view: "Read every parent conversation in the school and reply to it" },
   staff_attendance:         { view: "View your own staff attendance record" },
