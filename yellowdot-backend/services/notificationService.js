@@ -190,21 +190,31 @@ async function getAllParents(schoolId = SCHOOL_ID) {
   return snap.docs.map(d => ({ uid: d.id, ...d.data() }));
 }
 
+// FCM's answer for a token that will never work again.
+const DEAD_TOKEN = new Set([
+  "messaging/registration-token-not-registered",
+  "messaging/invalid-registration-token",
+]);
+
 // ── Send FCM push if parent has a token ──────────────────────────
 async function sendPush(parent, { title, message, type, deepLink }) {
   const token = parent.fcmToken;
   if (!token) return;
+  // Data-only: the service worker shows it once (see pushMessage.js).
+  const pushId = newPushId();
   try {
-    // Data-only: the service worker shows it once (see pushMessage.js).
-    const pushId = newPushId();
     await getMessaging().send({ token, ...webPushMessage({ type, title, message, deepLink, pushId }) });
     console.log(`[push] sent id=${pushId} to=parent type=${type || "-"} accepted=1`);
   } catch (e) {
-    // Invalid/expired FCM token — clear it so we stop trying
-    if (e.code === "messaging/registration-token-not-registered") {
+    // A token FCM calls dead is cleared so we stop trying. Logged, because
+    // it is the only trace of a push that never left: usually the phone
+    // signed out of this account and its browser now pushes for another.
+    if (DEAD_TOKEN.has(e.code)) {
       await db.collection("parents").doc(parent.uid).update({ fcmToken: FieldValue.delete() });
+      console.warn(`[push] dropped id=${pushId} to=parent parent=${parent.uid} type=${type || "-"} ` +
+        `reason=${e.code} tokenSavedAt=${parent.fcmTokenUpdatedAt || "-"}`);
     } else {
-      console.warn("[notificationService] FCM push failed:", e.message);
+      console.warn(`[push] failed id=${pushId} to=parent parent=${parent.uid} type=${type || "-"} error=${e.code || e.message}`);
     }
   }
 }

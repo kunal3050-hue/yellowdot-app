@@ -96,6 +96,9 @@ async function push(userIds, { type, title, message, deepLink }) {
     const dead = batch.filter((_, j) => DEAD.has(res.responses[j]?.error?.code));
     await Promise.all(dead.map(({ owner, token }) =>
       devices().doc(owner).update({ tokens: FieldValue.arrayRemove(token) })));
+    if (dead.length) {
+      console.warn(`[push] dropped id=${pushId} to=staff devices=${dead.length} owners=${[...new Set(dead.map(d => d.owner))].join(",")}`);
+    }
   }
   return delivered;
 }
