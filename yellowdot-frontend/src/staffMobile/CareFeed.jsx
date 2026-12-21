@@ -19,14 +19,90 @@
  * The "All modules" list below the grid (added 2026-12-15) was removed on
  * 2026-12-21 at the owner's request: it made the tab too long. Pages without a
  * tile are opened from the desktop app.
+ *
+ * Grid or list (2026-12-21): a switch beside MODULES shows the same modules as
+ * tiles or as compact rows with their area. The choice is kept on this device.
+ * A search box filters by name or area.
  */
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ChevronRight, LayoutGrid, List, Search, X } from "lucide-react";
 import { colors, spacing, radius, shadows, typography } from "../theme/staffMobile";
 import { useCareModules } from "../platform/tasks";
+import { CATEGORIES_BY_ID } from "../platform/registry";
 import { NAV_ICONS } from "../config/navIcons";
 
 // Module icons are name strings, resolved from the same table as the desktop
 // Sidebar. Grid is the fallback, so a future module never renders blank.
+
+const VIEW_KEY = "yd.care.view";
+
+function readView() {
+  try { return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid"; } catch { return "grid"; }
+}
+
+/** The view switch: two icon buttons, the active one filled yellow. */
+function ViewSwitch({ view, onChange }) {
+  const btn = (value, Icon, label) => {
+    const on = view === value;
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={on}
+        onClick={() => onChange(value)}
+        style={{
+          width: 40, height: 36, display: "flex", alignItems: "center", justifyContent: "center",
+          border: "none", borderRadius: radius.md, cursor: "pointer",
+          background: on ? colors.yellow100 : "transparent",
+          WebkitTapHighlightColor: "transparent",
+        }}
+      >
+        <Icon size={18} strokeWidth={1.9} color={on ? colors.yellow700 : colors.text.muted} />
+      </button>
+    );
+  };
+  return (
+    <div role="group" aria-label="Module layout" style={{
+      display: "flex", gap: 2, padding: 2,
+      border: `1px solid ${colors.surface.border}`, borderRadius: radius.md + 2, background: colors.surface.card,
+    }}>
+      {btn("grid", LayoutGrid, "Grid view")}
+      {btn("list", List, "List view")}
+    </div>
+  );
+}
+
+/** One module as a list row: icon, name, its area, chevron. */
+function ModuleRow({ mod, onOpen, last }) {
+  const Icon = NAV_ICONS[mod.icon] || NAV_ICONS.Grid;
+  return (
+    <button
+      onClick={onOpen}
+      style={{
+        display: "flex", alignItems: "center", gap: spacing.md, width: "100%", minHeight: 60,
+        padding: `${spacing.sm}px ${spacing.lg}px`, background: "none", border: "none",
+        borderBottom: last ? "none" : `1px solid ${colors.surface.border}`,
+        cursor: "pointer", textAlign: "left", WebkitTapHighlightColor: "transparent",
+      }}
+    >
+      <span style={{
+        width: 36, height: 36, borderRadius: radius.md, flexShrink: 0,
+        background: colors.yellow100, border: `1px solid ${colors.yellow200}`,
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}>
+        <Icon size={18} strokeWidth={1.8} color={colors.yellow700} />
+      </span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ ...typography.body, fontWeight: typography.weight.semibold, color: colors.text.primary, display: "block" }}>{mod.label}</span>
+        {mod.area && (
+          <span style={{ ...typography.meta, color: colors.text.muted, display: "block" }}>{mod.area}</span>
+        )}
+      </span>
+      <ChevronRight size={16} color={colors.text.faint} style={{ flexShrink: 0 }} />
+    </button>
+  );
+}
 
 /** Mirrors Parent DailyCare.jsx's ModuleCard exactly (icon tile / title / "Open ›"). */
 function ModuleTile({ mod, onOpen }) {
@@ -72,6 +148,26 @@ function ModuleTile({ mod, onOpen }) {
 export default function CareFeed() {
   const modules = useCareModules();
   const navigate = useNavigate();
+  const [view, setView] = useState(readView);
+  const [query, setQuery] = useState("");
+
+  // The registry stores an area id ("safety"); people see its name.
+  const named = useMemo(
+    () => modules.map(m => ({ ...m, area: CATEGORIES_BY_ID[m.category]?.label || "" })),
+    [modules],
+  );
+
+  const changeView = (v) => {
+    setView(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: keep it for this visit */ }
+  };
+
+  const q = query.trim().toLowerCase();
+  const shown = useMemo(
+    () => (q ? named.filter(m => `${m.label} ${m.area}`.toLowerCase().includes(q)) : named),
+    [named, q],
+  );
+  const open = (m) => m.path && navigate(m.path);
 
   return (
     <div style={{ padding: `${spacing.lg}px ${spacing.lg}px 0` }}>
@@ -89,14 +185,63 @@ export default function CareFeed() {
         </div>
       ) : (
         <>
-          <div style={{ ...typography.caption, fontWeight: typography.weight.semibold, color: colors.text.muted, marginBottom: spacing.sm }}>
-            MODULES
+          <label style={{
+            display: "flex", alignItems: "center", gap: spacing.sm, height: 44, padding: `0 ${spacing.md}px`,
+            marginBottom: spacing.md, borderRadius: radius.md + 4,
+            border: `1px solid ${colors.surface.border}`, background: colors.surface.raised,
+          }}>
+            <Search size={17} color={colors.text.muted} style={{ flexShrink: 0 }} />
+            <input
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Search modules"
+              aria-label="Search modules"
+              style={{
+                flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent",
+                ...typography.body, fontSize: 16, color: colors.text.primary,
+              }}
+            />
+            {query && (
+              <button type="button" aria-label="Clear search" onClick={() => setQuery("")} style={{
+                width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center",
+                border: "none", background: "none", cursor: "pointer", flexShrink: 0,
+              }}>
+                <X size={16} color={colors.text.muted} />
+              </button>
+            )}
+          </label>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm }}>
+            <div style={{ ...typography.caption, fontWeight: typography.weight.semibold, color: colors.text.muted }}>
+              MODULES{q ? ` · ${shown.length}` : ""}
+            </div>
+            <ViewSwitch view={view} onChange={changeView} />
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md, marginBottom: spacing.lg }}>
-            {modules.map(m => (
-              <ModuleTile key={m.id} mod={m} onOpen={() => m.path && navigate(m.path)} />
-            ))}
-          </div>
+
+          {shown.length === 0 ? (
+            <div style={{ ...typography.caption, color: colors.text.muted, textAlign: "center", padding: spacing.xl }}>
+              No module matches “{query.trim()}”.
+            </div>
+          ) : view === "list" ? (
+            <div style={{
+              background: colors.surface.card, border: `1px solid ${colors.surface.border}`,
+              borderRadius: radius.card, overflow: "hidden", marginBottom: spacing.lg,
+            }}>
+              {shown.map((m, i) => (
+                <ModuleRow key={m.id} mod={m} last={i === shown.length - 1} onOpen={() => open(m)} />
+              ))}
+            </div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md, marginBottom: spacing.lg }}>
+              {shown.map(m => (
+                <ModuleTile key={m.id} mod={m} onOpen={() => open(m)} />
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>
