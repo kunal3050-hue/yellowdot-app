@@ -275,3 +275,13 @@ export async function signConsentForm(id, payload) {
   const { data } = await api.post(`/api/parent/consent-forms/${encodeURIComponent(id)}/sign`, payload);
   return data;
 }
+
+// ── Lesson Plans & Curriculum ───────────────────────────────────────
+/** { week, prevWeek, nextWeek, today, monthTheme, monthGoals, plan: { className, theme, goals, days, counts } | null } */
+export async function getLessonPlan(studentId, week) {
+  const params = {};
+  if (studentId) params.studentId = studentId;
+  if (week) params.week = week;
+  const { data } = await api.get("/api/parent/lesson-plans", { params });
+  return data;
+}

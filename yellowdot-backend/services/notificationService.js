@@ -94,6 +94,8 @@ const TYPES = {
   CONSENT_REQUESTED:  "consent_requested",
   CONSENT_REMINDER:   "consent_reminder",
   CONSENT_RECORDED:   "consent_recorded",
+  // Lesson Plans & Curriculum
+  LESSON_PLAN_SHARED: "lesson_plan_shared",
 };
 
 // ── Priority levels ───────────────────────────────────────────────
@@ -149,6 +151,7 @@ const TYPE_META = {
   [TYPES.CONSENT_REQUESTED]: { priority: PRIORITY.HIGH   },
   [TYPES.CONSENT_REMINDER]:  { priority: PRIORITY.HIGH   },
   [TYPES.CONSENT_RECORDED]:  { priority: PRIORITY.MEDIUM },
+  [TYPES.LESSON_PLAN_SHARED]: { priority: PRIORITY.LOW  },
 };
 
 // Anti-spam: within this window, batch notifications with the same batchKey

@@ -278,6 +278,7 @@ const MODULE_ROUTE_MAP = {
   events:        ["events"],
   ptm:           ["ptm"],
   consent_forms: ["consent-forms"],
+  lesson_plans:  ["lesson-plans"],
 };
 
 /** Derive sidebar route keys from a granular permission matrix. */
@@ -501,6 +502,12 @@ export const PERMISSION_DESCRIPTIONS = {
     create: "Write consent forms from templates",
     edit:   "Send forms to parents, change due dates, close and reopen them",
     delete: "Delete draft forms",
+  },
+  lesson_plans: {
+    view:   "Read the class's week, month and year plans and the activity library",
+    create: "Plan weeks and months and add activities to the library",
+    edit:   "Change plans, tick activities done and share weeks with parents",
+    delete: "Delete plans and anyone's library activities (the year plan needs the admin tier)",
   },
   parent_chat:   { view: "Read every parent conversation in the school and reply to it" },
   staff_attendance:         { view: "View your own staff attendance record" },

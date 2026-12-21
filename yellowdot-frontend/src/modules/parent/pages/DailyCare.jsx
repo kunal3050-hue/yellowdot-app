@@ -36,6 +36,7 @@ const MODULES = [
   { emoji: "🩺", label: "Care & Hygiene",  to: "/parent-care",        active: true },
   { emoji: "💊", label: "Medication",      to: "/parent-medication",  active: true },
   { emoji: "✍️", label: "Forms & Consent", to: "/parent-forms",       active: true, feature: "CONSENT_FORMS" },
+  { emoji: "📚", label: "Learning",        to: "/parent-lessons",     active: true, feature: "LESSON_PLANS" },
   { emoji: "💳", label: "Fees",            to: "/parent-fees",        active: true, feature: "BILLING" },
 ];
 
