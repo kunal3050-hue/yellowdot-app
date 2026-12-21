@@ -37,7 +37,7 @@ test("a school that predates plans keeps everything, whatever its plan label say
 
 // ── What each plan includes ─────────────────────────────────────────────────
 
-const PRO = ["BILLING", "CERTIFICATES", "CHILD_JOURNEY", "EVENTS", "PTM", "STAFF_TIME"];
+const PRO = ["BILLING", "CERTIFICATES", "CHILD_JOURNEY", "CONSENT_FORMS", "EVENTS", "PTM", "STAFF_TIME"];
 
 test("each plan locks exactly what it does not include", () => {
   assert.deepEqual(locked(on("starter")), [...PRO, "CCTV", "PAYROLL", "PERFORMANCE"].sort());
@@ -129,6 +129,7 @@ test("every route in a paid module's route file is covered by the map", () => {
   const files = {
     BILLING: "billingRoutes", CHILD_JOURNEY: "journeyRoutes", CERTIFICATES: "certificateRoutes",
     PTM: "ptmRoutes", PAYROLL: "payrollRoutes", PERFORMANCE: "performanceRoutes",
+    CONSENT_FORMS: "consentFormRoutes",
   };
   for (const [key, file] of Object.entries(files)) {
     const found = [...read(`routes/${file}.js`).matchAll(/router\s*\.(?:get|post|put|patch|delete)\s*\(\s*["'](\/[^"']+)/g)].map(m => m[1]);

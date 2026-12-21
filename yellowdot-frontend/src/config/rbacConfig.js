@@ -145,6 +145,9 @@ export const PERMISSION_CATEGORIES = [
       { id: "events",        label: "Events",        actions: ["view"] },
       { id: "ptm",           label: "PTM",           actions: ["view"] },
       { id: "parent_chat",   label: "Parent Chat",   actions: ["view"] },
+      // Reading the tracker and reminding parents needs view; writing, sending
+      // and closing forms is kept to the admin tier by routes/consentFormRoutes.js.
+      { id: "consent_forms", label: "Forms & Consent", actions: ["view", "create", "edit", "delete"] },
     ],
   },
   {
@@ -274,6 +277,7 @@ const MODULE_ROUTE_MAP = {
   announcements: ["announcements"],
   events:        ["events"],
   ptm:           ["ptm"],
+  consent_forms: ["consent-forms"],
 };
 
 /** Derive sidebar route keys from a granular permission matrix. */
@@ -492,6 +496,12 @@ export const PERMISSION_DESCRIPTIONS = {
   announcements: { view: "View announcements" },
   events:        { view: "View scheduled events" },
   ptm:           { view: "View parent-teacher meeting scheduling" },
+  consent_forms: {
+    view:   "See which parents have signed a consent form and remind the rest",
+    create: "Write consent forms from templates",
+    edit:   "Send forms to parents, change due dates, close and reopen them",
+    delete: "Delete draft forms",
+  },
   parent_chat:   { view: "Read every parent conversation in the school and reply to it" },
   staff_attendance:         { view: "View your own staff attendance record" },
   staff_attendance_manage:  { view: "View and manage staff attendance & shifts for others" },

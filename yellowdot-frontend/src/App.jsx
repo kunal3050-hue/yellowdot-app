@@ -96,6 +96,7 @@ const Events              = lazy(() => import("./pages/Events"));
 const PTM                 = lazy(() => import("./pages/PTM"));
 const Incidents           = lazy(() => import("./pages/Incidents"));
 const Visitors            = lazy(() => import("./pages/visitors/Visitors"));
+const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
@@ -713,6 +714,14 @@ function App() {
               element={
                 <ProtectedRoute routeKey="visitors">
                   <MainLayout><Visitors /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/consent-forms"
+              element={
+                <ProtectedRoute routeKey="consent-forms">
+                  <MainLayout><ConsentForms /></MainLayout>
                 </ProtectedRoute>
               }
             />

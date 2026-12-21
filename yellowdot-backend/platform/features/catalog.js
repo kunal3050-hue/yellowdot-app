@@ -58,6 +58,7 @@ const FEATURES = [
   { key: "BILLING",            label: "Fees & Billing",      stage: "ga", defaultByEnv: ALL,      minPlan: "professional" },
   { key: "CERTIFICATES",       label: "Certificates",        stage: "ga", defaultByEnv: ALL,      minPlan: "professional" },
   { key: "EVENTS",             label: "Events",              stage: "ga", defaultByEnv: ALL,      minPlan: "professional" },
+  { key: "CONSENT_FORMS",      label: "Digital Forms & Consent", stage: "ga", defaultByEnv: ALL,  minPlan: "professional" },
   { key: "PTM",                label: "Parent-Teacher Meetings", stage: "ga", defaultByEnv: ALL,  minPlan: "professional" },
   { key: "STAFF_TIME",         label: "Staff Attendance & Leave", stage: "ga", defaultByEnv: ALL, minPlan: "professional" },
   { key: "PERFORMANCE",        label: "Staff Performance",   stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },

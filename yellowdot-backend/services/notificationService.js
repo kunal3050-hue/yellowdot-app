@@ -90,6 +90,9 @@ const TYPES = {
   FEE_REMINDER:       "fee_reminder",
   FEE_DUE_TODAY:      "fee_due_today",
   FEE_OVERDUE:        "fee_overdue",
+  // Digital Forms & Consent
+  CONSENT_REQUESTED:  "consent_requested",
+  CONSENT_REMINDER:   "consent_reminder",
 };
 
 // ── Priority levels ───────────────────────────────────────────────
@@ -142,6 +145,8 @@ const TYPE_META = {
   [TYPES.FEE_REMINDER]:      { priority: PRIORITY.LOW    },
   [TYPES.FEE_DUE_TODAY]:     { priority: PRIORITY.MEDIUM },
   [TYPES.FEE_OVERDUE]:       { priority: PRIORITY.HIGH   },
+  [TYPES.CONSENT_REQUESTED]: { priority: PRIORITY.HIGH   },
+  [TYPES.CONSENT_REMINDER]:  { priority: PRIORITY.HIGH   },
 };
 
 // Anti-spam: within this window, batch notifications with the same batchKey

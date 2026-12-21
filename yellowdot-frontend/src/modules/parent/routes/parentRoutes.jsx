@@ -32,6 +32,7 @@ const PickupApproval   = lazy(() => import("../pages/PickupApproval"));
 const LiveView         = lazy(() => import("../pages/LiveView"));
 const Fees             = lazy(() => import("../pages/Fees"));
 const FeeDocument      = lazy(() => import("../pages/FeeDocument"));
+const ParentConsent    = lazy(() => import("../pages/ConsentForms"));
 
 // Wrap with ParentLayout; guard with ProtectedRoute unless in DEV.
 // `feature` names the plan-limited feature a screen belongs to, if any.
@@ -61,6 +62,7 @@ export const parentRoutes = [
   <Route key="parent-chat"            path="/parent-chat"              element={wrap(<Chat />, "dashboard")} />,
   <Route key="parent-events"          path="/parent-events"            element={wrap(<ParentEvents />, "dashboard", "EVENTS")} />,
   <Route key="parent-ptm"             path="/parent-ptm"               element={wrap(<ParentPTM />, "dashboard", "PTM")} />,
+  <Route key="parent-forms"           path="/parent-forms"             element={wrap(<ParentConsent />, "dashboard", "CONSENT_FORMS")} />,
   <Route key="parent-incidents"       path="/parent-incidents"         element={wrap(<ParentIncidents />, "dashboard")} />,
   <Route key="parent-pickup-approval" path="/parent-pickup-approval"   element={wrap(<PickupApproval />, "dashboard")} />,
   <Route key="parent-live"            path="/parent-live"              element={wrap(<LiveView />,       "dashboard", "CCTV")} />,

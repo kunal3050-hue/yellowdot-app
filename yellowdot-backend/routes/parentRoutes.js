@@ -42,6 +42,7 @@ const parentHighlightsSvc            = require("../services/parentHighlightsServ
 const careSvc                        = require("../services/careService");
 const medicationSvc                  = require("../services/medicationService");
 const chatSvc                        = require("../services/chatService");
+const consentSvc                     = require("../services/consentFormService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
 
@@ -707,6 +708,59 @@ router.get("/api/parent/chat/photo/:messageId", loadParent, async (req, res) => 
     if (photo === null) return res.status(404).json({ error: "Message not found." });
     res.json({ photo });
   } catch (e) { sendChatError(res, e, "GET /api/parent/chat/photo/:messageId"); }
+});
+
+// ── Digital Forms & Consent ────────────────────────────────────────
+// The school asks for consent (trips, photos, medical care); a parent answers
+// and signs for each linked child. The child must be linked to this parent and
+// in the parent's school on every route; a form that does not ask that child
+// answers 404.
+
+function sendConsentError(res, e, where) {
+  if (e && e.name === "ConsentError") return res.status(e.status).json({ error: e.message, code: e.code });
+  console.error(`[${where}]`, e?.message);
+  return res.status(500).json({ error: "Could not complete the form request." });
+}
+
+/** The linked child, as the consent service reads it, or null. */
+async function consentChild(req, studentId) {
+  if (!studentId || !req.parent.studentIds?.includes(studentId)) return null;
+  return consentSvc.childById(studentId, req.parent.schoolId);
+}
+
+// GET /api/parent/consent-forms/summary — how many forms wait on this parent, per child.
+router.get("/api/parent/consent-forms/summary", loadParent, async (req, res) => {
+  try {
+    const children = (await Promise.all((req.parent.studentIds || []).map(id => consentChild(req, id)))).filter(Boolean);
+    const lists = await Promise.all(children.map(c => consentSvc.forChild(c, req.parent.schoolId)));
+    const perChild = children.map((c, i) => ({
+      studentId: c.studentId,
+      pending: lists[i].filter(f => f.status === "published" && !f.response).length,
+    }));
+    res.json({ pending: perChild.reduce((n, c) => n + c.pending, 0), children: perChild });
+  } catch (e) { sendConsentError(res, e, "GET /api/parent/consent-forms/summary"); }
+});
+
+// GET /api/parent/consent-forms?studentId= — forms that ask this child.
+router.get("/api/parent/consent-forms", loadParent, async (req, res) => {
+  try {
+    const child = await consentChild(req, req.query.studentId || req.parent.studentIds?.[0]);
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    res.json({ forms: await consentSvc.forChild(child, req.parent.schoolId) });
+  } catch (e) { sendConsentError(res, e, "GET /api/parent/consent-forms"); }
+});
+
+// POST /api/parent/consent-forms/:id/sign — { studentId, decision, answers, signedName, signature }
+router.post("/api/parent/consent-forms/:id/sign", loadParent, async (req, res) => {
+  try {
+    const child = await consentChild(req, req.body?.studentId);
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const result = await consentSvc.sign(req.params.id, req.body || {}, {
+      child, schoolId: req.parent.schoolId,
+      parent: { userId: parentUserId(req), name: req.parent.name || req.user.name || "" },
+    });
+    res.json(result);
+  } catch (e) { sendConsentError(res, e, "POST /api/parent/consent-forms/:id/sign"); }
 });
 
 router.parentOnly = parentOnly;

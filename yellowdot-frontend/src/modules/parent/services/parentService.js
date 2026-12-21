@@ -256,3 +256,22 @@ export async function getChatPhoto(messageId) {
   const { data } = await api.get(`/api/parent/chat/photo/${encodeURIComponent(messageId)}`);
   return data;
 }
+
+// ── Digital Forms & Consent ─────────────────────────────────────────
+/** { pending, children: [{ studentId, pending }] } — forms waiting on this parent. */
+export async function getConsentSummary() {
+  const { data } = await api.get("/api/parent/consent-forms/summary");
+  return data;
+}
+
+/** { forms } that ask one linked child: open ones, and closed ones answered. */
+export async function getConsentForms(studentId) {
+  const { data } = await api.get("/api/parent/consent-forms", { params: studentId ? { studentId } : {} });
+  return data;
+}
+
+/** { studentId, decision: "agreed"|"declined", answers, signedName, signature } → { form, response, changed } */
+export async function signConsentForm(id, payload) {
+  const { data } = await api.post(`/api/parent/consent-forms/${encodeURIComponent(id)}/sign`, payload);
+  return data;
+}
