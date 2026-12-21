@@ -16,62 +16,17 @@
  * 2026-12-08: Home already surfaces the same alerts as widgets, so this
  * tab is the module launcher only.
  *
- * "All modules" (2026-12-15) lists everything else the person may open. Phones
- * no longer have the sidebar, and Students, Holidays, Events and CCTV were
- * reachable only from there.
+ * The "All modules" list below the grid (added 2026-12-15) was removed on
+ * 2026-12-21 at the owner's request: it made the tab too long. Pages without a
+ * tile are opened from the desktop app.
  */
 import { useNavigate } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
 import { colors, spacing, radius, shadows, typography } from "../theme/staffMobile";
 import { useCareModules } from "../platform/tasks";
-import { useAuth } from "../contexts/AuthContext";
-import { isBypassRole, ROUTES } from "../config/permissions";
-import { visibleSidebarGroups } from "../config/sidebarConfig";
 import { NAV_ICONS } from "../config/navIcons";
 
 // Module icons are name strings, resolved from the same table as the desktop
 // Sidebar. Grid is the fallback, so a future module never renders blank.
-
-// The sidebar's link to /care, which on a phone is this tab.
-const THIS_TAB = "/care";
-// Has a page but no sidebar entry.
-const PICKUP_HISTORY = { id: "pickup_history", label: "Pickup History", path: "/pickup-history", routeKey: ROUTES.PICKUP_HISTORY, icon: "History" };
-
-/** Everything the user may open that has no tile above, grouped as on desktop. */
-function useOtherModules(tiles) {
-  const { can, role } = useAuth();
-  const isBypass = isBypassRole(role);
-  const shown = new Set([THIS_TAB, ...tiles.map(t => t.path)]);
-  return visibleSidebarGroups({ can, effectiveRole: role, isBypass })
-    .map(g => ({
-      id: g.id,
-      label: g.label,
-      items: [
-        ...g.visibleItems,
-        ...(g.id === "presence_safety" && (isBypass || can(PICKUP_HISTORY.routeKey)) ? [PICKUP_HISTORY] : []),
-      ].filter(i => i.path && !shown.has(i.path)),
-    }))
-    .filter(g => g.items.length > 0);
-}
-
-function ModuleRow({ item, onOpen, last }) {
-  const Icon = NAV_ICONS[item.icon] || NAV_ICONS.Grid;
-  return (
-    <button
-      onClick={onOpen}
-      style={{
-        display: "flex", alignItems: "center", gap: spacing.md, width: "100%", minHeight: 52,
-        padding: `0 ${spacing.lg}px`, background: "none", border: "none",
-        borderBottom: last ? "none" : `1px solid ${colors.surface.border}`,
-        cursor: "pointer", textAlign: "left", WebkitTapHighlightColor: "transparent",
-      }}
-    >
-      <Icon size={18} strokeWidth={1.8} color={colors.yellow700} style={{ flexShrink: 0 }} />
-      <span style={{ ...typography.body, fontWeight: typography.weight.semibold, color: colors.text.primary, flex: 1 }}>{item.label}</span>
-      <ChevronRight size={16} color={colors.text.faint} />
-    </button>
-  );
-}
 
 /** Mirrors Parent DailyCare.jsx's ModuleCard exactly (icon tile / title / "Open ›"). */
 function ModuleTile({ mod, onOpen }) {
@@ -116,7 +71,6 @@ function ModuleTile({ mod, onOpen }) {
 
 export default function CareFeed() {
   const modules = useCareModules();
-  const others = useOtherModules(modules);
   const navigate = useNavigate();
 
   return (
@@ -125,7 +79,7 @@ export default function CareFeed() {
         Care
       </div>
 
-      {modules.length === 0 && others.length === 0 ? (
+      {modules.length === 0 ? (
         <div style={{
           padding: spacing.xl, textAlign: "center",
           border: `1px dashed ${colors.surface.border}`, borderRadius: 20,
@@ -133,7 +87,7 @@ export default function CareFeed() {
         }}>
           <div style={{ ...typography.caption }}>No care modules available for your account.</div>
         </div>
-      ) : modules.length > 0 && (
+      ) : (
         <>
           <div style={{ ...typography.caption, fontWeight: typography.weight.semibold, color: colors.text.muted, marginBottom: spacing.sm }}>
             MODULES
@@ -144,26 +98,6 @@ export default function CareFeed() {
             ))}
           </div>
         </>
-      )}
-
-      {others.length > 0 && (
-        <section aria-label="All modules">
-          <h2 style={{ ...typography.title, color: colors.text.primary, margin: `${spacing["2xl"]}px 0 ${spacing.sm}px` }}>
-            All modules
-          </h2>
-          {others.map(g => (
-            <div key={g.id} style={{ marginBottom: spacing.lg }}>
-              <div style={{ ...typography.caption, fontWeight: typography.weight.semibold, color: colors.text.muted, margin: `0 0 ${spacing.xs}px ${spacing.xs}px` }}>
-                {g.label}
-              </div>
-              <div style={{ background: colors.surface.card, border: `1px solid ${colors.surface.border}`, borderRadius: radius.card, overflow: "hidden" }}>
-                {g.items.map((item, i) => (
-                  <ModuleRow key={item.id} item={item} last={i === g.items.length - 1} onOpen={() => navigate(item.path)} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </section>
       )}
     </div>
   );
