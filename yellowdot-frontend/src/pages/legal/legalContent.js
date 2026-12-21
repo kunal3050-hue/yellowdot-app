@@ -26,7 +26,7 @@ export const OPERATOR = Object.freeze({
   legalName:       "Kunal Dilip Gudhka, trading as KUE BOXS",
   address:         "3rd Floor, 232/26 Kangra Bhavan 1, Dr Annie Besant Road, Worli, Mumbai, Maharashtra 400030",
   grievanceName:   "Kunal Dilip Gudhka (Proprietor)",
-  grievanceEmail:  "",   // address that receives privacy requests and complaints
+  grievanceEmail:  "kueboxs@gmail.com",   // receives privacy requests and complaints
   jurisdictionCity: "Mumbai",
 });
 
