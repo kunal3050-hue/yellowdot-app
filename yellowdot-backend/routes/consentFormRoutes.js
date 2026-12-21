@@ -12,12 +12,17 @@
  *   POST   /api/consent-forms/:id/close             — stop taking answers
  *   POST   /api/consent-forms/:id/reopen            — take answers again { dueDate }
  *   POST   /api/consent-forms/:id/remind            — nudge parents who have not answered
+ *   POST   /api/consent-forms/:id/paper             — record a paper slip { studentId, decision, answers, signedName, slipPhoto }
+ *   DELETE /api/consent-forms/:id/paper/:studentId  — take back a paper record made by mistake
  *
  * Parents read and sign through /api/parent/consent-forms* in parentRoutes.js.
  *
  * Every route needs a staff account holding the "consent-forms" page. Reading
  * the tracker and reminding parents is classroom work; writing, sending and
  * closing forms speaks for the school, so it is kept to the admin tier.
+ * Recording a paper slip is classroom work too (teachers collect the slips);
+ * the record names who entered it, the parent is told, and a paper record is
+ * removed only by whoever entered it or the admin tier.
  * Every lookup is school-scoped; another school's form answers 404.
  */
 
@@ -120,5 +125,22 @@ router.post("/api/consent-forms/:id/remind", handle("POST consent-forms remind",
   askParents({ ...form, schoolId: req.user.schoolId }, pending, { reminder: true });
   return { form, reminded: pending.length };
 }));
+
+router.post("/api/consent-forms/:id/paper", handle("POST consent-forms paper", 200, async req => {
+  const { form, child, response, corrected } = await svc.recordPaper(req.params.id, req.body || {}, ctx(req));
+  // Fire-and-forget: the parent sees what the school recorded for them.
+  notif.notifyAsync(() => notif.fireForStudent(child.studentId, req.user.schoolId, {
+    type:    notif.TYPES.CONSENT_RECORDED,
+    childId: child.studentId,
+    title:   `📝 Paper slip recorded: ${form.title}`,
+    message: `The school recorded your paper slip for ${(child.studentName || "your child").split(" ")[0]}: ` +
+             `${response.decision === "agreed" ? "you agreed" : "you did not agree"}. You can change it in the app while the form is open.`,
+    deepLink: `/parent-forms?form=${encodeURIComponent(form.id)}&child=${encodeURIComponent(child.studentId)}`,
+  }).catch(() => {}));
+  return { response, corrected };
+}));
+
+router.delete("/api/consent-forms/:id/paper/:studentId", handle("DELETE consent-forms paper", 200,
+  async req => svc.removePaper(req.params.id, req.params.studentId, { ...ctx(req), canRemoveAny: canManage(req) })));
 
 module.exports = router;

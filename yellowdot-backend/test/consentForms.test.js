@@ -31,6 +31,7 @@ function stub(rel, exports) {
 const CALLERS = {
   admin:     { userId: "a1", role: "center_admin", schoolId: "S1", name: "Asha",  permissions: ["consent-forms"] },
   teacher:   { userId: "t1", role: "teacher",      schoolId: "S1", name: "Tara",  permissions: ["consent-forms"] },
+  teacher2:  { userId: "t3", role: "teacher",      schoolId: "S1", name: "Uma",   permissions: ["consent-forms"] },
   noModule:  { userId: "t2", role: "teacher",      schoolId: "S1", name: "Ravi",  permissions: ["attendance"] },
   otherSchl: { userId: "x1", role: "center_admin", schoolId: "S2", name: "Xavi",  permissions: ["consent-forms"] },
   parent:    { userId: "p1", role: "parent",       schoolId: "S1", name: "Meera", permissions: ["consent-forms"] },
@@ -265,11 +266,57 @@ test("a whole-school form asks everyone; a duplicate copies the wording as a new
   assert.equal(copy.body.form.questions.length, 3);
 });
 
+test("staff record a paper slip; the parent is told and can still answer in the app", async () => {
+  const paper = (who, body) => call(who, "POST", `/api/consent-forms/${photoId}/paper`, { studentId: "YD001", ...body });
+  assert.equal((await paper("teacher", { decision: "agreed" })).body.code, "NEEDS_NAME");
+  assert.equal((await paper("teacher", { decision: "maybe", signedName: "Meera" })).body.code, "NEEDS_DECISION");
+  assert.equal((await paper("teacher", { studentId: "YD900", decision: "agreed", signedName: "Meera" })).status, 404, "a child the form does not ask");
+  assert.equal((await paper("teacher", { decision: "agreed", signedName: "Meera", slipPhoto: "data:text/html;base64,AAAA" })).body.code, "BAD_PHOTO");
+  assert.equal((await paper("teacher", { decision: "agreed", signedName: "Meera", slipPhoto: `data:image/jpeg;base64,${"A".repeat(200_001)}` })).status, 413);
+
+  sent.length = 0;
+  // Required questions are recorded as far as the slip answers them.
+  const slip = `data:image/jpeg;base64,${"B".repeat(400)}`;
+  const r = await paper("teacher", { decision: "agreed", signedName: "Meera Sharma", answers: {}, slipPhoto: slip });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.response.signedVia, "paper");
+  assert.equal(r.body.response.recordedByName, "Tara");
+  assert.equal(r.body.response.hasSlipPhoto, true);
+  assert.equal(r.body.corrected, false);
+  assert.deepEqual(sent.map(s => [s.studentId, s.type]), [["YD001", "consent_recorded"]]);
+  assert.equal((await call("teacher", "GET", `/api/consent-forms/${photoId}/signature/YD001`)).body.signature, slip, "the slip photo is kept");
+  const t = await call("teacher", "GET", `/api/consent-forms/${photoId}`);
+  assert.equal(t.body.counts.agreed, 1);
+
+  // Correcting a misread slip keeps the earlier record.
+  const fix = await paper("teacher2", { decision: "declined", signedName: "Meera Sharma" });
+  assert.equal(fix.body.corrected, true);
+  assert.equal(fix.body.response.history[0].signedVia, "paper");
+
+  // Only whoever entered it, or the admin tier, takes it back.
+  assert.equal((await call("teacher", "DELETE", `/api/consent-forms/${photoId}/paper/YD001`)).body.code, "NOT_YOURS");
+  assert.equal((await call("teacher2", "DELETE", `/api/consent-forms/${photoId}/paper/YD001`)).status, 200);
+  assert.equal((await call("teacher", "GET", `/api/consent-forms/${photoId}`)).body.counts.pending, 3, "back to not answered");
+
+  // The parent answering in the app replaces a paper record — and is never overwritten by one.
+  await paper("teacher", { decision: "declined", signedName: "Meera Sharma" });
+  const mine = await call("parent", "GET", "/api/parent/consent-forms?studentId=YD001");
+  assert.equal(mine.body.forms.find(f => f.id === photoId).response.signedVia, "paper", "the parent sees what was recorded");
+  const own = await call("parent", "POST", `/api/parent/consent-forms/${photoId}/sign`, {
+    studentId: "YD001", decision: "agreed", answers: { q1: "yes", q2: "yes", q3: "yes" }, signedName: "Meera Sharma", signature: SIGNATURE,
+  });
+  assert.equal(own.status, 200, JSON.stringify(own.body));
+  assert.equal(own.body.response.signedVia, "parent_app");
+  assert.equal((await paper("admin", { decision: "declined", signedName: "Meera" })).body.code, "ANSWERED_IN_APP");
+  assert.equal((await call("admin", "DELETE", `/api/consent-forms/${photoId}/paper/YD001`)).body.code, "NOT_PAPER");
+});
+
 test("another school's form answers 404 to every action", async () => {
   for (const [method, url] of [
     ["GET", `/api/consent-forms/${tripId}`], ["PUT", `/api/consent-forms/${tripId}`], ["DELETE", `/api/consent-forms/${tripId}`],
     ["POST", `/api/consent-forms/${tripId}/close`], ["POST", `/api/consent-forms/${tripId}/remind`],
     ["GET", `/api/consent-forms/${tripId}/signature/YD001`],
+    ["POST", `/api/consent-forms/${tripId}/paper`], ["DELETE", `/api/consent-forms/${tripId}/paper/YD001`],
   ]) {
     assert.equal((await call("otherSchl", method, url, method === "GET" ? undefined : {})).status, 404, `${method} ${url}`);
   }

@@ -577,7 +577,7 @@ async function main() {
 
   await wipe([
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "roles", "users",
-    "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures",
+    "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
   ]);
 
   const students = buildStudents();

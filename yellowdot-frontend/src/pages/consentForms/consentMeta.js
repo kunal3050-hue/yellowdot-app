@@ -55,11 +55,12 @@ export function answerText(q, value) {
 /** A CSV of the tracker, for the school's own records. */
 export function trackerCsv(form, rows) {
   const qs = form.questions;
-  const head = ["Child", "Class", "Answer", "Signed by", "Signed at", ...qs.map(q => q.label)];
+  const head = ["Child", "Class", "Answer", "Signed by", "Signed at", "How", ...qs.map(q => q.label)];
   const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = rows.map(r => [
     r.studentName, r.className, ANSWER[r.status]?.label || r.status,
     r.response?.signedName || "", r.response?.signedAt ? fmtWhen(r.response.signedAt) : "",
+    !r.response ? "" : r.response.signedVia === "paper" ? `Paper slip, recorded by ${r.response.recordedByName || "staff"}` : "Parent app",
     ...qs.map(q => (r.response ? answerText(q, r.response.answers[q.id]) : "")),
   ].map(esc).join(","));
   return [head.map(esc).join(","), ...lines].join("\r\n");
