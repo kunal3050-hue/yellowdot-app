@@ -343,6 +343,18 @@ async function refreshPermissions() {
   return data;
 }
 
+/**
+ * Record agreement to the Privacy Policy and Terms of Use. Send back the
+ * exact versions the user was shown; the server refuses older ones (409).
+ * Returns { success, legal }
+ */
+async function acceptPolicies({ privacyVersion, termsVersion }) {
+  const { data } = await api.post("/api/auth/accept-policies", {
+    agreed: true, privacyVersion, termsVersion,
+  });
+  return data;
+}
+
 // ════════════════════════════════════════════════════════════════════════
 // STORAGE HELPERS  (kept for backward compatibility with existing callers)
 // ════════════════════════════════════════════════════════════════════════
@@ -367,6 +379,7 @@ export default {
   logout,
   selectCenter,
   refreshPermissions,
+  acceptPolicies,
   isUnreachableError,
   api,
 };

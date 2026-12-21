@@ -26,6 +26,9 @@ const Profile             = lazy(() => import("./pages/auth/Profile"));
 const SecuritySettings    = lazy(() => import("./pages/auth/SecuritySettings"));
 const ProfileIncomplete   = lazy(() => import("./pages/auth/ProfileIncomplete"));
 const AccountBlocked      = lazy(() => import("./pages/auth/AccountBlocked"));
+const AcceptTerms         = lazy(() => import("./pages/auth/AcceptTerms"));
+const PrivacyPolicyPage   = lazy(() => import("./pages/legal/LegalPage").then(m => ({ default: m.PrivacyPolicyPage })));
+const TermsPage           = lazy(() => import("./pages/legal/LegalPage").then(m => ({ default: m.TermsPage })));
 const PlatformLogin       = lazy(() => import("./pages/platform/PlatformLogin"));
 const Unauthorized        = lazy(() => import("./pages/Unauthorized"));
 
@@ -182,6 +185,12 @@ function App() {
             {/* ── Profile incomplete (Firebase auth OK, but no Firestore profile) */}
             <Route path="/profile-incomplete" element={<ProfileIncomplete />} />
             <Route path="/account-blocked" element={<AccountBlocked />} />
+
+            {/* ── Legal: public, readable before signing in ───────────────── */}
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms"   element={<TermsPage />} />
+            {/* One-time agreement step; ProtectedRoute sends people here */}
+            <Route path="/accept-terms" element={<ProtectedRoute><AcceptTerms /></ProtectedRoute>} />
 
             <Route
               path="/unauthorized"

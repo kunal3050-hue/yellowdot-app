@@ -10,6 +10,7 @@ import PlanLocked from "../../pages/PlanLocked";
  *   0. Loading session        → show spinner
  *   1. Not authenticated      → /login
  *   1c. School not active     → /account-blocked
+ *   1d. Policies not agreed   → /accept-terms (asked once per policy version)
  *   2. isBypassRole(role)     → GRANT immediately (developer / super_admin never blocked)
  *   3. Multi-center, no seat  → /select-center
  *   3b. Not in the school's plan → say so, in place
@@ -23,7 +24,7 @@ import PlanLocked from "../../pages/PlanLocked";
  * and so cannot be told apart by it.
  */
 export default function ProtectedRoute({ children, routeKey, feature }) {
-  const { isAuthenticated, loading, can, user, role, profileMissing, tenantBlocked, planLocks } = useAuth();
+  const { isAuthenticated, loading, can, user, role, profileMissing, tenantBlocked, planLocks, policyAcceptanceRequired } = useAuth();
   const location = useLocation();
 
   // ── 0. Loading ───────────────────────────────────────────────────────
@@ -56,6 +57,13 @@ export default function ProtectedRoute({ children, routeKey, feature }) {
   // super_admin or developer, so they cannot land here anyway.
   if (tenantBlocked && location.pathname !== "/account-blocked") {
     return <Navigate to="/account-blocked" replace />;
+  }
+
+  // ── 1d. Privacy Policy / Terms not yet agreed ───────────────────────
+  // The server decides (it never asks bypass roles), and asks again only
+  // when a policy's version changes. `from` brings them back afterwards.
+  if (policyAcceptanceRequired && location.pathname !== "/accept-terms") {
+    return <Navigate to="/accept-terms" state={{ from: location }} replace />;
   }
 
   // ── 2. Bypass roles (developer / super_admin) ────────────────────────
