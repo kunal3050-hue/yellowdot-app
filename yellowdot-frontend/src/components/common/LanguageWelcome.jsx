@@ -6,9 +6,11 @@
  * every offered language, and each choice in its own script, because the
  * person may not read the language the app happens to be in.
  *
- * A choice is saved on the server (languagePreferences/{uid}), so the sheet
- * does not come back on another phone either. "Later" hides it on this device
- * only; the profile's Language card is always there.
+ * Asked once only: a choice is saved on the server (languagePreferences/{uid}),
+ * so the sheet does not come back on this or any other phone. "Later" saves
+ * the language the app is already in, for the same reason; if that save fails
+ * (offline), it is hidden on this device instead. The profile's Language card
+ * changes it any time.
  */
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
@@ -40,10 +42,12 @@ export default function LanguageWelcome({ theme, onLater }) {
     catch { setFailed(true); setBusy(""); }
   }
 
-  function later() {
-    deferLanguagePrompt();
-    setHidden(true);
-    onLater?.();
+  async function later() {
+    if (busy) return;
+    setBusy("later"); setFailed(false);
+    try { await setLanguage(current); }       // keeps the current language, and the sheet never returns
+    catch { deferLanguagePrompt(); setHidden(true); }
+    finally { setBusy(""); onLater?.(); }
   }
 
   const titles = offered.map(code => ({ code, text: languageInfo(code).choose }));
@@ -71,7 +75,7 @@ export default function LanguageWelcome({ theme, onLater }) {
         <div role="radiogroup" aria-labelledby="language-welcome-title" style={{ display: "grid", gap: spacing.sm }}>
           {offered.map(code => {
             const info = languageInfo(code);
-            const on = busy ? busy === code : code === current;
+            const on = busy && busy !== "later" ? busy === code : code === current;
             return (
               <button
                 key={code} type="button" role="radio" aria-checked={on} lang={code}

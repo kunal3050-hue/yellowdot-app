@@ -1,11 +1,11 @@
 /**
  * LanguagePicker.jsx — choose my own app language (module 62).
  *
- * One card listing the languages the person's school offers. Shown only when
+ * One card with a dropdown of the languages the person's school offers. Shown only when
  * the school offers more than English, so nothing appears for a school until
  * an admin turns a language on (Settings → Languages).
  *
- * Each language is written in its own script ("हिन्दी", not "Hindi") so a
+ * Each language is written in its own script ("हिन्दी (Hindi)") so a
  * person who cannot read the current language can still find theirs.
  *
  * Used by the parent profile and the staff phone profile; both themes share
@@ -13,7 +13,7 @@
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { languageInfo } from "../../i18n/languages";
 
@@ -52,41 +52,39 @@ export default function LanguagePicker({ theme, style }) {
         {t("language.subtitle")}
       </p>
 
-      <div role="radiogroup" aria-labelledby="language-picker-title">
-        {offered.map(code => {
-          const info = languageInfo(code);
-          const on = code === current;
-          return (
-            <button
-              key={code} type="button" role="radio" aria-checked={on} lang={code}
-              onClick={() => choose(code)} disabled={!!busy}
-              style={{
-                display: "flex", alignItems: "center", gap: spacing.sm, width: "100%", minHeight: 48,
-                background: "none", border: "none", borderTop: `1px solid ${colors.surface.border}`,
-                padding: 0, cursor: "pointer", textAlign: "left",
-                opacity: busy && busy !== code ? 0.5 : 1,
-              }}
-            >
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{
-                  ...typography.body, color: colors.text.primary,
-                  fontWeight: on ? typography.weight.bold : typography.weight.medium,
-                }}>
-                  {info.nativeName}
-                </span>
-                {info.nativeName !== info.name && (
-                  <span lang="en" style={{ ...typography.meta, color: colors.text.faint, marginLeft: spacing.sm }}>
-                    {info.name}
-                  </span>
-                )}
-              </span>
-              {busy === code
-                ? <span style={{ ...typography.meta, color: colors.text.muted }}>{t("language.saving")}</span>
-                : on && <Check size={18} strokeWidth={2.4} color={colors.yellow700} aria-hidden="true" />}
-            </button>
-          );
-        })}
+      <div style={{ position: "relative", marginTop: spacing.xs }}>
+        <select
+          aria-labelledby="language-picker-title"
+          value={current}
+          onChange={e => choose(e.target.value)}
+          disabled={!!busy}
+          style={{
+            width: "100%", minHeight: 48, appearance: "none", WebkitAppearance: "none",
+            padding: `0 ${spacing.xl + 8}px 0 ${spacing.md}px`,
+            border: `1.5px solid ${colors.surface.border}`, borderRadius: radius.lg,
+            background: colors.surface.card, color: colors.text.primary,
+            ...typography.body, fontWeight: typography.weight.semibold,
+            cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1,
+          }}
+        >
+          {offered.map(code => {
+            const info = languageInfo(code);
+            // Own script first, so a person who cannot read the current
+            // language can still find theirs; English name after it.
+            const label = info.nativeName === info.name ? info.name : `${info.nativeName} (${info.name})`;
+            return <option key={code} value={code} lang={code}>{label}</option>;
+          })}
+        </select>
+        <ChevronDown
+          size={18} strokeWidth={2.2} color={colors.text.muted} aria-hidden="true"
+          style={{ position: "absolute", right: spacing.md, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}
+        />
       </div>
+      {busy && (
+        <div role="status" style={{ ...typography.meta, color: colors.text.muted, paddingTop: spacing.xs }}>
+          {t("language.saving")}
+        </div>
+      )}
 
       {error && (
         <div role="alert" style={{ ...typography.caption, color: colors.dangerStrong, paddingTop: spacing.sm }}>

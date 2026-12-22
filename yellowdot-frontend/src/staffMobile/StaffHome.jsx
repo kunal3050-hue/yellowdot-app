@@ -28,6 +28,7 @@
  */
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Bell } from "lucide-react";
+import * as staffTheme from "../theme/staffMobile";
 import { colors, spacing, typography, layout } from "../theme/staffMobile";
 import { PLATFORM_NAME } from "../config/environment";
 import { useAuth } from "../contexts/AuthContext";
@@ -37,6 +38,7 @@ import ProfileTab from "./ProfileTab";
 import StaffDock from "./components/StaffDock";
 import UnreadBadge from "../components/staffNotifications/UnreadBadge";
 import { useTranslation } from "react-i18next";
+import LanguageWelcome from "../components/common/LanguageWelcome";
 
 const TABS = { home: HomeFeed, care: CareFeed, profile: ProfileTab };
 
@@ -53,6 +55,8 @@ export default function StaffHome() {
 
   return (
     <div style={{ minHeight: "100vh", background: colors.surface.background, display: "flex", flexDirection: "column" }}>
+      {/* Asked once, on the first open after sign-in, if the school offers more than English. */}
+      <LanguageWelcome theme={staffTheme} />
 
       {/* ── Mobile header ───────────────────────────────────────────── */}
       <header style={{

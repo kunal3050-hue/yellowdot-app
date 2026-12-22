@@ -22,6 +22,8 @@ import { rememberStaffPushToken } from "../../services/authService";
 import { registerDevice } from "../../services/staffNotificationService";
 import { setStaffUnread } from "../../hooks/useStaffUnread";
 import PushAlertsPrompt from "../PushAlertsPrompt";
+import { useLocation } from "react-router-dom";
+import { shouldAskLanguage } from "../../i18n/languages";
 
 let registeredFor = null;   // whose device this page has registered
 let stopListening = null;
@@ -47,7 +49,8 @@ async function registerFor(me, { prompt = false } = {}) {
 }
 
 export default function StaffPushRegistrar() {
-  const { user, realRole } = useAuth();
+  const { user, realRole, language } = useAuth();
+  const { pathname } = useLocation();
   // The profile carries no schoolId; the backend stores nothing for a login
   // without a school (a platform operator), so it is not checked here.
   const me = user?.userId && realRole && realRole !== "parent" && realRole !== "unknown"
@@ -62,6 +65,8 @@ export default function StaffPushRegistrar() {
   }, [me]);
 
   if (!me) return null;
+  // The phone app asks "Choose your language" first; the alerts card waits for it.
+  if (pathname.startsWith("/staff-mobile") && shouldAskLanguage(language)) return null;
   return (
     <PushAlertsPrompt
       subtitle="Medicine reminders"
