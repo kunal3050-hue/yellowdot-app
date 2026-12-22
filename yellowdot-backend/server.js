@@ -117,6 +117,7 @@ const ptmRoutes              = require("./routes/ptmRoutes");
 const incidentRoutes         = require("./routes/incidentRoutes");
 const visitorRoutes          = require("./routes/visitorRoutes");
 const consentFormRoutes      = require("./routes/consentFormRoutes");
+const languageRoutes         = require("./routes/languageRoutes");
 const lessonPlanRoutes       = require("./routes/lessonPlanRoutes");
 const assessmentRoutes       = require("./routes/assessmentRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
@@ -192,6 +193,7 @@ app.use(ptmRoutes);            // /api/ptm/*       (PTM — staff CRUD + slot ma
 app.use(incidentRoutes);       // /api/incidents/* (Incident Reports — staff CRUD)
 app.use(visitorRoutes);        // /api/visitors/* (Visitor Management — front desk gate log)
 app.use(consentFormRoutes);    // /api/consent-forms/* (Digital Forms & Consent — staff side)
+app.use(languageRoutes);       // /api/languages/*     (app language — own choice + school's offered languages)
 app.use(lessonPlanRoutes);     // /api/lesson-plans/*  (Lesson Plans & Curriculum — staff side)
 app.use(assessmentRoutes);     // /api/assessments/*   (Assessments & Progress Reports — staff side)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)

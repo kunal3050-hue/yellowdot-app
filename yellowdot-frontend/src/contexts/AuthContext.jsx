@@ -21,6 +21,7 @@
  *   selectCenter(centerId)    — switch active center (multi-center staff)
  *   can(routeKey)             — permission check helper
  *   setDevRole(role)          — developer-only role override for testing
+ *   setLanguage(code)         — change my own app language (module 62)
  */
 
 import {
@@ -29,6 +30,8 @@ import {
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../firebase/firebase";
 import authService from "../services/authService";
+import languageService from "../services/languageService";
+import { applyLanguage } from "../i18n";
 import { checkPermission, isBypassRole, getPermissionsForRole } from "../config/permissions";
 import { checkCapability, resolveLevel, isCapability } from "../platform/permissions/capabilities.js";
 
@@ -68,6 +71,10 @@ export function AuthProvider({ children }) {
   // { required, privacyVersion, termsVersion, acceptedAt } — or null when
   // the server did not send it (an older backend), which never gates anyone.
   const [legal,          setLegal]         = useState(null);
+  // App language from the server: { preferred, effective, school: { enabled, default } },
+  // or null when the server did not send it (an older backend) — the app then
+  // stays in whatever language this device last used.
+  const [language,       setLanguageStatus] = useState(null);
   const [loading,        setLoading]       = useState(true);  // always starts loading (SplashScreen needs true→false)
   const [devRole,        setDevRoleState]  = useState(null);
   const [profileMissing, setProfileMissing] = useState(false);
@@ -87,6 +94,12 @@ export function AuthProvider({ children }) {
   // Declared above the auth listener that calls it, and shared with
   // retryProfile, so the two paths cannot drift — a retry applies exactly the
   // same handling as the first attempt, profile-missing branch included.
+  // Takes the server's language answer and shows the app in it.
+  const adoptLanguage = useCallback(status => {
+    setLanguageStatus(status ?? null);
+    if (status?.effective) applyLanguage(status.effective);
+  }, []);
+
   const loadProfile = useCallback(async () => {
     if (!auth.currentUser) {
       // The session disappeared while we were failing. Nothing to fetch; let
@@ -136,6 +149,7 @@ export function AuthProvider({ children }) {
             setServerScope(data.scope ?? null);
             setPlanLocks(data.planLocks ?? []);
             setLegal(data.legal ?? null);
+            adoptLanguage(data.language);
             setProfileMissing(false);
             setTenantBlocked(null);
           }
@@ -170,7 +184,7 @@ export function AuthProvider({ children }) {
           setTenantBlocked(null);
       }
       setLoading(false);
-  }, []);
+  }, [adoptLanguage]);
 
   /**
    * Re-attempt the boot fetch after the backend was unreachable. Exposed on
@@ -205,6 +219,7 @@ export function AuthProvider({ children }) {
         setServerScope(null);
         setPlanLocks([]);
         setLegal(null);
+        setLanguageStatus(null);   // the device keeps showing its last language
         setDevRoleState(null);
         setProfileMissing(false);
         setTenantBlocked(null);
@@ -286,6 +301,7 @@ export function AuthProvider({ children }) {
     setServerScope(data.scope ?? null);
     setPlanLocks(data.planLocks ?? []);
     setLegal(data.legal ?? null);
+    adoptLanguage(data.language);
     return data;
   }
 
@@ -299,6 +315,7 @@ export function AuthProvider({ children }) {
     setServerScope(data.scope ?? null);
     setPlanLocks(data.planLocks ?? []);
     setLegal(data.legal ?? null);
+    adoptLanguage(data.language);
     return data;
   }
 
@@ -336,6 +353,17 @@ export function AuthProvider({ children }) {
     });
     setLegal(data.legal ?? { ...legal, required: false });
     return data;
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // APP LANGUAGE (module 62)
+  // ════════════════════════════════════════════════════════════════════════
+
+  /** Saves my language on the server, then shows the app in it. Throws on failure. */
+  async function setLanguage(code) {
+    const status = await languageService.setMine(code);
+    adoptLanguage(status);
+    return status;
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -447,6 +475,8 @@ export function AuthProvider({ children }) {
     legal,         // { required, privacyVersion, termsVersion, acceptedAt } or null
     policyAcceptanceRequired: !!legal?.required,
     acceptPolicies,
+    language,      // { preferred, effective, school: { enabled, default } } or null
+    setLanguage,
     loading,
     isAuthenticated: !!user,
     profileMissing,

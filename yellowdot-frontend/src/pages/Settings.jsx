@@ -28,6 +28,7 @@ import {
 import { APP_ENV, APP_VERSION, PLATFORM_NAME, currentEnvMeta } from "../config/environment";
 import { FLAGS } from "../config/featureFlags";
 import InstallAppButton from "../components/InstallAppButton";
+import languageService from "../services/languageService";
 
 // ══════════════════════════════════════════════════════════════════
 // ICONS  (lucide-react — KUE BOXS Design System v2)
@@ -36,7 +37,7 @@ import InstallAppButton from "../components/InstallAppButton";
 import {
   Building, Calendar, CreditCard, Clock, Camera, Users, Shield, Palette,
   Bell, Smartphone, Wallet, Settings as SettingsIcon, Plus, Trash, Check,
-  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket,
+  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages,
 } from "lucide-react";
 import directImageUrl from "../utils/directImageUrl";
 
@@ -45,7 +46,7 @@ const IC = { w: 16, h: 16, sw: 1.75 };
 const LUCIDE_ICONS = {
   Building, Calendar, CreditCard, Clock, Camera, Users, Shield, Palette,
   Bell, Smartphone, Wallet, Settings: SettingsIcon, Plus, Trash, Check,
-  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket,
+  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages,
 };
 
 const Icons = Object.fromEntries(
@@ -68,6 +69,7 @@ const SECTIONS = [
   { id: "branding",      label: "Branding",         icon: "Palette",    desc: "Logo, colors, report styles" },
   { id: "notifications", label: "Notifications",    icon: "Bell",       desc: "Alerts and delivery channels" },
   { id: "parent",        label: "Parent App",       icon: "Smartphone", desc: "What parents can see and do" },
+  { id: "languages",     label: "Languages",        icon: "Languages",  desc: "Languages families and staff can choose" },
   { id: "gate_config",  label: "Gate Configuration", icon: "QrCode",      desc: "QR codes for gate entry and check-in" },
   { id: "about",        label: "About",              icon: "Info",        desc: "App version and install options" },
 ];
@@ -733,6 +735,112 @@ function ParentSection({ data, onSave, saving }) {
 
 
 // ══════════════════════════════════════════════════════════════════
+// SECTION — LANGUAGES  (module 62)
+// ══════════════════════════════════════════════════════════════════
+//
+// Which languages this school offers, and the one people see before they
+// choose. Stored per school by /api/languages/school, not in the shared
+// settings sections. English is always offered. Each person then picks their
+// own from their profile; a school that offers only English shows no picker.
+
+const LANGUAGE_MANAGERS = ["admin", "center_admin", "center_owner"];
+
+function LanguagesSection({ role }) {
+  const { show: toast } = useToast();
+  const canEdit = isBypassRole(role) || LANGUAGE_MANAGERS.includes(role);
+  const [all,     setAll]     = useState(null);   // [{ code, name, nativeName }]
+  const [saved,   setSaved]   = useState(null);   // { enabled, default }
+  const [draft,   setDraft]   = useState(null);
+  const [error,   setError]   = useState("");
+  const [saving,  setSaving]  = useState(false);
+
+  useEffect(() => {
+    if (!canEdit) return;
+    languageService.getSchool()
+      .then(({ languages, school }) => { setAll(languages); setSaved(school); setDraft(school); })
+      .catch(() => setError("Could not load the school's languages. Check your connection and reload."));
+  }, [canEdit]);
+
+  const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
+
+  function toggle(code, on) {
+    setDraft(d => {
+      const enabled = on ? [...d.enabled, code] : d.enabled.filter(c => c !== code);
+      return { enabled, default: enabled.includes(d.default) ? d.default : "en" };
+    });
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const { school } = await languageService.saveSchool(draft);
+      setSaved(school); setDraft(school);
+      toast("Languages saved", "success");
+    } catch (err) {
+      toast(err.response?.data?.error || "Could not save the languages. Please try again.", "error");
+    }
+    setSaving(false);
+  }
+
+  return (
+    <>
+      <SectionHeader
+        title="Languages"
+        desc="Choose the languages parents and staff can use the app in. Each person picks their own from their profile."
+        dirty={dirty}
+        saving={saving}
+        onSave={canEdit && draft ? save : undefined}
+      />
+
+      {!canEdit ? (
+        <Card title="Offered languages" icon="Languages">
+          <p className="yd-stg-hint" style={{ margin: 0 }}>Only a school admin can change which languages are offered.</p>
+        </Card>
+      ) : error ? (
+        <Card title="Offered languages" icon="Languages">
+          <p className="yd-stg-hint" role="alert" style={{ margin: 0 }}>{error}</p>
+        </Card>
+      ) : !draft ? (
+        <SettingsSkeleton />
+      ) : (
+        <>
+          <Card title="Offered languages" icon="Languages">
+            {all.map(l => (
+              <ToggleRow
+                key={l.code}
+                label={l.code === "en" ? "English" : `${l.nativeName} · ${l.name}`}
+                sub={l.code === "en" ? "Always offered" : undefined}
+                checked={draft.enabled.includes(l.code)}
+                disabled={l.code === "en"}
+                onChange={on => toggle(l.code, on)}
+              />
+            ))}
+          </Card>
+
+          <Card title="Default language" icon="Smartphone">
+            <Field label="Shown to people who have not chosen one" hint="Anyone can still switch to another offered language from their profile.">
+              <select
+                className="yd-input"
+                value={draft.default}
+                onChange={e => setDraft(d => ({ ...d, default: e.target.value }))}
+              >
+                {draft.enabled.map(code => {
+                  const l = all.find(x => x.code === code);
+                  return <option key={code} value={code}>{l ? (code === "en" ? l.name : `${l.nativeName} · ${l.name}`) : code}</option>;
+                })}
+              </select>
+            </Field>
+            <p className="yd-stg-hint" style={{ margin: "8px 0 0" }}>
+              Translation is rolling out screen by screen. Screens not yet translated stay in English.
+            </p>
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════
 // SECTION 12 — GATE CONFIGURATION
 // ══════════════════════════════════════════════════════════════════
 
@@ -905,6 +1013,7 @@ export default function Settings() {
       case "branding":      return <BrandingSection    {...props} />;
       case "notifications": return <NotifSection       {...props} />;
       case "parent":        return <ParentSection      {...props} />;
+      case "languages":     return <LanguagesSection   role={effectiveRole} />;
       case "gate_config":   return <GateConfigSection />;
       case "about":         return <AboutSection />;
       default:              return null;

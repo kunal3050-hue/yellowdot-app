@@ -27,6 +27,7 @@ import { useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import useBilling from "../hooks/useBilling";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { formatNumber } from "../../../i18n/format";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
                 "August", "September", "October", "November", "December"];
@@ -37,7 +38,7 @@ const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
 function inr(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return "₹0";
-  return `₹${n.toLocaleString("en-IN", {
+  return `₹${formatNumber(n, {
     minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;

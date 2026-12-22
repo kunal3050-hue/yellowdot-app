@@ -1,0 +1,10 @@
+{
+  "language": {
+    "title": "Language",
+    "subtitle": "Choose the language for the app",
+    "saving": "Saving…",
+    "saved": "Language changed",
+    "saveFailed": "Could not change the language. Please try again.",
+    "partial": "Some screens are still in English while we finish translating."
+  }
+}

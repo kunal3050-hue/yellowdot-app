@@ -17,6 +17,7 @@ import { useState, useEffect, useCallback } from "react";
 import { api } from "../../../services/authService";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { PLATFORM_NAME } from "../../../config/environment";
+import { formatDateTime } from "../../../i18n/format";
 
 // ── WebAuthn — platform authenticator challenge ────────────────────
 //
@@ -84,7 +85,7 @@ function fmtTime(iso) {
   if (!iso) return "";
   const d = new Date(iso);
   if (isNaN(d)) return "";
-  return d.toLocaleString("en-IN", {
+  return formatDateTime(d, {
     day: "numeric", month: "short",
     hour: "numeric", minute: "2-digit", hour12: true,
   });

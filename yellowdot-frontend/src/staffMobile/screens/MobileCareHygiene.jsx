@@ -16,6 +16,7 @@ import { getStudents } from "../../services/studentService";
 import { useToast } from "../../components/ui";
 import { MobileBarActions } from "../components/MobileBar";
 import { Avatar, BarButton, ClassSelect, Empty, GhostList, PhoneTools, Problem, Sheet, classesOf, useSearch } from "../components/PhoneUI";
+import { formatTime } from "../../i18n/format";
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -35,7 +36,7 @@ const scls  = s => s.class       || s.Class        || "";
 
 function fmtTime(iso) {
   const d = new Date(iso);
-  return !iso || isNaN(d) ? "" : d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+  return !iso || isNaN(d) ? "" : formatTime(d, { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 }
 
 function LogSheet({ student, busyType, onLog, onClose }) {

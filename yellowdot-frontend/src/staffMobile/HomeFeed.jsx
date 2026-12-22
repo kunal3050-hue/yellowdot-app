@@ -34,6 +34,7 @@ import communicationService from "../services/communicationService";
 import FeedCard from "./components/FeedCard";
 import ActivityTimeline from "./components/ActivityTimeline";
 import { schoolToday } from "../utils/schoolDate";
+import { formatDate } from "../i18n/format";
 
 const todayISO = () => schoolToday();
 
@@ -47,7 +48,7 @@ function greeting() {
 /** "15 Aug 2026" */
 function fmtDate(iso) {
   const d = new Date(`${iso}T00:00:00`);
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return isNaN(d.getTime()) ? iso : formatDate(d, { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** "15 days remaining" / "Tomorrow" / "Today" */
@@ -63,7 +64,7 @@ function countdown(startDate) {
 function holidayTile(iso) {
   const d = new Date(`${iso}T00:00:00`);
   if (isNaN(d.getTime())) return { mon: "", day: "" };
-  return { mon: d.toLocaleDateString("en-US", { month: "short" }).toUpperCase(), day: String(d.getDate()).padStart(2, "0") };
+  return { mon: formatDate(d, { month: "short" }).toUpperCase(), day: String(d.getDate()).padStart(2, "0") };
 }
 
 /** The single nearest upcoming holiday — never past, never more than one. */

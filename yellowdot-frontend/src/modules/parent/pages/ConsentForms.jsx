@@ -16,6 +16,7 @@ import { useSearchParams } from "react-router-dom";
 import useParentProfile from "../hooks/useParentProfile";
 import { getConsentForms, signConsentForm } from "../services/parentService";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { formatDate, formatDateTime } from "../../../i18n/format";
 
 const errorText = (e, fallback) => e?.response?.data?.error || e?.message || fallback;
 
@@ -23,11 +24,11 @@ const EMOJI = { trip: "🚌", photo: "📸", medical: "🩺", general: "📝" };
 
 function fmtDay(d) {
   if (!d) return "";
-  return new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  return formatDate(new Date(`${d}T00:00:00Z`), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }
 function fmtWhen(iso) {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return formatDateTime(new Date(iso), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
 // ── Small pieces ────────────────────────────────────────────────────

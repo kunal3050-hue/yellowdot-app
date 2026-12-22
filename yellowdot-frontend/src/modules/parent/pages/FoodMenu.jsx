@@ -9,6 +9,7 @@
 import { useState } from "react";
 import useFoodMenu from "../hooks/useFoodMenu";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { formatDate } from "../../../i18n/format";
 
 const MEAL_EMOJI = {
   "Breakfast": "🍳", "Mid-Morning": "🥤", "Roti Sabzi": "🫓",
@@ -19,7 +20,7 @@ function fmtDate(iso) {
   if (!iso) return "";
   const d = new Date(`${iso}T00:00:00`);
   if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  return formatDate(d, { weekday: "short", day: "numeric", month: "short" });
 }
 const todayISO = () => new Date().toISOString().slice(0, 10);
 

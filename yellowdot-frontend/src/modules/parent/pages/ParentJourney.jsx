@@ -18,6 +18,7 @@ import { api } from "../../../services/authService";
 import { useActiveChild } from "../contexts/ActiveChildContext";
 import { colors } from "../theme";
 import { currentAcademicYear } from "../../../utils/academicYear";
+import { formatDate } from "../../../i18n/format";
 
 // ── Category system ───────────────────────────────────────────────────────────
 const CATEGORIES = [
@@ -60,14 +61,12 @@ function monthKey(e) { return (e.date || e.createdAt || "").slice(0, 7); }
 function monthLabel(yyyymm) {
   if (!yyyymm) return "";
   const [y, m] = yyyymm.split("-");
-  return new Date(Number(y), Number(m) - 1, 1)
-    .toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  return formatDate(new Date(Number(y), Number(m) - 1, 1), { month: "long", year: "numeric" });
 }
 
 function fmtDay(dateStr) {
   if (!dateStr) return "";
-  return new Date(`${dateStr}T00:00:00`)
-    .toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  return formatDate(new Date(`${dateStr}T00:00:00`), { weekday: "short", day: "numeric", month: "short" });
 }
 
 function groupByMonth(entries) {

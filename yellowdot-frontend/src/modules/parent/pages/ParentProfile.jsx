@@ -12,6 +12,9 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext";
 import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import LanguagePicker from "../../../components/common/LanguagePicker";
+
+const THEME = { colors, spacing, radius, shadows, typography };
 
 const RELATION_LABEL = { father: "Father", mother: "Mother", guardian: "Guardian" };
 
@@ -93,6 +96,9 @@ export default function ParentProfile() {
           </div>
         )}
       </Card>
+
+      {/* ── App language (only when the school offers more than English) */}
+      <LanguagePicker theme={THEME} />
 
       {/* ── Sign out ──────────────────────────────────────────────── */}
       <button

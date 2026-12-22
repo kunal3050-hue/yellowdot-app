@@ -13,12 +13,13 @@ import parentService from "../services/parentService";
 import ChildDocuments from "../components/ChildDocuments";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { PLATFORM_NAME } from "../../../config/environment";
+import { formatDate } from "../../../i18n/format";
 
 function fmtDate(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return formatDate(d, { day: "numeric", month: "short", year: "numeric" });
 }
 
 export default function ChildProfile() {

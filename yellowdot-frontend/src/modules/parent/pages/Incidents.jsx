@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { useIncidents } from "../hooks/useIncidents";
 import { acknowledgeIncident } from "../services/parentService";
+import { formatDate, formatDateTime } from "../../../i18n/format";
 
 const SEVERITY_META = {
   low:      { label: "Low",      color: "#15803d", bg: "#f0fdf4", border: "#bbf7d0", dot: "#22c55e" },
@@ -27,7 +28,7 @@ function sts(v) { return STATUS_META[v]   || STATUS_META.open; }
 
 function fmtDate(iso) {
   if (!iso) return "";
-  return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return formatDate(new Date(iso + "T00:00:00"), { day: "numeric", month: "short", year: "numeric" });
 }
 function fmtTime(t) {
   if (!t) return "";
@@ -197,7 +198,7 @@ function IncidentDetailModal({ incident, onAcknowledge, onClose }) {
                     <p className="text-xs text-[#3a7a28] mt-1">"{incident.acknowledgementNotes}"</p>
                   )}
                   {incident.acknowledgedAt && (
-                    <p className="text-[10px] text-[#5a9060] mt-1">{new Date(incident.acknowledgedAt).toLocaleString()}</p>
+                    <p className="text-[10px] text-[#5a9060] mt-1">{formatDateTime(incident.acknowledgedAt, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</p>
                   )}
                 </div>
               ) : (

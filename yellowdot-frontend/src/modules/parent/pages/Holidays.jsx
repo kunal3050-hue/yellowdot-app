@@ -14,6 +14,7 @@
 import { useMemo, useState } from "react";
 import useHolidays from "../hooks/useHolidays";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { formatDate } from "../../../i18n/format";
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -23,14 +24,14 @@ const todayISO = () => new Date().toISOString().slice(0, 10);
 function parseISO(iso) { return iso ? new Date(`${iso}T00:00:00`) : null; }
 function fmtFull(iso) {
   const d = parseISO(iso);
-  return d ? d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : iso;
+  return d ? formatDate(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : iso;
 }
 function fmtRange(start, end) {
   if (!end || end === start) return fmtFull(start);
   const s = parseISO(start), e = parseISO(end);
   const sameMonth = s && e && s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear();
-  const sStr = s.toLocaleDateString("en-IN", { day: "numeric", ...(sameMonth ? {} : { month: "short" }) });
-  const eStr = e.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const sStr = formatDate(s, { day: "numeric", ...(sameMonth ? {} : { month: "short" }) });
+  const eStr = formatDate(e, { day: "numeric", month: "short", year: "numeric" });
   return `${sStr} – ${eStr}`;
 }
 function inRange(iso, h) { return iso >= h.startDate && iso <= (h.endDate || h.startDate); }

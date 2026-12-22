@@ -80,7 +80,11 @@
   --yd-neutral-border: #E2E8F0;
 
   /* ── Typography ──────────────────────────────────────────────────── */
-  --yd-font:           "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  /* The Noto families carry Hindi/Marathi (Devanagari) and Gujarati script.
+     Plus Jakarta Sans has neither, so the browser falls through to them per
+     character. They are fetched only when someone picks one of those
+     languages (src/i18n/index.js), so English readers never download them. */
+  --yd-font:           "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, -apple-system, sans-serif;
   --yd-font-size-xs:   10px;
   --yd-font-size-sm:   12px;
   --yd-font-size-base: 14px;
