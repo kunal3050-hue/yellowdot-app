@@ -25,6 +25,11 @@ export const authModule = defineModule({
     { path: "/login",              public: true },
     { path: "/profile-incomplete", public: true },
     { path: "/account-blocked",    public: true },
+    // Privacy Policy and Terms: readable before sign-in. /accept-terms needs a
+    // session but no permission key — ProtectedRoute sends people there.
+    { path: "/privacy",            public: true },
+    { path: "/terms",              public: true },
+    { path: "/accept-terms",       public: true },
     { path: "/unauthorized",       public: true },
     { path: "/select-center",      public: true },
     { path: "/impersonate",        public: true },
