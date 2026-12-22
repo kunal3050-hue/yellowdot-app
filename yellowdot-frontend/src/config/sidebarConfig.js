@@ -119,6 +119,13 @@ export const SIDEBAR_GROUPS = [
         icon:       "Users",
         matchPaths: ["/add-student", "/edit-student", "/student-profile"],
       },
+      {
+        id:       "admissions",
+        label:    "Admissions",
+        path:     "/admissions",
+        routeKey: ROUTES.ADMISSIONS,
+        icon:     "UserPlus",
+      },
 
       {
         id:       "roles_permissions",

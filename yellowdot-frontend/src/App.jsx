@@ -102,6 +102,7 @@ const Visitors            = lazy(() => import("./pages/visitors/Visitors"));
 const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms"));
 const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans"));
 const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
+const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
@@ -749,6 +750,14 @@ function App() {
               element={
                 <ProtectedRoute routeKey="assessments">
                   <MainLayout><Assessments /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admissions"
+              element={
+                <ProtectedRoute routeKey="admissions">
+                  <MainLayout><Admissions /></MainLayout>
                 </ProtectedRoute>
               }
             />

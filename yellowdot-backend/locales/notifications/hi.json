@@ -251,6 +251,12 @@
       "message_one": "{{who}} {{count}} और व्यक्ति के साथ रिसेप्शन पर हैं: {{purpose}}",
       "message_other": "{{who}} {{count}} और लोगों के साथ रिसेप्शन पर हैं: {{purpose}}"
     },
+    "staffEnquiryFollowUps": {
+      "title_one": "आज 1 पूछताछ पर फ़ॉलो-अप करना है",
+      "title_other": "आज {{count}} पूछताछ पर फ़ॉलो-अप करना है",
+      "message": "इनमें से {{overdue}} की तारीख निकल चुकी है।",
+      "message_ontime": "किसे कॉल करना है, यह देखने के लिए एडमिशन खोलें।"
+    },
     "staffDocumentReceived": {
       "title": "{{child|aChild}} का {{docType}} मिला",
       "message": "{{by|aParent}} ने पैरेंट ऐप से भेजा।"

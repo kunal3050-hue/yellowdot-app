@@ -251,6 +251,12 @@
       "message_one": "{{who}} with {{count}} other is at reception: {{purpose}}",
       "message_other": "{{who}} with {{count}} others is at reception: {{purpose}}"
     },
+    "staffEnquiryFollowUps": {
+      "title_one": "1 enquiry to follow up today",
+      "title_other": "{{count}} enquiries to follow up today",
+      "message": "Including {{overdue}} overdue.",
+      "message_ontime": "Open Admissions to see who to call."
+    },
     "staffDocumentReceived": {
       "title": "{{docType}} received for {{child|aChild}}",
       "message": "Sent by {{by|aParent}} from the parent app."

@@ -25,6 +25,8 @@ import { schoolToday } from "../../utils/schoolDate";
 import { PageShell, PageHeader, KpiRow, KpiCard, Tabs, Button, Modal, Input, Select, Badge, useToast } from "../../components/ui";
 import visitorService, { visitorError } from "../../services/visitorService";
 import PhoneVisitors from "../../staffMobile/screens/PhoneVisitors";
+import VisitEnquiryPrompt from "../admissions/VisitEnquiryPrompt";
+import { usePermissions } from "../../platform/permissions/usePermissions";
 import {
   VISITOR_TYPES, STATUS, typeLabel, fmtSince, addDays, partyText, whenText, matches, sortVisits,
 } from "./visitorMeta";
@@ -40,6 +42,10 @@ const BLANK = {
 export default function Visitors() {
   const isMobile = useIsMobile();
   const { show: toast } = useToast();
+  // Admissions (module 37): after a prospective parent signs in, offer to put the visit on their enquiry.
+  const { can } = usePermissions();
+  const [prospect, setProspect] = useState(null);
+  const offerEnquiry = v => { if (v.visitorType === "prospective_parent" && v.phone && can("admissions.edit")) setProspect(v); };
   const { t } = useTranslation("staff");
   // The server says whether it alerted the host (never someone about their own action).
   const toldText = (v, hostTold) => (hostTold ? t("visitorForm.told", { name: v.hostName }) : "");
@@ -144,6 +150,7 @@ export default function Visitors() {
         } else {
           toast(t("visitorForm.signedIn", { name: saved.name, told: toldText(saved, hostTold) }), "success");
           setView("on_site");
+          offerEnquiry(saved);
         }
       }
       setForm(null);
@@ -163,6 +170,7 @@ export default function Visitors() {
       replace(saved);
       toast(t("visitorForm.signedIn", { name: saved.name, told: toldText(saved, hostTold) }), "success");
       setArriving(null);
+      offerEnquiry(saved);
     } catch (e) { toast(visitorError(e, t("visitorForm.signInFailed")), "error"); }
     finally { setSaving(false); }
   }
@@ -286,6 +294,7 @@ export default function Visitors() {
           </p>
         )}
       </Modal>
+      {prospect && <VisitEnquiryPrompt visit={prospect} canCreate={can("admissions.create")} onClose={() => setProspect(null)} />}
     </>
   );
 

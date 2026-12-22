@@ -17,13 +17,15 @@
  * ─────────────────────────────────────────────────────────────────
  */
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CheckCircle2, ArrowLeft } from "lucide-react";
 import { Wizard, ToastProvider, useToast } from "../../../components/ui";
 import { api } from "../../../services/authService";
 import familyService from "../../../services/familyService";
+import enquiryService from "../../../services/enquiryService";
+import { draftFromEnquiry } from "../../admissions/admissionsMeta";
 import { staffDocuments } from "../../../services/studentDocumentService";
-import { admissionSchema, editSchema, EMPTY_DRAFT, DOC_ROWS } from "./schema";
+import { admissionSchema, editSchema, EMPTY_DRAFT, DOC_ROWS, CLASSES, GENDERS } from "./schema";
 import { StepStudentInfo, StepParentDetails, EditParentDetails, StepMedical, StepPickup, StepDocuments } from "./steps";
 
 function formatDateForInput(raw) {
@@ -39,11 +41,16 @@ function WizardInner() {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEdit = !!id;
+  // Admissions → Admit: start from the enquiry, and link the student to it once saved.
+  const [searchParams] = useSearchParams();
+  const fromEnquiry = isEdit ? "" : searchParams.get("fromEnquiry") || "";
+  const [enquiry, setEnquiry] = useState(null);
+  const [linkFailed, setLinkFailed] = useState(false);
   const rawToast = useToast();
   const toast = { success: (m) => rawToast.show(m, "success"), error: (m) => rawToast.show(m, "error") };
 
-  const [loading, setLoading] = useState(isEdit);
-  const [defaultValues, setDefaultValues] = useState(isEdit ? null : EMPTY_DRAFT);
+  const [loading, setLoading] = useState(isEdit || !!fromEnquiry);
+  const [defaultValues, setDefaultValues] = useState(isEdit || fromEnquiry ? null : EMPTY_DRAFT);
   const [completedName, setCompletedName] = useState("");
   const [pickedFiles] = useState(() => new Map());
   const [unsaved, setUnsaved] = useState([]);
@@ -75,6 +82,24 @@ function WizardInner() {
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, [isEdit, id]); // eslint-disable-line
+
+  useEffect(() => {
+    if (!fromEnquiry) return;
+    let mounted = true;
+    enquiryService.get(fromEnquiry).then(({ enquiry: e }) => {
+      if (!mounted) return;
+      const d = draftFromEnquiry(e);
+      // Only values the wizard's own lists offer; anything else is left for staff to pick.
+      if (!CLASSES.includes(d.studentClass)) d.studentClass = "";
+      if (!GENDERS.includes(d.gender)) d.gender = "";
+      setEnquiry(e);
+      setDefaultValues({ ...EMPTY_DRAFT, ...d });
+    }).catch(() => {
+      toast.error("Could not load the enquiry. Starting a blank admission.");
+      if (mounted) setDefaultValues(EMPTY_DRAFT);
+    }).finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
+  }, [fromEnquiry]); // eslint-disable-line
 
   if (loading || !defaultValues) {
     return <div style={{ padding: 40, textAlign: "center", color: "var(--yd-text-muted)" }}>Loading…</div>;
@@ -140,6 +165,10 @@ function WizardInner() {
       catch { failed.push(label); }
     }
     setUnsaved(failed);
+
+    if (enquiry && studentId) {
+      await enquiryService.admit(enquiry.id, studentId).catch(() => setLinkFailed(true));
+    }
     return draft.studentName;
   }
 
@@ -165,7 +194,9 @@ function WizardInner() {
         </button>
         <h1 style={{ fontSize: 20, fontWeight: 800, color: "var(--yd-charcoal)" }}>{isEdit ? "Edit Student" : "New Admission"}</h1>
         <p style={{ fontSize: 13, color: "var(--yd-text-muted)", marginTop: 2 }}>
-          {isEdit ? "Update this student's details." : "Enroll a new student in a few guided steps."}
+          {isEdit ? "Update this student's details."
+            : enquiry ? `From ${enquiry.parentName}'s enquiry for ${enquiry.childName}. Check the details and add the rest.`
+            : "Enroll a new student in a few guided steps."}
         </p>
       </div>
 
@@ -173,7 +204,9 @@ function WizardInner() {
         steps={isEdit ? editSteps : addSteps}
         schema={isEdit ? editSchema : admissionSchema}
         defaultValues={defaultValues}
-        autosaveKey={isEdit ? undefined : "yd_admission_draft"}
+        // No autosave from an enquiry: the enquiry already holds the details,
+        // and a stale draft from another admission must not replace them.
+        autosaveKey={isEdit || enquiry ? undefined : "yd_admission_draft"}
         onComplete={async (draft) => {
           try {
             const name = isEdit ? await handleEditComplete(draft) : await handleAddComplete(draft);
@@ -188,8 +221,13 @@ function WizardInner() {
           title: isEdit ? "Student updated!" : "Admission submitted!",
           description: isEdit ? "The student's details have been saved."
             : unsaved.length ? `The student is enrolled, but these documents were not saved: ${unsaved.join(", ")}. Add them from the student's Documents tab.`
+            : enquiry ? (linkFailed
+              ? "The new student has been enrolled, but the enquiry could not be marked Admitted. Open it in Admissions and admit it there."
+              : "The new student has been enrolled and the enquiry is marked Admitted.")
             : "The new student has been enrolled successfully.",
-          action: { label: "Back to Students", onClick: () => navigate("/students", isEdit ? undefined : { state: { admissionSuccess: completedName } }) },
+          action: enquiry
+            ? { label: "Back to Admissions", onClick: () => navigate(`/admissions?open=${encodeURIComponent(enquiry.id)}`) }
+            : { label: "Back to Students", onClick: () => navigate("/students", isEdit ? undefined : { state: { admissionSuccess: completedName } }) },
         }}
       />
     </div>
