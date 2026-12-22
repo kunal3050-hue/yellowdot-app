@@ -10,6 +10,8 @@ import useParentProfile from "../hooks/useParentProfile";
 import useNaps from "../hooks/useNaps";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { formatDate, formatTime } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import { translateValue, formatDuration } from "../../../i18n/values";
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 function fmtDate(iso) {
@@ -23,14 +25,9 @@ function fmtTime(iso) {
   const d = new Date(iso);
   return isNaN(d.getTime()) ? "" : formatTime(d, { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
 }
-function hm(min) {
-  const m = Number(min) || 0;
-  if (m <= 0) return "0m";
-  const h = Math.floor(m / 60), r = m % 60;
-  return h ? `${h}h${r ? ` ${r}m` : ""}` : `${r}m`;
-}
 
 export default function NapTracker() {
+  const { t } = useTranslation("parent");
   const { children } = useParentProfile();
   const [activeId, setActiveId] = useState(null);
   const [date, setDate] = useState(undefined);
@@ -51,9 +48,9 @@ export default function NapTracker() {
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
 
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Nap Tracker</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("modules.napTracker")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          {shownDate ? `${shownDate === todayISO() ? "Today · " : ""}${fmtDate(shownDate)}` : "Rest & sleep 😴"}
+          {shownDate ? `${shownDate === todayISO() ? `${t("common:time.today")} · ` : ""}${fmtDate(shownDate)}` : `${t("nap.subtitle")} 😴`}
         </p>
       </header>
 
@@ -61,7 +58,7 @@ export default function NapTracker() {
         <Pills items={children.map(c => ({ id: c.studentId, label: nameById[c.studentId] }))} active={activeId} onSelect={setActiveId} />
       )}
       {availableDates.length > 1 && (
-        <Pills items={availableDates.map(d => ({ id: d, label: d === todayISO() ? "Today" : fmtDate(d) }))} active={shownDate} onSelect={setDate} />
+        <Pills items={availableDates.map(d => ({ id: d, label: d === todayISO() ? t("common:time.today") : fmtDate(d) }))} active={shownDate} onSelect={setDate} />
       )}
 
       {loading ? (
@@ -85,13 +82,14 @@ export default function NapTracker() {
 }
 
 function TotalCard({ totalMinutes, count, activeCount }) {
+  const { t } = useTranslation("parent");
   return (
     <div style={{ background: colors.surface.card, borderRadius: radius.card, boxShadow: shadows.card, padding: spacing.lg }}>
-      <Label>Total nap time</Label>
+      <Label>{t("nap.total")}</Label>
       <div style={{ display: "flex", alignItems: "baseline", gap: spacing.sm, marginTop: spacing.sm }}>
-        <span style={{ ...typography.hero, color: colors.yellow700 }}>{hm(totalMinutes)}</span>
+        <span style={{ ...typography.hero, color: colors.yellow700 }}>{formatDuration(totalMinutes)}</span>
         <span style={{ ...typography.caption, color: colors.text.muted }}>
-          {count || 0} nap{(count || 0) === 1 ? "" : "s"}{activeCount ? ` · ${activeCount} ongoing` : ""}
+          {t("nap.count", { count: count || 0 })}{activeCount ? ` · ${t("nap.ongoing", { count: activeCount })}` : ""}
         </span>
       </div>
     </div>
@@ -99,6 +97,7 @@ function TotalCard({ totalMinutes, count, activeCount }) {
 }
 
 function NapCard({ nap }) {
+  const { t } = useTranslation("parent");
   const sleeping = nap.status === "sleeping";
   const fg = sleeping ? colors.warningStrong : colors.successStrong;
   const bg = sleeping ? colors.warningSoft : colors.successSoft;
@@ -116,14 +115,14 @@ function NapCard({ nap }) {
             {fmtTime(nap.startTime)}{nap.endTime ? ` – ${fmtTime(nap.endTime)}` : ""}
           </div>
           <div style={{ ...typography.caption, color: colors.text.muted }}>
-            {sleeping ? "In progress" : `Slept ${hm(nap.duration)}`}{nap.mood ? ` · ${nap.mood}` : ""}
+            {sleeping ? t("nap.inProgress") : t("nap.slept", { duration: formatDuration(nap.duration) })}{nap.mood ? ` · ${translateValue("mood", nap.mood)}` : ""}
           </div>
         </div>
         <span style={{
           ...typography.meta, fontWeight: typography.weight.bold, flexShrink: 0,
           color: fg, background: bg, border: `1px solid ${bd}`,
           borderRadius: radius.pill, padding: `${spacing.xs}px ${spacing.md}px`,
-        }}>{sleeping ? "Sleeping" : "Woke up"}</span>
+        }}>{sleeping ? t("nap.sleeping") : t("nap.wokeUp")}</span>
       </div>
       {nap.notes && (
         <div style={{ ...typography.caption, color: colors.text.secondary, marginTop: spacing.sm, paddingLeft: 52 }}>
@@ -159,11 +158,12 @@ function Label({ children }) {
   return <span style={{ ...typography.caption, textTransform: "uppercase", letterSpacing: typography.tracking.wider, color: colors.text.muted, fontWeight: typography.weight.bold }}>{children}</span>;
 }
 function Empty() {
+  const { t } = useTranslation("parent");
   return (
     <div style={{ background: colors.surface.card, borderRadius: radius.card, boxShadow: shadows.card, padding: `${spacing["3xl"]}px ${spacing.xl}px`, textAlign: "center" }}>
       <div style={{ width: 64, height: 64, borderRadius: radius.pill, background: colors.brand.gradient, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30, margin: `0 auto ${spacing.lg}px`, boxShadow: shadows.primary }}>😴</div>
-      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>No naps logged yet</h2>
-      <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>Nap times will appear here as staff record them.</p>
+      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>{t("nap.emptyTitle")}</h2>
+      <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>{t("nap.emptyBody")}</p>
     </div>
   );
 }

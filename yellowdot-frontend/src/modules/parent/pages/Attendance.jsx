@@ -14,24 +14,26 @@
  * No editing, teacher actions, reports, charts, or exports.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import useParentProfile from "../hooks/useParentProfile";
 import useChildAttendance from "../hooks/useChildAttendance";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { formatDate, formatTime } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
 
 // ── Status → theme styling (Present is the ONLY green) ─────────────
 const STATUS = {
-  Present:   { label: "Present",    fg: colors.successStrong, bg: colors.successSoft, border: colors.successBorder, dot: colors.success },
-  Absent:    { label: "Absent",     fg: colors.dangerStrong,  bg: colors.dangerSoft,  border: colors.dangerBorder,  dot: colors.danger },
-  Late:      { label: "Late",       fg: colors.warningStrong, bg: colors.warningSoft, border: colors.warningBorder, dot: colors.warning },
-  Holiday:   { label: "Holiday",    fg: colors.yellow700,     bg: colors.yellow100,   border: colors.yellow200,     dot: colors.yellow500 },
-  NotMarked: { label: "Not marked", fg: colors.text.muted,    bg: colors.gray100,     border: colors.surface.border, dot: colors.gray300 },
+  Present:   { labelKey: "attendance.present",   fg: colors.successStrong, bg: colors.successSoft, border: colors.successBorder, dot: colors.success },
+  Absent:    { labelKey: "attendance.absent",    fg: colors.dangerStrong,  bg: colors.dangerSoft,  border: colors.dangerBorder,  dot: colors.danger },
+  Late:      { labelKey: "attendance.late",      fg: colors.warningStrong, bg: colors.warningSoft, border: colors.warningBorder, dot: colors.warning },
+  Holiday:   { labelKey: "attendance.holiday",   fg: colors.yellow700,     bg: colors.yellow100,   border: colors.yellow200,     dot: colors.yellow500 },
+  NotMarked: { labelKey: "attendance.notMarked", fg: colors.text.muted,    bg: colors.gray100,     border: colors.surface.border, dot: colors.gray300 },
 };
 const statusOf = s => STATUS[s] || STATUS.NotMarked;
 
-const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-const WEEKDAYS = ["S","M","T","W","T","F","S"];
+// Month title and weekday letters come from Intl, in the reader's language.
+// 1 Jan 2023 was a Sunday, so day i of that week is weekday i.
+const weekdayLetters = () => Array.from({ length: 7 }, (_, i) => formatDate(new Date(2023, 0, 1 + i), { weekday: "narrow" }));
 
 const nowMonth = () => new Date().toISOString().slice(0, 7);
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -52,12 +54,14 @@ function fmtHistDate(iso) {
 // with the record's date and render in the school timezone (IST) as 12-hour.
 function fmtClock(dateISO, timeStr) {
   if (!timeStr) return "";
-  const d = new Date(`${dateISO}T${timeStr}Z`);
+  // Older records hold "HH:MM:SS"; newer ones a full ISO timestamp.
+  const d = timeStr.includes("T") ? new Date(timeStr) : new Date(`${dateISO}T${timeStr}Z`);
   if (isNaN(d.getTime())) return timeStr;
   return formatTime(d, { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
 export default function Attendance() {
+  const { t } = useTranslation("parent");
   const { children, loading: childrenLoading } = useParentProfile();
   const [activeId, setActiveId] = useState(null);
   const [month, setMonth] = useState(nowMonth());
@@ -77,7 +81,7 @@ export default function Attendance() {
 
       {/* Header */}
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Attendance</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("modules.attendance")}</h1>
         {activeChild && (
           <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
             {activeChild.studentName}{activeChild.class ? ` · ${activeChild.class}` : ""}
@@ -96,7 +100,7 @@ export default function Attendance() {
       ) : error ? (
         <ErrorNote message={error} />
       ) : !activeChild ? (
-        <EmptyCard title="No child linked" body="No child is linked to your account yet." />
+        <EmptyCard title={t("common.noChildTitle")} body={t("profile.noChild")} />
       ) : (
         <>
           <TodayCard today={data?.today} />
@@ -148,13 +152,14 @@ function ChildSwitcher({ children, activeId, onSelect }) {
 
 // ── Today's status ──────────────────────────────────────────────────
 function TodayCard({ today }) {
+  const { t } = useTranslation("parent");
   const meta = statusOf(today?.status);
   return (
     <Card>
-      <Label>Today</Label>
+      <Label>{t("common:time.today")}</Label>
       <div style={{ display: "flex", alignItems: "center", gap: spacing.md, marginTop: spacing.sm }}>
         <span style={{ width: 14, height: 14, borderRadius: radius.pill, background: meta.dot, flexShrink: 0 }} />
-        <span style={{ ...typography.h2, color: meta.fg }}>{meta.label}</span>
+        <span style={{ ...typography.h2, color: meta.fg }}>{t(meta.labelKey)}</span>
       </div>
     </Card>
   );
@@ -162,22 +167,23 @@ function TodayCard({ today }) {
 
 // ── Monthly percentage ──────────────────────────────────────────────
 function PercentCard({ percentage, summary }) {
+  const { t } = useTranslation("parent");
   const has = percentage !== null && percentage !== undefined;
   return (
     <Card>
-      <Label>This month</Label>
+      <Label>{t("attendance.thisMonth")}</Label>
       <div style={{ display: "flex", alignItems: "baseline", gap: spacing.sm, marginTop: spacing.sm }}>
         <span style={{ ...typography.hero, color: has ? colors.yellow700 : colors.text.faint }}>
           {has ? `${percentage}%` : "—"}
         </span>
-        <span style={{ ...typography.caption, color: colors.text.muted }}>attendance</span>
+        <span style={{ ...typography.caption, color: colors.text.muted }}>{t("attendance.word")}</span>
       </div>
       {summary && summary.recorded > 0 && (
         <div style={{ display: "flex", gap: spacing.lg, marginTop: spacing.md, flexWrap: "wrap" }}>
-          <Stat n={summary.present} label="Present" color={colors.success} />
-          <Stat n={summary.absent}  label="Absent"  color={colors.danger} />
-          {summary.late  > 0 && <Stat n={summary.late}  label="Late"    color={colors.warning} />}
-          {summary.holiday > 0 && <Stat n={summary.holiday} label={summary.holiday === 1 ? "Holiday" : "Holidays"} color={colors.yellow500} />}
+          <Stat n={summary.present} label={t("attendance.present")} color={colors.success} />
+          <Stat n={summary.absent}  label={t("attendance.absent")}  color={colors.danger} />
+          {summary.late  > 0 && <Stat n={summary.late}  label={t("attendance.late")}    color={colors.warning} />}
+          {summary.holiday > 0 && <Stat n={summary.holiday} label={t("attendance.holidays", { count: summary.holiday })} color={colors.yellow500} />}
         </div>
       )}
     </Card>
@@ -197,15 +203,12 @@ function Stat({ n, label, color }) {
 
 // ── Calendar ────────────────────────────────────────────────────────
 function Calendar({ month, days, onPrev, onNext, canNext }) {
+  const { t } = useTranslation("parent");
   const [y, m] = month.split("-").map(Number);
   const daysInMonth = new Date(y, m, 0).getDate();
   const firstWeekday = new Date(y, m - 1, 1).getDay();
-  const cells = useMemo(() => {
-    const arr = [];
-    for (let i = 0; i < firstWeekday; i++) arr.push(null);
-    for (let d = 1; d <= daysInMonth; d++) arr.push(d);
-    return arr;
-  }, [firstWeekday, daysInMonth]);
+  // Blank cells up to the first weekday, then the days (at most 42; cheap).
+  const cells = [...Array(firstWeekday).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
 
   const td = todayISO();
 
@@ -213,16 +216,16 @@ function Calendar({ month, days, onPrev, onNext, canNext }) {
     <Card>
       {/* Month nav */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.md }}>
-        <NavBtn onClick={onPrev} dir="‹" />
+        <NavBtn onClick={onPrev} dir="‹" label={t("attendance.prevMonth")} />
         <span style={{ ...typography.title, color: colors.text.primary }}>
-          {MONTHS[m - 1]} {y}
+          {formatDate(new Date(y, m - 1, 1), { month: "long", year: "numeric" })}
         </span>
-        <NavBtn onClick={canNext ? onNext : undefined} dir="›" disabled={!canNext} />
+        <NavBtn onClick={canNext ? onNext : undefined} dir="›" disabled={!canNext} label={t("attendance.nextMonth")} />
       </div>
 
       {/* Weekday header */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: spacing.xs, marginBottom: spacing.xs }}>
-        {WEEKDAYS.map((w, i) => (
+        {weekdayLetters().map((w, i) => (
           <div key={i} style={{ ...typography.meta, textAlign: "center", color: colors.text.faint }}>{w}</div>
         ))}
       </div>
@@ -259,18 +262,19 @@ function Calendar({ month, days, onPrev, onNext, canNext }) {
 
       {/* Legend */}
       <div style={{ display: "flex", gap: spacing.md, flexWrap: "wrap", marginTop: spacing.md }}>
-        <LegendDot color={colors.success}   label="Present" />
-        <LegendDot color={colors.danger}    label="Absent" />
-        <LegendDot color={colors.warning}   label="Late" />
-        <LegendDot color={colors.yellow500} label="Holiday" />
+        <LegendDot color={colors.success}   label={t("attendance.present")} />
+        <LegendDot color={colors.danger}    label={t("attendance.absent")} />
+        <LegendDot color={colors.warning}   label={t("attendance.late")} />
+        <LegendDot color={colors.yellow500} label={t("attendance.holiday")} />
       </div>
     </Card>
   );
 }
 
-function NavBtn({ onClick, dir, disabled }) {
+function NavBtn({ onClick, dir, disabled, label }) {
   return (
     <button
+      aria-label={label}
       onClick={onClick}
       disabled={disabled}
       style={{
@@ -297,12 +301,13 @@ function LegendDot({ color, label }) {
 
 // ── History ─────────────────────────────────────────────────────────
 function History({ history }) {
+  const { t } = useTranslation("parent");
   return (
     <Card>
-      <Label>History</Label>
+      <Label>{t("attendance.history")}</Label>
       {history.length === 0 ? (
         <p style={{ ...typography.body, color: colors.text.muted, margin: `${spacing.sm}px 0 0` }}>
-          No attendance records this month yet.
+          {t("attendance.noRecords")}
         </p>
       ) : (
         <div style={{ marginTop: spacing.sm }}>
@@ -321,7 +326,7 @@ function History({ history }) {
                   </div>
                   {(h.checkIn || h.checkOut) && (
                     <div style={{ ...typography.meta, color: colors.text.muted }}>
-                      {h.checkIn ? `In ${fmtClock(h.date, h.checkIn)}` : ""}{h.checkIn && h.checkOut ? " · " : ""}{h.checkOut ? `Out ${fmtClock(h.date, h.checkOut)}` : ""}
+                      {h.checkIn ? t("attendance.in", { time: fmtClock(h.date, h.checkIn) }) : ""}{h.checkIn && h.checkOut ? " · " : ""}{h.checkOut ? t("attendance.out", { time: fmtClock(h.date, h.checkOut) }) : ""}
                     </div>
                   )}
                 </div>
@@ -330,7 +335,7 @@ function History({ history }) {
                   color: meta.fg, background: meta.bg, border: `1px solid ${meta.border}`,
                   borderRadius: radius.pill, padding: `${spacing.xs}px ${spacing.md}px`,
                 }}>
-                  {meta.label}
+                  {t(meta.labelKey)}
                 </span>
               </div>
             );

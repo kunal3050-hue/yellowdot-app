@@ -17,6 +17,8 @@ import useParentProfile from "../hooks/useParentProfile";
 import { getConsentForms, signConsentForm } from "../services/parentService";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { formatDate, formatDateTime } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
 
 const errorText = (e, fallback) => e?.response?.data?.error || e?.message || fallback;
 
@@ -105,9 +107,9 @@ function Choice({ options, value, onChange, name }) {
 }
 
 const STATUS_LOOK = {
-  agreed:   { bg: colors.successSoft, border: colors.successBorder, text: colors.successStrong, label: "You agreed" },
-  declined: { bg: colors.dangerSoft,  border: colors.dangerBorder,  text: colors.dangerStrong,  label: "You did not agree" },
-  pending:  { bg: colors.warningSoft, border: colors.warningBorder, text: colors.warningStrong, label: "Please sign" },
+  agreed:   { bg: colors.successSoft, border: colors.successBorder, text: colors.successStrong, labelKey: "consent.youAgreed" },
+  declined: { bg: colors.dangerSoft,  border: colors.dangerBorder,  text: colors.dangerStrong,  labelKey: "consent.youDeclined" },
+  pending:  { bg: colors.warningSoft, border: colors.warningBorder, text: colors.warningStrong, labelKey: "consent.pleaseSign" },
 };
 
 // ── Signature pad ───────────────────────────────────────────────────
@@ -117,6 +119,7 @@ const STATUS_LOOK = {
  * each stroke, or "" when cleared. Drawn at device resolution, saved small.
  */
 function SignaturePad({ onChange }) {
+  const { t } = useTranslation("parent");
   const canvasRef = useRef(null);
   const drawing = useRef(false);
   const last = useRef(null);
@@ -169,7 +172,7 @@ function SignaturePad({ onChange }) {
     <div>
       <div style={{ position: "relative" }}>
         <canvas
-          ref={canvasRef} aria-label="Signature box: sign with your finger"
+          ref={canvasRef} aria-label={t("consent.signatureBox")}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
           style={{
             width: "100%", height: 160, display: "block", touchAction: "none", cursor: "crosshair",
@@ -178,11 +181,11 @@ function SignaturePad({ onChange }) {
         />
         {empty && (
           <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", color: colors.text.faint, fontSize: 15 }}>
-            Sign here with your finger
+            {t("consent.signHere")}
           </span>
         )}
       </div>
-      {!empty && <TextButton onClick={clear}>Clear and sign again</TextButton>}
+      {!empty && <TextButton onClick={clear}>{t("consent.clearSign")}</TextButton>}
     </div>
   );
 }
@@ -201,14 +204,15 @@ function exportSmall(src) {
 // ── One form ────────────────────────────────────────────────────────
 
 function AnswerSummary({ form, response }) {
+  const { t } = useTranslation("parent");
   const look = STATUS_LOOK[response.decision];
   return (
     <div style={{ padding: spacing.md, borderRadius: radius.lg, background: look.bg, border: `1.5px solid ${look.border}` }}>
-      <div style={{ fontWeight: 700, color: look.text }}>{look.label}</div>
+      <div style={{ fontWeight: 700, color: look.text }}>{t(look.labelKey)}</div>
       <div style={{ fontSize: 13, color: colors.text.secondary, marginTop: 2 }}>
         {response.signedVia === "paper"
-          ? <>From your paper slip, signed {response.signedName} · recorded by the school {fmtWhen(response.signedAt)}</>
-          : <>Signed by {response.signedName} · {fmtWhen(response.signedAt)}</>}
+          ? t("consent.paperSigned", { name: response.signedName, when: fmtWhen(response.signedAt) })
+          : t("consent.signedBy", { name: response.signedName, when: fmtWhen(response.signedAt) })}
       </div>
       {response.decision === "agreed" && form.questions.length > 0 && (
         <dl style={{ margin: `${spacing.sm}px 0 0`, display: "grid", gap: spacing.xs }}>
@@ -216,7 +220,7 @@ function AnswerSummary({ form, response }) {
             <div key={q.id}>
               <dt style={{ fontSize: 13, color: colors.text.muted }}>{q.label}</dt>
               <dd style={{ margin: 0, fontSize: 14, fontWeight: 600, color: colors.text.primary }}>
-                {!response.answers[q.id] ? "—" : q.type === "yes_no" ? (response.answers[q.id] === "yes" ? "Yes" : "No") : response.answers[q.id]}
+                {!response.answers[q.id] ? "—" : q.type === "yes_no" ? (response.answers[q.id] === "yes" ? t("consent.yes") : t("consent.no")) : response.answers[q.id]}
               </dd>
             </div>
           ))}
@@ -227,6 +231,7 @@ function AnswerSummary({ form, response }) {
 }
 
 function FormView({ form, child, parentName, onBack, onSigned }) {
+  const { t } = useTranslation("parent");
   const prior = form.response;
   const [changing, setChanging] = useState(!prior);
   const [decision, setDecision] = useState(prior?.decision || "");
@@ -235,7 +240,7 @@ function FormView({ form, child, parentName, onBack, onSigned }) {
   const [signature, setSignature]   = useState("");
   const [busy, setBusy]   = useState(false);
   const [error, setError] = useState("");
-  const firstName = (child?.studentName || "your child").split(" ")[0];
+  const firstName = child?.studentName ? child.studentName.split(" ")[0] : t("medication.yourChild");
   const open = form.status === "published";
 
   const missing = decision === "agreed" ? form.questions.filter(q => q.required && !answers[q.id]) : [];
@@ -249,21 +254,21 @@ function FormView({ form, child, parentName, onBack, onSigned }) {
       const out = await signConsentForm(form.id, { studentId: child.studentId, decision, answers, signedName, signature });
       onSigned(out);
     } catch (err) {
-      setError(errorText(err, "Could not send your answer. Try again."));
+      setError(errorText(err, t("consent.sendFailed")));
       setBusy(false);
     }
   }
 
   return (
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
-      <div><TextButton onClick={onBack}>← All forms</TextButton></div>
+      <div><TextButton onClick={onBack}>← {t("consent.allForms")}</TextButton></div>
       <header>
         <div style={{ fontSize: 32 }} aria-hidden="true">{EMOJI[form.category] || "📝"}</div>
         <h1 style={{ ...typography.h1, color: colors.text.primary, margin: `${spacing.xs}px 0 0` }}>{form.title}</h1>
         <p style={{ ...typography.caption, color: form.overdue ? colors.dangerStrong : colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          For {child?.studentName || "your child"}
-          {open && form.dueDate ? ` · ${form.overdue ? "was due" : "please answer by"} ${fmtDay(form.dueDate)}` : ""}
-          {!open ? " · closed" : ""}
+          {t("consent.forChild", { name: child?.studentName || t("medication.yourChild") })}
+          {open && form.dueDate ? ` · ${form.overdue ? t("consent.wasDue", { date: fmtDay(form.dueDate) }) : t("consent.answerByLower", { date: fmtDay(form.dueDate) })}` : ""}
+          {!open ? ` · ${t("consent.closedLower")}` : ""}
         </p>
       </header>
 
@@ -275,27 +280,27 @@ function FormView({ form, child, parentName, onBack, onSigned }) {
         <>
           <AnswerSummary form={form} response={prior} />
           {open
-            ? <PrimaryButton onClick={() => { setChanging(true); setSignature(""); }}>Change my answer</PrimaryButton>
-            : <p style={{ ...typography.caption, color: colors.text.muted, margin: 0 }}>This form is closed. To change your answer, contact the school.</p>}
+            ? <PrimaryButton onClick={() => { setChanging(true); setSignature(""); }}>{t("consent.changeAnswer")}</PrimaryButton>
+            : <p style={{ ...typography.caption, color: colors.text.muted, margin: 0 }}>{t("consent.closedNote")}</p>}
         </>
       )}
 
       {open && changing && (
         <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: spacing.lg }}>
           <div>
-            <Label>Your answer for {firstName}</Label>
-            <Choice name="Your answer" value={decision} onChange={setDecision} options={[
-              { value: "agreed", label: "I agree" },
-              ...(form.allowDecline ? [{ value: "declined", label: "I do not agree", tone: "no" }] : []),
+            <Label>{t("consent.yourAnswerFor", { name: firstName })}</Label>
+            <Choice name={t("consent.yourAnswer")} value={decision} onChange={setDecision} options={[
+              { value: "agreed", label: t("consent.iAgree") },
+              ...(form.allowDecline ? [{ value: "declined", label: t("consent.iDisagree"), tone: "no" }] : []),
             ]} />
           </div>
 
           {decision === "agreed" && form.questions.map(q => (
             <div key={q.id}>
-              <Label hint={q.required ? undefined : "optional"}>{q.label}</Label>
+              <Label hint={q.required ? undefined : t("medication.optional")}>{q.label}</Label>
               {q.type === "yes_no" && (
                 <Choice name={q.label} value={answers[q.id] || ""} onChange={v => setAnswer(q.id, v)}
-                  options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} />
+                  options={[{ value: "yes", label: t("consent.yes") }, { value: "no", label: t("consent.no") }]} />
               )}
               {q.type === "choice" && (
                 <Choice name={q.label} value={answers[q.id] || ""} onChange={v => setAnswer(q.id, v)}
@@ -310,17 +315,17 @@ function FormView({ form, child, parentName, onBack, onSigned }) {
           {decision && (
             <>
               <label>
-                <Label>Your full name</Label>
+                <Label>{t("consent.fullName")}</Label>
                 <input style={field} value={signedName} maxLength={80} autoComplete="name" onChange={e => setSignedName(e.target.value)} />
               </label>
               {form.requireSignature && (
                 <div>
-                  <Label>Your signature</Label>
+                  <Label>{t("consent.signature")}</Label>
                   <SignaturePad onChange={setSignature} />
                 </div>
               )}
               <p style={{ ...typography.caption, color: colors.text.muted, margin: 0 }}>
-                By signing you confirm you are {firstName}'s parent or guardian. The school keeps this answer with the date and time.
+                {t("consent.signNote", { name: firstName })}
               </p>
             </>
           )}
@@ -331,8 +336,8 @@ function FormView({ form, child, parentName, onBack, onSigned }) {
             </div>
           )}
 
-          <PrimaryButton type="submit" disabled={!ready}>{busy ? "Sending…" : prior ? "Send my new answer" : "Sign and send"}</PrimaryButton>
-          {prior && <TextButton onClick={() => { setChanging(false); setDecision(prior.decision); setAnswers(prior.answers); }}>Keep my earlier answer</TextButton>}
+          <PrimaryButton type="submit" disabled={!ready}>{busy ? t("documents.sending") : prior ? t("consent.sendNew") : t("consent.signSend")}</PrimaryButton>
+          {prior && <TextButton onClick={() => { setChanging(false); setDecision(prior.decision); setAnswers(prior.answers); }}>{t("consent.keepEarlier")}</TextButton>}
         </form>
       )}
     </div>
@@ -342,6 +347,7 @@ function FormView({ form, child, parentName, onBack, onSigned }) {
 // ── The list ────────────────────────────────────────────────────────
 
 function FormRow({ f, onOpen }) {
+  const { t } = useTranslation("parent");
   const look = STATUS_LOOK[f.response ? f.response.decision : "pending"];
   return (
     <Card onClick={onOpen} style={{ padding: spacing.md, display: "flex", gap: spacing.md, alignItems: "center" }}>
@@ -349,20 +355,21 @@ function FormRow({ f, onOpen }) {
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontWeight: 700, color: colors.text.primary, fontSize: 15 }}>{f.title}</span>
         <span style={{ display: "block", fontSize: 13, color: f.overdue ? colors.dangerStrong : colors.text.muted, marginTop: 2 }}>
-          {f.response ? `${f.response.signedVia === "paper" ? "Paper slip recorded" : "Signed"} ${fmtWhen(f.response.signedAt)}`
-            : f.dueDate ? `${f.overdue ? "Was due" : "Answer by"} ${fmtDay(f.dueDate)}` : "Waiting for your answer"}
+          {f.response ? t(f.response.signedVia === "paper" ? "consent.paperRecordedOn" : "consent.signedOn", { when: fmtWhen(f.response.signedAt) })
+            : f.dueDate ? t(f.overdue ? "consent.wasDueCap" : "consent.answerBy", { date: fmtDay(f.dueDate) }) : t("consent.waiting")}
           {f.status === "closed" ? " · closed" : ""}
         </span>
       </span>
       <span style={{
         flexShrink: 0, fontSize: 12, fontWeight: 700, padding: `2px ${spacing.sm}px`, borderRadius: radius.pill,
         background: look.bg, color: look.text, border: `1px solid ${look.border}`,
-      }}>{f.response ? (f.response.decision === "agreed" ? "Agreed" : "Declined") : "Sign"}</span>
+      }}>{f.response ? (f.response.decision === "agreed" ? t("consent.agreed") : t("consent.declined")) : t("consent.sign")}</span>
     </Card>
   );
 }
 
 export default function ConsentForms() {
+  const { t } = useTranslation("parent");
   const { parent, children } = useParentProfile();
   const [params, setParams] = useSearchParams();
   const [activeId, setActiveId] = useState(null);
@@ -384,7 +391,7 @@ export default function ConsentForms() {
     if (!activeId) return;
     setLoading(true); setError("");
     try { setForms((await getConsentForms(activeId)).forms); }
-    catch (e) { setError(errorText(e, "Could not load forms.")); }
+    catch (e) { setError(errorText(e, i18n.t("parent:consent.loadFailed"))); }
     finally { setLoading(false); }
   }, [activeId]);
 
@@ -410,8 +417,8 @@ export default function ConsentForms() {
         onSigned={({ response, changed }) => {
           setOpenId(null);
           setNotice(response.decision === "agreed"
-            ? `${changed ? "Answer changed" : "Signed"}. The school can see you agreed.`
-            : `${changed ? "Answer changed" : "Sent"}. The school can see you did not agree.`);
+            ? t(changed ? "consent.changedAgreed" : "consent.signedAgreed")
+            : t(changed ? "consent.changedDeclined" : "consent.sentDeclined"));
           load();
           window.scrollTo?.(0, 0);
         }}
@@ -422,9 +429,9 @@ export default function ConsentForms() {
   return (
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Forms & Consent</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("modules.formsConsent")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          Trip, photo and medical consent, signed on your phone ✍️
+          {t("consent.subtitle")} ✍️
         </p>
       </header>
 
@@ -451,7 +458,7 @@ export default function ConsentForms() {
       )}
       {error && (
         <div role="alert" style={{ padding: spacing.md, borderRadius: radius.lg, background: colors.dangerSoft, border: `1px solid ${colors.dangerBorder}`, color: colors.dangerStrong, fontSize: 14 }}>
-          {error} <TextButton onClick={load}>Try again</TextButton>
+          {error} <TextButton onClick={load}>{t("common:actions.retry")}</TextButton>
         </div>
       )}
 
@@ -461,14 +468,14 @@ export default function ConsentForms() {
         <Card style={{ textAlign: "center" }}>
           <div style={{ fontSize: 32 }} aria-hidden="true">✅</div>
           <p style={{ ...typography.body, color: colors.text.muted, margin: `${spacing.sm}px 0 0` }}>
-            Nothing to sign. When the school needs your consent, it will appear here and you will get a notification.
+            {t("consent.empty")}
           </p>
         </Card>
       ) : (
         <>
           {waiting.length > 0 && (
             <section>
-              <SectionTitle>Waiting for you</SectionTitle>
+              <SectionTitle>{t("consent.waitingForYou")}</SectionTitle>
               <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
                 {waiting.map(f => <FormRow key={f.id} f={f} onOpen={() => { setNotice(""); setOpenId(f.id); }} />)}
               </div>
@@ -476,8 +483,8 @@ export default function ConsentForms() {
           )}
           {answered.length > 0 && (
             <section>
-              <SectionTitle>Answered</SectionTitle>
-              <p style={{ ...typography.caption, color: colors.text.muted, margin: `0 0 ${spacing.sm}px` }}>You can change these until the school closes them.</p>
+              <SectionTitle>{t("consent.answered")}</SectionTitle>
+              <p style={{ ...typography.caption, color: colors.text.muted, margin: `0 0 ${spacing.sm}px` }}>{t("consent.answeredNote")}</p>
               <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
                 {answered.map(f => <FormRow key={f.id} f={f} onOpen={() => { setNotice(""); setOpenId(f.id); }} />)}
               </div>
@@ -485,7 +492,7 @@ export default function ConsentForms() {
           )}
           {closed.length > 0 && (
             <section>
-              <SectionTitle>Closed</SectionTitle>
+              <SectionTitle>{t("consent.closed")}</SectionTitle>
               <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
                 {closed.map(f => <FormRow key={f.id} f={f} onOpen={() => { setNotice(""); setOpenId(f.id); }} />)}
               </div>

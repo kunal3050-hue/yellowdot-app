@@ -14,6 +14,8 @@ import ChildDocuments from "../components/ChildDocuments";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { PLATFORM_NAME } from "../../../config/environment";
 import { formatDate } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
 
 function fmtDate(iso) {
   if (!iso) return "—";
@@ -23,6 +25,7 @@ function fmtDate(iso) {
 }
 
 export default function ChildProfile() {
+  const { t } = useTranslation("parent");
   const { studentId } = useParams();
   const [child,   setChild]   = useState(null);
   const [loading, setLoading] = useState(true);
@@ -34,7 +37,7 @@ export default function ChildProfile() {
     setError(null);
     parentService.getChild(studentId)
       .then(data => { if (active) setChild(data.child || null); })
-      .catch(e => { if (active) setError(e?.response?.data?.error || "Could not load this child's profile."); })
+      .catch(e => { if (active) setError(e?.response?.data?.error || i18n.t("parent:childProfile.loadFailed")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [studentId]);
@@ -49,7 +52,7 @@ export default function ChildProfile() {
         textDecoration: "none",
         display: "inline-flex", alignItems: "center", gap: spacing.xs,
       }}>
-        ← Back to profile
+        ← {t("childProfile.back")}
       </Link>
 
       {loading ? (
@@ -64,7 +67,7 @@ export default function ChildProfile() {
         </Card>
       ) : !child ? (
         <Card>
-          <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>Child not found.</p>
+          <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>{t("childProfile.notFound")}</p>
         </Card>
       ) : (
         <>
@@ -95,23 +98,23 @@ export default function ChildProfile() {
 
           {/* Details */}
           <Card>
-            <SectionTitle>Details</SectionTitle>
-            <DetailRow label="Student ID"     value={child.studentId} />
-            <DetailRow label="Class"          value={child.class || "—"} />
-            <DetailRow label="Date of birth"  value={fmtDate(child.dob)} />
-            <DetailRow label="Gender"         value={child.gender || "—"} />
-            <DetailRow label="Admission date" value={fmtDate(child.admissionDate)} />
+            <SectionTitle>{t("childProfile.details")}</SectionTitle>
+            <DetailRow label={t("childProfile.studentId")}     value={child.studentId} />
+            <DetailRow label={t("childProfile.class")}         value={child.class || "—"} />
+            <DetailRow label={t("childProfile.dob")}           value={fmtDate(child.dob)} />
+            <DetailRow label={t("childProfile.gender")}        value={child.gender ? t(`values.gender.${String(child.gender).toLowerCase()}`, { defaultValue: child.gender }) : "—"} />
+            <DetailRow label={t("childProfile.admissionDate")} value={fmtDate(child.admissionDate)} />
           </Card>
 
           {/* Guardians */}
           <Card>
-            <SectionTitle>Guardians</SectionTitle>
-            <DetailRow label="Father" value={child.fatherName || "—"} />
-            <DetailRow label="Mother" value={child.motherName || "—"} />
+            <SectionTitle>{t("childProfile.guardians")}</SectionTitle>
+            <DetailRow label={t("values.relation.father")} value={child.fatherName || "—"} />
+            <DetailRow label={t("values.relation.mother")} value={child.motherName || "—"} />
           </Card>
 
           <Card>
-            <SectionTitle>Documents</SectionTitle>
+            <SectionTitle>{t("childProfile.documents")}</SectionTitle>
             <ChildDocuments studentId={child.studentId} />
           </Card>
 
@@ -126,7 +129,7 @@ export default function ChildProfile() {
             textDecoration: "none",
             boxShadow: shadows.primary,
           }}>
-            📸 View memories
+            📸 {t("childProfile.viewMemories")}
           </Link>
         </>
       )}
@@ -175,6 +178,7 @@ function DetailRow({ label, value }) {
 
 // Positive status uses the ONLY-permitted green; everything else stays neutral.
 function StatusPill({ status }) {
+  const { t } = useTranslation("parent");
   const isActive = String(status).toLowerCase() === "active";
   const fg = isActive ? colors.successStrong : colors.text.secondary;
   const bg = isActive ? colors.successSoft   : colors.gray100;
@@ -187,7 +191,7 @@ function StatusPill({ status }) {
       padding: `${spacing.xs}px ${spacing.md}px`,
       fontWeight: typography.weight.bold,
     }}>
-      {status || "—"}
+      {status ? t(`values.status.${String(status).toLowerCase()}`, { defaultValue: status }) : "—"}
     </span>
   );
 }

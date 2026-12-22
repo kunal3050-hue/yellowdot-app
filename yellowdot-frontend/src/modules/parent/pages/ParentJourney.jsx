@@ -19,6 +19,9 @@ import { useActiveChild } from "../contexts/ActiveChildContext";
 import { colors } from "../theme";
 import { currentAcademicYear } from "../../../utils/academicYear";
 import { formatDate } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
+import { labelFor } from "../../../i18n/values";
 
 // ── Category system ───────────────────────────────────────────────────────────
 const CATEGORIES = [
@@ -101,7 +104,7 @@ function buildBlocks(entries) {
 // ── Card components ───────────────────────────────────────────────────────────
 
 function ObsCard({ entry }) {
-  const domain = DOMAIN_LABELS[entry.domain] || entry.domain;
+  const domain = DOMAIN_LABELS[entry.domain] ? labelFor("domain", entry.domain, DOMAIN_LABELS[entry.domain]) : entry.domain;
   const stars  = entry.level ? "⭐".repeat(entry.level) : "";
   return (
     <div style={{
@@ -150,6 +153,7 @@ function VideoCard({ entry }) {
 }
 
 function MilestoneCard({ entry }) {
+  const { t } = useTranslation("parent");
   const isBirthday = entry.milestoneCategory === "birthday";
   const isAttendance = entry.milestoneCategory === "attendance";
   const icon = isBirthday ? "🎂" : isAttendance ? "🎓" : "⭐";
@@ -171,7 +175,7 @@ function MilestoneCard({ entry }) {
         <span style={{ fontSize: 11, color: "#B45309" }}>{fmtDay(entry.date)}</span>
         {entry.autoDetected && (
           <span style={{ fontSize: 10, color: "#D97706", background: "rgba(251,191,36,.2)", padding: "2px 8px", borderRadius: 8 }}>
-            Auto-detected ✨
+            {t("journey.autoDetected")} ✨
           </span>
         )}
       </div>
@@ -200,7 +204,7 @@ function MediaGrid({ items }) {
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 3, borderRadius: 14, overflow: "hidden" }}>
       {items.map((e, i) => {
         const isArtwork = e.kind === "artwork";
-        const cat = ARTWORK_LABELS[e.artworkCategory] || "";
+        const cat = ARTWORK_LABELS[e.artworkCategory] ? labelFor("artwork", e.artworkCategory, ARTWORK_LABELS[e.artworkCategory]) : "";
         return (
           <div key={e.id} style={{ position: "relative", aspectRatio: "1/1", background: isArtwork ? "#FDF4FF" : "#FFF0D4", overflow: "hidden" }}>
             <img
@@ -240,16 +244,18 @@ function JourneyBlock({ block }) {
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
+// Wording lives in parent.json → journey.empty.<category>.
 const EMPTY = {
-  all:          { icon: "📖", text: "No entries yet.", sub: "Entries shared by teachers will appear here." },
-  memories:     { icon: "📸", text: "No memories shared yet.",     sub: "Photos and videos from school will appear here." },
-  observations: { icon: "📝", text: "No teacher notes yet.",       sub: "Your child's developmental observations will appear here." },
-  artwork:      { icon: "🎨", text: "No artwork uploaded yet.",     sub: "Creative work from class will appear here." },
-  milestones:   { icon: "⭐", text: "No milestones recorded yet.", sub: "Special achievements and auto-detected milestones will appear here." },
+  all:          { icon: "📖" },
+  memories:     { icon: "📸" },
+  observations: { icon: "📝" },
+  artwork:      { icon: "🎨" },
+  milestones:   { icon: "⭐" },
 };
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function ParentJourney() {
+  const { t } = useTranslation("parent");
   const { activeChild }  = useActiveChild();
   const [category,       setCategory]       = useState("all");
   const [academicYear,   setAcademicYear]   = useState(currentAcademicYear());
@@ -268,7 +274,7 @@ export default function ParentJourney() {
       });
       setAllEntries(data?.entries || []);
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || "Could not load journey.");
+      setError(e?.response?.data?.error || e.message || i18n.t("parent:journey.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -295,9 +301,10 @@ export default function ParentJourney() {
   }, [allEntries, category]);
 
   const grouped  = useMemo(() => groupByMonth(filtered), [filtered]);
-  const childName = activeChild?.name || activeChild?.studentName || "Your Child";
+  const childName = activeChild?.name || activeChild?.studentName || "";
 
   const em = EMPTY[category] || EMPTY.all;
+  const emKey = EMPTY[category] ? category : "all";
 
   return (
     <div style={{ minHeight: "100vh", background: colors.surface.background }}>
@@ -315,10 +322,10 @@ export default function ParentJourney() {
         <div style={{ padding: "20px 18px 0", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600, color: "#3A2F00", letterSpacing: -0.3 }}>
-              {childName}&rsquo;s Journey
+              {childName ? t("journey.titleName", { name: childName }) : t("journey.title")}
             </h1>
             <p style={{ margin: "3px 0 0", fontSize: 12, color: "#8B7A2E" }}>
-              Growth, creativity, and milestones
+              {t("journey.subtitle")}
             </p>
           </div>
           <select className="pj-yr" value={academicYear} onChange={e => setAcademicYear(e.target.value)}>
@@ -343,7 +350,7 @@ export default function ParentJourney() {
                 {loading ? "—" : stats[s.key]}
               </div>
               <div style={{ fontSize: 11, color: category === s.key ? "#5A4500" : "#78746A", marginTop: 3 }}>
-                {s.label}
+                {t(`journey.cat.${s.key}`)}
               </div>
             </button>
           ))}
@@ -365,7 +372,7 @@ export default function ParentJourney() {
                   color: active ? "#3A2F00" : colors.text.secondary,
                   fontWeight: active ? 600 : 400, fontFamily: "inherit",
                 }}>
-                {c.emoji ? `${c.emoji} ${c.label}` : c.label}
+                {c.emoji ? `${c.emoji} ${t(`journey.cat.${c.key}`)}` : t(`journey.cat.${c.key}`)}
               </button>
             );
           })}
@@ -377,7 +384,7 @@ export default function ParentJourney() {
         {loading ? (
           <div style={{ textAlign: "center", padding: "60px 0", color: colors.text.faint }}>
             <div style={{ fontSize: 28, marginBottom: 10 }}>✦</div>
-            Loading…
+            {t("common:actions.loading")}
           </div>
         ) : error ? (
           <div style={{ background: "#FDECEC", border: "1px solid #F4B5B5", borderRadius: 12, padding: 14, color: "#B42318", fontSize: 13 }}>
@@ -386,8 +393,8 @@ export default function ParentJourney() {
         ) : filtered.length === 0 ? (
           <div style={{ textAlign: "center", padding: "56px 20px" }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>{em.icon}</div>
-            <div style={{ fontSize: 15, fontWeight: 600, color: colors.text.primary, marginBottom: 6 }}>{em.text}</div>
-            <div style={{ fontSize: 13, color: colors.text.muted, lineHeight: 1.6 }}>{em.sub}</div>
+            <div style={{ fontSize: 15, fontWeight: 600, color: colors.text.primary, marginBottom: 6 }}>{t(`journey.empty.${emKey}.text`)}</div>
+            <div style={{ fontSize: 13, color: colors.text.muted, lineHeight: 1.6 }}>{t(`journey.empty.${emKey}.sub`)}</div>
           </div>
         ) : (
           grouped.map(([key, items]) => {

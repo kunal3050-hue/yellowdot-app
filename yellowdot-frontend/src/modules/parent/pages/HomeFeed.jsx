@@ -24,7 +24,9 @@ import OutstandingFeesCard from "../components/OutstandingFeesCard";
 import IncidentAttentionCard from "../components/IncidentAttentionCard";
 import { useActiveChild } from "../contexts/ActiveChildContext";
 import { colors, spacing, radius, shadows, typography, layout } from "../theme";
-import { formatDate } from "../../../i18n/format";
+import { formatDate, formatAgo } from "../../../i18n/format";
+import i18n from "../../../i18n";
+import { useTranslation } from "react-i18next";
 
 // ── Per-kind presentation ──────────────────────────────────────────
 const KIND_META = {
@@ -56,33 +58,28 @@ function daysAgo(dateStr, today) {
   return Math.round((b - a) / 86400000);
 }
 function fmtWhen(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  const mins = Math.round((Date.now() - d.getTime()) / 60000);
-  if (mins < 1)  return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
-  return formatDate(d, { day: "numeric", month: "short" });
+  return iso ? formatAgo(iso) : "";
 }
+// Strings below are looked up at call time (render), so they follow the
+// reader's language; i18n.t is used where there is no component to hold t.
+const tp = (key, opts) => i18n.t(`parent:${key}`, opts);
+
 function greeting() {
   const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }).format(new Date()));
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
+  if (h < 12) return tp("home.greetingMorning");
+  if (h < 17) return tp("home.greetingAfternoon");
+  return tp("home.greetingEvening");
 }
 
 const SECTIONS = [
-  { key: "today",     label: "Today" },
-  { key: "yesterday", label: "Yesterday" },
-  { key: "week",      label: "Earlier This Week" },
-  { key: "older",     label: "Older" },
+  { key: "today",     labelKey: "home.sectionToday" },
+  { key: "yesterday", labelKey: "home.sectionYesterday" },
+  { key: "week",      labelKey: "home.sectionWeek" },
+  { key: "older",     labelKey: "home.sectionOlder" },
 ];
 
 export default function HomeFeed() {
+  const { t } = useTranslation("parent");
   const { user, planLocks } = useAuth();
   const { children } = useParentProfile();
   const { activeId, setActiveId } = useActiveChild();
@@ -141,11 +138,11 @@ export default function HomeFeed() {
           {greeting()}{firstName ? `, ${firstName}` : ""} 👋
         </p>
         <h1 style={{ ...typography.h1, color: colors.text.primary, margin: `${spacing.xs}px 0 0` }}>
-          {childFirst ? `${childFirst}'s day` : "Your child's day"}
+          {childFirst ? t("home.childsDay", { name: childFirst }) : t("home.yourChildsDay")}
         </h1>
         {newCount > 0 && (
           <p style={{ ...typography.caption, color: colors.yellow700, fontWeight: typography.weight.bold, margin: `${spacing.xs}px 0 0` }}>
-            ● {newCount} new update{newCount === 1 ? "" : "s"} since your last visit
+            ● {t("home.newUpdates", { count: newCount })}
           </p>
         )}
       </header>
@@ -186,7 +183,7 @@ export default function HomeFeed() {
       ) : (
         SECTIONS.map(sec => grouped[sec.key].length > 0 && (
           <section key={sec.key} style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
-            <Label>{sec.label}</Label>
+            <Label>{t(sec.labelKey)}</Label>
             {grouped[sec.key].map(it => <ActivityRow key={it.id} item={it} isNew={isNew(it)} />)}
           </section>
         ))
@@ -240,7 +237,7 @@ function NewBadge() {
       ...typography.meta, fontWeight: typography.weight.bold, flexShrink: 0,
       color: colors.text.onYellow, background: colors.brand.gradient,
       borderRadius: radius.pill, padding: `1px ${spacing.sm}px`, lineHeight: 1.4,
-    }}>● New</span>
+    }}>● {tp("home.new")}</span>
   );
 }
 
@@ -261,12 +258,12 @@ function fmtDayMonthYear(iso) {
 function holidayCountdown(startDate, endDate) {
   const today = istToday();
   const remaining = -daysAgo(startDate, today); // days until startDate (negative = already started)
-  if (remaining > 1)  return `${remaining} days remaining`;
-  if (remaining === 1) return "Tomorrow";
-  if (remaining === 0) return "Today";
+  if (remaining > 1)  return tp("home.daysRemaining", { count: remaining });
+  if (remaining === 1) return i18n.t("common:time.tomorrow");
+  if (remaining === 0) return i18n.t("common:time.today");
   // Already started but not yet ended (backend only sends upcoming/ongoing).
-  if (endDate && endDate !== startDate && daysAgo(endDate, today) <= 0) return "Happening now";
-  return "Today";
+  if (endDate && endDate !== startDate && daysAgo(endDate, today) <= 0) return tp("home.happeningNow");
+  return i18n.t("common:time.today");
 }
 
 // ── Smart Highlights carousel ───────────────────────────────────────
@@ -274,12 +271,12 @@ function holidayCountdown(startDate, endDate) {
 // language (soft tinted card + a left accent bar). Visual priority and
 // nearest-date ordering are decided server-side; here we only present.
 const HL_META = {
-  emergency:    { label: "Emergency", emoji: "🚨" },
-  event:        { label: "Event",           emoji: "🎉" },
-  holiday:      { label: "Holiday",          emoji: "📅" },
-  announcement: { label: "Announcement",     emoji: "📢" },
-  notice:       { label: "Notice",           emoji: "📋" },
-  birthday:     { label: "Birthday",         emoji: "🎂" },
+  emergency:    { labelKey: "home.hlEmergency",    emoji: "🚨" },
+  event:        { labelKey: "home.hlEvent",        emoji: "🎉" },
+  holiday:      { labelKey: "home.hlHoliday",      emoji: "📅" },
+  announcement: { labelKey: "home.hlAnnouncement", emoji: "📢" },
+  notice:       { labelKey: "home.hlNotice",       emoji: "📋" },
+  birthday:     { labelKey: "home.hlBirthday",     emoji: "🎂" },
 };
 // Distinct accent per type: red · amber · yellow · blue · gray (birthday = gold).
 function hlAccent(kind) {
@@ -331,7 +328,7 @@ function HighlightsCarousel({ highlights, onOpen }) {
       {highlights.length > 1 && (
         <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: spacing.sm }}>
           {highlights.map((_, i) => (
-            <button key={i} aria-label={`Go to highlight ${i + 1}`} onClick={() => setIdx(i)} style={{
+            <button key={i} aria-label={tp("home.goToHighlight", { n: i + 1 })} onClick={() => setIdx(i)} style={{
               width: i === idx ? 18 : 6, height: 6, borderRadius: radius.pill,
               border: "none", padding: 0, cursor: "pointer", transition: "width 0.2s",
               background: i === idx ? colors.yellow500 : colors.gray300,
@@ -376,7 +373,7 @@ function HighlightCard({ h, onOpen }) {
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ ...typography.meta, color: a.c, fontWeight: typography.weight.bold, textTransform: "uppercase", letterSpacing: typography.tracking.wider }}>
-          {meta.label}
+          {tp(meta.labelKey)}
         </div>
         <div style={{ ...typography.title, color: colors.text.primary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h.title}</div>
         <div style={{ ...typography.caption, color: colors.text.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</div>
@@ -412,11 +409,11 @@ function HighlightDetailModal({ highlight: h, onClose }) {
           }}>{meta.emoji}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ ...typography.meta, color: a.c, fontWeight: typography.weight.bold, textTransform: "uppercase", letterSpacing: typography.tracking.wider }}>
-              {meta.label}
+              {tp(meta.labelKey)}
             </div>
             <div style={{ ...typography.h2, color: colors.text.primary }}>{h.title}</div>
           </div>
-          <button onClick={onClose} aria-label="Close" style={{
+          <button onClick={onClose} aria-label={i18n.t("common:actions.close")} style={{
             width: 32, height: 32, borderRadius: radius.pill, flexShrink: 0,
             border: `1px solid ${colors.surface.border}`, background: colors.surface.raised,
             color: colors.text.muted, fontSize: 16, lineHeight: 1, cursor: "pointer",
@@ -429,7 +426,7 @@ function HighlightDetailModal({ highlight: h, onClose }) {
           <img src={h.image} alt="" style={{ width: "100%", borderRadius: radius.md, marginBottom: spacing.md, display: "block" }} />
         ) : null}
         <p style={{ ...typography.body, color: colors.text.secondary, margin: 0, whiteSpace: "pre-wrap" }}>
-          {h.body || "No further details."}
+          {h.body || tp("home.noDetails")}
         </p>
       </div>
     </div>
@@ -464,9 +461,9 @@ function EmptyState() {
   return (
     <div style={{ background: colors.surface.card, borderRadius: radius.card, boxShadow: shadows.card, padding: `${spacing["3xl"]}px ${spacing.xl}px`, textAlign: "center" }}>
       <div style={{ width: 64, height: 64, borderRadius: radius.pill, background: colors.brand.gradient, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30, margin: `0 auto ${spacing.lg}px`, boxShadow: shadows.primary }}>🌼</div>
-      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>Nothing here yet</h2>
+      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>{tp("home.emptyTitle")}</h2>
       <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>
-        Attendance, meals, naps and memories will appear here as staff record your child's day.
+        {tp("home.emptyBody")}
       </p>
     </div>
   );

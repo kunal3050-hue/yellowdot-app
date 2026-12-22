@@ -19,6 +19,8 @@ import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import PushHelp from "../../../components/PushHelp";
 import { formatDate, formatTime as formatClock } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
 
 // ── Filter tab definitions ────────────────────────────────────────
 const FILTER_TABS = [
@@ -101,8 +103,8 @@ function formatTime(isoDate) {
   if (isNaN(d)) return "";
   const now  = new Date();
   const diff = now - d;
-  if (diff < 60_000)   return "Just now";
-  if (diff < 3600_000) return `${Math.floor(diff / 60_000)}m ago`;
+  if (diff < 60_000)   return i18n.t("common:time.justNow");
+  if (diff < 3600_000) return i18n.t("common:time.minutesAgo", { count: Math.floor(diff / 60_000) });
   if (diff < 86400_000) return formatClock(d, { hour: "2-digit", minute: "2-digit" });
   return formatDate(d, { day: "numeric", month: "short" });
 }
@@ -121,6 +123,7 @@ const T = {
 };
 
 export default function Notifications() {
+  const { t } = useTranslation("parent");
   const navigate                    = useNavigate();
   const { children: linkedChildren } = useParentProfile();
   const [activeTab, setActiveTab]   = useState("all");
@@ -166,7 +169,7 @@ export default function Notifications() {
           <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
             <span style={{ fontSize: 22 }}>🔔</span>
             <span style={{ fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: T.text }}>
-              Notifications
+              {t("notifications.title")}
             </span>
             {unreadCount > 0 && (
               <span style={{
@@ -193,7 +196,7 @@ export default function Notifications() {
                 borderRadius: radius.sm,
               }}
             >
-              Mark all read
+              {t("notifications.markAllRead")}
             </button>
           )}
         </div>
@@ -205,7 +208,7 @@ export default function Notifications() {
         {/* Child filter (only for multi-child families) */}
         {children.length > 1 && (
           <div style={{ display: "flex", gap: spacing.xs, marginBottom: spacing.sm, overflowX: "auto", paddingBottom: 2 }}>
-            <ChildChip label="All children" selected={!childFilter} onClick={() => setChildFilter(null)} />
+            <ChildChip label={t("notifications.allChildren")} selected={!childFilter} onClick={() => setChildFilter(null)} />
             {children.map(c => (
               <ChildChip
                 key={c.studentId}
@@ -222,7 +225,7 @@ export default function Notifications() {
           {FILTER_TABS.map(tab => (
             <TabChip
               key={tab.key}
-              label={tab.label}
+              label={t(`notifications.tab.${tab.key}`)}
               active={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
             />
@@ -236,7 +239,7 @@ export default function Notifications() {
         {loading && !notifications.length && (
           <div style={{ textAlign: "center", padding: `${spacing["4xl"]}px 0`, color: T.text3 }}>
             <div style={{ fontSize: 36, marginBottom: spacing.sm }}>🔔</div>
-            <div style={{ fontSize: typography.size.sm }}>Loading notifications…</div>
+            <div style={{ fontSize: typography.size.sm }}>{t("notifications.loading")}</div>
           </div>
         )}
 
@@ -268,7 +271,7 @@ export default function Notifications() {
                 cursor: "pointer",
               }}
             >
-              Retry
+              {t("common:actions.retry")}
             </button>
           </div>
         )}
@@ -288,7 +291,7 @@ export default function Notifications() {
               marginBottom: spacing.sm,
               paddingLeft: 2,
             }}>
-              {group.label}
+              {t(`notifications.group.${group.label}`)}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
               {group.items.map(n => (
@@ -304,6 +307,7 @@ export default function Notifications() {
 
 // ── NotificationCard ──────────────────────────────────────────────
 function NotificationCard({ n, onTap }) {
+  const { t } = useTranslation("parent");
   const [pressed, setPressed] = useState(false);
 
   return (
@@ -374,7 +378,7 @@ function NotificationCard({ n, onTap }) {
           {n.deepLink && (
             <>
               <span>·</span>
-              <span style={{ color: colors.yellow700 }}>Tap to view →</span>
+              <span style={{ color: colors.yellow700 }}>{t("notifications.tapToView")} →</span>
             </>
           )}
         </div>
@@ -441,17 +445,9 @@ const EMPTY_ICONS = {
   billing:       "💰",
   security:      "🚨",
 };
-const EMPTY_MSG = {
-  all:           "No notifications yet. You'll be notified when there are updates for your child.",
-  attendance:    "No attendance notifications yet.",
-  daily_care:    "No daily care updates yet.",
-  memories:      "No new memories yet.",
-  communication: "No school communications yet.",
-  billing:       "No billing notifications yet.",
-  security:      "No security alerts. You'll be notified if an unknown person arrives to collect your child.",
-};
 
 function EmptyState({ tab }) {
+  const { t } = useTranslation("parent");
   return (
     <div style={{
       textAlign: "center",
@@ -460,7 +456,7 @@ function EmptyState({ tab }) {
     }}>
       <div style={{ fontSize: 48, marginBottom: spacing.md }}>{EMPTY_ICONS[tab] || "🔔"}</div>
       <div style={{ fontSize: typography.size.sm, lineHeight: typography.lineHeight.relaxed, maxWidth: 280, margin: "0 auto" }}>
-        {EMPTY_MSG[tab] || "No notifications here."}
+        {t(`notifications.empty.${tab}`, { defaultValue: t("notifications.empty.other") })}
       </div>
     </div>
   );

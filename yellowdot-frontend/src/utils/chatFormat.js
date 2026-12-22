@@ -5,23 +5,29 @@
 const TZ = "Asia/Kolkata";
 const dayKey = d => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d); // YYYY-MM-DD
 
+/**
+ * The words and locale the labels are written in. Staff screens use these
+ * English defaults; the parent app passes its own language's.
+ */
+const EN = { locale: "en-IN", today: "Today", yesterday: "Yesterday" };
+
 /** "Today" | "Yesterday" | "Mon, 14 Dec" | "14 Dec 2025" */
-export function chatDayLabel(iso, now = new Date()) {
+export function chatDayLabel(iso, now = new Date(), words = EN) {
   if (!iso) return "";
   const d = new Date(iso);
   const k = dayKey(d);
-  if (k === dayKey(now)) return "Today";
-  if (k === dayKey(new Date(now.getTime() - 86_400_000))) return "Yesterday";
+  if (k === dayKey(now)) return words.today;
+  if (k === dayKey(new Date(now.getTime() - 86_400_000))) return words.yesterday;
   const sameYear = k.slice(0, 4) === dayKey(now).slice(0, 4);
-  return new Intl.DateTimeFormat("en-IN", sameYear
+  return new Intl.DateTimeFormat(words.locale, sameYear
     ? { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }
     : { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(d);
 }
 
 /** "2:30 pm" */
-export function chatTime(iso) {
+export function chatTime(iso, locale = EN.locale) {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("en-IN", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  return new Intl.DateTimeFormat(locale, { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
 
 /** For an inbox row: the time today, else the day. */
@@ -43,10 +49,10 @@ export function mergeMessages(a = [], b = []) {
 }
 
 /** Each message with the day label to show above it, or null when it shares the previous one's day. */
-export function withDayDividers(messages = [], now = new Date()) {
+export function withDayDividers(messages = [], now = new Date(), words = EN) {
   let last = "";
   return messages.map(m => {
-    const day = chatDayLabel(m.createdAt, now);
+    const day = chatDayLabel(m.createdAt, now, words);
     const divider = day !== last ? day : null;
     last = day;
     return { m, divider };

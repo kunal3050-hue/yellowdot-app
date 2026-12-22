@@ -10,6 +10,8 @@ import useParentProfile from "../hooks/useParentProfile";
 import useCareLog from "../hooks/useCareLog";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { formatDate, formatTime } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../../../i18n/values";
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -82,18 +84,20 @@ function Skeleton() {
 }
 
 function ErrorNote({ message }) {
+  const { t } = useTranslation("parent");
   return (
     <div style={{
       padding: spacing.md, borderRadius: radius.lg,
       background: colors.dangerSoft, border: `1px solid ${colors.dangerBorder}`,
       color: colors.dangerStrong, fontSize: 14,
     }}>
-      {message || "Could not load care log."}
+      {message || t("care.loadFailed")}
     </div>
   );
 }
 
 function EmptyState() {
+  const { t } = useTranslation("parent");
   return (
     <div style={{
       display: "flex", flexDirection: "column", alignItems: "center",
@@ -103,7 +107,7 @@ function EmptyState() {
     }}>
       <span style={{ fontSize: 44, marginBottom: spacing.sm }}>🩺</span>
       <p style={{ ...typography.bodySmall, color: colors.text.muted, margin: 0, textAlign: "center" }}>
-        No care events logged yet for this day.
+        {t("care.empty")}
       </p>
     </div>
   );
@@ -120,12 +124,13 @@ function TypeSummaryPill({ type, count }) {
     }}>
       <span style={{ fontSize: 16 }}>{acc.emoji}</span>
       <span style={{ fontWeight: 700, color: acc.text, fontSize: 13 }}>{count}×</span>
-      <span style={{ fontSize: 13, color: colors.text.secondary }}>{type}</span>
+      <span style={{ fontSize: 13, color: colors.text.secondary }}>{translateValue("care", type)}</span>
     </div>
   );
 }
 
 function CareCard({ record }) {
+  const { t } = useTranslation("parent");
   const acc = TYPE_ACCENT[record.type] || defaultAccent;
   return (
     <div style={{
@@ -145,7 +150,7 @@ function CareCard({ record }) {
       {/* Content */}
       <div style={{ flex: 1 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
-          <span style={{ fontWeight: 700, color: acc.text, fontSize: 15 }}>{record.type}</span>
+          <span style={{ fontWeight: 700, color: acc.text, fontSize: 15 }}>{translateValue("care", record.type)}</span>
         </div>
         {record.notes && (
           <p style={{ margin: "2px 0 0", fontSize: 13, color: colors.text.secondary }}>
@@ -153,7 +158,7 @@ function CareCard({ record }) {
           </p>
         )}
         <p style={{ margin: "4px 0 0", fontSize: 12, color: colors.text.muted }}>
-          Logged by staff · {fmtTime(record.loggedAt)}
+          {t("care.loggedBy")} · {fmtTime(record.loggedAt)}
         </p>
       </div>
     </div>
@@ -163,6 +168,7 @@ function CareCard({ record }) {
 // ── Main component ────────────────────────────────────────────────────
 
 export default function CareHygiene() {
+  const { t } = useTranslation("parent");
   const { children } = useParentProfile();
   const [activeId, setActiveId] = useState(null);
   const [date, setDate]         = useState(todayISO());
@@ -192,9 +198,9 @@ export default function CareHygiene() {
 
       {/* Header */}
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Care &amp; Hygiene</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("modules.careHygiene")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          Daily care events logged by staff 🩺
+          {t("care.subtitle")} 🩺
         </p>
       </header>
 
@@ -234,10 +240,10 @@ export default function CareHygiene() {
               color: colors.text.onYellow,
               fontWeight: 600, fontSize: 13, cursor: "pointer",
             }}
-          >Today</button>
+          >{t("common:time.today")}</button>
         )}
         <span style={{ fontSize: 13, color: colors.text.muted }}>
-          {date === todayISO() ? "Today" : fmtDate(date)}
+          {date === todayISO() ? t("common:time.today") : fmtDate(date)}
         </span>
       </div>
 
@@ -250,7 +256,7 @@ export default function CareHygiene() {
             borderRadius: radius.full,
             background: colors.yellow100, border: `1.5px solid ${colors.yellow300}`,
           }}>
-            <span style={{ fontWeight: 800, color: colors.yellow700, fontSize: 13 }}>{records.length} total</span>
+            <span style={{ fontWeight: 800, color: colors.yellow700, fontSize: 13 }}>{t("care.total", { count: records.length })}</span>
           </div>
           {Object.entries(summary).map(([type, count]) => (
             <TypeSummaryPill key={type} type={type} count={count} />

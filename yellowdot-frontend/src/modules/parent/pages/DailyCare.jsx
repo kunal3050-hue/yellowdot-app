@@ -22,23 +22,24 @@ import { ChevronRight, LayoutGrid, List } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
 import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { useTranslation } from "react-i18next";
 
 const MODULES = [
   // Active
-  { emoji: "📹", label: "Live Camera",     to: "/parent-live",        active: true, live: true, feature: "CCTV" },
-  { emoji: "📅", label: "Attendance",      to: "/parent-attendance",  active: true },
-  { emoji: "🚗", label: "Pickup Approval", to: "/parent-pickup-approval", active: true },
-  { emoji: "📸", label: "Memories",        to: "/parent-memories",    active: true, feature: "CHILD_JOURNEY" },
-  { emoji: "🍽️", label: "Food Menu",       to: "/parent-food-menu",   active: true },
-  { emoji: "🍎", label: "Consumption Log", to: "/parent-consumption", active: true },
-  { emoji: "😴", label: "Nap Tracker",     to: "/parent-nap",         active: true },
-  { emoji: "📅", label: "Holidays",        to: "/parent-holidays",    active: true },
-  { emoji: "🩺", label: "Care & Hygiene",  to: "/parent-care",        active: true },
-  { emoji: "💊", label: "Medication",      to: "/parent-medication",  active: true },
-  { emoji: "✍️", label: "Forms & Consent", to: "/parent-forms",       active: true, feature: "CONSENT_FORMS" },
-  { emoji: "📚", label: "Learning",        to: "/parent-lessons",     active: true, feature: "LESSON_PLANS" },
-  { emoji: "📊", label: "Progress",        to: "/parent-reports",     active: true, feature: "ASSESSMENTS" },
-  { emoji: "💳", label: "Fees",            to: "/parent-fees",        active: true, feature: "BILLING" },
+  { emoji: "📹", labelKey: "modules.liveCamera", to: "/parent-live",        active: true, live: true, feature: "CCTV" },
+  { emoji: "📅", labelKey: "modules.attendance", to: "/parent-attendance",  active: true },
+  { emoji: "🚗", labelKey: "modules.pickupApproval", to: "/parent-pickup-approval", active: true },
+  { emoji: "📸", labelKey: "modules.memories", to: "/parent-memories",    active: true, feature: "CHILD_JOURNEY" },
+  { emoji: "🍽️", labelKey: "modules.foodMenu", to: "/parent-food-menu",   active: true },
+  { emoji: "🍎", labelKey: "modules.consumptionLog", to: "/parent-consumption", active: true },
+  { emoji: "😴", labelKey: "modules.napTracker", to: "/parent-nap",         active: true },
+  { emoji: "📅", labelKey: "modules.holidays", to: "/parent-holidays",    active: true },
+  { emoji: "🩺", labelKey: "modules.careHygiene", to: "/parent-care",        active: true },
+  { emoji: "💊", labelKey: "modules.medication", to: "/parent-medication",  active: true },
+  { emoji: "✍️", labelKey: "modules.formsConsent", to: "/parent-forms",       active: true, feature: "CONSENT_FORMS" },
+  { emoji: "📚", labelKey: "modules.learning", to: "/parent-lessons",     active: true, feature: "LESSON_PLANS" },
+  { emoji: "📊", labelKey: "modules.progress", to: "/parent-reports",     active: true, feature: "ASSESSMENTS" },
+  { emoji: "💳", labelKey: "modules.fees", to: "/parent-fees",        active: true, feature: "BILLING" },
 ];
 
 const VIEW_KEY = "yd.parent.care.view";
@@ -48,6 +49,7 @@ function readView() {
 }
 
 export default function DailyCare() {
+  const { t } = useTranslation("parent");
   const { children } = useParentProfile();
   const [activeId, setActiveId] = useState(null);
   const navigate = useNavigate();
@@ -69,9 +71,9 @@ export default function DailyCare() {
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
 
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Daily Care</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("dailyCare.title")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          Everything about your child's day ☀️
+          {t("dailyCare.subtitle")} ☀️
         </p>
       </header>
 
@@ -82,7 +84,7 @@ export default function DailyCare() {
       <div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm }}>
           <span style={{ ...typography.caption, fontWeight: typography.weight.semibold, color: colors.text.muted, paddingLeft: spacing.xs }}>
-            Modules
+            {t("dailyCare.modules")}
           </span>
           <ViewSwitch view={view} onChange={changeView} />
         </div>
@@ -92,13 +94,13 @@ export default function DailyCare() {
             borderRadius: radius.card, boxShadow: shadows.card, overflow: "hidden",
           }}>
             {modules.map((m, i) => (
-              <ModuleRow key={m.label} module={m} last={i === modules.length - 1} onOpen={() => open(m)} />
+              <ModuleRow key={m.labelKey} module={m} last={i === modules.length - 1} onOpen={() => open(m)} />
             ))}
           </div>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md }}>
             {modules.map(m => (
-              <ModuleCard key={m.label} module={m} onOpen={() => open(m)} />
+              <ModuleCard key={m.labelKey} module={m} onOpen={() => open(m)} />
             ))}
           </div>
         )}
@@ -153,6 +155,7 @@ function ChildSelector({ children, activeId, onSelect }) {
 
 // ── View switch ─────────────────────────────────────────────────────
 function ViewSwitch({ view, onChange }) {
+  const { t } = useTranslation("parent");
   const btn = (value, Icon, label) => {
     const on = view === value;
     return (
@@ -173,19 +176,21 @@ function ViewSwitch({ view, onChange }) {
     );
   };
   return (
-    <div role="group" aria-label="Module layout" style={{
+    <div role="group" aria-label={t("dailyCare.layout")} style={{
       display: "flex", gap: 2, padding: 2,
       border: `1px solid ${colors.surface.border}`, borderRadius: radius.md + 2, background: colors.surface.card,
     }}>
-      {btn("grid", LayoutGrid, "Grid view")}
-      {btn("list", List, "List view")}
+      {btn("grid", LayoutGrid, t("dailyCare.gridView"))}
+      {btn("list", List, t("dailyCare.listView"))}
     </div>
   );
 }
 
 // ── Module row (list view) ──────────────────────────────────────────
 function ModuleRow({ module, onOpen, last }) {
-  const { emoji, label, active, live } = module;
+  const { t } = useTranslation("parent");
+  const { emoji, labelKey, active, live } = module;
+  const label = t(labelKey);
   return (
     <button
       onClick={onOpen}
@@ -210,13 +215,13 @@ function ModuleRow({ module, onOpen, last }) {
       {live && (
         <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 8px", borderRadius: radius.pill, background: "#FEE2E2", border: "1px solid #FCA5A5", flexShrink: 0 }}>
           <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#EF4444" }} />
-          <span style={{ fontSize: 10, fontWeight: typography.weight.bold, color: "#B91C1C", letterSpacing: "0.06em" }}>LIVE</span>
+          <span style={{ fontSize: 10, fontWeight: typography.weight.bold, color: "#B91C1C", letterSpacing: "0.06em" }}>{t("dailyCare.live")}</span>
         </span>
       )}
       {active ? (
         <ChevronRight size={16} color={colors.text.faint} style={{ flexShrink: 0 }} />
       ) : (
-        <span style={{ ...typography.meta, color: colors.text.muted, flexShrink: 0 }}>Coming Soon</span>
+        <span style={{ ...typography.meta, color: colors.text.muted, flexShrink: 0 }}>{t("dailyCare.comingSoon")}</span>
       )}
     </button>
   );
@@ -224,7 +229,9 @@ function ModuleRow({ module, onOpen, last }) {
 
 // ── Module card ─────────────────────────────────────────────────────
 function ModuleCard({ module, onOpen }) {
-  const { emoji, label, active, live } = module;
+  const { t } = useTranslation("parent");
+  const { emoji, labelKey, active, live } = module;
+  const label = t(labelKey);
   return (
     <button
       onClick={onOpen}
@@ -261,11 +268,11 @@ function ModuleCard({ module, onOpen }) {
         live ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 8px", borderRadius: radius.pill, background: "#FEE2E2", border: "1px solid #FCA5A5" }}>
             <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#EF4444", flexShrink: 0 }} />
-            <span style={{ fontSize: 10, fontWeight: typography.weight.bold, color: "#B91C1C", letterSpacing: "0.06em" }}>LIVE</span>
+            <span style={{ fontSize: 10, fontWeight: typography.weight.bold, color: "#B91C1C", letterSpacing: "0.06em" }}>{t("dailyCare.live")}</span>
           </span>
         ) : (
         <span style={{ ...typography.meta, color: colors.yellow700, fontWeight: typography.weight.bold, display: "inline-flex", alignItems: "center", gap: 4 }}>
-          Open
+          {t("dailyCare.open")}
           <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke={colors.yellow700} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
         </span>
         )
@@ -275,7 +282,7 @@ function ModuleCard({ module, onOpen }) {
           color: colors.text.muted, background: colors.gray100,
           border: `1px solid ${colors.surface.border}`,
           borderRadius: radius.pill, padding: `2px ${spacing.sm}px`,
-        }}>Coming Soon</span>
+        }}>{t("dailyCare.comingSoon")}</span>
       )}
     </button>
   );

@@ -27,12 +27,9 @@ import { useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import useBilling from "../hooks/useBilling";
 import { colors, spacing, radius, shadows, typography } from "../theme";
-import { formatNumber } from "../../../i18n/format";
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
-                "August", "September", "October", "November", "December"];
-const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import { formatNumber, formatDate } from "../../../i18n/format";
+import i18n from "../../../i18n";
+import { useTranslation } from "react-i18next";
 
 /** Rupees, grouped the Indian way. */
 function inr(value) {
@@ -47,27 +44,24 @@ function inr(value) {
 function prettyDate(iso) {
   if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
   const [y, m, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS_SHORT[m - 1]} ${y}`;
+  return formatDate(new Date(y, m - 1, d), { day: "numeric", month: "short", year: "numeric" });
 }
 
 function prettyPeriod(period) {
   if (typeof period !== "string" || !/^\d{4}-\d{2}$/.test(period)) return "";
   const [y, m] = period.split("-").map(Number);
-  return `${MONTHS[m - 1]} ${y}`;
+  return formatDate(new Date(y, m - 1, 1), { month: "long", year: "numeric" });
 }
 
-const MODE_LABEL = {
-  cash: "Cash", upi: "UPI", card: "Card",
-  bank_transfer: "Bank transfer", cheque: "Cheque", other: "Other",
-};
+const modeLabel = mode => i18n.t(`parent:fees.mode.${mode}`, { defaultValue: mode });
 
 /** A status chip whose colour says how urgent the bill is. */
 function statusMeta(status) {
   switch (status) {
-    case "Paid":    return { label: "Paid",    fg: colors.successStrong, bg: colors.successSoft, bd: colors.successBorder };
-    case "Overdue": return { label: "Overdue", fg: colors.dangerStrong,  bg: colors.dangerSoft,  bd: colors.dangerBorder };
-    case "Partial": return { label: "Part paid", fg: colors.warningStrong, bg: colors.warningSoft, bd: colors.warningBorder };
-    default:        return { label: "Due",     fg: colors.yellow700,     bg: colors.yellow100,   bd: colors.yellow200 };
+    case "Paid":    return { label: i18n.t("parent:fees.paid"),    fg: colors.successStrong, bg: colors.successSoft, bd: colors.successBorder };
+    case "Overdue": return { label: i18n.t("parent:fees.overdue"), fg: colors.dangerStrong,  bg: colors.dangerSoft,  bd: colors.dangerBorder };
+    case "Partial": return { label: i18n.t("parent:fees.partPaid"), fg: colors.warningStrong, bg: colors.warningSoft, bd: colors.warningBorder };
+    default:        return { label: i18n.t("parent:fees.due"),     fg: colors.yellow700,     bg: colors.yellow100,   bd: colors.yellow200 };
   }
 }
 
@@ -112,6 +106,7 @@ function Action({ children, onClick, primary = false, label }) {
 }
 
 function Bill({ invoice, receipts = [] }) {
+  const { t } = useTranslation("parent");
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const meta = statusMeta(invoice.status);
@@ -141,7 +136,7 @@ function Bill({ invoice, receipts = [] }) {
             marginTop: 2,
           }}>
             {invoice.invoiceNumber}
-            {invoice.dueDate ? ` · due ${prettyDate(invoice.dueDate)}` : ""}
+            {invoice.dueDate ? ` · ${t("fees.dueOn", { date: prettyDate(invoice.dueDate) })}` : ""}
           </span>
         </span>
 
@@ -188,7 +183,7 @@ function Bill({ invoice, receipts = [] }) {
                 {line.label}
                 {line.dueDate && (
                   <span style={{ color: colors.text.muted }}>
-                    {" "}· due {prettyDate(line.dueDate)}
+                    {" "}· {t("fees.dueOn", { date: prettyDate(line.dueDate) })}
                   </span>
                 )}
               </span>
@@ -201,7 +196,7 @@ function Bill({ invoice, receipts = [] }) {
               display: "flex", justifyContent: "space-between", gap: spacing.md,
               fontSize: typography.size.sm, color: colors.successStrong, padding: "5px 0",
             }}>
-              <span>{adj.reason || "Discount"}</span>
+              <span>{adj.reason || t("fees.discount")}</span>
               <span style={{ fontVariantNumeric: "tabular-nums" }}>{inr(adj.amount)}</span>
             </div>
           ))}
@@ -213,7 +208,7 @@ function Bill({ invoice, receipts = [] }) {
             fontSize: typography.size.sm, fontWeight: typography.weight.semibold,
             color: colors.text.primary,
           }}>
-            <span>Total</span>
+            <span>{t("fees.total")}</span>
             <span style={{ fontVariantNumeric: "tabular-nums" }}>{inr(invoice.totalAmount)}</span>
           </div>
 
@@ -222,7 +217,7 @@ function Bill({ invoice, receipts = [] }) {
               display: "flex", justifyContent: "space-between", gap: spacing.md,
               fontSize: typography.size.sm, color: colors.successStrong, padding: "4px 0",
             }}>
-              <span>Already paid</span>
+              <span>{t("fees.alreadyPaid")}</span>
               <span style={{ fontVariantNumeric: "tabular-nums" }}>−{inr(invoice.paidAmount)}</span>
             </div>
           )}
@@ -245,12 +240,12 @@ function Bill({ invoice, receipts = [] }) {
         borderTop: `1px solid ${colors.surface.border}`,
       }}>
         <Action primary onClick={() => navigate(docPath)}
-                label={`View invoice ${invoice.invoiceNumber}`}>
-          View invoice
+                label={t("fees.viewInvoiceAria", { number: invoice.invoiceNumber })}>
+          {t("fees.viewInvoice")}
         </Action>
         <Action onClick={() => navigate(`${docPath}?download=1`)}
-                label={`Download invoice ${invoice.invoiceNumber} as PDF`}>
-          ↓ Download
+                label={t("fees.downloadInvoiceAria", { number: invoice.invoiceNumber })}>
+          ↓ {t("fees.download")}
         </Action>
       </div>
 
@@ -278,7 +273,7 @@ function Bill({ invoice, receipts = [] }) {
                     display: "block", fontSize: typography.size.sm,
                     fontWeight: typography.weight.semibold, color: colors.text.primary,
                   }}>
-                    Receipt · {inr(p.amount)}
+                    {t("fees.receipt")} · {inr(p.amount)}
                   </span>
                   <span style={{
                     display: "block", fontSize: typography.size.xs, color: colors.text.muted,
@@ -290,15 +285,15 @@ function Bill({ invoice, receipts = [] }) {
                 <button
                   type="button"
                   onClick={() => navigate(path)}
-                  aria-label={`View receipt ${p.receiptNumber}`}
+                  aria-label={t("fees.viewReceiptAria", { number: p.receiptNumber })}
                   style={linkButton}
                 >
-                  View
+                  {t("fees.view")}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(`${path}?download=1`)}
-                  aria-label={`Download receipt ${p.receiptNumber} as PDF`}
+                  aria-label={t("fees.downloadReceiptAria", { number: p.receiptNumber })}
                   style={linkButton}
                 >
                   ↓ PDF
@@ -320,6 +315,7 @@ const linkButton = {
 };
 
 export default function Fees() {
+  const { t } = useTranslation("parent");
   const { data, loading, error, reload } = useBilling();
   const navigate = useNavigate();
 
@@ -334,7 +330,7 @@ export default function Fees() {
     upiId:   payee?.upiId,
     upiName: payee?.upiName || payee?.schoolName,
     amount:  outstanding,
-    note:    "School fees",
+    note:    "School fees", // UPI note travels to the bank; kept in English
   }), [payee, outstanding]);
 
   if (loading) {
@@ -366,7 +362,7 @@ export default function Fees() {
             cursor: "pointer",
           }}
         >
-          Try again
+          {t("common:actions.retry")}
         </button>
       </div>
     );
@@ -389,7 +385,7 @@ export default function Fees() {
           fontSize: typography.size.sm, color: colors.text.muted,
           fontWeight: typography.weight.medium,
         }}>
-          {settled ? "You're all paid up" : "Outstanding"}
+          {settled ? t("fees.allPaid") : t("fees.outstanding")}
         </div>
         <div style={{
           fontSize: 34, lineHeight: 1.1, marginTop: spacing.xs,
@@ -406,10 +402,10 @@ export default function Fees() {
             color: summary.overdueCount > 0 ? colors.dangerStrong : colors.text.secondary,
           }}>
             {summary.overdueCount > 0
-              ? `${summary.overdueCount} bill${summary.overdueCount === 1 ? "" : "s"} past due`
+              ? t("fees.pastDue", { count: summary.overdueCount })
               : summary.nextDueDate
-                ? `Due by ${prettyDate(summary.nextDueDate)}`
-                : `${summary.unpaidCount} unpaid bill${summary.unpaidCount === 1 ? "" : "s"}`}
+                ? t("fees.dueBy", { date: prettyDate(summary.nextDueDate) })
+                : t("fees.unpaid", { count: summary.unpaidCount })}
           </div>
         )}
 
@@ -417,7 +413,7 @@ export default function Fees() {
           <div style={{
             marginTop: spacing.sm, fontSize: typography.size.sm, color: colors.text.secondary,
           }}>
-            {inr(summary.paidToDate)} paid so far — thank you
+            {t("fees.paidSoFar", { amount: inr(summary.paidToDate) })}
           </div>
         )}
       </section>
@@ -429,13 +425,13 @@ export default function Fees() {
             margin: 0, fontSize: typography.size.lg,
             fontWeight: typography.weight.bold, color: colors.text.primary,
           }}>
-            Pay by UPI
+            {t("fees.payUpi")}
           </h2>
           <p style={{
             margin: `${spacing.xs}px 0 ${spacing.md}px`,
             fontSize: typography.size.sm, color: colors.text.muted,
           }}>
-            Scan with any UPI app
+            {t("fees.scan")}
           </p>
 
           <div style={{
@@ -450,7 +446,7 @@ export default function Fees() {
             margin: `${spacing.md}px 0 0`, fontSize: typography.size.sm,
             color: colors.text.secondary,
           }}>
-            {inr(outstanding)} to{" "}
+            {t("fees.amountTo", { amount: inr(outstanding) })}{" "}
             <strong style={{ color: colors.text.primary }}>
               {payee.upiName || payee.schoolName || payee.upiId}
             </strong>
@@ -459,8 +455,7 @@ export default function Fees() {
             margin: `${spacing.xs}px 0 0`, fontSize: typography.size.xs,
             color: colors.text.faint,
           }}>
-            The school records your payment once it arrives, so your receipt may take a
-            short while to appear here.
+            {t("fees.receiptDelay")}
           </p>
         </section>
       )}
@@ -471,14 +466,14 @@ export default function Fees() {
           margin: `0 0 ${spacing.md}px`, fontSize: typography.size.lg,
           fontWeight: typography.weight.bold, color: colors.text.primary,
         }}>
-          Your bills
+          {t("fees.yourBills")}
         </h2>
 
         {invoices.length === 0 ? (
           <div style={{ ...card, textAlign: "center", color: colors.text.muted }}>
             <div style={{ fontSize: 32, marginBottom: spacing.sm }} aria-hidden="true">🧾</div>
             <p style={{ margin: 0, fontSize: typography.size.base }}>
-              No bills yet. They'll appear here as the school raises them.
+              {t("fees.noBills")}
             </p>
           </div>
         ) : (
@@ -501,7 +496,7 @@ export default function Fees() {
             margin: `0 0 ${spacing.md}px`, fontSize: typography.size.lg,
             fontWeight: typography.weight.bold, color: colors.text.primary,
           }}>
-            Your receipts
+            {t("fees.yourReceipts")}
           </h2>
 
           <ul style={{ ...card, margin: 0, padding: 0, listStyle: "none" }}>
@@ -515,7 +510,7 @@ export default function Fees() {
                <button
                 type="button"
                 onClick={() => navigate(`/parent-fees/receipt/${encodeURIComponent(p.paymentId)}`)}
-                aria-label={`Open receipt ${p.receiptNumber}`}
+                aria-label={t("fees.viewReceiptAria", { number: p.receiptNumber })}
                 style={{
                   width: "100%", display: "flex", alignItems: "center", gap: spacing.md,
                   padding: spacing.lg, background: "none", border: "none",
@@ -541,7 +536,7 @@ export default function Fees() {
                     display: "block", fontSize: typography.size.xs,
                     color: colors.text.muted, marginTop: 2,
                   }}>
-                    {prettyDate(p.paymentDate)} · {MODE_LABEL[p.paymentMode] || p.paymentMode}
+                    {prettyDate(p.paymentDate)} · {modeLabel(p.paymentMode)}
                     {" · "}{p.receiptNumber}
                   </span>
                 </span>

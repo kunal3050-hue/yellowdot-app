@@ -23,16 +23,17 @@
 import { useNavigate } from "react-router-dom";
 import { useIncidents } from "../hooks/useIncidents";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "../../../i18n/format";
+import { translateValue } from "../../../i18n/values";
 
 const RECENT_DAYS = 2;
-const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "2026-12-14" → "14 Dec". Parsed as parts, never as a Date string. */
+/** "2026-12-14" → "14 Dec" in the reader's language. Parsed as parts, never as a Date string. */
 function prettyDate(iso) {
   if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
-  const [, m, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS_SHORT[m - 1]}`;
+  const [y, m, d] = iso.split("-").map(Number);
+  return formatDate(new Date(y, m - 1, d), { day: "numeric", month: "short" });
 }
 
 /** Local-calendar "YYYY-MM-DD" for `daysAgo` days before today. */
@@ -45,6 +46,7 @@ function localISO(daysAgo = 0) {
 const needsAck = i => i.acknowledgementRequired && !i.acknowledged;
 
 export default function IncidentAttentionCard({ activeChildId }) {
+  const { t } = useTranslation("parent");
   const navigate = useNavigate();
   const { data, loading, error } = useIncidents();
 
@@ -68,14 +70,14 @@ export default function IncidentAttentionCard({ activeChildId }) {
     : { fg: colors.warningStrong, soft: colors.warningSoft, border: colors.warningBorder };
 
   const label = urgent
-    ? (pending.length === 1 ? "Needs your acknowledgement" : `${pending.length} reports need your acknowledgement`)
-    : (list.length === 1 ? "Incident report" : `${list.length} incident reports`);
+    ? (pending.length === 1 ? t("incidents.needsYourAck") : t("incidents.needAck", { count: pending.length }))
+    : t("incidents.reports", { count: list.length });
 
   const firstName = (lead.studentName || "").split(" ")[0];
   const subtitle = [
     firstName,
     prettyDate(lead.incidentDate),
-    lead.location === "Other" ? lead.locationOther : lead.location,
+    lead.location === "Other" ? lead.locationOther : translateValue("location", lead.location),
   ].filter(Boolean).join(" · ");
 
   // One report → open it directly; several → the list, where they are grouped.
@@ -113,7 +115,7 @@ export default function IncidentAttentionCard({ activeChildId }) {
         <span style={{
           ...typography.title, display: "block", color: colors.text.primary,
           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-        }}>{lead.incidentType}</span>
+        }}>{translateValue("incidentType", lead.incidentType)}</span>
         {subtitle && (
           <span style={{
             ...typography.caption, display: "block", color: colors.text.muted,
