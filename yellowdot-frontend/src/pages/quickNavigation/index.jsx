@@ -18,6 +18,7 @@ import { SearchX } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { EmptyState } from "../../components/ui";
 import { useNow } from "../../hooks/useNow";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { greeting } from "../../utils/greeting";
 import { SCHOOL_TIMEZONE } from "../../utils/schoolDate";
 import { MODULES_BY_ID, SECTIONS } from "./modules";
@@ -37,7 +38,12 @@ export default function QuickNavigation() {
   const { favouriteIds, toggleFavourite, pinFavourite } = useFavouriteModules();
   const [query, setQuery] = useState("");
 
-  const allowed = useCallback((m) => m && (!m.routeKey || can(m.routeKey)), [can]);
+  // Desktop-only modules (Report Center) never appear on a phone, pinned or not.
+  const isPhone = useIsMobile();
+  const allowed = useCallback(
+    (m) => m && !(isPhone && m.desktopOnly) && (!m.routeKey || can(m.routeKey)),
+    [can, isPhone],
+  );
 
   // A category name matches everything in it, so "security" finds CCTV.
   const sections = useMemo(() => {

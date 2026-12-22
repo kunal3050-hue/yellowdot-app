@@ -183,6 +183,7 @@ async function seedRoles() {
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
+        report_center: { view: true, export: true },
       },
     },
     center_owner: {
@@ -198,6 +199,7 @@ async function seedRoles() {
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
+        report_center: { view: true, export: true },
       },
     },
     center_admin: {
@@ -211,6 +213,7 @@ async function seedRoles() {
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
+        report_center: { view: true, export: true },
         documents: { view: true, create: true, delete: false },
       },
     },

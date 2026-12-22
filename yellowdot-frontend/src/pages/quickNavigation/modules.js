@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -54,6 +54,8 @@ export const SECTIONS = [
     accent: ACCENT.dashboard,
     items: [
       { id: "live_dashboard", label: "Live Dashboard", path: "/live-dashboard", routeKey: "dashboard", icon: LayoutDashboard, description: "See today's activity, alerts and school-wide stats at a glance." },
+      // desktopOnly: Control Center leaves it out on a phone-sized screen.
+      { id: "report_center",  label: "Report Center",  path: "/report-center",  routeKey: "report-center", icon: FileBarChart, desktopOnly: true, description: "Attendance, fees, staff and admissions reports in one place, with downloads." },
     ],
   },
   {

@@ -71,6 +71,7 @@ export const PERMISSION_CATEGORIES = [
     modules: [
       { id: "dashboard", label: "Dashboard", actions: ["view"] },
       { id: "documents", label: "Documents", actions: ["view", "upload", "delete", "export"] },
+      { id: "report_center", label: "Report Center", actions: ["view", "export"] },
     ],
   },
   {
@@ -222,6 +223,7 @@ const MODULE_ROUTE_MAP = {
   dashboard:         ["dashboard"],
   students:          ["students"],
   admissions:        ["admissions", "students"],
+  report_center:     ["report-center"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
   pickup_auth:       ["pickup-authorization", "pickup-history"],
@@ -414,6 +416,10 @@ export const PERMISSION_DESCRIPTIONS = {
     delete: "Permanently remove student profiles",
     export: "Download student data as spreadsheets",
   },
+  report_center: {
+    view:   "Open Report Center on a computer: attendance, fees, staff and admissions reports (each also needs that module)",
+    export: "Download Report Center tables as spreadsheets (CSV)",
+  },
   admissions: {
     view:    "Open Admissions: enquiries, follow-ups, the board and the numbers",
     create:  "Log a new enquiry from a call, walk-in or visit",
@@ -541,6 +547,7 @@ export const RISK_LEVELS = {
   "admissions.approve":       "sensitive",
   "students.export":          "sensitive",
   "analytics.export":         "sensitive",
+  "report_center.export":     "sensitive",
   "settings.edit":            "sensitive",
   "staff.create":             "sensitive",
   "staff.edit":               "sensitive",
@@ -656,6 +663,7 @@ export const ROLE_TEMPLATES = [
       medical:           { view: true, edit: true },
       food_menu:         { view: true, create: true,  edit: true,  delete: false },
       analytics:         { view: true, export: false },
+      report_center:     { view: true, export: true },
       staff:             { view: true, create: true,  edit: true,  delete: false },
       roles_permissions: { view: true, manage: false },
       settings:          { view: true, edit: true },

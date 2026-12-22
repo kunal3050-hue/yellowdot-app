@@ -103,6 +103,7 @@ const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms
 const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans"));
 const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
+const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
@@ -758,6 +759,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="admissions">
                   <MainLayout><Admissions /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Desktop only: the page asks for a computer on a phone-sized screen. */}
+            <Route
+              path="/report-center"
+              element={
+                <ProtectedRoute routeKey="report-center">
+                  <MainLayout><ReportCenter /></MainLayout>
                 </ProtectedRoute>
               }
             />

@@ -105,6 +105,31 @@ export const dashboardModule = defineModule({
 // no planned rebuild in docs/. If Analytics returns, it needs a route in
 // App.jsx and a category in categories.js before it is re-registered here.
 
+/**
+ * Report Center — the school's reports in one place: student attendance,
+ * fees, staff and admissions, each with CSV downloads. Desktop only: no
+ * `surfaces.care`, so the phone app's Care tab never lists it, and the
+ * page asks for a computer on a phone-sized screen.
+ */
+export const reportCenterModule = defineModule({
+  id: "report_center",
+  label: "Report Center",
+  icon: "FileBarChart",
+  category: "overview",
+  capability: "report_center.view",
+  actions: ["view", "export"],
+  desktopOnly: true,
+  keywords: ["reports", "report center", "export", "download", "csv", "excel", "attendance report", "fees report", "dues", "staff report", "leave report", "admissions report", "enrolment"],
+  routes: [
+    {
+      path: "/report-center", routeKey: "report-center", label: "Report Center", icon: "FileBarChart",
+      nav: [{ category: "overview", order: 40 }],
+      grid: { section: "dashboard", label: "Report Center", icon: "FileBarChart",
+              description: "Attendance, fees, staff and admissions reports in one place, with downloads." },
+    },
+  ],
+});
+
 export const profileModule = defineModule({
   id: "profile",
   label: "Profile",
@@ -142,5 +167,5 @@ export const settingsModule = defineModule({
 });
 
 export default [
-  authModule, dashboardModule, profileModule, settingsModule,
+  authModule, dashboardModule, reportCenterModule, profileModule, settingsModule,
 ];
