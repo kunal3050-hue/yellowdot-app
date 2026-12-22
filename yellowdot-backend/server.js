@@ -120,6 +120,7 @@ const consentFormRoutes      = require("./routes/consentFormRoutes");
 const languageRoutes         = require("./routes/languageRoutes");
 const lessonPlanRoutes       = require("./routes/lessonPlanRoutes");
 const assessmentRoutes       = require("./routes/assessmentRoutes");
+const enquiryRoutes          = require("./routes/enquiryRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
@@ -143,6 +144,7 @@ const certificateRoutes      = require("./routes/certificateRoutes");
 const billingRoutes          = require("./routes/billingRoutes");
 const billingScheduler       = require("./services/billingScheduler");
 const medicationReminders    = require("./services/medicationReminders");
+const enquiryFollowUps       = require("./services/enquiryFollowUps");
 const billingNotifications   = require("./services/billingNotifications");
 
 // ── Services (for inline routes below) ────────────────────────────
@@ -196,6 +198,7 @@ app.use(consentFormRoutes);    // /api/consent-forms/* (Digital Forms & Consent 
 app.use(languageRoutes);       // /api/languages/*     (app language — own choice + school's offered languages)
 app.use(lessonPlanRoutes);     // /api/lesson-plans/*  (Lesson Plans & Curriculum — staff side)
 app.use(assessmentRoutes);     // /api/assessments/*   (Assessments & Progress Reports — staff side)
+app.use(enquiryRoutes);        // /api/enquiries/*     (Admissions & Enquiries — staff only)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)
 app.use(staffRoutes);          // /api/staff/*       (Staff Management — Phase 1)
 app.use(departmentRoutes);     // /api/departments/* (Staff Management — Departments)
@@ -656,6 +659,7 @@ if (require.main === module) {
     billingScheduler.start();
     // Same guard: tests import `app` and must never ring the staff bell.
     medicationReminders.start();
+    enquiryFollowUps.start();
     billingNotifications.start();
   });
 

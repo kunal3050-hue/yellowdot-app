@@ -251,6 +251,12 @@
       "message_one": "{{who}} બીજી {{count}} વ્યક્તિ સાથે રિસેપ્શન પર છે: {{purpose}}",
       "message_other": "{{who}} બીજા {{count}} લોકો સાથે રિસેપ્શન પર છે: {{purpose}}"
     },
+    "staffEnquiryFollowUps": {
+      "title_one": "આજે 1 પૂછપરછનું ફોલો-અપ કરવાનું છે",
+      "title_other": "આજે {{count}} પૂછપરછનું ફોલો-અપ કરવાનું છે",
+      "message": "આમાંથી {{overdue}} ની તારીખ વીતી ગઈ છે.",
+      "message_ontime": "કોને ફોન કરવાનો છે તે જોવા પ્રવેશ ખોલો."
+    },
     "staffDocumentReceived": {
       "title": "{{child|aChild}}નું {{docType}} મળ્યું",
       "message": "{{by|aParent}}એ વાલી ઍપથી મોકલ્યું."

@@ -80,4 +80,27 @@ export const rolesPermissionsModule = defineModule({
   ],
 });
 
-export default [studentsModule, rolesPermissionsModule];
+/**
+ * Admissions & Enquiries (module 37) — every family who asks about the
+ * school: follow-ups, a board by stage, the funnel, and Admit into the Add
+ * Student wizard prefilled.
+ */
+export const admissionsModule = defineModule({
+  id: "admissions",
+  label: "Admissions",
+  icon: "UserPlus",
+  category: "people",
+  capability: "admissions.view",
+  actions: ["view", "create", "edit", "approve"],
+  keywords: ["admissions", "enquiry", "enquiries", "inquiry", "lead", "prospective", "follow up", "tour", "funnel", "pipeline", "waitlist"],
+  routes: [
+    {
+      path: "/admissions", routeKey: "admissions", label: "Admissions", icon: "UserPlus",
+      nav: [{ category: "people", order: 12 }],
+      grid: { section: "admissions", label: "Enquiries", icon: "UserPlus",
+              description: "Log calls and walk-ins, follow up, and turn enquiries into admissions." },
+    },
+  ],
+});
+
+export default [studentsModule, admissionsModule, rolesPermissionsModule];

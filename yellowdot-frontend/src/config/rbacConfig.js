@@ -221,7 +221,7 @@ export const PERMISSION_CATEGORIES = [
 const MODULE_ROUTE_MAP = {
   dashboard:         ["dashboard"],
   students:          ["students"],
-  admissions:        ["students"],
+  admissions:        ["admissions", "students"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
   pickup_auth:       ["pickup-authorization", "pickup-history"],
@@ -415,10 +415,10 @@ export const PERMISSION_DESCRIPTIONS = {
     export: "Download student data as spreadsheets",
   },
   admissions: {
-    view:    "View new admission applications",
-    create:  "Submit new admission requests",
-    edit:    "Update admission application details",
-    approve: "Accept or reject admission applications",
+    view:    "Open Admissions: enquiries, follow-ups, the board and the numbers",
+    create:  "Log a new enquiry from a call, walk-in or visit",
+    edit:    "Update enquiries, log calls and notes, move stages, set follow-ups",
+    approve: "Admit a child from an enquiry, mark one lost, or reopen it",
   },
   attendance: {
     view:   "View daily attendance records",

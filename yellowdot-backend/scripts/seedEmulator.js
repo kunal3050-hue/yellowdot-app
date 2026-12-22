@@ -182,6 +182,7 @@ async function seedRoles() {
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
+        admissions:    { view: true, create: true, edit: true, approve: true },
       },
     },
     center_owner: {
@@ -196,6 +197,7 @@ async function seedRoles() {
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
+        admissions:    { view: true, create: true, edit: true, approve: true },
       },
     },
     center_admin: {
@@ -208,6 +210,7 @@ async function seedRoles() {
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
+        admissions:    { view: true, create: true, edit: true, approve: true },
         documents: { view: true, create: true, delete: false },
       },
     },
@@ -615,33 +618,6 @@ async function seedDailyCare(students) {
   return 10;
 }
 
-/**
- * CRM enquiries.
- *
- * NOTE: the CRM module does not exist yet (confirmed in the Backend Capability
- * Audit — greenfield). This seeds the shape an admissions pipeline would use so
- * the data is ready when the module is built. Nothing reads it today, and no
- * widget or task provider depends on it.
- */
-async function seedCrmEnquiries() {
-  const batch = db.batch();
-  const stages = ["new", "contacted", "tour_scheduled", "follow_up"];
-  for (let i = 0; i < 6; i++) {
-    const id = `enq-${String(i + 1).padStart(3, "0")}`;
-    batch.set(db.collection("enquiries").doc(id), {
-      enquiryId: id,
-      childName: `${FIRST[(i + 9) % FIRST.length]} ${LAST[(i + 2) % LAST.length]}`,
-      parentName: `Parent of ${FIRST[(i + 9) % FIRST.length]}`,
-      phone: `+9198${String(10000000 + i * 137).slice(0, 8)}`,
-      stage: stages[i % stages.length],
-      followUpAt: iso(daysAgo(-(i % 4))),
-      schoolId: SCHOOL_ID, centerId: CENTER_ID, createdAt: iso(daysAgo(i + 1)),
-    });
-  }
-  await batch.commit();
-  return 6;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -651,7 +627,7 @@ async function main() {
   console.log(`   schoolId: ${SCHOOL_ID}\n`);
 
   await wipe([
-    "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "roles", "users",
+    "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "enquiryActivity", "enquiryReminders", "roles", "users",
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
     "lessonPlans", "curriculumActivities",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
@@ -674,7 +650,7 @@ async function main() {
     lessons:   await seedLessonPlans(),
     assess:    await require("./seedAssessmentsDemo").seedAssessments({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
     dailyCare: await seedDailyCare(students),
-    enquiries: await seedCrmEnquiries(),
+    enquiries: await require("./seedAdmissionsDemo").seedAdmissions({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
   };
 
   console.log("✅ Seed complete\n");
@@ -689,7 +665,7 @@ async function main() {
   console.log(`   consent forms   ${counts.consent.forms} (two open, one draft), ${counts.consent.answered} answers`);
   console.log(`   lesson plans    ${counts.lessons.plans} (year, month, two weeks; Butterfly Room shared)`);
   console.log(`   assessments     ${counts.assess.reports} progress reports (published, draft, submitted, returned), ${counts.assess.observations} observations`);
-  console.log(`   CRM enquiries   ${counts.enquiries} (no module consumes these yet)`);
+  console.log(`   enquiries       ${counts.enquiries.enquiries} across every stage, ${counts.enquiries.activities} activity entries; follow-ups due today and overdue`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
   console.log(`\n👥 Demo logins — password for ALL: ${DEMO_PASSWORD}`);

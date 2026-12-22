@@ -251,6 +251,12 @@
       "message_one": "{{who}} आणखी {{count}} व्यक्तीसोबत रिसेप्शनवर आहेत: {{purpose}}",
       "message_other": "{{who}} आणखी {{count}} लोकांसोबत रिसेप्शनवर आहेत: {{purpose}}"
     },
+    "staffEnquiryFollowUps": {
+      "title_one": "आज 1 चौकशीचा पाठपुरावा करायचा आहे",
+      "title_other": "आज {{count}} चौकशींचा पाठपुरावा करायचा आहे",
+      "message": "यापैकी {{overdue}} ची तारीख उलटून गेली आहे.",
+      "message_ontime": "कोणाला फोन करायचा ते पाहण्यासाठी प्रवेश उघडा."
+    },
     "staffDocumentReceived": {
       "title": "{{child|aChild}} चे {{docType}} मिळाले",
       "message": "{{by|aParent}} यांनी पालक अ‍ॅपवरून पाठवले."

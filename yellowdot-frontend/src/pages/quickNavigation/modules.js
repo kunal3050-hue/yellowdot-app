@@ -61,6 +61,7 @@ export const SECTIONS = [
     label: "Admissions",
     accent: ACCENT.admissions,
     items: [
+      { id: "enquiries",          label: "Enquiries",         path: "/admissions",                    routeKey: "admissions",                      icon: UserPlus,   description: "Log calls and walk-ins, follow up, and turn enquiries into admissions." },
       { id: "add_student",        label: "Add Student",       path: "/students/new",                  routeKey: "students",                        icon: UserPlus,   description: "Start a new admission and build the student's profile." },
       { id: "student_allocation", label: "Student Allocation", path: "/academics/student-allocation",  routeKey: "academics-student-allocation",    icon: ListChecks, description: "Place admitted students into their class and batch." },
     ],

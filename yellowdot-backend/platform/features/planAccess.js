@@ -45,6 +45,11 @@ const ACCESS = {
     routeKeys: ["lesson-plans"],
     modules: ["lesson_plans"],
   },
+  ADMISSIONS: {
+    paths: ["/api/enquiries"],
+    routeKeys: ["admissions"],
+    modules: ["admissions"],
+  },
   ASSESSMENTS: {
     paths: ["/api/assessments", "/api/parent/progress-reports"],
     routeKeys: ["assessments"],

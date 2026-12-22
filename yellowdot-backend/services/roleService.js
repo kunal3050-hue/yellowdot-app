@@ -165,7 +165,9 @@ const STATIC_ROLE_PERMS = {
 const MODULE_ROUTE_MAP = {
   dashboard:         ["dashboard"],
   students:          ["students"],
-  admissions:        ["students"],
+  // Module 37: the Admissions page. Still opens Students too, as it always
+  // has, so a custom role granted only "admissions" keeps what it had.
+  admissions:        ["admissions", "students"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
   pickup_auth:       ["pickup-authorization","pickup-history"],

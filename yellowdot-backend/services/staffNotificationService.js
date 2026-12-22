@@ -46,6 +46,7 @@ const TYPES = {
   MEDICATION_OVERDUE:    "medication_overdue",
   CHAT_MESSAGE:          "chat_message",
   VISITOR_ARRIVED:       "visitor_arrived",
+  ENQUIRY_FOLLOW_UPS:    "enquiry_follow_ups",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -353,6 +354,23 @@ const medicationReminder = quietly(async ({ schoolId, centerId, time, stage, dos
   });
 });
 
+/**
+ * Admissions (module 37): one morning alert per person with the enquiries
+ * they follow up today or have let slip. Unassigned ones go to everyone
+ * holding the Admissions page. Sent by enquiryFollowUps.js.
+ */
+const enquiryFollowUps = quietly(async ({ schoolId, userIds, due, overdue }) => {
+  const count = due + overdue;
+  return send({
+    schoolId,
+    to:       userIds,
+    type:     TYPES.ENQUIRY_FOLLOW_UPS,
+    ...text("staffEnquiryFollowUps", { count, overdue, ...(overdue ? {} : { _variant: "ontime" }) }),
+    deepLink: "/admissions?tab=followups",
+    priority: "medium",
+  });
+});
+
 // ── One person's list ────────────────────────────────────────────────
 
 /** Newest first, re-worded in the reader's language as it is now. */
@@ -391,7 +409,8 @@ module.exports = {
   TYPES,
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
   medicationRequested, medicationStopped, medicationReminder,
-  chatMessageReceived, visitorArrived,
+  chatMessageReceived, visitorArrived, enquiryFollowUps,
+  staffWith,
   list, unreadCount, markRead, markAllRead,
   shouldPush,
 };
