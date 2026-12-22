@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import useParentProfile from "../hooks/useParentProfile";
 import useChildAttendance from "../hooks/useChildAttendance";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { formatDate, formatTime } from "../../../i18n/format";
 
 // ── Status → theme styling (Present is the ONLY green) ─────────────
 const STATUS = {
@@ -44,7 +45,7 @@ function shiftMonth(ym, delta) {
 function fmtHistDate(iso) {
   const d = new Date(`${iso}T00:00:00`);
   if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  return formatDate(d, { weekday: "short", day: "numeric", month: "short" });
 }
 
 // checkIn/checkOut are stored as UTC wall-clock strings ("HH:MM:SS"). Combine
@@ -53,7 +54,7 @@ function fmtClock(dateISO, timeStr) {
   if (!timeStr) return "";
   const d = new Date(`${dateISO}T${timeStr}Z`);
   if (isNaN(d.getTime())) return timeStr;
-  return d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+  return formatTime(d, { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
 export default function Attendance() {

@@ -18,6 +18,7 @@ import useNotifications from "../hooks/useNotifications";
 import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import PushHelp from "../../../components/PushHelp";
+import { formatDate, formatTime as formatClock } from "../../../i18n/format";
 
 // ── Filter tab definitions ────────────────────────────────────────
 const FILTER_TABS = [
@@ -102,8 +103,8 @@ function formatTime(isoDate) {
   const diff = now - d;
   if (diff < 60_000)   return "Just now";
   if (diff < 3600_000) return `${Math.floor(diff / 60_000)}m ago`;
-  if (diff < 86400_000) return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  if (diff < 86400_000) return formatClock(d, { hour: "2-digit", minute: "2-digit" });
+  return formatDate(d, { day: "numeric", month: "short" });
 }
 
 // ── Tokens ────────────────────────────────────────────────────────

@@ -28,6 +28,9 @@ import { useAuth } from "../contexts/AuthContext";
 import { ROLE_LABELS, ROLE_HIERARCHY } from "../config/permissions";
 import { PLATFORM_NAME } from "../config/environment";
 import InstallAppButton from "../components/InstallAppButton";
+import LanguagePicker from "../components/common/LanguagePicker";
+
+const THEME = { colors, spacing, radius, shadows, typography };
 
 function Row({ icon: Icon, label, value }) {
   if (!value) return null;
@@ -151,6 +154,9 @@ export default function ProfileTab() {
       {centers.length > 1 && (
         <BranchSwitcher centers={centers} active={user?.activeCenter} onSelect={selectCenter} />
       )}
+
+      {/* App language — only when the school offers more than English */}
+      <LanguagePicker theme={THEME} style={{ marginBottom: spacing.lg }} />
 
       {/* The sidebar's Role Switcher, for the people who had it there. */}
       {isDeveloper && (

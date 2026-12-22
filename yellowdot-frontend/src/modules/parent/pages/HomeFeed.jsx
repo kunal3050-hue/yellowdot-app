@@ -24,6 +24,7 @@ import OutstandingFeesCard from "../components/OutstandingFeesCard";
 import IncidentAttentionCard from "../components/IncidentAttentionCard";
 import { useActiveChild } from "../contexts/ActiveChildContext";
 import { colors, spacing, radius, shadows, typography, layout } from "../theme";
+import { formatDate } from "../../../i18n/format";
 
 // ── Per-kind presentation ──────────────────────────────────────────
 const KIND_META = {
@@ -65,7 +66,7 @@ function fmtWhen(iso) {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   if (days < 7) return `${days}d ago`;
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return formatDate(d, { day: "numeric", month: "short" });
 }
 function greeting() {
   const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }).format(new Date()));
@@ -249,12 +250,12 @@ function NewBadge() {
 function holidayTile(iso) {
   const d = new Date(`${iso}T00:00:00`);
   if (isNaN(d.getTime())) return { mon: "", day: "" };
-  return { mon: d.toLocaleDateString("en-US", { month: "short" }).toUpperCase(), day: String(d.getDate()).padStart(2, "0") };
+  return { mon: formatDate(d, { month: "short" }).toUpperCase(), day: String(d.getDate()).padStart(2, "0") };
 }
 // "15 Aug 2026"
 function fmtDayMonthYear(iso) {
   const d = new Date(`${iso}T00:00:00`);
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return isNaN(d.getTime()) ? iso : formatDate(d, { day: "numeric", month: "short", year: "numeric" });
 }
 // "38 days remaining" / "Tomorrow" / "Today" / "Happening now"
 function holidayCountdown(startDate, endDate) {

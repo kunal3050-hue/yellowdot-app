@@ -22,6 +22,7 @@ const { resolveAll } = require("../platform/features/resolveFeatures");
 const { planLocks, withoutLocked } = require("../platform/features/planAccess");
 const { buildScope } = require("../platform/scope/resolveScope");
 const policySvc  = require("../services/policyAcceptanceService");
+const languageSvc = require("../services/languageService");
 
 // ── Tenant feature resolution (PLATFORM ARCHITECTURE §2c.2) ───────────────────
 // 60 s in-process cache, matching roleService's cadence, so adding feature
@@ -176,6 +177,9 @@ router.get("/api/auth/me", authenticate, async (req, res) => {
       // Whether this person still has to agree to the current Privacy Policy
       // and Terms. ProtectedRoute sends them to /accept-terms while required.
       legal: await policySvc.statusForUser(req.user),
+      // Which language to show: { preferred, effective, school: { enabled, default } }.
+      // Additive like the fields above; a client that ignores it stays in English.
+      language: await languageSvc.statusForUser(req.user),
     };
 
     return res.json(response);

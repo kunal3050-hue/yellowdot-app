@@ -26,6 +26,7 @@ import attendanceService from "../../services/attendanceService";
 import { getCareHistory } from "../../services/careService";
 import { getIncidents } from "../../services/incidentService";
 import { schoolToday, schoolDaysAgo } from "../../utils/schoolDate";
+import { formatTime } from "../../i18n/format";
 
 // The school's day. The UTC date names yesterday until 05:30 IST, which
 // asked the server for the previous day's register.
@@ -39,7 +40,7 @@ function fmtTime(iso) {
   // as the office does on the desktop page.
   return isNaN(d.getTime())
     ? ""
-    : d.toLocaleTimeString("en-IN", {
+    : formatTime(d, {
         timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true,
       });
 }

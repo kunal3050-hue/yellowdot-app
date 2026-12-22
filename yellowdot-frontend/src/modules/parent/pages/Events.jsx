@@ -9,6 +9,7 @@ import { useState } from "react";
 import useEvents from "../hooks/useEvents";
 import parentService from "../services/parentService";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { formatDate } from "../../../i18n/format";
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
@@ -19,7 +20,7 @@ function parseISO(iso) { return iso ? new Date(`${iso}T00:00:00`) : null; }
 function fmtDate(iso) {
   const d = parseISO(iso);
   if (!d) return iso || "";
-  return d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return formatDate(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
 function fmtTime(t) {

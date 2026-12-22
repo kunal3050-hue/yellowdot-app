@@ -9,18 +9,19 @@ import { useEffect, useMemo, useState } from "react";
 import useParentProfile from "../hooks/useParentProfile";
 import useNaps from "../hooks/useNaps";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { formatDate, formatTime } from "../../../i18n/format";
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 function fmtDate(iso) {
   if (!iso) return "";
   const d = new Date(`${iso}T00:00:00`);
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  return isNaN(d.getTime()) ? iso : formatDate(d, { weekday: "short", day: "numeric", month: "short" });
 }
 // startTime/endTime are full ISO timestamps → render in IST.
 function fmtTime(iso) {
   if (!iso) return "";
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+  return isNaN(d.getTime()) ? "" : formatTime(d, { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
 }
 function hm(min) {
   const m = Number(min) || 0;
