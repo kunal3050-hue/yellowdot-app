@@ -101,6 +101,17 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.DASHBOARD,
         icon:     "CheckSquare",
       },
+      {
+        // Desktop only: the phone app never renders this sidebar, the Care
+        // tab lists only modules with surfaces.care (this has none), and the
+        // page itself asks for a computer on a phone-sized screen.
+        id:          "report_center",
+        label:       "Report Center",
+        path:        "/report-center",
+        routeKey:    ROUTES.REPORT_CENTER,
+        icon:        "FileBarChart",
+        desktopOnly: true,
+      },
     ],
   },
 

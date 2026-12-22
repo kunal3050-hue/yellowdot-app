@@ -1,0 +1,153 @@
+/**
+ * reportCenterRoutes.js — Report Center · staff API (desktop only)
+ * ──────────────────────────────────────────────────────────────────
+ *   GET /api/report-center/sections               — which sections this person can open, and export
+ *   GET /api/report-center/attendance             — student attendance  (?from, to, class)
+ *   GET /api/report-center/fees                   — fees and dues       (?period=YYYY-MM)
+ *   GET /api/report-center/staff                  — staff attendance and leave (?month=YYYY-MM)
+ *   GET /api/report-center/admissions             — enquiry funnel and enrolment (?from, to)
+ *   GET /api/report-center/:section/export        — one table as CSV (?table=… plus the section's filters)
+ *                                                   needs report_center.export
+ *
+ * Every route needs a staff account holding the "report-center" page
+ * (report_center.view: owner, admin and principal by default). A section
+ * also needs the module it reports on: its page, and its place in the
+ * school's plan. So Report Center never shows anyone a figure they could
+ * not already open, and a school without Billing sees no Fees tab.
+ *
+ * "Desktop only" is the frontend's call (no phone surface lists it, and
+ * the page asks for a computer); the API is the same for any caller.
+ */
+
+const express = require("express");
+const router  = express.Router();
+const { authenticate, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
+const { isBypassRole } = require("../config/permissionsBackend");
+const { planLocks } = require("../platform/features/planAccess");
+const svc = require("../services/reportCenterService");
+
+const BASE = "/api/report-center";
+router.use(BASE, authenticate, blockUnknown, staffOnly, authorizeRoute("report-center"));
+
+/**
+ * Each section: the pages that open it (any one is enough) and the plan
+ * feature behind it. `parts` (staff only) names the page each half needs.
+ */
+const SECTIONS = [
+  { id: "attendance", label: "Student attendance",    routeKeys: ["attendance"] },
+  { id: "fees",       label: "Fees & billing",        routeKeys: ["billing"],    feature: "BILLING" },
+  { id: "staff",      label: "Staff",                 routeKeys: ["staff-attendance-manage", "staff-leave-approve"], feature: "STAFF_TIME",
+    parts: { attendance: "staff-attendance-manage", leave: "staff-leave-approve" } },
+  { id: "admissions", label: "Admissions & enrolment", routeKeys: ["admissions"], feature: "ADMISSIONS" },
+];
+const BY_ID = Object.fromEntries(SECTIONS.map(s => [s.id, s]));
+
+const bypass = req => isBypassRole(req.user.role) || req.user.roleMatrix?._bypass === true;
+const holds = (req, key) => {
+  if (bypass(req)) return true;
+  const perms = req.user.permissions || [];
+  return perms.includes("*") || perms.includes(key);
+};
+const lockedFeatures = req => (bypass(req) ? new Set() : new Set(planLocks(req.tenant).map(l => l.feature)));
+
+/** { available, reason } for one section and this caller. */
+function access(req, section, locked = lockedFeatures(req)) {
+  if (section.feature && locked.has(section.feature)) return { available: false, reason: "plan" };
+  if (!section.routeKeys.some(k => holds(req, k))) return { available: false, reason: "role" };
+  return { available: true, reason: "" };
+}
+
+const canExport = req => bypass(req) || req.user.roleMatrix?.report_center?.export === true;
+
+const ctx = req => ({
+  schoolId: req.user.schoolId,
+  centerId: typeof req.query.centerId === "string" ? req.query.centerId : (req.user.centerId || ""),
+});
+const str = v => (typeof v === "string" ? v : undefined);
+
+/** Run one section's report with this request's filters. */
+function runSection(req, id) {
+  const { schoolId, centerId } = ctx(req);
+  const q = req.query;
+  switch (id) {
+    case "attendance": return svc.studentAttendance(schoolId, { from: str(q.from), to: str(q.to), class: str(q.class), centerId });
+    case "fees":       return svc.fees(schoolId, { period: str(q.period) });
+    case "staff": {
+      const parts = Object.fromEntries(Object.entries(BY_ID.staff.parts).map(([part, key]) => [part, holds(req, key)]));
+      return svc.staff(schoolId, { month: str(q.month), centerId, parts });
+    }
+    case "admissions": return svc.admissions(schoolId, { from: str(q.from), to: str(q.to) });
+    default:           return null;
+  }
+}
+
+function sendError(res, err) {
+  if (err instanceof svc.ReportError) {
+    return res.status(err.status).json({ success: false, error: err.message, code: err.code });
+  }
+  console.error("[report-center]", err);
+  return res.status(500).json({ success: false, error: "Could not build the report." });
+}
+
+/** The section named in the path, or a 404/403 already sent. */
+function sectionFor(req, res) {
+  const section = BY_ID[req.params.section];
+  if (!section) {
+    res.status(404).json({ success: false, error: "No such report.", code: "NOT_FOUND" });
+    return null;
+  }
+  const a = access(req, section);
+  if (!a.available) {
+    res.status(403).json({
+      success: false,
+      code: a.reason === "plan" ? "PLAN_LOCKED" : "FORBIDDEN",
+      error: a.reason === "plan"
+        ? `${section.label} is not included in your school's plan.`
+        : `Your role cannot open ${section.label.toLowerCase()} reports.`,
+    });
+    return null;
+  }
+  return section;
+}
+
+router.get(`${BASE}/sections`, (req, res) => {
+  const locked = lockedFeatures(req);
+  res.json({
+    success: true,
+    sections: SECTIONS.map(s => ({ id: s.id, label: s.label, ...access(req, s, locked) })),
+    can: { export: canExport(req) },
+    maxDays: svc.MAX_DAYS,
+  });
+});
+
+router.get(`${BASE}/:section/export`, async (req, res) => {
+  if (!canExport(req)) {
+    return res.status(403).json({ success: false, error: "Your role cannot download reports.", code: "FORBIDDEN" });
+  }
+  const section = sectionFor(req, res);
+  if (!section) return;
+  const table = svc.TABLES[section.id]?.[req.query.table];
+  if (!table) return res.status(400).json({ success: false, error: "No such table in this report.", code: "BAD_TABLE" });
+  try {
+    const report = await runSection(req, section.id);
+    const rows = table.pick(report);
+    if (!rows) return res.status(403).json({ success: false, error: "Your role cannot open this table.", code: "FORBIDDEN" });
+    const stamp = report.from && report.to ? `${report.from}_to_${report.to}` : (report.period || report.month || "");
+    const name = `${section.id}-${req.query.table}${stamp ? `-${stamp}` : ""}.csv`.replace(/[^\w.-]/g, "_");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(svc.toCsv(rows, table.cols));
+  } catch (err) { sendError(res, err); }
+});
+
+router.get(`${BASE}/:section`, async (req, res) => {
+  const section = sectionFor(req, res);
+  if (!section) return;
+  try {
+    res.json({ success: true, report: await runSection(req, section.id) });
+  } catch (err) { sendError(res, err); }
+});
+
+module.exports = router;
+module.exports.SECTIONS = SECTIONS;
