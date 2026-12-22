@@ -41,6 +41,23 @@ export function formatNumber(value, options) {
   return Number(value).toLocaleString(displayLocale(), options);
 }
 
+/**
+ * "just now" / "5m ago" / "3h ago" / "2d ago", then the date ("21 Dec").
+ * Short forms for list rows; the words come from common.json → time.
+ */
+export function formatAgo(value, now = Date.now()) {
+  const d = asDate(value);
+  if (isNaN(d.getTime())) return "";
+  const mins = Math.round((now - d.getTime()) / 60000);
+  if (mins < 1)  return i18n.t("common:time.justNow");
+  if (mins < 60) return i18n.t("common:time.minutesAgo", { count: mins });
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24)  return i18n.t("common:time.hoursAgo", { count: hrs });
+  const days = Math.floor(hrs / 24);
+  if (days < 7)  return i18n.t("common:time.daysAgo", { count: days });
+  return formatDate(d, { day: "numeric", month: "short" });
+}
+
 /** A shared Intl.DateTimeFormat in the reader's language. */
 export function dateTimeFormat(options) {
   return new Intl.DateTimeFormat(displayLocale(), options);

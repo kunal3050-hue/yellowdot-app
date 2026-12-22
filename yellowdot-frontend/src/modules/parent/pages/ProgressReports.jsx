@@ -15,7 +15,17 @@ import { useSearchParams } from "react-router-dom";
 import useParentProfile from "../hooks/useParentProfile";
 import { getProgressReports, getProgressReportPdf } from "../services/parentService";
 import { colors, spacing, radius, shadows, typography } from "../theme";
-import { AREAS, AGE, RATINGS, RATING, fmtDate, ratingCounts, pdfName } from "../../../pages/assessments/assessmentMeta";
+import { AREAS, AGE, RATINGS, RATING, ratingCounts, pdfName } from "../../../pages/assessments/assessmentMeta";
+import { formatDate } from "../../../i18n/format";
+import { labelFor } from "../../../i18n/values";
+import { useTranslation } from "react-i18next";
+
+/** "2026-12-21" → "21 Dec 2026" in the reader's language. */
+function fmtDate(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(iso || "")) return "";
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return formatDate(new Date(y, m - 1, d), { day: "numeric", month: "short", year: "numeric" });
+}
 
 const errorText = (e, fallback) => e?.response?.data?.error || e?.message || fallback;
 
@@ -32,11 +42,12 @@ function RatingPill({ id }) {
   const r = RATING[id];
   if (!r) return <span style={{ fontSize: 12, color: colors.text.muted }}>—</span>;
   return (
-    <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: radius.pill, background: r.soft, color: r.color, whiteSpace: "nowrap" }}>{r.label}</span>
+    <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: radius.pill, background: r.soft, color: r.color, whiteSpace: "nowrap" }}>{labelFor("rating", r.id, r.label)}</span>
   );
 }
 
 export default function ProgressReports() {
+  const { t } = useTranslation("parent");
   const { children } = useParentProfile();
   const [params, setParams] = useSearchParams();
   const [activeId, setActiveId] = useState(null);
@@ -66,7 +77,7 @@ export default function ProgressReports() {
       setReports(list);
       setOpenId(list.find(r => r.id === wantedReport)?.id || list[0]?.id || "");
       setWantedReport("");
-    } catch (e) { setError(errorText(e, "Could not load progress reports.")); }
+    } catch (e) { setError(errorText(e, t("reports.loadFailed"))); }
     finally { setLoading(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the link's report is read once
   }, [activeId]);
@@ -74,7 +85,7 @@ export default function ProgressReports() {
   useEffect(() => { load(); }, [load]);
 
   const child = children.find(c => c.studentId === activeId);
-  const first = child?.studentName ? child.studentName.split(" ")[0] : "your child";
+  const first = child?.studentName ? child.studentName.split(" ")[0] : t("medication.yourChild");
   const report = reports?.find(r => r.id === openId);
 
   const download = async () => {
@@ -86,16 +97,16 @@ export default function ProgressReports() {
       a.href = url; a.download = pdfName(report);
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (e) { setError(errorText(e, "Could not download the PDF.")); }
+    } catch (e) { setError(errorText(e, t("reports.pdfFailed"))); }
     finally { setDownloading(false); }
   };
 
   return (
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Progress reports</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("modules.progress")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          How {first} is growing, term by term 📊
+          {t("reports.subtitle", { name: first })} 📊
         </p>
       </header>
 
@@ -117,7 +128,7 @@ export default function ProgressReports() {
 
       {error && (
         <div role="alert" style={{ padding: spacing.md, borderRadius: radius.lg, background: colors.dangerSoft, border: `1px solid ${colors.dangerBorder}`, color: colors.dangerStrong, fontSize: 14 }}>
-          {error} <button onClick={load} style={{ background: "none", border: "none", color: colors.text.secondary, fontWeight: 600, cursor: "pointer" }}>Try again</button>
+          {error} <button onClick={load} style={{ background: "none", border: "none", color: colors.text.secondary, fontWeight: 600, cursor: "pointer" }}>{t("common:actions.retry")}</button>
         </div>
       )}
 
@@ -127,13 +138,13 @@ export default function ProgressReports() {
         <Card style={{ textAlign: "center" }}>
           <div style={{ fontSize: 32 }} aria-hidden="true">📊</div>
           <p style={{ ...typography.body, color: colors.text.muted, margin: `${spacing.sm}px 0 0` }}>
-            No progress reports yet. You will get a notification when {first}'s first report is ready.
+            {t("reports.empty", { name: first })}
           </p>
         </Card>
       ) : report && (
         <>
           {reports.length > 1 && (
-            <div style={{ display: "flex", gap: spacing.xs, flexWrap: "wrap" }} role="tablist" aria-label="Term">
+            <div style={{ display: "flex", gap: spacing.xs, flexWrap: "wrap" }} role="tablist" aria-label={t("reports.term")}>
               {reports.map(r => {
                 const sel = r.id === openId;
                 return (
@@ -150,25 +161,25 @@ export default function ProgressReports() {
           <Card style={{ background: colors.yellow100, borderColor: colors.yellow500 }}>
             <div style={{ fontSize: 20, fontWeight: 800, color: colors.text.onYellow }}>{report.termLabel} · {report.academicYear}</div>
             <div style={{ fontSize: 13, color: colors.text.onYellow, marginTop: 2 }}>
-              {[report.className, AGE[report.ageGroup]?.label].filter(Boolean).join(" · ")} · {fmtDate(report.termStart)} to {fmtDate(report.termEnd)}
+              {[report.className, AGE[report.ageGroup] && labelFor("ageGroup", report.ageGroup, AGE[report.ageGroup].label)].filter(Boolean).join(" · ")} · {t("reports.range", { from: fmtDate(report.termStart), to: fmtDate(report.termEnd) })}
             </div>
             <Summary report={report} />
             <button onClick={download} disabled={downloading} style={{
               marginTop: spacing.md, minHeight: 44, padding: `0 ${spacing.lg}px`, borderRadius: radius.pill, border: "none",
               background: colors.text.primary, color: colors.surface.card, fontWeight: 700, fontSize: 14, cursor: "pointer",
-            }}>{downloading ? "Preparing…" : "⬇ Download PDF"}</button>
+            }}>{downloading ? t("feeDoc.preparing") : `⬇ ${t("feeDoc.download")}`}</button>
           </Card>
 
           {report.overallRemark && (
             <Card>
-              <h2 style={{ ...typography.title, margin: `0 0 ${spacing.sm}px`, color: colors.text.primary }}>From {report.teacherName ? report.teacherName.split(" ")[0] : "the teacher"}</h2>
+              <h2 style={{ ...typography.title, margin: `0 0 ${spacing.sm}px`, color: colors.text.primary }}>{report.teacherName ? t("reports.fromName", { name: report.teacherName.split(" ")[0] }) : t("reports.fromTeacher")}</h2>
               <p style={{ ...typography.body, margin: 0, color: colors.text.secondary, whiteSpace: "pre-line", lineHeight: 1.55 }}>{report.overallRemark}</p>
             </Card>
           )}
 
           {report.highlights?.length > 0 && (
-            <section aria-label="Moments from the term">
-              <h2 style={{ ...typography.title, margin: `0 0 ${spacing.sm}px`, color: colors.text.primary }}>⭐ Moments from the term</h2>
+            <section aria-label={t("reports.moments")}>
+              <h2 style={{ ...typography.title, margin: `0 0 ${spacing.sm}px`, color: colors.text.primary }}>⭐ {t("reports.moments")}</h2>
               <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
                 {report.highlights.map(h => (
                   <Card key={h.id} style={{ padding: spacing.md }}>
@@ -186,7 +197,7 @@ export default function ProgressReports() {
             return (
               <Card key={area.id} style={{ padding: spacing.md, borderLeft: `4px solid ${area.color}` }}>
                 <h2 style={{ fontSize: 16, fontWeight: 700, margin: `0 0 ${spacing.sm}px`, color: colors.text.primary }}>
-                  <span aria-hidden="true">{area.emoji}</span> {area.label}
+                  <span aria-hidden="true">{area.emoji}</span> {labelFor("area", area.id, area.label)}
                 </h2>
                 {skills.map(s => (
                   <div key={s.id} style={{ display: "flex", alignItems: "center", gap: spacing.sm, padding: `${spacing.xs}px 0`, borderTop: `1px solid ${colors.surface.border}` }}>
@@ -202,8 +213,8 @@ export default function ProgressReports() {
           })}
 
           <p style={{ ...typography.caption, color: colors.text.muted, margin: 0, textAlign: "center", lineHeight: 1.5 }}>
-            Beginning: starting to show this with help · Developing: some of the time · Achieved: confidently · Exceeding: beyond what is expected for the age.
-            {report.publishedByName ? ` Approved by ${report.publishedByName}.` : ""}
+            {t("reports.legend")}
+            {report.publishedByName ? ` ${t("reports.approvedBy", { name: report.publishedByName })}` : ""}
           </p>
         </>
       )}
@@ -223,7 +234,7 @@ function Summary({ report }) {
         {RATINGS.filter(r => counts[r.id]).map(r => (
           <span key={r.id} style={{ fontSize: 12, color: colors.text.onYellow }}>
             <span aria-hidden="true" style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: r.color, marginRight: 4 }} />
-            {r.label} {counts[r.id]}
+            {labelFor("rating", r.id, r.label)} {counts[r.id]}
           </span>
         ))}
       </div>

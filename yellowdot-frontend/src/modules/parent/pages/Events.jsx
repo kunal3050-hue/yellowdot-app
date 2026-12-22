@@ -10,8 +10,8 @@ import useEvents from "../hooks/useEvents";
 import parentService from "../services/parentService";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { formatDate } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
 
-const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 function todayISO() { return new Date().toISOString().slice(0, 10); }
 
@@ -39,18 +39,19 @@ function eventStatus(eventDate) {
 }
 
 const STATUS_META = {
-  upcoming:  { label: "Upcoming",  fg: colors.successStrong, bg: colors.successSoft,   bd: colors.successBorder },
-  ongoing:   { label: "Today!",    fg: colors.yellow700,     bg: colors.yellow100,      bd: colors.yellow200 },
-  completed: { label: "Completed", fg: colors.gray500,       bg: colors.gray100,        bd: colors.gray200 },
+  upcoming:  { labelKey: "events.upcomingTag", fg: colors.successStrong, bg: colors.successSoft,   bd: colors.successBorder },
+  ongoing:   { labelKey: "events.todayTag",    fg: colors.yellow700,     bg: colors.yellow100,      bd: colors.yellow200 },
+  completed: { labelKey: "events.completedTag", fg: colors.gray500,       bg: colors.gray100,        bd: colors.gray200 },
 };
 
 const RSVP_OPTIONS = [
-  { value: "attending",     label: "Attending",     emoji: "✅" },
-  { value: "not_attending", label: "Not Attending", emoji: "❌" },
-  { value: "maybe",         label: "Maybe",         emoji: "🤔" },
+  { value: "attending",     labelKey: "events.rsvp.attending",     emoji: "✅" },
+  { value: "not_attending", labelKey: "events.rsvp.not_attending", emoji: "❌" },
+  { value: "maybe",         labelKey: "events.rsvp.maybe",         emoji: "🤔" },
 ];
 
 export default function Events({ studentId }) {
+  const { t } = useTranslation("parent");
   const { data, loading, error, reload } = useEvents(studentId);
   const events = data?.events || [];
 
@@ -61,9 +62,9 @@ export default function Events({ studentId }) {
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
 
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Events</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("events.title")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          School events & activities 🎉
+          {t("events.subtitle")} 🎉
         </p>
       </header>
 
@@ -77,7 +78,7 @@ export default function Events({ studentId }) {
         <>
           {upcoming.length > 0 && (
             <section style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
-              <SectionLabel>Upcoming Events</SectionLabel>
+              <SectionLabel>{t("events.upcoming")}</SectionLabel>
               {upcoming.map(ev => (
                 <EventCard key={ev.id} event={ev} studentId={studentId} onRsvpChange={reload} />
               ))}
@@ -86,7 +87,7 @@ export default function Events({ studentId }) {
 
           {completed.length > 0 && (
             <section style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
-              <SectionLabel>Past Events</SectionLabel>
+              <SectionLabel>{t("events.past")}</SectionLabel>
               {completed.map(ev => (
                 <EventCard key={ev.id} event={ev} studentId={studentId} onRsvpChange={reload} />
               ))}
@@ -99,6 +100,7 @@ export default function Events({ studentId }) {
 }
 
 function EventCard({ event, studentId, onRsvpChange }) {
+  const { t } = useTranslation("parent");
   const [rsvpLoading, setRsvpLoading] = useState(false);
   const [localRsvp,   setLocalRsvp]   = useState(event.myRsvp);
 
@@ -106,7 +108,7 @@ function EventCard({ event, studentId, onRsvpChange }) {
   const sm     = STATUS_META[status];
   const d      = parseISO(event.eventDate);
   const dayNum  = d ? d.getDate() : "?";
-  const monthStr = d ? MONTHS[d.getMonth()] : "";
+  const monthStr = d ? formatDate(d, { month: "short" }) : "";
   const isToday  = status === "ongoing";
 
   const handleRsvp = async (response) => {
@@ -150,7 +152,7 @@ function EventCard({ event, studentId, onRsvpChange }) {
               ...typography.meta, fontWeight: typography.weight.bold,
               color: sm.fg, background: sm.bg, border: `1px solid ${sm.bd}`,
               borderRadius: radius.pill, padding: `2px ${spacing.sm}px`,
-            }}>{sm.label}</span>
+            }}>{t(sm.labelKey)}</span>
           </div>
 
           <div style={{ ...typography.title, color: colors.text.primary, marginBottom: spacing.xs }}>{event.title}</div>
@@ -175,7 +177,7 @@ function EventCard({ event, studentId, onRsvpChange }) {
       {event.rsvpRequired && status !== "completed" && (
         <div style={{ marginTop: spacing.md, paddingTop: spacing.md, borderTop: `1px solid ${colors.surface.border}` }}>
           <div style={{ ...typography.meta, fontWeight: typography.weight.bold, color: colors.text.muted, marginBottom: spacing.sm }}>
-            YOUR RSVP
+            {t("events.yourRsvp")}
           </div>
           <div style={{ display: "flex", gap: spacing.sm }}>
             {RSVP_OPTIONS.map(opt => {
@@ -194,7 +196,7 @@ function EventCard({ event, studentId, onRsvpChange }) {
                     display: "flex", flexDirection: "column", alignItems: "center", gap: 2,
                   }}>
                   <span style={{ fontSize: 16 }}>{opt.emoji}</span>
-                  <span>{opt.label}</span>
+                  <span>{t(opt.labelKey)}</span>
                 </button>
               );
             })}
@@ -208,8 +210,8 @@ function EventCard({ event, studentId, onRsvpChange }) {
           marginTop: spacing.md, paddingTop: spacing.md, borderTop: `1px solid ${colors.surface.border}`,
           ...typography.caption, color: colors.text.muted,
         }}>
-          Your RSVP: <strong style={{ color: colors.text.primary, textTransform: "capitalize" }}>
-            {localRsvp.replace("_", " ")}
+          {t("events.yourRsvpLabel")}: <strong style={{ color: colors.text.primary }}>
+            {t(`events.rsvp.${localRsvp}`, { defaultValue: localRsvp.replace("_", " ") })}
           </strong>
         </div>
       )}
@@ -230,6 +232,7 @@ function SectionLabel({ children }) {
 }
 
 function Empty() {
+  const { t } = useTranslation("parent");
   return (
     <div style={{
       background: colors.surface.card, borderRadius: radius.card, boxShadow: shadows.card,
@@ -242,8 +245,8 @@ function Empty() {
         background: "linear-gradient(160deg,#a5b4fc 0%,#6366f1 100%)",
         boxShadow: "0 4px 16px rgba(99,102,241,0.28)",
       }}>🎉</div>
-      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>No upcoming events</h2>
-      <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>Events added by the school will appear here.</p>
+      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>{t("events.emptyTitle")}</h2>
+      <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>{t("events.emptyBody")}</p>
     </div>
   );
 }

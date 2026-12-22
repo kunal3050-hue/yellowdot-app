@@ -13,12 +13,13 @@ import { useAuth } from "../../../contexts/AuthContext";
 import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import LanguagePicker from "../../../components/common/LanguagePicker";
+import { useTranslation } from "react-i18next";
 
 const THEME = { colors, spacing, radius, shadows, typography };
 
-const RELATION_LABEL = { father: "Father", mother: "Mother", guardian: "Guardian" };
 
 export default function ParentProfile() {
+  const { t } = useTranslation("parent");
   const { logout } = useAuth();
   const { parent, children, loading, error } = useParentProfile();
 
@@ -36,10 +37,10 @@ export default function ParentProfile() {
             <Avatar name={parent?.name} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>
-                {parent?.name || "Parent"}
+                {parent?.name || t("profile.parent")}
               </h1>
               <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-                {RELATION_LABEL[parent?.relation] || "Guardian"}
+                {t(`values.relation.${parent?.relation}`, { defaultValue: t("values.relation.guardian") })}
                 {parent?.email ? ` · ${parent.email}` : ""}
               </p>
             </div>
@@ -50,21 +51,21 @@ export default function ParentProfile() {
       {/* ── Contact details ───────────────────────────────────────── */}
       {!loading && !error && parent && (
         <Card>
-          <SectionTitle>Contact</SectionTitle>
-          <DetailRow label="Email" value={parent.email || "—"} />
-          <DetailRow label="Phone" value={parent.phone || "—"} />
-          <DetailRow label="School" value={parent.schoolId || "—"} />
+          <SectionTitle>{t("profile.contact")}</SectionTitle>
+          <DetailRow label={t("profile.email")} value={parent.email || "—"} />
+          <DetailRow label={t("profile.phone")} value={parent.phone || "—"} />
+          <DetailRow label={t("profile.school")} value={parent.schoolId || "—"} />
         </Card>
       )}
 
       {/* ── Children ──────────────────────────────────────────────── */}
       <Card>
-        <SectionTitle>{children.length > 1 ? "My Children" : "My Child"}</SectionTitle>
+        <SectionTitle>{children.length > 1 ? t("profile.myChildren") : t("profile.myChild")}</SectionTitle>
         {loading ? (
           <SkeletonRow />
         ) : children.length === 0 ? (
           <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>
-            No child is linked to your account yet.
+            {t("profile.noChild")}
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
@@ -114,7 +115,7 @@ export default function ParentProfile() {
           cursor: "pointer",
         }}
       >
-        Sign out
+        {t("profile.signOut")}
       </button>
     </div>
   );

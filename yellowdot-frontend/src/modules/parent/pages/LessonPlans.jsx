@@ -15,7 +15,22 @@ import { useSearchParams } from "react-router-dom";
 import useParentProfile from "../hooks/useParentProfile";
 import { getLessonPlan } from "../services/parentService";
 import { colors, spacing, radius, shadows, typography } from "../theme";
-import { AREA, DAYS, dateOfDay, dayKeyOf, fmtShort, weekLabel } from "../../../pages/lessonPlans/lessonMeta";
+import { AREA, DAYS, addDays, dateOfDay, dayKeyOf } from "../../../pages/lessonPlans/lessonMeta";
+import { formatDate } from "../../../i18n/format";
+import { labelFor } from "../../../i18n/values";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
+
+// Dates in the reader's language. Plan dates are calendar days, so read as UTC.
+const utc = iso => new Date(`${iso}T00:00:00Z`);
+const fmtShort = iso => formatDate(utc(iso), { day: "numeric", month: "short", timeZone: "UTC" });
+/** "21 – 26 Dec 2026" */
+function weekLabel(week) {
+  const end = addDays(week, 5);
+  const sameMonth = week.slice(0, 7) === end.slice(0, 7);
+  const a = formatDate(utc(week), sameMonth ? { day: "numeric", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" });
+  return `${a} – ${formatDate(utc(end), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`;
+}
 
 const errorText = (e, fallback) => e?.response?.data?.error || e?.message || fallback;
 
@@ -38,6 +53,7 @@ function NavButton({ children, onClick, label }) {
 }
 
 export default function LessonPlans() {
+  const { t } = useTranslation("parent");
   const { children } = useParentProfile();
   const [params, setParams] = useSearchParams();
   const [activeId, setActiveId] = useState(null);
@@ -62,7 +78,7 @@ export default function LessonPlans() {
     if (!activeId) return;
     setLoading(true); setError("");
     try { setData(await getLessonPlan(activeId, week)); }
-    catch (e) { setError(errorText(e, "Could not load the lesson plan.")); }
+    catch (e) { setError(errorText(e, i18n.t("parent:lessons.loadFailed"))); }
     finally { setLoading(false); }
   }, [activeId, week]);
 
@@ -70,7 +86,7 @@ export default function LessonPlans() {
   useEffect(() => { load(); }, [load]);
 
   const child = children.find(c => c.studentId === activeId);
-  const first = child?.studentName ? child.studentName.split(" ")[0] : "your child";
+  const first = child?.studentName ? child.studentName.split(" ")[0] : t("medication.yourChild");
   const plan = data?.plan;
   const isThisWeek = !!data && data.today >= data.week && data.today <= dateOfDay(data.week, "sat");
   const todayKey = isThisWeek ? dayKeyOf(data.today) : "";
@@ -79,9 +95,9 @@ export default function LessonPlans() {
   return (
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Learning this week</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("lessons.title")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          What {first} is exploring at school 📚
+          {t("lessons.subtitle", { name: first })} 📚
         </p>
       </header>
 
@@ -103,18 +119,18 @@ export default function LessonPlans() {
 
       {data && (
         <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
-          <NavButton label="Previous week" onClick={() => setWeek(data.prevWeek)}>‹</NavButton>
+          <NavButton label={t("lessons.prevWeek")} onClick={() => setWeek(data.prevWeek)}>‹</NavButton>
           <div style={{ flex: 1, textAlign: "center" }}>
-            <div style={{ fontWeight: 700, color: colors.text.primary }}>{isThisWeek ? "This week" : weekLabel(data.week)}</div>
+            <div style={{ fontWeight: 700, color: colors.text.primary }}>{isThisWeek ? t("lessons.thisWeek") : weekLabel(data.week)}</div>
             {isThisWeek && <div style={{ ...typography.caption, color: colors.text.muted }}>{weekLabel(data.week)}</div>}
           </div>
-          <NavButton label="Next week" onClick={() => setWeek(data.nextWeek)}>›</NavButton>
+          <NavButton label={t("lessons.nextWeek")} onClick={() => setWeek(data.nextWeek)}>›</NavButton>
         </div>
       )}
 
       {error && (
         <div role="alert" style={{ padding: spacing.md, borderRadius: radius.lg, background: colors.dangerSoft, border: `1px solid ${colors.dangerBorder}`, color: colors.dangerStrong, fontSize: 14 }}>
-          {error} <button onClick={load} style={{ background: "none", border: "none", color: colors.text.secondary, fontWeight: 600, cursor: "pointer" }}>Try again</button>
+          {error} <button onClick={load} style={{ background: "none", border: "none", color: colors.text.secondary, fontWeight: 600, cursor: "pointer" }}>{t("common:actions.retry")}</button>
         </div>
       )}
 
@@ -127,7 +143,7 @@ export default function LessonPlans() {
               {plan?.theme && <div style={{ fontSize: 20, fontWeight: 800, color: colors.text.onYellow }}>{plan.theme}</div>}
               {data.monthTheme && (
                 <div style={{ fontSize: 14, color: colors.text.onYellow, marginTop: plan?.theme ? spacing.xs : 0 }}>
-                  This month: <strong>{data.monthTheme}</strong>
+                  {t("lessons.thisMonth")}: <strong>{data.monthTheme}</strong>
                 </div>
               )}
               {plan?.goals && <p style={{ fontSize: 14, color: colors.text.onYellow, margin: `${spacing.sm}px 0 0`, whiteSpace: "pre-line" }}>{plan.goals}</p>}
@@ -138,26 +154,26 @@ export default function LessonPlans() {
             <Card style={{ textAlign: "center" }}>
               <div style={{ fontSize: 32 }} aria-hidden="true">🗓️</div>
               <p style={{ ...typography.body, color: colors.text.muted, margin: `${spacing.sm}px 0 0` }}>
-                The teachers have not shared a plan for this week yet. You will get a notification when they do.
+                {t("lessons.empty")}
               </p>
             </Card>
           ) : (
             <>
               <p style={{ ...typography.caption, color: colors.text.muted, margin: 0 }}>
-                {plan.className} · {plan.counts.done} of {plan.counts.total} activities done so far
+                {t("lessons.progress", { className: plan.className, done: plan.counts.done, total: plan.counts.total })}
               </p>
               {days.map(d => {
                 const list = plan.days[d.id];
                 const isToday = d.id === todayKey;
                 return (
-                  <section key={d.id} aria-label={d.label}>
+                  <section key={d.id} aria-label={labelFor("day", d.id, d.label)}>
                     <h2 style={{ ...typography.title, color: colors.text.primary, margin: `0 0 ${spacing.sm}px`, display: "flex", gap: spacing.sm, alignItems: "baseline" }}>
-                      {d.label}
+                      {labelFor("day", d.id, d.label)}
                       <span style={{ ...typography.caption, color: colors.text.muted, fontWeight: 500 }}>{fmtShort(dateOfDay(data.week, d.id))}</span>
-                      {isToday && <span style={{ fontSize: 12, fontWeight: 700, padding: "2px 8px", borderRadius: radius.pill, background: colors.yellow100, color: colors.text.onYellow }}>Today</span>}
+                      {isToday && <span style={{ fontSize: 12, fontWeight: 700, padding: "2px 8px", borderRadius: radius.pill, background: colors.yellow100, color: colors.text.onYellow }}>{t("common:time.today")}</span>}
                     </h2>
                     {list.length === 0 ? (
-                      <p style={{ ...typography.caption, color: colors.text.muted, margin: 0 }}>Free play and routines.</p>
+                      <p style={{ ...typography.caption, color: colors.text.muted, margin: 0 }}>{t("lessons.freePlay")}</p>
                     ) : (
                       <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
                         {list.map(it => {
@@ -168,11 +184,11 @@ export default function LessonPlans() {
                                 <span style={{ fontSize: 22 }} aria-hidden="true">{area?.emoji || "⭐"}</span>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <div style={{ fontWeight: 700, fontSize: 15, color: colors.text.primary }}>{it.title}</div>
-                                  <div style={{ fontSize: 12, color: colors.text.muted, marginTop: 2 }}>{area?.label || "Activity"}</div>
+                                  <div style={{ fontSize: 12, color: colors.text.muted, marginTop: 2 }}>{area ? labelFor("area", it.learningArea, area.label) : t("lessons.activity")}</div>
                                   {it.objective && <p style={{ fontSize: 14, color: colors.text.secondary, margin: `${spacing.xs}px 0 0` }}>{it.objective}</p>}
                                 </div>
                                 {it.done && (
-                                  <span style={{ fontSize: 12, fontWeight: 700, padding: "2px 8px", borderRadius: radius.pill, background: colors.successSoft, color: colors.successStrong, whiteSpace: "nowrap" }}>✓ Done</span>
+                                  <span style={{ fontSize: 12, fontWeight: 700, padding: "2px 8px", borderRadius: radius.pill, background: colors.successSoft, color: colors.successStrong, whiteSpace: "nowrap" }}>{t("lessons.done")}</span>
                                 )}
                               </div>
                             </Card>
@@ -184,7 +200,7 @@ export default function LessonPlans() {
                 );
               })}
               <p style={{ ...typography.caption, color: colors.text.muted, margin: 0, textAlign: "center" }}>
-                Ask {first} about these at home: talking about the day helps the learning stick.
+                {t("lessons.askAtHome", { name: first })}
               </p>
             </>
           )}

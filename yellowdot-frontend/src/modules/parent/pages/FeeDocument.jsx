@@ -25,11 +25,14 @@ import ReceiptDocumentView from "../../../pages/billing/ReceiptDocumentView";
 import parentService from "../services/parentService";
 import { deliverPdf, isIOS, pdfFilename, renderDocumentPdf } from "../../../utils/billingDocumentPdf";
 import { colors, spacing, radius, typography } from "../theme";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
 
 const fetchInvoice = id => parentService.getInvoiceDocument(id);
 const fetchReceipt = id => parentService.getReceipt(id);
 
 export default function FeeDocument({ kind = "invoice" }) {
+  const { t } = useTranslation("parent");
   const { invoiceId, paymentId } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -62,13 +65,13 @@ export default function FeeDocument({ kind = "invoice" }) {
       const blob = await makePdf();
       const how = await deliverPdf(blob, filename);
       setStatus("done");
-      setNote(how === "downloaded" ? `Saved as ${filename}` : "");
+      setNote(how === "downloaded" ? i18n.t("parent:feeDoc.savedAs", { filename }) : "");
     } catch (err) {
       if (err?.name === "AbortError") { setStatus("idle"); return; }      // closed the share sheet
       if (err?.name === "NotAllowedError") { setStatus("ready"); return; } // needs a fresh tap
       console.error("[fees] PDF", err);
       setStatus("error");
-      setNote("Couldn't make the PDF. Please try again.");
+      setNote(i18n.t("parent:feeDoc.pdfFailed"));
     }
   }, [filename, makePdf]);
 
@@ -102,11 +105,11 @@ export default function FeeDocument({ kind = "invoice" }) {
   }, [doc]);
 
   const label = {
-    idle:   "Download PDF",
-    making: "Preparing PDF…",
-    ready:  isIOS() ? "Save or share PDF" : "Download PDF",
-    done:   "Download again",
-    error:  "Try again",
+    idle:   t("feeDoc.download"),
+    making: t("feeDoc.preparing"),
+    ready:  isIOS() ? t("feeDoc.saveShare") : t("feeDoc.download"),
+    done:   t("feeDoc.again"),
+    error:  t("common:actions.retry"),
   }[status];
 
   return (
@@ -122,13 +125,13 @@ export default function FeeDocument({ kind = "invoice" }) {
             color: colors.text.secondary,
           }}
         >
-          ‹ Fees
+          ‹ {t("modules.fees")}
         </button>
         <h1 style={{
           flex: 1, margin: 0, fontSize: typography.size.lg,
           fontWeight: typography.weight.bold, color: colors.text.primary,
         }}>
-          {isReceipt ? "Receipt" : "Invoice"}
+          {isReceipt ? t("fees.receipt") : t("feeDoc.invoice")}
         </h1>
         <button
           type="button"

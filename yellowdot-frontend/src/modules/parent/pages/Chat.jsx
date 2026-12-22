@@ -14,6 +14,10 @@ import { getChat, sendChatMessage, getChatPhoto } from "../services/parentServic
 import { colors, spacing, radius, shadows, typography, layout } from "../theme";
 import { shrinkPhoto } from "../../../utils/shrinkPhoto";
 import { chatTime, fetchNewPhotos, mergeMessages, staffRoleLabel, withDayDividers } from "../../../utils/chatFormat";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
+import { displayLocale } from "../../../i18n/format";
+import { labelFor } from "../../../i18n/values";
 
 const POLL_MS = 8000;
 const DOCK_RAISE = 24;
@@ -21,11 +25,12 @@ const MAX_TEXT = 2000;
 const errorText = (e, fallback) => e?.response?.data?.error || e?.message || fallback;
 
 function Bubble({ m, mine, photo, onPhoto, seen }) {
+  const { t } = useTranslation("parent");
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start" }}>
       {!mine && (
         <span style={{ fontSize: 12, color: colors.text.muted, margin: `0 ${spacing.sm}px 2px`, fontWeight: 600 }}>
-          {m.senderName || "Centre"}{m.senderRole ? ` · ${staffRoleLabel(m.senderRole)}` : ""}
+          {m.senderName || i18n.t("parent:chat.centre")}{m.senderRole ? ` · ${labelFor("staffRole", m.senderRole, staffRoleLabel(m.senderRole))}` : ""}
         </span>
       )}
       <div style={{
@@ -36,19 +41,19 @@ function Bubble({ m, mine, photo, onPhoto, seen }) {
         color: colors.text.primary, boxShadow: mine ? "none" : shadows.card,
       }}>
         {m.hasPhoto && (
-          <button type="button" onClick={() => photo && onPhoto(photo)} aria-label="Open photo" style={{
+          <button type="button" onClick={() => photo && onPhoto(photo)} aria-label={t("chat.openPhoto")} style={{
             display: "block", padding: 0, border: "none", background: colors.gray100, borderRadius: 14,
             cursor: photo ? "zoom-in" : "default", overflow: "hidden", marginBottom: m.text ? spacing.xs : 0,
           }}>
             {photo
-              ? <img src={photo} alt="Photo in the conversation" style={{ display: "block", maxWidth: 240, maxHeight: 240, objectFit: "cover" }} />
-              : <div style={{ width: 200, height: 140, display: "flex", alignItems: "center", justifyContent: "center", color: colors.text.muted, fontSize: 13 }}>📷 Loading…</div>}
+              ? <img src={photo} alt={t("chat.photoAlt")} style={{ display: "block", maxWidth: 240, maxHeight: 240, objectFit: "cover" }} />
+              : <div style={{ width: 200, height: 140, display: "flex", alignItems: "center", justifyContent: "center", color: colors.text.muted, fontSize: 13 }}>📷 {t("common:actions.loading")}</div>}
           </button>
         )}
         {m.text && <div style={{ fontSize: 15, lineHeight: 1.4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div>}
       </div>
       <span style={{ fontSize: 11, color: colors.text.faint, margin: `2px ${spacing.sm}px 0` }}>
-        {chatTime(m.createdAt)}{seen ? " · Seen" : ""}
+        {chatTime(m.createdAt, displayLocale())}{seen ? ` · ${t("chat.seen")}` : ""}
       </span>
     </div>
   );
@@ -61,6 +66,7 @@ export default function Chat() {
 }
 
 function ChildChat() {
+  const { t } = useTranslation("parent");
   const { activeId, setActiveId, activeChild, children, loading: childrenLoading } = useActiveChild();
   const [params, setParams] = useSearchParams();
   const [thread, setThread]     = useState(null);
@@ -96,7 +102,7 @@ function ChildChat() {
       if (!poll) setHasMore(!!data.hasMore);
       setError("");
     } catch (e) {
-      if (!poll) setError(errorText(e, "Could not load messages."));
+      if (!poll) setError(errorText(e, i18n.t("parent:chat.loadFailed")));
     } finally {
       if (!poll) setLoading(false);
     }
@@ -138,7 +144,7 @@ function ChildChat() {
       setHasMore(!!data.hasMore);
       // Keep the reader where they were.
       requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight - height + window.scrollY));
-    } catch (e) { setError(errorText(e, "Could not load older messages.")); }
+    } catch (e) { setError(errorText(e, t("chat.olderFailed"))); }
   }
 
   async function pickPhoto(e) {
@@ -162,22 +168,22 @@ function ChildChat() {
       setThread(t => ({ ...(t || {}), lastMessageAt: message.createdAt }));
       setText(""); setPhoto("");
     } catch (err) {
-      setError(errorText(err, "Could not send. Please try again."));
+      setError(errorText(err, t("chat.sendFailed")));
     } finally {
       setSending(false);
     }
   }
 
-  const childName = (activeChild?.studentName || "your child").split(" ")[0];
+  const childName = activeChild?.studentName ? activeChild.studentName.split(" ")[0] : t("medication.yourChild");
   const myLastId = [...messages].reverse().find(m => m.side === "parent")?.id;
   const staffReadAt = thread?.staffReadAt || "";
 
   return (
     <div style={{ padding: spacing.lg, paddingBottom: 200, display: "flex", flexDirection: "column", gap: spacing.md }}>
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Messages</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("chat.title")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          Talk to {childName}'s teachers and the centre 💬
+          {t("chat.subtitle", { name: childName })} 💬
         </p>
       </header>
 
@@ -209,7 +215,7 @@ function ChildChat() {
         <div style={{ textAlign: "center", padding: `${spacing.xl}px ${spacing.lg}px`, color: colors.text.muted }}>
           <div style={{ fontSize: 40 }}>👋</div>
           <p style={{ ...typography.body, margin: `${spacing.sm}px 0 0` }}>
-            No messages yet. Write to the centre about {childName}: a question, a note for today, anything.
+            {t("chat.empty", { name: childName })}
           </p>
         </div>
       ) : (
@@ -218,9 +224,9 @@ function ChildChat() {
             <button type="button" onClick={loadOlder} style={{
               alignSelf: "center", background: colors.surface.raised, border: `1px solid ${colors.surface.border}`,
               borderRadius: radius.pill, padding: `${spacing.xs}px ${spacing.md}px`, fontSize: 13, color: colors.text.secondary, cursor: "pointer",
-            }}>Show earlier messages</button>
+            }}>{t("chat.showEarlier")}</button>
           )}
-          {withDayDividers(messages).map(({ m, divider }) => {
+          {withDayDividers(messages, new Date(), { locale: displayLocale(), today: t("common:time.today"), yesterday: t("common:time.yesterday") }).map(({ m, divider }) => {
             const mine = m.side === "parent";
             return (
               <div key={m.id}>
@@ -247,19 +253,19 @@ function ChildChat() {
         <div style={{ maxWidth: layout.contentMax, margin: "0 auto" }}>
           {photo && (
             <div style={{ display: "flex", alignItems: "center", gap: spacing.sm, marginBottom: spacing.xs }}>
-              <img src={photo} alt="Photo to send" style={{ width: 52, height: 52, objectFit: "cover", borderRadius: radius.sm }} />
-              <button type="button" onClick={() => setPhoto("")} style={{ background: "none", border: "none", color: colors.dangerStrong, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>Remove</button>
+              <img src={photo} alt={t("chat.photoToSend")} style={{ width: 52, height: 52, objectFit: "cover", borderRadius: radius.sm }} />
+              <button type="button" onClick={() => setPhoto("")} style={{ background: "none", border: "none", color: colors.dangerStrong, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>{t("medication.remove")}</button>
             </div>
           )}
           <div style={{ display: "flex", alignItems: "flex-end", gap: spacing.xs }}>
             <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} style={{ display: "none" }} />
-            <button type="button" onClick={() => fileRef.current?.click()} aria-label="Add a photo" disabled={!activeId} style={{
+            <button type="button" onClick={() => fileRef.current?.click()} aria-label={t("chat.addPhoto")} disabled={!activeId} style={{
               width: 44, height: 44, flexShrink: 0, borderRadius: radius.pill, border: `1px solid ${colors.surface.border}`,
               background: colors.surface.card, fontSize: 18, cursor: "pointer",
             }}>📷</button>
             <textarea
-              value={text} onChange={e => setText(e.target.value.slice(0, MAX_TEXT))} rows={1} placeholder="Write a message…"
-              aria-label="Message"
+              value={text} onChange={e => setText(e.target.value.slice(0, MAX_TEXT))} rows={1} placeholder={t("chat.placeholder")}
+              aria-label={t("chat.message")}
               onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) send(e); }}
               style={{
                 flex: 1, minHeight: 44, maxHeight: 120, resize: "none", padding: `10px ${spacing.md}px`,
@@ -267,22 +273,22 @@ function ChildChat() {
                 background: colors.surface.card, color: colors.text.primary, outline: "none", boxSizing: "border-box",
               }}
             />
-            <button type="submit" disabled={sending || (!text.trim() && !photo) || !activeId} aria-label="Send" style={{
+            <button type="submit" disabled={sending || (!text.trim() && !photo) || !activeId} aria-label={t("chat.send")} style={{
               height: 44, padding: `0 ${spacing.md}px`, flexShrink: 0, borderRadius: radius.pill, border: "none", fontWeight: 700, fontSize: 15,
               background: sending || (!text.trim() && !photo) ? colors.gray200 : colors.brand.primary,
               color: sending || (!text.trim() && !photo) ? colors.text.muted : colors.brand.onPrimary,
               cursor: sending ? "default" : "pointer",
-            }}>{sending ? "…" : "Send"}</button>
+            }}>{sending ? "…" : t("chat.send")}</button>
           </div>
         </div>
       </form>
 
       {viewing && (
-        <div role="dialog" aria-label="Photo" onClick={() => setViewing("")} style={{
+        <div role="dialog" aria-label={t("chat.photo")} onClick={() => setViewing("")} style={{
           position: "fixed", inset: 0, zIndex: 100, background: colors.surface.scrim,
           display: "flex", alignItems: "center", justifyContent: "center", padding: spacing.lg, cursor: "zoom-out",
         }}>
-          <img src={viewing} alt="Photo in the conversation" style={{ maxWidth: "100%", maxHeight: "100%", borderRadius: radius.lg }} />
+          <img src={viewing} alt={t("chat.photoAlt")} style={{ maxWidth: "100%", maxHeight: "100%", borderRadius: radius.lg }} />
         </div>
       )}
     </div>

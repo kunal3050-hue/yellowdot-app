@@ -10,8 +10,8 @@ import usePTM from "../hooks/usePTM";
 import parentService from "../services/parentService";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { formatDate } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
 
-const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 function todayISO() { return new Date().toISOString().slice(0, 10); }
 
@@ -37,14 +37,15 @@ function ptmStatus(meetingDate) {
 }
 
 const STATUS_META = {
-  upcoming:  { label: "Upcoming", fg: colors.successStrong, bg: colors.successSoft,  bd: colors.successBorder },
-  today:     { label: "Today!",   fg: colors.yellow700,     bg: colors.yellow100,     bd: colors.yellow200 },
-  completed: { label: "Completed",fg: colors.gray500,       bg: colors.gray100,       bd: colors.gray200 },
+  upcoming:  { labelKey: "events.upcomingTag", fg: colors.successStrong, bg: colors.successSoft,  bd: colors.successBorder },
+  today:     { labelKey: "events.todayTag",   fg: colors.yellow700,     bg: colors.yellow100,     bd: colors.yellow200 },
+  completed: { labelKey: "events.completedTag", fg: colors.gray500,       bg: colors.gray100,       bd: colors.gray200 },
 };
 
 // ── Slot Picker Modal ─────────────────────────────────────────────────────────
 
 function SlotPickerModal({ ptm, studentId, onBook, onClose }) {
+  const { t } = useTranslation("parent");
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [booking,      setBooking]      = useState(false);
   const [error,        setError]        = useState("");
@@ -57,7 +58,7 @@ function SlotPickerModal({ ptm, studentId, onBook, onClose }) {
       await onBook(ptm.id, studentId, selectedSlot.id);
       onClose();
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || "Booking failed. Please try again.");
+      setError(e?.response?.data?.error || e.message || t("ptm.bookFailed"));
     } finally {
       setBooking(false);
     }
@@ -81,7 +82,7 @@ function SlotPickerModal({ ptm, studentId, onBook, onClose }) {
           borderRadius: `${radius.card}px ${radius.card}px 0 0`,
         }}>
           <p style={{ ...typography.meta, color: colors.yellow700, fontWeight: typography.weight.bold, textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: 4 }}>
-            Book a Slot
+            {t("ptm.bookSlot")}
           </p>
           <h2 style={{ ...typography.h2, color: colors.text.primary, margin: 0 }}>{ptm.title}</h2>
           <p style={{ ...typography.caption, color: colors.text.muted, marginTop: 4 }}>{fmtDate(ptm.meetingDate)}</p>
@@ -89,7 +90,7 @@ function SlotPickerModal({ ptm, studentId, onBook, onClose }) {
 
         <div style={{ padding: spacing.lg }}>
           {(ptm.slotsByTeacher || []).length === 0 ? (
-            <p style={{ ...typography.body, color: colors.text.muted, textAlign: "center" }}>No slots available at the moment.</p>
+            <p style={{ ...typography.body, color: colors.text.muted, textAlign: "center" }}>{t("ptm.noSlotsNow")}</p>
           ) : (
             ptm.slotsByTeacher.map(group => (
               <div key={group.teacherId} style={{ marginBottom: spacing.lg }}>
@@ -142,7 +143,7 @@ function SlotPickerModal({ ptm, studentId, onBook, onClose }) {
               border: `1px solid ${colors.surface.border}`, background: colors.surface.raised,
               color: colors.text.secondary, fontSize: typography.size.caption, fontWeight: typography.weight.semibold,
               cursor: "pointer",
-            }}>Cancel</button>
+            }}>{t("common:actions.cancel")}</button>
             <button onClick={handleBook} disabled={!selectedSlot || booking} style={{
               flex: 2, padding: `${spacing.md}px`, borderRadius: radius.md,
               background: selectedSlot ? "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)" : colors.gray100,
@@ -151,7 +152,7 @@ function SlotPickerModal({ ptm, studentId, onBook, onClose }) {
               border: "none", cursor: selectedSlot ? "pointer" : "not-allowed",
               boxShadow: selectedSlot ? "0 4px 12px rgba(212,170,31,0.35)" : "none",
             }}>
-              {booking ? "Booking…" : "Confirm Booking"}
+              {booking ? t("ptm.booking") : t("ptm.confirm")}
             </button>
           </div>
         </div>
@@ -163,11 +164,12 @@ function SlotPickerModal({ ptm, studentId, onBook, onClose }) {
 // ── PTM Card ──────────────────────────────────────────────────────────────────
 
 function PtmCard({ ptm, studentId, onReload }) {
+  const { t } = useTranslation("parent");
   const status  = ptmStatus(ptm.meetingDate);
   const sm      = STATUS_META[status];
   const d       = ptm.meetingDate ? new Date(`${ptm.meetingDate}T00:00:00`) : null;
   const dayNum  = d ? d.getDate() : "?";
-  const monthStr = d ? MONTHS[d.getMonth()] : "";
+  const monthStr = d ? formatDate(d, { month: "short" }) : "";
   const isToday  = status === "today";
 
   const [showPicker,   setShowPicker]   = useState(false);
@@ -190,7 +192,7 @@ function PtmCard({ ptm, studentId, onReload }) {
   };
 
   const handleCancel = async () => {
-    if (!window.confirm("Cancel this PTM appointment?")) return;
+    if (!window.confirm(t("ptm.cancelConfirm"))) return;
     setCancelling(true);
     try {
       await parentService.cancelPtmBooking(booking.id);
@@ -227,12 +229,12 @@ function PtmCard({ ptm, studentId, onReload }) {
               ...typography.meta, fontWeight: typography.weight.bold,
               color: sm.fg, background: sm.bg, border: `1px solid ${sm.bd}`,
               borderRadius: radius.pill, padding: `2px ${spacing.sm}px`,
-            }}>{sm.label}</span>
+            }}>{t(sm.labelKey)}</span>
             {ptm.availableSlots > 0 && (
               <span style={{
                 ...typography.meta, color: colors.successStrong, background: colors.successSoft,
                 border: `1px solid ${colors.successBorder}`, borderRadius: radius.pill, padding: `2px ${spacing.sm}px`,
-              }}>{ptm.availableSlots} slots open</span>
+              }}>{t("ptm.slotsOpen", { count: ptm.availableSlots })}</span>
             )}
           </div>
 
@@ -280,11 +282,11 @@ function PtmCard({ ptm, studentId, onReload }) {
                 border: "none", cursor: "pointer",
                 boxShadow: "0 4px 12px rgba(212,170,31,0.35)",
               }}>
-                Book Appointment Slot
+                {t("ptm.bookAppointment")}
               </button>
             ) : (
               <p style={{ ...typography.caption, color: colors.text.muted, textAlign: "center" }}>
-                No appointment slots available.
+                {t("ptm.noSlots")}
               </p>
             )
           ) : (
@@ -294,7 +296,7 @@ function PtmCard({ ptm, studentId, onReload }) {
                 borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm,
               }}>
                 <p style={{ ...typography.caption, fontWeight: typography.weight.bold, color: colors.successStrong, marginBottom: 4 }}>
-                  ✅ Appointment Confirmed
+                  ✅ {t("ptm.confirmed")}
                 </p>
                 <p style={{ ...typography.caption, color: colors.text.secondary }}>
                   {booking.slot?.teacherName && `👤 ${booking.slot.teacherName} · `}
@@ -307,13 +309,13 @@ function PtmCard({ ptm, studentId, onReload }) {
                   border: `1px solid ${colors.surface.border}`, background: colors.surface.raised,
                   color: colors.text.secondary, fontSize: typography.size.caption, fontWeight: typography.weight.semibold,
                   cursor: "pointer",
-                }}>Reschedule</button>
+                }}>{t("ptm.reschedule")}</button>
                 <button onClick={handleCancel} disabled={cancelling} style={{
                   flex: 1, padding: `${spacing.sm}px`, borderRadius: radius.md,
                   border: `1px solid ${colors.dangerBorder}`, background: colors.dangerSoft,
                   color: colors.dangerStrong, fontSize: typography.size.caption, fontWeight: typography.weight.semibold,
                   cursor: cancelling ? "not-allowed" : "pointer", opacity: cancelling ? 0.6 : 1,
-                }}>{cancelling ? "Cancelling…" : "Cancel Slot"}</button>
+                }}>{cancelling ? t("ptm.cancelling") : t("ptm.cancelSlot")}</button>
               </div>
             </div>
           )}
@@ -328,21 +330,21 @@ function PtmCard({ ptm, studentId, onReload }) {
             color: colors.yellow700, background: "none", border: "none",
             cursor: "pointer", padding: 0, textDecoration: "underline",
           }}>
-            {showNotes ? "Hide Meeting Notes" : "View Meeting Notes"}
+            {showNotes ? t("ptm.hideNotes") : t("ptm.viewNotes")}
           </button>
           {showNotes && (
             <div style={{ marginTop: spacing.sm, display: "flex", flexDirection: "column", gap: spacing.sm }}>
               {ptm.notes.summary && (
-                <NoteBlock label="Summary" text={ptm.notes.summary} />
+                <NoteBlock label={t("ptm.summary")} text={ptm.notes.summary} />
               )}
               {ptm.notes.strengths && (
-                <NoteBlock label="Strengths" text={ptm.notes.strengths} />
+                <NoteBlock label={t("ptm.strengths")} text={ptm.notes.strengths} />
               )}
               {ptm.notes.improvements && (
-                <NoteBlock label="Areas of Improvement" text={ptm.notes.improvements} />
+                <NoteBlock label={t("ptm.improvements")} text={ptm.notes.improvements} />
               )}
               {ptm.notes.actionItems && (
-                <NoteBlock label="Action Items" text={ptm.notes.actionItems} />
+                <NoteBlock label={t("ptm.actionItems")} text={ptm.notes.actionItems} />
               )}
             </div>
           )}
@@ -385,6 +387,7 @@ function NoteBlock({ label, text }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function PTMPage({ studentId }) {
+  const { t } = useTranslation("parent");
   const { data, loading, error, reload } = usePTM(studentId);
   const ptms = data?.ptms || [];
 
@@ -394,9 +397,9 @@ export default function PTMPage({ studentId }) {
   return (
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Parent-Teacher Meetings</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("ptm.title")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          Schedule your appointment with teachers
+          {t("ptm.subtitle")}
         </p>
       </header>
 
@@ -410,7 +413,7 @@ export default function PTMPage({ studentId }) {
         <>
           {upcoming.length > 0 && (
             <section style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
-              <SectionLabel>Upcoming Meetings</SectionLabel>
+              <SectionLabel>{t("ptm.upcoming")}</SectionLabel>
               {upcoming.map(p => (
                 <PtmCard key={p.id} ptm={p} studentId={studentId} onReload={reload} />
               ))}
@@ -418,7 +421,7 @@ export default function PTMPage({ studentId }) {
           )}
           {completed.length > 0 && (
             <section style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
-              <SectionLabel>Past Meetings</SectionLabel>
+              <SectionLabel>{t("ptm.past")}</SectionLabel>
               {completed.map(p => (
                 <PtmCard key={p.id} ptm={p} studentId={studentId} onReload={reload} />
               ))}
@@ -443,6 +446,7 @@ function SectionLabel({ children }) {
 }
 
 function Empty() {
+  const { t } = useTranslation("parent");
   return (
     <div style={{
       background: colors.surface.card, borderRadius: radius.card, boxShadow: shadows.card,
@@ -460,9 +464,9 @@ function Empty() {
           <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" />
         </svg>
       </div>
-      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>No PTMs scheduled</h2>
+      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>{t("ptm.emptyTitle")}</h2>
       <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>
-        Parent-Teacher Meetings scheduled by the school will appear here.
+        {t("ptm.emptyBody")}
       </p>
     </div>
   );

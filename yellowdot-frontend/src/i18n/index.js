@@ -10,6 +10,8 @@
  * Use it in a component:
  *   const { t } = useTranslation();          // "common" namespace
  *   t("language.title")
+ *   const { t } = useTranslation("parent");  // the parent app's screens
+ *   t("home.title")
  *
  * Switching language goes through applyLanguage(), never i18n.changeLanguage()
  * directly, so the page's lang attribute, the script font and the cached
@@ -19,6 +21,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { BASE_LANGUAGE, isSupportedLanguage, languageInfo } from "./languages";
 import enCommon from "./locales/en/common.json";
+import enParent from "./locales/en/parent.json";
 
 // Every translation file, as a lazy import. The English ones are also in the
 // bundle (above), so these are only ever fetched for the other languages.
@@ -54,9 +57,9 @@ i18n
     lng: cachedLanguage(),
     fallbackLng: BASE_LANGUAGE,
     supportedLngs: false,
-    ns: ["common"],
+    ns: ["common", "parent"],
     defaultNS: "common",
-    resources: { [BASE_LANGUAGE]: { common: enCommon } },
+    resources: { [BASE_LANGUAGE]: { common: enCommon, parent: enParent } },
     partialBundledLanguages: true,
     interpolation: { escapeValue: false },   // React already escapes
     react: { useSuspense: false },
@@ -71,7 +74,7 @@ const loadedFonts = new Set();
  * The family is already in --yd-font, so the browser uses it for those
  * characters as soon as it arrives.
  */
-function ensureFont(family) {
+export function ensureFont(family) {
   if (!family || loadedFonts.has(family) || typeof document === "undefined") return;
   loadedFonts.add(family);
   const link = document.createElement("link");

@@ -10,6 +10,8 @@ import { useState } from "react";
 import useFoodMenu from "../hooks/useFoodMenu";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { formatDate } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../../../i18n/values";
 
 const MEAL_EMOJI = {
   "Breakfast": "🍳", "Mid-Morning": "🥤", "Roti Sabzi": "🫓",
@@ -25,6 +27,7 @@ function fmtDate(iso) {
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 export default function FoodMenu() {
+  const { t } = useTranslation("parent");
   const [date, setDate] = useState(undefined); // undefined → latest from API
   const { data, loading, error } = useFoodMenu(date);
 
@@ -37,9 +40,9 @@ export default function FoodMenu() {
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
 
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Food Menu</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("modules.foodMenu")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          {shownDate ? `${isToday ? "Today · " : ""}${fmtDate(shownDate)}` : "What's on the plate 🍽️"}
+          {shownDate ? `${isToday ? `${t("common:time.today")} · ` : ""}${fmtDate(shownDate)}` : `${t("food.subtitle")} 🍽️`}
         </p>
       </header>
 
@@ -58,7 +61,7 @@ export default function FoodMenu() {
                 border: `1px solid ${sel ? "transparent" : colors.surface.border}`,
                 boxShadow: sel ? shadows.primary : "none",
               }}>
-                {d === todayISO() ? "Today" : fmtDate(d)}
+                {d === todayISO() ? t("common:time.today") : fmtDate(d)}
               </button>
             );
           })}
@@ -84,7 +87,7 @@ export default function FoodMenu() {
                   background: colors.yellow100, border: `1px solid ${colors.yellow200}`,
                   display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0,
                 }}>{MEAL_EMOJI[meal.mealType] || "🍽️"}</span>
-                <span style={{ ...typography.title, color: colors.text.primary }}>{meal.mealType}</span>
+                <span style={{ ...typography.title, color: colors.text.primary }}>{translateValue("meal", meal.mealType)}</span>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: spacing.xs, paddingLeft: 52 }}>
                 {meal.items.map((it, i) => (
@@ -102,6 +105,7 @@ export default function FoodMenu() {
 }
 
 function Empty() {
+  const { t } = useTranslation("parent");
   return (
     <div style={{
       background: colors.surface.card, borderRadius: radius.card, boxShadow: shadows.card,
@@ -112,9 +116,9 @@ function Empty() {
         display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30,
         margin: `0 auto ${spacing.lg}px`, boxShadow: shadows.primary,
       }}>🍽️</div>
-      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>No menu yet</h2>
+      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>{t("food.emptyTitle")}</h2>
       <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>
-        The food menu for this day hasn't been published.
+        {t("food.emptyBody")}
       </p>
     </div>
   );

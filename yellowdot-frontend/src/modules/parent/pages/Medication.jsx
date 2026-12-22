@@ -15,6 +15,8 @@ import { colors, spacing, radius, shadows, typography } from "../theme";
 import { fmtClock, fmtDateRange, fmtDoseTime } from "../../../services/medicationService";
 import { schoolToday } from "../../../utils/schoolDate";
 import { shrinkPhoto } from "../../../utils/shrinkPhoto";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
 
 const errorText = (e, fallback) => e?.response?.data?.error || e?.message || fallback;
 
@@ -69,52 +71,55 @@ function Label({ children, hint }) {
 }
 
 const STATUS_LOOK = {
-  given:    { bg: colors.successSoft, border: colors.successBorder, text: colors.successStrong, label: "Given" },
-  skipped:  { bg: colors.dangerSoft,  border: colors.dangerBorder,  text: colors.dangerStrong,  label: "Not given" },
-  waiting:  { bg: colors.surface.raised, border: colors.surface.border, text: colors.text.muted, label: "Scheduled" },
+  given:    { bg: colors.successSoft, border: colors.successBorder, text: colors.successStrong, labelKey: "medication.given" },
+  skipped:  { bg: colors.dangerSoft,  border: colors.dangerBorder,  text: colors.dangerStrong,  labelKey: "medication.notGiven" },
+  waiting:  { bg: colors.surface.raised, border: colors.surface.border, text: colors.text.muted, labelKey: "medication.scheduled" },
 };
 
 const PAST_SHOWN = 5;
 
 /** "Stopped by you", "Stopped by the school (Priya Principal)" or "Finished". */
-function endedLine(r) {
-  if (r.status !== "cancelled") return `Finished ${fmtDateRange(r.endDate, r.endDate)}`;
+function endedLine(r, t) {
+  if (r.status !== "cancelled") return t("medication.finishedOn", { date: fmtDateRange(r.endDate, r.endDate) });
   const by = r.cancelledBySide === "parent"
-    ? `Stopped by ${r.cancelledByName ? r.cancelledByName.split(" ")[0] : "you"}`
-    : `Stopped by the school${r.cancelledByName ? ` (${r.cancelledByName})` : ""}`;
+    ? (r.cancelledByName ? t("medication.stoppedByName", { name: r.cancelledByName.split(" ")[0] }) : t("medication.stoppedByYou"))
+    : (r.cancelledByName ? t("medication.stoppedBySchoolName", { name: r.cancelledByName }) : t("medication.stoppedBySchool"));
   return `${by} · ${fmtDateRange(r.endedOn, r.endedOn)}`;
 }
 
 function PastRequest({ r, onPhoto }) {
+  const { t } = useTranslation("parent");
   const stopped = r.status === "cancelled";
   return (
     <div style={{ padding: spacing.md, borderRadius: radius.lg, background: colors.surface.raised, border: `1px solid ${colors.surface.border}` }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: spacing.sm, alignItems: "baseline" }}>
         <span style={{ fontWeight: 700, color: colors.text.secondary }}>{r.medicineName} · {r.dosage}</span>
         <span style={{ fontWeight: 700, fontSize: 12, color: stopped ? colors.dangerStrong : colors.text.muted, flexShrink: 0 }}>
-          {stopped ? "Stopped" : "Finished"}
+          {stopped ? t("medication.stopped") : t("medication.finished")}
         </span>
       </div>
       <div style={{ fontSize: 13, color: colors.text.muted, marginTop: 2 }}>
         {r.times.map(fmtDoseTime).join(", ")} · {fmtDateRange(r.startDate, r.endDate)}
       </div>
       <div style={{ fontSize: 13, color: colors.text.secondary, marginTop: spacing.xs }}>
-        {endedLine(r)}
+        {endedLine(r, t)}
         {stopped && r.cancelReason && r.cancelReason !== "Cancelled by parent" ? ` · ${r.cancelReason}` : ""}
       </div>
-      {r.hasPrescription && <TextButton onClick={() => onPhoto(r)}>View photo</TextButton>}
+      {r.hasPrescription && <TextButton onClick={() => onPhoto(r)}>{t("medication.viewPhoto")}</TextButton>}
     </div>
   );
 }
 
 /** A record the school withdrew, e.g. "given" tapped for the wrong child. */
 function Correction({ c }) {
+  const { t } = useTranslation("parent");
+  const status = c.previousStatus === "given" ? t("medication.given") : t("medication.notGiven");
   return (
     <div style={{
       marginTop: spacing.xs, padding: `${spacing.xs}px ${spacing.sm}px`, borderRadius: radius.sm,
       background: colors.warningSoft, border: `1px solid ${colors.warningBorder}`, color: colors.warningStrong, fontSize: 12,
     }}>
-      School corrected a “{c.previousStatus === "given" ? "Given" : "Not given"}” record{c.recordedAt ? ` from ${fmtClock(c.recordedAt)}` : ""}: {c.reason}
+      {c.recordedAt ? t("medication.correctedAt", { status, time: fmtClock(c.recordedAt) }) : t("medication.corrected", { status })}: {c.reason}
     </div>
   );
 }
@@ -122,6 +127,7 @@ function Correction({ c }) {
 // ── Request form ────────────────────────────────────────────────────
 
 function RequestForm({ child, today, onDone, onCancel }) {
+  const { t } = useTranslation("parent");
   const [medicineName, setMedicineName] = useState("");
   const [dosage, setDosage]             = useState("");
   const [times, setTimes]               = useState(["12:00"]);
@@ -134,10 +140,10 @@ function RequestForm({ child, today, onDone, onCancel }) {
   const [busy, setBusy]                 = useState(false);
   const [error, setError]               = useState("");
 
-  const firstName = (child?.studentName || "your child").split(" ")[0];
+  const firstName = child?.studentName ? child.studentName.split(" ")[0] : t("medication.yourChild");
   const ready = medicineName.trim() && dosage.trim() && times.some(Boolean) && consent && !busy;
 
-  function setTime(i, v) { setTimes(ts => ts.map((t, j) => (j === i ? v : t))); }
+  function setTime(i, v) { setTimes(ts => ts.map((tm, j) => (j === i ? v : tm))); }
 
   async function pickPhoto(e) {
     const file = e.target.files?.[0];
@@ -157,7 +163,7 @@ function RequestForm({ child, today, onDone, onCancel }) {
       });
       onDone();
     } catch (err) {
-      setError(errorText(err, "Could not send the request. Try again."));
+      setError(errorText(err, t("medication.sendFailed")));
       setBusy(false);
     }
   }
@@ -165,46 +171,46 @@ function RequestForm({ child, today, onDone, onCancel }) {
   return (
     <Card>
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
-        <SectionTitle>Medicine for {firstName}</SectionTitle>
+        <SectionTitle>{t("medication.medicineFor", { name: firstName })}</SectionTitle>
 
-        <label><Label>Medicine name</Label>
-          <input style={field} value={medicineName} onChange={e => setMedicineName(e.target.value)} maxLength={80} placeholder="e.g. Calpol syrup" /></label>
+        <label><Label>{t("medication.medicineName")}</Label>
+          <input style={field} value={medicineName} onChange={e => setMedicineName(e.target.value)} maxLength={80} placeholder={t("medication.medicineNameHint")} /></label>
 
-        <label><Label>How much each time</Label>
-          <input style={field} value={dosage} onChange={e => setDosage(e.target.value)} maxLength={40} placeholder="e.g. 5 ml, 1 tablet" /></label>
+        <label><Label>{t("medication.dosage")}</Label>
+          <input style={field} value={dosage} onChange={e => setDosage(e.target.value)} maxLength={40} placeholder={t("medication.dosageHint")} /></label>
 
         <div>
-          <Label hint="school time">When to give it</Label>
+          <Label hint={t("medication.schoolTime")}>{t("medication.when")}</Label>
           <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
-            {times.map((t, i) => (
+            {times.map((tm, i) => (
               <div key={i} style={{ display: "flex", gap: spacing.sm, alignItems: "center" }}>
-                <input type="time" style={field} value={t} onChange={e => setTime(i, e.target.value)} aria-label={`Dose ${i + 1} time`} />
-                {times.length > 1 && <TextButton tone="danger" onClick={() => setTimes(ts => ts.filter((_, j) => j !== i))}>Remove</TextButton>}
+                <input type="time" style={field} value={tm} onChange={e => setTime(i, e.target.value)} aria-label={t("medication.doseTime", { n: i + 1 })} />
+                {times.length > 1 && <TextButton tone="danger" onClick={() => setTimes(ts => ts.filter((_, j) => j !== i))}>{t("medication.remove")}</TextButton>}
               </div>
             ))}
-            {times.length < 6 && <TextButton onClick={() => setTimes(ts => [...ts, ""])}>+ Add another time</TextButton>}
+            {times.length < 6 && <TextButton onClick={() => setTimes(ts => [...ts, ""])}>+ {t("medication.addTime")}</TextButton>}
           </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.sm }}>
-          <label><Label>From</Label>
+          <label><Label>{t("medication.from")}</Label>
             <input type="date" style={field} value={startDate} min={today} onChange={e => e.target.value && setStartDate(e.target.value)} /></label>
-          <label><Label>Until</Label>
+          <label><Label>{t("medication.until")}</Label>
             <input type="date" style={field} value={endDate < startDate ? startDate : endDate} min={startDate} onChange={e => e.target.value && setEndDate(e.target.value)} /></label>
         </div>
 
-        <label><Label hint="optional">What it is for</Label>
-          <input style={field} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder="e.g. cold, fever" /></label>
+        <label><Label hint={t("medication.optional")}>{t("medication.reason")}</Label>
+          <input style={field} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder={t("medication.reasonHint")} /></label>
 
-        <label><Label hint="optional">Instructions for the teacher</Label>
-          <textarea style={{ ...field, minHeight: 72, resize: "none" }} value={instructions} onChange={e => setInstructions(e.target.value)} maxLength={300} placeholder="e.g. give after lunch, shake well" /></label>
+        <label><Label hint={t("medication.optional")}>{t("medication.instructions")}</Label>
+          <textarea style={{ ...field, minHeight: 72, resize: "none" }} value={instructions} onChange={e => setInstructions(e.target.value)} maxLength={300} placeholder={t("medication.instructionsHint")} /></label>
 
         <div>
-          <Label hint="optional">Prescription or label photo</Label>
+          <Label hint={t("medication.optional")}>{t("medication.photo")}</Label>
           {photo ? (
             <div style={{ display: "flex", gap: spacing.md, alignItems: "center" }}>
-              <img src={photo} alt="Prescription" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: radius.sm, border: `1px solid ${colors.surface.border}` }} />
-              <TextButton tone="danger" onClick={() => setPhoto("")}>Remove photo</TextButton>
+              <img src={photo} alt={t("medication.prescription")} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: radius.sm, border: `1px solid ${colors.surface.border}` }} />
+              <TextButton tone="danger" onClick={() => setPhoto("")}>{t("medication.removePhoto")}</TextButton>
             </div>
           ) : (
             <input type="file" accept="image/*" onChange={pickPhoto} style={{ fontSize: 14 }} />
@@ -217,13 +223,13 @@ function RequestForm({ child, today, onDone, onCancel }) {
           fontSize: 14, color: colors.text.secondary, cursor: "pointer",
         }}>
           <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} style={{ width: 20, height: 20, marginTop: 1, flexShrink: 0 }} />
-          <span>I authorise the school to give {firstName} this medicine as described above. I have sent it to school in its original labelled packaging.</span>
+          <span>{t("medication.consent", { name: firstName })}</span>
         </label>
 
         {error && <p role="alert" style={{ margin: 0, color: colors.dangerStrong, fontSize: 14 }}>{error}</p>}
 
-        <PrimaryButton type="submit" disabled={!ready}>{busy ? "Sending…" : "Send to school"}</PrimaryButton>
-        <div style={{ textAlign: "center" }}><TextButton onClick={onCancel}>Cancel</TextButton></div>
+        <PrimaryButton type="submit" disabled={!ready}>{busy ? t("documents.sending") : t("medication.send")}</PrimaryButton>
+        <div style={{ textAlign: "center" }}><TextButton onClick={onCancel}>{t("common:actions.cancel")}</TextButton></div>
       </form>
     </Card>
   );
@@ -232,6 +238,7 @@ function RequestForm({ child, today, onDone, onCancel }) {
 // ── Main ────────────────────────────────────────────────────────────
 
 export default function Medication() {
+  const { t } = useTranslation("parent");
   const { children } = useParentProfile();
   const [activeId, setActiveId] = useState(null);
   const [data, setData]         = useState(null);
@@ -252,7 +259,7 @@ export default function Medication() {
     if (!activeId) return;
     setLoading(true); setError("");
     try { setData(await getMedication(activeId)); }
-    catch (e) { setError(errorText(e, "Could not load medicines.")); }
+    catch (e) { setError(errorText(e, i18n.t("parent:medication.loadFailed"))); }
     finally { setLoading(false); }
   }, [activeId]);
 
@@ -310,9 +317,9 @@ export default function Medication() {
   }, [doses, corrections, today]);
 
   async function stop(r) {
-    if (!window.confirm(`Stop ${r.medicineName}? The school will not give any more doses.`)) return;
-    try { await cancelMedication(r.id); setNotice("Request stopped. The school has been told."); load(); }
-    catch (e) { setError(errorText(e, "Could not stop the request.")); }
+    if (!window.confirm(t("medication.stopConfirm", { name: r.medicineName }))) return;
+    try { await cancelMedication(r.id); setNotice(t("medication.stoppedNotice")); load(); }
+    catch (e) { setError(errorText(e, t("medication.stopFailed"))); }
   }
 
   async function viewPhoto(r) {
@@ -324,9 +331,9 @@ export default function Medication() {
   return (
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Medication</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("modules.medication")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          Ask the school to give a medicine, and see every dose 💊
+          {t("medication.subtitle")} 💊
         </p>
       </header>
 
@@ -361,10 +368,10 @@ export default function Medication() {
         <RequestForm
           child={child} today={today || schoolToday()}
           onCancel={() => setAsking(false)}
-          onDone={() => { setAsking(false); setNotice("Sent. The school will see your request right away."); load(); }}
+          onDone={() => { setAsking(false); setNotice(t("medication.sentNotice")); load(); }}
         />
       ) : (
-        <PrimaryButton disabled={!child} onClick={() => { setNotice(""); setAsking(true); }}>+ Ask school to give a medicine</PrimaryButton>
+        <PrimaryButton disabled={!child} onClick={() => { setNotice(""); setAsking(true); }}>+ {t("medication.ask")}</PrimaryButton>
       )}
 
       {loading && !data ? (
@@ -372,9 +379,9 @@ export default function Medication() {
       ) : (
         <>
           <section>
-            <SectionTitle>Today</SectionTitle>
+            <SectionTitle>{t("common:time.today")}</SectionTitle>
             {todays.length === 0 ? (
-              <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>No medicine is due at school today.</p>
+              <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>{t("medication.noneToday")}</p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
                 {todays.map(row => {
@@ -395,7 +402,7 @@ export default function Medication() {
                         )}
                         {row.corrections.map(c => <Correction key={c.id} c={c} />)}
                       </div>
-                      <span style={{ fontWeight: 700, fontSize: 13, color: look.text }}>{look.label}</span>
+                      <span style={{ fontWeight: 700, fontSize: 13, color: look.text }}>{t(look.labelKey)}</span>
                     </div>
                   );
                 })}
@@ -405,7 +412,7 @@ export default function Medication() {
 
           {active.length > 0 && (
             <section>
-              <SectionTitle>Current requests</SectionTitle>
+              <SectionTitle>{t("medication.current")}</SectionTitle>
               <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
                 {active.map(r => (
                   <Card key={r.id} style={{ padding: spacing.md }}>
@@ -415,12 +422,12 @@ export default function Medication() {
                     </div>
                     {(r.reason || r.instructions) && (
                       <div style={{ fontSize: 13, color: colors.text.muted, marginTop: 2 }}>
-                        {[r.reason && `For ${r.reason}`, r.instructions].filter(Boolean).join(" · ")}
+                        {[r.reason && t("medication.forReason", { reason: r.reason }), r.instructions].filter(Boolean).join(" · ")}
                       </div>
                     )}
                     <div style={{ display: "flex", gap: spacing.lg, marginTop: spacing.xs }}>
-                      {r.hasPrescription && <TextButton onClick={() => viewPhoto(r)}>View photo</TextButton>}
-                      <TextButton tone="danger" onClick={() => stop(r)}>Stop medicine</TextButton>
+                      {r.hasPrescription && <TextButton onClick={() => viewPhoto(r)}>{t("medication.viewPhoto")}</TextButton>}
+                      <TextButton tone="danger" onClick={() => stop(r)}>{t("medication.stop")}</TextButton>
                     </div>
                   </Card>
                 ))}
@@ -430,13 +437,13 @@ export default function Medication() {
 
           {past.length > 0 && (
             <section>
-              <SectionTitle>Stopped and finished</SectionTitle>
+              <SectionTitle>{t("medication.past")}</SectionTitle>
               <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
                 {shownPast.map(r => <PastRequest key={r.id} r={r} onPhoto={viewPhoto} />)}
               </div>
               {past.length > PAST_SHOWN && (
                 <TextButton onClick={() => setShowAllPast(v => !v)}>
-                  {showAllPast ? "Show fewer" : `Show ${past.length - PAST_SHOWN} more`}
+                  {showAllPast ? t("medication.showFewer") : t("medication.showMore", { count: past.length - PAST_SHOWN })}
                 </TextButton>
               )}
             </section>
@@ -444,7 +451,7 @@ export default function Medication() {
 
           {history.length > 0 && (
             <section>
-              <SectionTitle>Earlier doses</SectionTitle>
+              <SectionTitle>{t("medication.earlier")}</SectionTitle>
               <div style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
                 {history.map(([date, list]) => (
                   <div key={date}>
@@ -457,7 +464,7 @@ export default function Medication() {
                     ) : (
                       <div key={d.id} style={{ display: "flex", justifyContent: "space-between", gap: spacing.sm, fontSize: 14, padding: `${spacing.xs}px 0`, color: colors.text.secondary }}>
                         <span>{fmtDoseTime(d.time)} · {d.medicineName} {d.dosage}{d.note ? ` · ${d.note}` : ""}</span>
-                        <span style={{ fontWeight: 700, color: STATUS_LOOK[d.status].text }}>{STATUS_LOOK[d.status].label}</span>
+                        <span style={{ fontWeight: 700, color: STATUS_LOOK[d.status].text }}>{t(STATUS_LOOK[d.status].labelKey)}</span>
                       </div>
                     ))}
                   </div>
@@ -470,9 +477,9 @@ export default function Medication() {
 
       {photo && (
         <div onClick={() => setPhoto(null)} style={{ position: "fixed", inset: 0, background: colors.surface.scrim, zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: spacing.lg }}>
-          {photo.src === null ? <span style={{ color: colors.text.onDark }}>Loading…</span>
-            : photo.src ? <img src={photo.src} alt="Prescription" style={{ maxWidth: "100%", maxHeight: "90vh", borderRadius: radius.lg }} />
-            : <span style={{ color: colors.text.onDark }}>No photo.</span>}
+          {photo.src === null ? <span style={{ color: colors.text.onDark }}>{t("common:actions.loading")}</span>
+            : photo.src ? <img src={photo.src} alt={t("medication.prescription")} style={{ maxWidth: "100%", maxHeight: "90vh", borderRadius: radius.lg }} />
+            : <span style={{ color: colors.text.onDark }}>{t("medication.noPhoto")}</span>}
         </div>
       )}
     </div>

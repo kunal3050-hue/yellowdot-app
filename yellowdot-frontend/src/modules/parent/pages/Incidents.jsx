@@ -8,19 +8,21 @@ import { useSearchParams } from "react-router-dom";
 import { useIncidents } from "../hooks/useIncidents";
 import { acknowledgeIncident } from "../services/parentService";
 import { formatDate, formatDateTime } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../../../i18n/values";
 
 const SEVERITY_META = {
-  low:      { label: "Low",      color: "#15803d", bg: "#f0fdf4", border: "#bbf7d0", dot: "#22c55e" },
-  medium:   { label: "Medium",   color: "#b45309", bg: "#fffbeb", border: "#fde68a", dot: "#f59e0b" },
-  high:     { label: "High",     color: "#c2410c", bg: "#fff7ed", border: "#fed7aa", dot: "#f97316" },
-  critical: { label: "Critical", color: "#dc2626", bg: "#fef2f2", border: "#fecaca", dot: "#ef4444" },
+  low:      { labelKey: "incidents.severity.low",      color: "#15803d", bg: "#f0fdf4", border: "#bbf7d0", dot: "#22c55e" },
+  medium:   { labelKey: "incidents.severity.medium",   color: "#b45309", bg: "#fffbeb", border: "#fde68a", dot: "#f59e0b" },
+  high:     { labelKey: "incidents.severity.high",     color: "#c2410c", bg: "#fff7ed", border: "#fed7aa", dot: "#f97316" },
+  critical: { labelKey: "incidents.severity.critical", color: "#dc2626", bg: "#fef2f2", border: "#fecaca", dot: "#ef4444" },
 };
 
 const STATUS_META = {
-  open:         { label: "Open",         color: "#1d4ed8", bg: "#eff6ff", border: "#bfdbfe" },
-  under_review: { label: "Under Review", color: "#d97706", bg: "#fffbeb", border: "#fde68a" },
-  resolved:     { label: "Resolved",     color: "#15803d", bg: "#f0fdf4", border: "#bbf7d0" },
-  closed:       { label: "Closed",       color: "#6b7280", bg: "#F1F1F1", border: "#e5e7eb" },
+  open:         { labelKey: "incidents.status.open",         color: "#1d4ed8", bg: "#eff6ff", border: "#bfdbfe" },
+  under_review: { labelKey: "incidents.status.under_review", color: "#d97706", bg: "#fffbeb", border: "#fde68a" },
+  resolved:     { labelKey: "incidents.status.resolved",     color: "#15803d", bg: "#f0fdf4", border: "#bbf7d0" },
+  closed:       { labelKey: "incidents.status.closed",       color: "#6b7280", bg: "#F1F1F1", border: "#e5e7eb" },
 };
 
 function sev(v) { return SEVERITY_META[v] || SEVERITY_META.low; }
@@ -39,6 +41,7 @@ function fmtTime(t) {
 // ── Acknowledge modal ─────────────────────────────────────────────────────────
 
 function AcknowledgeModal({ incident, onDone, onClose }) {
+  const { t } = useTranslation("parent");
   const [notes, setNotes]     = useState("");
   const [saving, setSaving]   = useState(false);
   const [error, setError]     = useState("");
@@ -51,7 +54,7 @@ function AcknowledgeModal({ incident, onDone, onClose }) {
       onDone();
       onClose();
     } catch (e) {
-      setError(e?.response?.data?.error || "Failed to acknowledge.");
+      setError(e?.response?.data?.error || t("incidents.ackFailed"));
     } finally {
       setSaving(false);
     }
@@ -73,22 +76,21 @@ function AcknowledgeModal({ incident, onDone, onClose }) {
         {/* Header */}
         <div className="px-6 pt-3 pb-4"
           style={{ background: "linear-gradient(160deg,#fff7d6 0%,#f8ebbf 50%,#f5e4a8 100%)" }}>
-          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.2em] uppercase mb-1">ACKNOWLEDGE REPORT</p>
-          <h2 className="text-lg font-black text-[#2a1c06]">{incident.incidentType}</h2>
+          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.2em] uppercase mb-1">{t("incidents.ackReport")}</p>
+          <h2 className="text-lg font-black text-[#2a1c06]">{translateValue("incidentType", incident.incidentType)}</h2>
           <p className="text-xs text-[#9a7a18]">{incident.studentName} · {fmtDate(incident.incidentDate)}</p>
         </div>
 
         <div className="px-6 pt-5">
           <p className="text-[12px] text-[#5a4d40] mb-4 leading-relaxed">
-            By acknowledging this report, you confirm that you have read and understood the incident details.
-            You may optionally add a note.
+            {t("incidents.ackBody")}
           </p>
 
           <label className="block text-[10px] font-bold text-[#9a7a18] uppercase tracking-[0.1em] mb-1.5">
-            Your note (optional)
+            {t("incidents.yourNote")}
           </label>
           <textarea rows={3} className="w-full px-4 py-3 rounded-2xl border border-[#e5dfc0] bg-white text-[#3a2a06] text-sm placeholder:text-[#a39070] focus:outline-none focus:ring-2 focus:ring-[#f4c430]/35 resize-none"
-            placeholder="I have read this report…"
+            placeholder={t("incidents.notePlaceholder")}
             value={notes} onChange={e => setNotes(e.target.value)} />
 
           {error && <p className="mt-2 text-red-500 text-sm">{error}</p>}
@@ -96,12 +98,12 @@ function AcknowledgeModal({ incident, onDone, onClose }) {
           <div className="flex gap-3 mt-4">
             <button onClick={onClose}
               className="flex-1 py-3.5 rounded-2xl border border-[#e5dfc0] text-[#9a7228] font-semibold text-sm">
-              Cancel
+              {t("common:actions.cancel")}
             </button>
             <button onClick={handleAck} disabled={saving}
               className="flex-1 py-3.5 rounded-2xl font-bold text-sm text-[#5a4010] disabled:opacity-50"
               style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.30)" }}>
-              {saving ? "Confirming…" : "I Acknowledge"}
+              {saving ? t("incidents.confirming") : t("incidents.iAcknowledge")}
             </button>
           </div>
         </div>
@@ -115,6 +117,7 @@ function AcknowledgeModal({ incident, onDone, onClose }) {
 // ── Incident detail card ──────────────────────────────────────────────────────
 
 function IncidentDetailModal({ incident, onAcknowledge, onClose }) {
+  const { t } = useTranslation("parent");
   const s = sev(incident.severity);
   const st = sts(incident.status);
 
@@ -137,44 +140,44 @@ function IncidentDetailModal({ incident, onAcknowledge, onClose }) {
           <div className="flex flex-wrap gap-2 mb-2">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border"
               style={{ color: s.color, background: s.bg, borderColor: s.border }}>
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.dot }} /> {s.label}
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.dot }} /> {t(s.labelKey)}
             </span>
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border"
               style={{ color: st.color, background: st.bg, borderColor: st.border }}>
-              {st.label}
+              {t(st.labelKey)}
             </span>
           </div>
-          <h2 className="text-xl font-black text-[#2a1c06]">{incident.incidentType}</h2>
+          <h2 className="text-xl font-black text-[#2a1c06]">{translateValue("incidentType", incident.incidentType)}</h2>
           <p className="text-sm text-[#9a7a18] font-semibold">{incident.studentName}</p>
           <p className="text-xs text-[#7a6640] mt-0.5">
             {fmtDate(incident.incidentDate)} {incident.incidentTime && `· ${fmtTime(incident.incidentTime)}`}
-            {incident.location && ` · ${incident.location === "Other" ? incident.locationOther : incident.location}`}
+            {incident.location && ` · ${incident.location === "Other" ? incident.locationOther : translateValue("location", incident.location)}`}
           </p>
         </div>
 
         {/* Scrollable content */}
         <div className="overflow-y-auto px-6 flex-1"
           style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom))" }}>
-          <Section title="What Happened">
+          <Section title={t("incidents.whatHappened")}>
             <p className="text-sm text-[#3a2a06] leading-relaxed">{incident.description}</p>
           </Section>
 
-          <Section title="Immediate Response">
+          <Section title={t("incidents.immediateResponse")}>
             <p className="text-sm text-[#3a2a06] leading-relaxed">{incident.immediateResponse}</p>
           </Section>
 
-          <Section title="Action Taken">
+          <Section title={t("incidents.actionTaken")}>
             <p className="text-sm text-[#3a2a06] leading-relaxed">{incident.actionTaken}</p>
           </Section>
 
           {incident.reportedByName && (
-            <Section title="Reported By">
+            <Section title={t("incidents.reportedBy")}>
               <p className="text-sm text-[#3a2a06] font-semibold">{incident.reportedByName}</p>
             </Section>
           )}
 
           {(incident.photoUrls || []).length > 0 && (
-            <Section title={`Photos (${incident.photoUrls.length})`}>
+            <Section title={t("incidents.photos", { count: incident.photoUrls.length })}>
               <div className="flex flex-wrap gap-2">
                 {incident.photoUrls.map((url, i) => (
                   <a key={i} href={url} target="_blank" rel="noopener noreferrer">
@@ -193,7 +196,7 @@ function IncidentDetailModal({ incident, onAcknowledge, onClose }) {
                 : { background: "#fffbeb", borderColor: "#fde68a" }}>
               {incident.acknowledged ? (
                 <div>
-                  <p className="text-sm font-bold text-[#15803d]">✓ You have acknowledged this report</p>
+                  <p className="text-sm font-bold text-[#15803d]">✓ {t("incidents.acknowledged")}</p>
                   {incident.acknowledgementNotes && (
                     <p className="text-xs text-[#3a7a28] mt-1">"{incident.acknowledgementNotes}"</p>
                   )}
@@ -203,12 +206,12 @@ function IncidentDetailModal({ incident, onAcknowledge, onClose }) {
                 </div>
               ) : (
                 <div>
-                  <p className="text-sm font-bold text-[#d97706] mb-1">⏳ Acknowledgement Required</p>
-                  <p className="text-xs text-[#7a5a28] mb-3">The school requires you to confirm you have read this report.</p>
+                  <p className="text-sm font-bold text-[#d97706] mb-1">⏳ {t("incidents.ackRequired")}</p>
+                  <p className="text-xs text-[#7a5a28] mb-3">{t("incidents.ackRequiredBody")}</p>
                   <button onClick={onAcknowledge}
                     className="w-full py-3 rounded-2xl font-bold text-sm text-[#5a4010]"
                     style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.25)" }}>
-                    Acknowledge Report
+                    {t("incidents.acknowledge")}
                   </button>
                 </div>
               )}
@@ -234,6 +237,7 @@ function Section({ title, children }) {
 // ── Incident summary card ─────────────────────────────────────────────────────
 
 function IncidentCard({ incident, onView }) {
+  const { t } = useTranslation("parent");
   const s = sev(incident.severity);
   const st = sts(incident.status);
 
@@ -250,19 +254,19 @@ function IncidentCard({ incident, onView }) {
             <div className="flex flex-wrap gap-1.5 mb-1.5">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border"
                 style={{ color: s.color, background: s.bg, borderColor: s.border }}>
-                <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.dot }} /> {s.label}
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.dot }} /> {t(s.labelKey)}
               </span>
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold border"
                 style={{ color: st.color, background: st.bg, borderColor: st.border }}>
-                {st.label}
+                {t(st.labelKey)}
               </span>
               {incident.acknowledgementRequired && !incident.acknowledged && (
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#fffbeb] border border-[#fde68a] text-[#d97706]">
-                  ⏳ Ack needed
+                  ⏳ {t("incidents.ackNeeded")}
                 </span>
               )}
             </div>
-            <p className="text-[14px] font-bold text-[#2a1c06] leading-tight">{incident.incidentType}</p>
+            <p className="text-[14px] font-bold text-[#2a1c06] leading-tight">{translateValue("incidentType", incident.incidentType)}</p>
             <p className="text-[11px] text-[#9a7a18] font-semibold">{incident.studentName}</p>
           </div>
           <svg className="w-4 h-4 text-[#c0b090] flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
@@ -270,7 +274,7 @@ function IncidentCard({ incident, onView }) {
 
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-[#7a6640]">
           <span>📅 {fmtDate(incident.incidentDate)}</span>
-          {incident.location && <span>📍 {incident.location === "Other" ? incident.locationOther : incident.location}</span>}
+          {incident.location && <span>📍 {incident.location === "Other" ? incident.locationOther : translateValue("location", incident.location)}</span>}
           {(incident.photoUrls || []).length > 0 && <span>📷 {incident.photoUrls.length} photo{incident.photoUrls.length !== 1 ? "s" : ""}</span>}
         </div>
       </div>
@@ -281,6 +285,7 @@ function IncidentCard({ incident, onView }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function ParentIncidents() {
+  const { t } = useTranslation("parent");
   const { data, loading, error, reload } = useIncidents();
   const [selected,      setSelected]     = useState(null);
   const [ackTarget,     setAckTarget]    = useState(null);
@@ -318,7 +323,7 @@ export default function ParentIncidents() {
     return (
       <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
         <p className="text-[#c04030] text-sm mb-4">{error}</p>
-        <button onClick={reload} className="px-6 py-2.5 rounded-xl bg-[#f9dc5a] font-bold text-sm text-[#5a4010]">Retry</button>
+        <button onClick={reload} className="px-6 py-2.5 rounded-xl bg-[#f9dc5a] font-bold text-sm text-[#5a4010]">{t("common:actions.retry")}</button>
       </div>
     );
   }
@@ -333,8 +338,8 @@ export default function ParentIncidents() {
             <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
           </svg>
         </div>
-        <h2 className="text-lg font-black text-[#2a1c06] mb-1">No Incidents</h2>
-        <p className="text-sm text-[#a39070]">No incident reports have been filed for your children.</p>
+        <h2 className="text-lg font-black text-[#2a1c06] mb-1">{t("incidents.emptyTitle")}</h2>
+        <p className="text-sm text-[#a39070]">{t("incidents.emptyBody")}</p>
       </div>
     );
   }
@@ -344,23 +349,23 @@ export default function ParentIncidents() {
 
       {/* Header */}
       <div>
-        <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.2em] uppercase mb-0.5">SAFETY</p>
-        <h1 className="text-2xl font-black text-[#2a1c06]">Incident Reports</h1>
-        <p className="text-xs text-[#a08040] mt-0.5">{incidents.length} report{incidents.length !== 1 ? "s" : ""} on file</p>
+        <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.2em] uppercase mb-0.5">{t("incidents.safety")}</p>
+        <h1 className="text-2xl font-black text-[#2a1c06]">{t("incidents.title")}</h1>
+        <p className="text-xs text-[#a08040] mt-0.5">{t("incidents.onFile", { count: incidents.length })}</p>
       </div>
 
       {/* Pending acknowledgements callout */}
       {pendingAck.length > 0 && (
         <div className="p-4 rounded-2xl border-2 border-[#fde68a] bg-[#fffbeb]">
-          <p className="text-sm font-bold text-[#d97706] mb-1">⏳ {pendingAck.length} report{pendingAck.length > 1 ? "s need" : " needs"} your acknowledgement</p>
-          <p className="text-xs text-[#7a5a28]">Tap each report below to read the details and acknowledge.</p>
+          <p className="text-sm font-bold text-[#d97706] mb-1">⏳ {t("incidents.needAck", { count: pendingAck.length })}</p>
+          <p className="text-xs text-[#7a5a28]">{t("incidents.tapEach")}</p>
         </div>
       )}
 
       {/* Pending ack incidents */}
       {pendingAck.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-[10px] font-black text-[#d97706] uppercase tracking-[0.15em]">Awaiting Acknowledgement</p>
+          <p className="text-[10px] font-black text-[#d97706] uppercase tracking-[0.15em]">{t("incidents.awaiting")}</p>
           {pendingAck.map(inc => (
             <IncidentCard key={inc.id} incident={inc} onView={() => setSelected(inc)} />
           ))}
@@ -371,7 +376,7 @@ export default function ParentIncidents() {
       {rest.length > 0 && (
         <div className="flex flex-col gap-2">
           {pendingAck.length > 0 && (
-            <p className="text-[10px] font-black text-[#9a7a18] uppercase tracking-[0.15em]">All Reports</p>
+            <p className="text-[10px] font-black text-[#9a7a18] uppercase tracking-[0.15em]">{t("incidents.all")}</p>
           )}
           {rest.map(inc => (
             <IncidentCard key={inc.id} incident={inc} onView={() => setSelected(inc)} />

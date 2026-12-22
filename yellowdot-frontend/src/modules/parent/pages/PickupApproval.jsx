@@ -18,6 +18,8 @@ import { api } from "../../../services/authService";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { PLATFORM_NAME } from "../../../config/environment";
 import { formatDateTime } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
 
 // ── WebAuthn — platform authenticator challenge ────────────────────
 //
@@ -68,12 +70,12 @@ async function triggerDeviceAuth(requestId) {
   } catch (err) {
     if (err.name === "NotAllowedError") {
       throw Object.assign(
-        new Error("Verification cancelled or timed out. Please try again."),
+        new Error(i18n.t("parent:pickup.cancelled")),
         { code: "CANCELLED" }
       );
     }
     throw Object.assign(
-      new Error("Device authentication failed. Please try again."),
+      new Error(i18n.t("parent:pickup.authFailed")),
       { code: "FAILED" }
     );
   }
@@ -115,6 +117,7 @@ const T = {
 // ── Main component ─────────────────────────────────────────────────
 
 export default function PickupApproval() {
+  const { t } = useTranslation("parent");
   const [requests, setRequests]   = useState([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
@@ -127,7 +130,7 @@ export default function PickupApproval() {
       const data = res.data || res;
       setRequests((data.requests || []).map(r => ({ ...r, id: r.id || r.requestId })));
     } catch (e) {
-      setError(e.response?.data?.error || e.message || "Failed to load requests.");
+      setError(e.response?.data?.error || e.message || i18n.t("parent:pickup.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -161,7 +164,7 @@ export default function PickupApproval() {
             fontWeight: typography.weight.bold,
             color: T.text,
           }}>
-            Pickup Approval
+            {t("modules.pickupApproval")}
           </span>
           {pending.length > 0 && (
             <span style={{
@@ -179,7 +182,7 @@ export default function PickupApproval() {
           )}
         </div>
         <div style={{ fontSize: typography.size.xs, color: T.text3, marginTop: spacing.xs }}>
-          Review unknown persons requesting to pick up your child
+          {t("pickup.subtitle")}
         </div>
       </div>
 
@@ -189,7 +192,7 @@ export default function PickupApproval() {
         {loading && (
           <div style={{ textAlign: "center", padding: `${spacing["4xl"]}px 0`, color: T.text3 }}>
             <div style={{ fontSize: 36, marginBottom: spacing.sm }}>⏳</div>
-            <div style={{ fontSize: typography.size.sm }}>Loading requests…</div>
+            <div style={{ fontSize: typography.size.sm }}>{t("pickup.loading")}</div>
           </div>
         )}
 
@@ -221,7 +224,7 @@ export default function PickupApproval() {
                 cursor: "pointer",
               }}
             >
-              Retry
+              {t("common:actions.retry")}
             </button>
           </div>
         )}
@@ -234,7 +237,7 @@ export default function PickupApproval() {
           <>
             {pending.length > 0 && (
               <div style={{ marginBottom: spacing["2xl"] }}>
-                <SectionHeading label="Pending" />
+                <SectionHeading label={t("pickup.pending")} />
                 <div style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
                   {pending.map(r => (
                     <RequestCard key={r.id} request={r} onUpdate={updateRequest} />
@@ -245,7 +248,7 @@ export default function PickupApproval() {
 
             {completed.length > 0 && (
               <div>
-                <SectionHeading label="Completed" />
+                <SectionHeading label={t("events.completedTag")} />
                 <div style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
                   {completed.map(r => (
                     <RequestCard key={r.id} request={r} onUpdate={updateRequest} readOnly />
@@ -263,6 +266,7 @@ export default function PickupApproval() {
 // ── RequestCard ────────────────────────────────────────────────────
 
 function RequestCard({ request: r, onUpdate, readOnly = false }) {
+  const { t } = useTranslation("parent");
   // "biometric" = device-auth gate shown; "rejected" = reject confirm shown
   const [confirming,   setConfirming]   = useState(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -290,14 +294,13 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
       if (err.code === "UNSUPPORTED") {
         // Browser / OS doesn't support WebAuthn — block approval and explain
         setActionError(
-          "Device authentication is not supported on this browser. " +
-          "Please use Safari on iOS 16+ or Chrome on Android to approve pickups."
+          t("pickup.unsupported")
         );
         setSubmitting(false);
         return;
       }
       // CANCELLED or FAILED — show inline error; let parent retry
-      setActionError(err.message || "Verification failed. Please try again.");
+      setActionError(err.message || t("pickup.verifyFailed"));
       setSubmitting(false);
       return;
     }
@@ -319,7 +322,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
       });
       setConfirming(null);
     } catch (e) {
-      setActionError(e.response?.data?.error || e.message || "Failed to approve. Please retry.");
+      setActionError(e.response?.data?.error || e.message || t("pickup.approveFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -341,7 +344,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
       setConfirming(null);
       setRejectReason("");
     } catch (e) {
-      setActionError(e.response?.data?.error || e.message || "Failed to reject.");
+      setActionError(e.response?.data?.error || e.message || t("pickup.rejectFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -350,14 +353,14 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
   // ── Status badge ─────────────────────────────────────────────────
   const statusBadge = isApproved
     ? { bg: T.successSoft, border: T.successBorder, color: T.successStrong,
-        label: r.deviceAuthenticated ? "✓ Approved · 🔒 Device Verified" : "✓ Approved" }
+        label: r.deviceAuthenticated ? `✓ ${t("pickup.approved")} · 🔒 ${t("pickup.deviceVerified")}` : `✓ ${t("pickup.approved")}` }
     : isRejected
-    ? { bg: T.dangerSoft, border: T.dangerBorder, color: T.dangerStrong, label: "✕ Rejected" }
+    ? { bg: T.dangerSoft, border: T.dangerBorder, color: T.dangerStrong, label: `✕ ${t("pickup.rejected")}` }
     // An approval is good for one pickup, on the day it was given.
     : r.status === "completed"
-    ? { bg: T.successSoft, border: T.successBorder, color: T.successStrong, label: "✓ Approved and collected" }
+    ? { bg: T.successSoft, border: T.successBorder, color: T.successStrong, label: `✓ ${t("pickup.collected")}` }
     : r.status === "expired"
-    ? { bg: T.card, border: T.border, color: T.text3, label: "Expired: not used that day" }
+    ? { bg: T.card, border: T.border, color: T.text3, label: t("pickup.expired") }
     : null;
 
   return (
@@ -383,7 +386,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
                   fontWeight: typography.weight.bold,
                   color: T.text,
                 }}>
-                  {r.personName || "Unknown Person"}
+                  {r.personName || t("pickup.unknownPerson")}
                 </div>
                 {r.relation && (
                   <div style={{ fontSize: typography.size.xs, color: T.text3 }}>
@@ -407,14 +410,14 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
               )}
             </div>
 
-            <MetaRow icon="🎒" label="Child"      value={r.studentName} />
-            <MetaRow icon="👷" label="Staff"      value={r.staffName} />
-            <MetaRow icon="🕐" label="Requested"  value={fmtTime(r.createdAt)} />
+            <MetaRow icon="🎒" label={t("pickup.child")} value={r.studentName} />
+            <MetaRow icon="👷" label={t("pickup.staff")} value={r.staffName} />
+            <MetaRow icon="🕐" label={t("pickup.requested")} value={fmtTime(r.createdAt)} />
             {isRejected && r.rejectedReason && (
-              <MetaRow icon="💬" label="Reason" value={r.rejectedReason} />
+              <MetaRow icon="💬" label={t("pickup.reason")} value={r.rejectedReason} />
             )}
             {isApproved && r.approvedAt && (
-              <MetaRow icon="✅" label="Approved" value={fmtTime(r.approvedAt)} />
+              <MetaRow icon="✅" label={t("pickup.approved")} value={fmtTime(r.approvedAt)} />
             )}
           </div>
         </div>
@@ -448,7 +451,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
               <textarea
                 value={rejectReason}
                 onChange={e => setRejectReason(e.target.value)}
-                placeholder="Optional: reason for rejection"
+                placeholder={t("pickup.rejectHint")}
                 rows={2}
                 style={{
                   width: "100%",
@@ -485,16 +488,16 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
                         fontWeight: typography.weight.bold,
                         color: T.text,
                       }}>
-                        Verify your identity
+                        {t("pickup.verifyTitle")}
                       </div>
                       <div style={{ fontSize: typography.size.xs, color: T.text3, marginTop: 1 }}>
-                        Use Face ID, fingerprint, or device PIN to approve
+                        {t("pickup.verifyBody")}
                       </div>
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: spacing.sm }}>
                     <ActionButton
-                      label={submitting ? "Verifying…" : "🔒 Verify & Approve"}
+                      label={submitting ? t("pickup.verifying") : `🔒 ${t("pickup.verifyApprove")}`}
                       onClick={handleBiometricAndApprove}
                       disabled={submitting}
                       style={{
@@ -505,7 +508,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
                       }}
                     />
                     <ActionButton
-                      label="Cancel"
+                      label={t("common:actions.cancel")}
                       onClick={() => { setConfirming(null); setActionError(null); }}
                       disabled={submitting}
                       style={{
@@ -524,7 +527,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
             {confirming === "rejected" && (
               <>
                 <ActionButton
-                  label={submitting ? "Rejecting…" : "Confirm Reject"}
+                  label={submitting ? t("pickup.rejecting") : t("pickup.confirmReject")}
                   onClick={handleReject}
                   disabled={submitting}
                   style={{
@@ -535,7 +538,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
                   }}
                 />
                 <ActionButton
-                  label="Cancel"
+                  label={t("common:actions.cancel")}
                   onClick={() => { setConfirming(null); setRejectReason(""); setActionError(null); }}
                   disabled={submitting}
                   style={{
@@ -552,7 +555,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
             {!confirming && (
               <>
                 <ActionButton
-                  label="✓ Approve"
+                  label={`✓ ${t("pickup.approve")}`}
                   onClick={() => { setConfirming("biometric"); setActionError(null); }}
                   style={{
                     flex: 1,
@@ -562,7 +565,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
                   }}
                 />
                 <ActionButton
-                  label="✕ Reject"
+                  label={`✕ ${t("pickup.reject")}`}
                   onClick={() => setConfirming("rejected")}
                   style={{
                     flex: 1,
@@ -584,6 +587,7 @@ function RequestCard({ request: r, onUpdate, readOnly = false }) {
 // ── PersonPhoto ────────────────────────────────────────────────────
 
 function PersonPhoto({ photo, name }) {
+  const { t } = useTranslation("parent");
   const [imgError, setImgError] = useState(false);
   const initials = (name || "?").trim().split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
   const size = 80;
@@ -593,7 +597,7 @@ function PersonPhoto({ photo, name }) {
     return (
       <img
         src={src}
-        alt={name || "Unknown person"}
+        alt={name || t("pickup.unknownPerson")}
         onError={() => setImgError(true)}
         style={{
           width: size, height: size,
@@ -692,6 +696,7 @@ function SectionHeading({ label }) {
 // ── EmptyState ─────────────────────────────────────────────────────
 
 function EmptyState() {
+  const { t } = useTranslation("parent");
   return (
     <div style={{
       textAlign: "center",
@@ -705,7 +710,7 @@ function EmptyState() {
         maxWidth: 280,
         margin: "0 auto",
       }}>
-        No pending pickup requests. You'll be notified when an unknown person arrives to collect your child.
+        {t("pickup.empty")}
       </div>
     </div>
   );

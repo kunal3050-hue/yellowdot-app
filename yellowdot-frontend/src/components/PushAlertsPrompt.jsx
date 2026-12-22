@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { pushPermission } from "../services/pushDevice";
+import { useTranslation } from "react-i18next";
 
 const STORAGE_KEY  = "yd_push_prompt_dismissed_at";
 const DISMISS_DAYS = 7;
@@ -23,15 +24,16 @@ function dismissedRecently() {
   } catch { return false; }
 }
 
-export default function PushAlertsPrompt({ onEnable, subtitle = "Urgent alerts" }) {
+export default function PushAlertsPrompt({ onEnable, subtitle }) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (pushPermission() !== "default" || dismissedRecently()) return;
     // Not the instant the page loads.
-    const t = setTimeout(() => setVisible(true), 2000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setVisible(true), 2000);
+    return () => clearTimeout(timer);
   }, []);
 
   if (!visible) return null;
@@ -52,21 +54,21 @@ export default function PushAlertsPrompt({ onEnable, subtitle = "Urgent alerts" 
   }
 
   return (
-    <div role="dialog" aria-label="Turn on alerts" className="yd-install-prompt yd-push-prompt">
+    <div role="dialog" aria-label={t("alerts.title")} className="yd-install-prompt yd-push-prompt">
       <div className="yd-ip-left">
         <div className="yd-ip-icon yd-push-prompt-icon" aria-hidden="true">
           <Bell size={22} strokeWidth={2.2} />
         </div>
         <div className="yd-ip-text">
-          <p className="yd-ip-title">Turn on alerts</p>
-          <p className="yd-ip-sub">{subtitle}</p>
+          <p className="yd-ip-title">{t("alerts.title")}</p>
+          <p className="yd-ip-sub">{subtitle || t("alerts.urgent")}</p>
         </div>
       </div>
       <div className="yd-ip-actions">
         <button onClick={handleEnable} disabled={busy} className="yd-ip-btn-install">
-          {busy ? "…" : "Turn on"}
+          {busy ? "…" : t("alerts.turnOn")}
         </button>
-        <button onClick={handleDismiss} className="yd-ip-btn-dismiss" aria-label="Not now">
+        <button onClick={handleDismiss} className="yd-ip-btn-dismiss" aria-label={t("alerts.notNow")}>
           <X size={14} strokeWidth={2.5} />
         </button>
       </div>
