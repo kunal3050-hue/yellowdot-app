@@ -9,7 +9,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import MobileBar from "../staffMobile/components/MobileBar";
 import StaffDock from "../staffMobile/components/StaffDock";
-import { MobileFrameContext, isFocusedPath, titleForPath } from "../staffMobile/mobileFrame";
+import { MobileFrameContext, isFocusedPath, titleForPath, titleIdForPath } from "../staffMobile/mobileFrame";
 
 function ImpersonationBanner() {
   const tenantId = sessionStorage.getItem("yd_impersonating_tenant");
@@ -80,7 +80,7 @@ function MainLayout({ children }) {
           <div className="yd-content">
             <ImpersonationBanner />
             {isPhoneApp
-              ? <MobileBar title={title} slotRef={setActionsSlot} />
+              ? <MobileBar title={title} titleId={titleIdForPath(pathname)} slotRef={setActionsSlot} />
               : <Topbar onMenuToggle={() => setMobileSidebarOpen(o => !o)} />}
 
             <div className="yd-scroll-area" ref={scrollRef}>

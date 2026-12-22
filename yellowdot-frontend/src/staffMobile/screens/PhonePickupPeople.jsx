@@ -7,13 +7,16 @@ import { useState } from "react";
 import { ChevronRight, MoreVertical, Phone, Plus } from "lucide-react";
 import { MobileBarActions } from "../components/MobileBar";
 import { Avatar, BarButton, ClassSelect, Empty, GhostList, PhoneTools, Sheet, classesOf, useSearch } from "../components/PhoneUI";
+import { Trans, useTranslation } from "react-i18next";
+import { translateValue } from "../../i18n/values";
 
 const idOf   = s => s.Student_ID || s.id;
 const nameOf = s => s.Student_Name || s.name || "";
 const clsOf  = s => s.Class || s.class || "";
 
 export function PhoneChildren({ loading, students, allStudents, search, onSearch, onOpen }) {
-  const searchBox = useSearch(search, onSearch, "Student name or class");
+  const { t } = useTranslation("staff");
+  const searchBox = useSearch(search, onSearch, t("pickup.search"));
   const [cls, setCls] = useState("");
   const classes = classesOf(allStudents);
   const rows = students.filter(s => !cls || clsOf(s) === cls);
@@ -24,7 +27,7 @@ export function PhoneChildren({ loading, students, allStudents, search, onSearch
       {(classes.length > 1 || searchBox.field) && (
         <PhoneTools search={searchBox.field}><ClassSelect classes={classes} value={cls} onChange={setCls} /></PhoneTools>
       )}
-      {loading ? <GhostList /> : rows.length === 0 ? <Empty>No students found.</Empty> : (
+      {loading ? <GhostList /> : rows.length === 0 ? <Empty>{t("pickup.noStudents")}</Empty> : (
         <ul className="pu-list">
           {rows.map(s => (
             <li key={idOf(s)} className="pu-row">
@@ -41,12 +44,13 @@ export function PhoneChildren({ loading, students, allStudents, search, onSearch
   );
 }
 
-function noteFor(p) {
-  if (p.status !== "Active") return <span className="pu-note pu-note--bad">Not allowed to collect (inactive)</span>;
-  return [p.relation, p.emergency && "Emergency contact", p.mobile].filter(Boolean).join(" · ");
+function noteFor(p, t) {
+  if (p.status !== "Active") return <span className="pu-note pu-note--bad">{t("pickup.inactive")}</span>;
+  return [translateValue("relation", p.relation), p.emergency && t("pickup.emergency"), p.mobile].filter(Boolean).join(" · ");
 }
 
 export function PhoneAdults({ child, loading, people, onAdd, onEdit, onRemove }) {
+  const { t } = useTranslation("staff");
   const [menuFor, setMenuFor] = useState(null);
 
   function act(fn) {
@@ -57,24 +61,24 @@ export function PhoneAdults({ child, loading, people, onAdd, onEdit, onRemove })
   return (
     <div className="pu">
       <MobileBarActions>
-        {onAdd && <BarButton icon={Plus} label="Add a person" onClick={onAdd} />}
+        {onAdd && <BarButton icon={Plus} label={t("pickup.addPerson")} onClick={onAdd} />}
       </MobileBarActions>
 
-      <p className="pu-lead"><span className="pu-lead-main">Who can collect <b>{child.name}</b></span></p>
+      <p className="pu-lead"><span className="pu-lead-main"><Trans t={t} i18nKey="pickup.whoCollects" values={{ name: child.name }} components={{ b: <b /> }} /></span></p>
 
       {loading ? <GhostList /> : people.length === 0 ? (
         <Empty>
-          <p>No one is authorised to collect {child.name} yet.</p>
-          {onAdd && <button className="pu-act pu-act--out" onClick={onAdd}>Add Person</button>}
+          <p>{t("pickup.noOne", { name: child.name })}</p>
+          {onAdd && <button className="pu-act pu-act--out" onClick={onAdd}>{t("pickup.addPersonBtn")}</button>}
         </Empty>
       ) : (
         <ul className="pu-list">
           {people.map(p => (
             <li key={p.entryId} className="pu-row">
               <Avatar name={p.pickupName} photo={p.photoUrl} />
-              <div className="pu-info"><div className="pu-name">{p.pickupName}</div><div className="pu-meta">{noteFor(p)}</div></div>
+              <div className="pu-info"><div className="pu-name">{p.pickupName}</div><div className="pu-meta">{noteFor(p, t)}</div></div>
               {(p.mobile || onEdit || (onRemove && !p.isProtected)) && (
-                <button className="pu-more" onClick={() => setMenuFor(p)} aria-label={`More for ${p.pickupName}`}><MoreVertical size={18} /></button>
+                <button className="pu-more" onClick={() => setMenuFor(p)} aria-label={t("pickup.moreFor", { name: p.pickupName })}><MoreVertical size={18} /></button>
               )}
             </li>
           ))}
@@ -83,11 +87,11 @@ export function PhoneAdults({ child, loading, people, onAdd, onEdit, onRemove })
 
       {menuFor && (
         <Sheet title={menuFor.pickupName} onClose={() => setMenuFor(null)}>
-          {menuFor.mobile && <a className="pu-item" href={`tel:${menuFor.mobile}`}><Phone size={16} /> Call {menuFor.mobile}</a>}
-          {onEdit && <button className="pu-item" onClick={() => act(onEdit)}>Edit</button>}
+          {menuFor.mobile && <a className="pu-item" href={`tel:${menuFor.mobile}`}><Phone size={16} /> {t("pickup.call", { number: menuFor.mobile })}</a>}
+          {onEdit && <button className="pu-item" onClick={() => act(onEdit)}>{t("pickup.edit")}</button>}
           {onRemove && (menuFor.isProtected
-            ? <p className="pu-none">A parent cannot be removed. Edit and make them inactive instead.</p>
-            : <button className="pu-item pu-item--danger" onClick={() => act(onRemove)}>Remove</button>)}
+            ? <p className="pu-none">{t("pickup.protected")}</p>
+            : <button className="pu-item pu-item--danger" onClick={() => act(onRemove)}>{t("pickup.remove")}</button>)}
         </Sheet>
       )}
     </div>

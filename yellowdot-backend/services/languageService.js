@@ -114,7 +114,7 @@ async function statusForUser(user) {
   try {
     [school, preferred] = await Promise.all([
       getSchoolLanguages(user?.schoolId),
-      getPreference(user?.userId),
+      getPreference(user?.userId).then(code => code || (user?.accountId && user.accountId !== user.userId ? getPreference(user.accountId) : null)),
     ]);
   } catch (err) {
     console.warn(`[language] read failed for ${user?.userId}: ${err.message}`);
@@ -125,7 +125,7 @@ async function statusForUser(user) {
 async function setPreference(user, code) {
   const school = await getSchoolLanguages(user.schoolId);
   validatePreference(code, school);
-  await db.collection(PREF_COLLECTION).doc(user.userId).set({
+  const record = {
     language:  code,
     userId:    user.userId,
     // Kept so a later lookup by parent email (notifications) can find it.
@@ -133,7 +133,11 @@ async function setPreference(user, code) {
     role:      user.role || "",
     schoolId:  user.schoolId || "",
     updatedAt: new Date().toISOString(),
-  });
+  };
+  // Staff alerts are addressed to the original login (accountId), so someone
+  // signed in through a Google mirror has their choice kept under both ids.
+  const ids = [...new Set([user.userId, user.accountId].filter(Boolean))];
+  await Promise.all(ids.map(id => db.collection(PREF_COLLECTION).doc(id).set(record)));
   return { preferred: code, effective: code, school };
 }
 

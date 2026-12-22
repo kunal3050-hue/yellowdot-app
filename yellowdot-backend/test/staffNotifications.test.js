@@ -104,7 +104,7 @@ test("a medicine request reaches everyone in that centre who gives doses, urgent
   assert.equal(n.type, "medication_requested");
   assert.equal(n.priority, "high");
   assert.equal(n.title, "Medicine for Diya Patel");
-  assert.match(n.message, /Calpol, 5 ml at 11:00, 14:00 on 2026-12-20/);
+  assert.match(n.message, /Calpol, 5 ml at 11:00, 14:00 on 20 Dec/);
 });
 
 test("a parent stopping a medicine tells the same people not to give it", async () => {
@@ -235,3 +235,21 @@ test("a medicine reminder reaches everyone who gives doses in that centre", asyn
   assert.equal((await inbox("adminB"))[0].title, "Overdue: 9:30 AM medicine not recorded");
 });
 
+
+// Module 62: alerts are stored once and worded in each reader's language.
+test("a staff member's list is worded in the language they chose, even from their Google login", async () => {
+  const languageSvc = require("../services/languageService");
+  await languageSvc.saveSchoolLanguages(S, { enabled: ["en", "hi"], default: "en" });
+  // Chosen while signed in through the Google mirror: kept for the original login too.
+  await languageSvc.setPreference({ userId: id("mirror"), accountId: id("owner"), schoolId: S, role: "center_owner" }, "hi");
+  await svc.incidentReported(incident({ id: "INC-LANG", severity: "high", reportedByName: "Asha" }), { centerId: "A" });
+
+  const [mine] = (await inbox("owner")).filter(n => n.deepLink.includes("INC-LANG"));
+  assert.notEqual(mine.title, "Minor Fall: Diya Patel", "Hindi for the owner");
+  assert.match(mine.title, /Diya Patel/);
+  assert.ok(!mine.message.includes("Playground"), mine.message);
+
+  const [theirs] = (await inbox("adminA")).filter(n => n.deepLink.includes("INC-LANG"));
+  assert.equal(theirs.title, "Minor Fall: Diya Patel", "English for someone who chose nothing");
+  assert.equal(theirs.message, "High severity. Playground. Reported by Asha.");
+});

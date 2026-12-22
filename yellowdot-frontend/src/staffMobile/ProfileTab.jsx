@@ -25,10 +25,12 @@ import { useNavigate } from "react-router-dom";
 import { ShieldCheck, Phone, Mail, Building2, Check } from "lucide-react";
 import { colors, spacing, radius, shadows, typography } from "../theme/staffMobile";
 import { useAuth } from "../contexts/AuthContext";
-import { ROLE_LABELS, ROLE_HIERARCHY } from "../config/permissions";
+import { ROLE_HIERARCHY } from "../config/permissions";
 import { PLATFORM_NAME } from "../config/environment";
 import InstallAppButton from "../components/InstallAppButton";
 import LanguagePicker from "../components/common/LanguagePicker";
+import { useTranslation } from "react-i18next";
+import { roleName } from "./names";
 
 const THEME = { colors, spacing, radius, shadows, typography };
 
@@ -59,6 +61,7 @@ const centerName = (c) => (typeof c === "string" ? c : c?.name || c?.label || c?
 
 /** Pick a branch. Shown only to people who work in more than one. */
 function BranchSwitcher({ centers, active, onSelect }) {
+  const { t } = useTranslation("staff");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
@@ -66,7 +69,7 @@ function BranchSwitcher({ centers, active, onSelect }) {
     if (id === active || busy) return;
     setBusy(id); setError("");
     try { await onSelect(id); }
-    catch { setError("Could not switch branch. Check your connection and try again."); }
+    catch { setError(t("profile.branchFailed")); }
     finally { setBusy(""); }
   }
 
@@ -75,7 +78,7 @@ function BranchSwitcher({ centers, active, onSelect }) {
       background: colors.surface.card, borderRadius: radius.card,
       boxShadow: shadows.card, padding: `${spacing.md}px ${spacing.lg}px`, marginBottom: spacing.lg,
     }}>
-      <div style={{ ...typography.meta, color: colors.text.faint }}>Branch</div>
+      <div style={{ ...typography.meta, color: colors.text.faint }}>{t("profile.branch")}</div>
       {centers.map(c => {
         const id = centerId(c);
         const on = id === active;
@@ -102,15 +105,16 @@ function BranchSwitcher({ centers, active, onSelect }) {
 export default function ProfileTab() {
   const navigate = useNavigate();
   const { user, role, logout, selectCenter, isDeveloper, devRole, setDevRole } = useAuth();
-  const name = user?.name || "Staff";
+  const { t } = useTranslation("staff");
+  const name = user?.name || t("profile.staff");
   const initial = name.charAt(0).toUpperCase();
-  const roleLabel = ROLE_LABELS[role] || role;
+  const roleLabel = roleName(role);
   const centers = Array.isArray(user?.centers) ? user.centers : [];
 
   return (
     <div style={{ padding: `${spacing.lg}px ${spacing.lg}px 0` }}>
       <div style={{ ...typography.h1, color: colors.text.primary, marginBottom: spacing.lg }}>
-        Profile
+        {t("profile.title")}
       </div>
 
       <div style={{
@@ -146,9 +150,9 @@ export default function ProfileTab() {
         background: colors.surface.card, borderRadius: radius.card,
         boxShadow: shadows.card, padding: `0 ${spacing.lg}px`, marginBottom: spacing.lg,
       }}>
-        <Row icon={Phone} label="Mobile" value={user?.mobile} />
-        <Row icon={Mail} label="Email" value={user?.email} />
-        <Row icon={Building2} label="Active Center" value={centerName(user?.activeCenter)} />
+        <Row icon={Phone} label={t("profile.mobile")} value={user?.mobile} />
+        <Row icon={Mail} label={t("profile.email")} value={user?.email} />
+        <Row icon={Building2} label={t("profile.center")} value={centerName(user?.activeCenter)} />
       </div>
 
       {centers.length > 1 && (
@@ -166,14 +170,14 @@ export default function ProfileTab() {
           padding: `${spacing.md}px ${spacing.lg}px`, marginBottom: spacing.lg,
           ...typography.body, color: colors.text.primary,
         }}>
-          <span style={{ flex: 1 }}>View as role</span>
+          <span style={{ flex: 1 }}>{t("profile.viewAs")}</span>
           <select
             value={devRole || ""}
             onChange={e => setDevRole(e.target.value || null)}
             style={{ minHeight: 44, border: "none", background: "none", fontSize: 16, color: colors.text.primary }}
           >
-            <option value="">My own role</option>
-            {ROLE_HIERARCHY.filter(r => r !== "parent").map(r => <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>)}
+            <option value="">{t("profile.ownRole")}</option>
+            {ROLE_HIERARCHY.filter(r => r !== "parent").map(r => <option key={r} value={r}>{roleName(r)}</option>)}
           </select>
         </label>
       )}
@@ -199,7 +203,7 @@ export default function ProfileTab() {
         }}>
           <ShieldCheck size={16} strokeWidth={1.8} color={colors.yellow700} />
         </span>
-        <span style={{ ...typography.title, color: colors.text.primary, flex: 1 }}>Account & Security</span>
+        <span style={{ ...typography.title, color: colors.text.primary, flex: 1 }}>{t("profile.security")}</span>
         <span style={{ color: colors.text.faint, fontSize: 16 }}>›</span>
       </button>
 
@@ -217,7 +221,7 @@ export default function ProfileTab() {
           color: colors.dangerStrong,
         }}
       >
-        Sign out
+        {t("profile.signOut")}
       </button>
 
       <div style={{ textAlign: "center", marginTop: spacing.lg }}>

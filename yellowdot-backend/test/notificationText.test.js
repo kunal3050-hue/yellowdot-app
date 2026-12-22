@@ -7,7 +7,7 @@ const path   = require("path");
 const { text, render, localise, CATALOG } = require("../services/notificationText");
 const { LANGUAGE_CODES } = require("../config/languages");
 
-const placeholders = s => (String(s).match(/\{\{\s*\w+\s*\}\}/g) || []).map(p => p.replace(/\s/g, "")).sort().join(",");
+const placeholders = s => (String(s).match(/\{\{\s*\w+(\|\w+)?\s*\}\}/g) || []).map(p => p.replace(/\s/g, "")).sort().join(",");
 
 test("every language has every alert English has, with the same placeholders", () => {
   const en = CATALOG.en.alerts;
@@ -89,4 +89,25 @@ test("a doc is re-worded on read; English and old docs are left alone", () => {
   assert.equal(localise(old, "hi"), old);
   // A key a later version removed falls back to the stored English.
   assert.equal(localise({ ...doc, templateKey: "goneNow" }, "hi").title, "Aarav arrived at school");
+});
+
+test("every language has the words used when a name is missing", () => {
+  for (const lang of LANGUAGE_CODES) {
+    assert.deepEqual(Object.keys(CATALOG[lang].words || {}).sort(), Object.keys(CATALOG.en.words).sort(), `${lang}: words`);
+  }
+});
+
+test("staff alerts: variants, missing names, translated values and dates", () => {
+  assert.deepEqual(text("staffIncidentReported", { incidentType: "Minor Fall", location: "Playground", _variant: "critical_by", by: "Asha" }).title,
+    "Minor Fall: a child");
+  assert.equal(render("en", "staffIncidentReported", { incidentType: "Bump", child: "Aarav", location: "Classroom", _variant: "high_by", by: "Asha" }).message,
+    "High severity. Classroom. Reported by Asha.");
+  const hi = render("hi", "staffIncidentReported", { incidentType: "Bump", location: "Playground" });
+  assert.notEqual(hi.title, "Bump: a child");
+  assert.ok(!hi.message.includes("Playground"), "location is translated");
+  assert.equal(render("en", "staffLeaveApproved", { leave: "Sick leave", fromDate: "2026-12-24", toDate: "2026-12-26", _variant: "range_comment", comment: "Get well" }).message,
+    "Sick leave, 24 Dec to 26 Dec. \u201cGet well\u201d");
+  assert.equal(render("en", "staffVisitorArrived", { who: "Ravi", purpose: "Tour", count: 2 }).message, "Ravi with 2 others is at reception: Tour");
+  assert.equal(render("en", "staffVisitorArrived", { who: "Ravi", purpose: "Tour", _variant: "alone" }).message, "Ravi is at reception: Tour");
+  assert.equal(render("en", "staffChatMessage", { _variant: "photo" }).title, "a parent \u00b7 a child's parent");
 });

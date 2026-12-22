@@ -9,8 +9,10 @@ import { MobileBarActions } from "../staffMobile/components/MobileBar";
 import { BarButton } from "../staffMobile/components/PhoneUI";
 import { useIsMobile } from "../hooks/useIsMobile";
 import PushHelp from "../components/PushHelp";
+import { useTranslation } from "react-i18next";
 
 export default function StaffNotifications() {
+  const { t } = useTranslation("staff");
   const isMobile = useIsMobile();
 
   const list = (
@@ -20,17 +22,17 @@ export default function StaffNotifications() {
         limit={100}
         header={({ unread, readAll }) => (isMobile ? (
           <MobileBarActions>
-            {unread > 0 && <BarButton icon={CheckCheck} label="Mark all as read" onClick={readAll} />}
+            {unread > 0 && <BarButton icon={CheckCheck} label={t("bell.markAll")} onClick={readAll} />}
           </MobileBarActions>
         ) : unread > 0 && (
           <div className="yd-sn-head">
             <h2>{unread} unread</h2>
-            <button type="button" className="yd-sn-link" onClick={readAll}>Mark all as read</button>
+            <button type="button" className="yd-sn-link" onClick={readAll}>{t("bell.markAll")}</button>
           </div>
         ))}
       />
     </div>
   );
 
-  return isMobile ? <div className="yd-sn-phone">{list}</div> : <PageShell header={<PageHeader title="Notifications" />}>{list}</PageShell>;
+  return isMobile ? <div className="yd-sn-phone">{list}</div> : <PageShell header={<PageHeader title={t("bell.title")} />}>{list}</PageShell>;
 }

@@ -225,6 +225,88 @@
     "feeOverdue": {
       "title": "ફી બાકી",
       "message": "{{name}}ના {{amount}}ની છેલ્લી તારીખ {{dueDate}} હતી. કૃપા કરીને વહેલી તકે ભરો."
+    },
+    "staffPickupRefused": {
+      "title": "{{child}}ને જવા ન દો",
+      "message": "વાલીએ {{person}}ને ના પાડી.",
+      "message_rel": "વાલીએ {{person}} ({{relation}})ને ના પાડી."
+    },
+    "staffPickupApproved": {
+      "title": "{{child}}નું પિકઅપ મંજૂર",
+      "message": "વાલીએ આજ માટે {{person}}ને મંજૂરી આપી.",
+      "message_rel": "વાલીએ આજ માટે {{person}} ({{relation}})ને મંજૂરી આપી."
+    },
+    "staffIncidentReported": {
+      "title": "{{incidentType}}: {{child|aChild}}",
+      "message": "{{location}}.",
+      "message_by": "{{location}}. {{by}}એ નોંધ્યું.",
+      "message_critical": "ગંભીર સ્તર. {{location}}.",
+      "message_critical_by": "ગંભીર સ્તર. {{location}}. {{by}}એ નોંધ્યું.",
+      "message_high": "વધુ ગંભીરતા. {{location}}.",
+      "message_high_by": "વધુ ગંભીરતા. {{location}}. {{by}}એ નોંધ્યું."
+    },
+    "staffVisitorArrived": {
+      "title": "તમારા મુલાકાતી આવી ગયા છે",
+      "message_alone": "{{who}} રિસેપ્શન પર છે: {{purpose}}",
+      "message_one": "{{who}} બીજી {{count}} વ્યક્તિ સાથે રિસેપ્શન પર છે: {{purpose}}",
+      "message_other": "{{who}} બીજા {{count}} લોકો સાથે રિસેપ્શન પર છે: {{purpose}}"
+    },
+    "staffDocumentReceived": {
+      "title": "{{child|aChild}}નું {{docType}} મળ્યું",
+      "message": "{{by|aParent}}એ વાલી ઍપથી મોકલ્યું."
+    },
+    "staffIncidentAcknowledged": {
+      "title": "વાલીએ અહેવાલ જોયો",
+      "message": "{{incidentType}}, {{child}}.",
+      "message_nochild": "{{incidentType}}."
+    },
+    "staffLeaveRequested": {
+      "title": "{{name|aStaffMember}}એ રજા માગી",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} થી {{toDate}}."
+    },
+    "staffLeaveApproved": {
+      "title": "તમારી રજા મંજૂર થઈ",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} થી {{toDate}}.",
+      "message_comment": "{{leave}}, {{fromDate}}. “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} થી {{toDate}}. “{{comment}}”"
+    },
+    "staffLeaveRejected": {
+      "title": "તમારી રજા નામંજૂર થઈ",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} થી {{toDate}}.",
+      "message_comment": "{{leave}}, {{fromDate}}. “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} થી {{toDate}}. “{{comment}}”"
+    },
+    "staffLeaveCancelled": {
+      "title": "તમારી રજા રદ થઈ",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} થી {{toDate}}.",
+      "message_comment": "{{leave}}, {{fromDate}}. “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} થી {{toDate}}. “{{comment}}”"
+    },
+    "staffMedicationRequested": {
+      "title": "{{child|aChild}} માટે દવા",
+      "message": "{{medicine}}, {{dosage}}, {{times}}એ, {{startDate}}ના રોજ.",
+      "message_range": "{{medicine}}, {{dosage}}, {{times}}એ, {{startDate}} થી {{endDate}}."
+    },
+    "staffChatMessage": {
+      "title": "{{sender|aParent}} · {{child|aChild}}ના વાલી",
+      "message": "{{text}}",
+      "message_photo": "📷 ફોટો મોકલ્યો"
+    },
+    "staffMedicationStopped": {
+      "title": "{{child|aChild}}ની {{medicine}} બંધ કરો",
+      "message": "વાલીએ આ દવા રદ કરી. આગળના ડોઝ ન આપો."
+    },
+    "staffMedicationDue": {
+      "title": "{{time}}એ દવા આપવાની છે",
+      "message": "{{doses}}."
+    },
+    "staffMedicationOverdue": {
+      "title": "મોડું: {{time}}ની દવા નોંધાઈ નથી",
+      "message": "{{doses}}. આપો અથવા કેમ નથી આપી તે નોંધો."
     }
   },
   "values": {
@@ -309,6 +391,20 @@
       "first_day_at_school": "શાળાનો પહેલો દિવસ 🎒",
       "30_days_at_school": "શાળામાં 30 દિવસ 🌟",
       "100_days_at_school": "શાળામાં 100 દિવસ 🎉"
+    },
+    "location": {
+      "classroom": "વર્ગખંડ",
+      "playground": "રમતનું મેદાન",
+      "washroom": "વૉશરૂમ",
+      "dining_area": "જમવાની જગ્યા",
+      "corridor": "પરસાળ",
+      "school_bus": "શાળાની બસ",
+      "other": "અન્ય"
     }
+  },
+  "words": {
+    "aChild": "બાળક",
+    "aParent": "એક વાલી",
+    "aStaffMember": "એક સ્ટાફ સભ્ય"
   }
 }

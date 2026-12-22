@@ -31,6 +31,8 @@ import { colors, spacing, radius, shadows, typography } from "../theme/staffMobi
 import { useCareModules } from "../platform/tasks";
 import { CATEGORIES_BY_ID } from "../platform/registry";
 import { NAV_ICONS } from "../config/navIcons";
+import { useTranslation } from "react-i18next";
+import { moduleName, areaName } from "./names";
 
 // Module icons are name strings, resolved from the same table as the desktop
 // Sidebar. Grid is the fallback, so a future module never renders blank.
@@ -43,6 +45,7 @@ function readView() {
 
 /** The view switch: two icon buttons, the active one filled yellow. */
 function ViewSwitch({ view, onChange }) {
+  const { t } = useTranslation("staff");
   const btn = (value, Icon, label) => {
     const on = view === value;
     return (
@@ -63,12 +66,12 @@ function ViewSwitch({ view, onChange }) {
     );
   };
   return (
-    <div role="group" aria-label="Module layout" style={{
+    <div role="group" aria-label={t("care.layout")} style={{
       display: "flex", gap: 2, padding: 2,
       border: `1px solid ${colors.surface.border}`, borderRadius: radius.md + 2, background: colors.surface.card,
     }}>
-      {btn("grid", LayoutGrid, "Grid view")}
-      {btn("list", List, "List view")}
+      {btn("grid", LayoutGrid, t("care.grid"))}
+      {btn("list", List, t("care.list"))}
     </div>
   );
 }
@@ -106,6 +109,7 @@ function ModuleRow({ mod, onOpen, last }) {
 
 /** Mirrors Parent DailyCare.jsx's ModuleCard exactly (icon tile / title / "Open ›"). */
 function ModuleTile({ mod, onOpen }) {
+  const { t } = useTranslation("staff");
   const Icon = NAV_ICONS[mod.icon] || NAV_ICONS.Grid;
   return (
     <button
@@ -136,7 +140,7 @@ function ModuleTile({ mod, onOpen }) {
       <span style={{ ...typography.title, color: colors.text.primary }}>{mod.label}</span>
 
       <span style={{ ...typography.meta, color: colors.yellow700, fontWeight: typography.weight.bold, display: "inline-flex", alignItems: "center", gap: 4 }}>
-        Open
+        {t("care.open")}
         <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke={colors.yellow700} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
           <path d="M9 6l6 6-6 6" />
         </svg>
@@ -148,13 +152,21 @@ function ModuleTile({ mod, onOpen }) {
 export default function CareFeed() {
   const modules = useCareModules();
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation("staff");
   const [view, setView] = useState(readView);
   const [query, setQuery] = useState("");
 
   // The registry stores an area id ("safety"); people see its name.
   const named = useMemo(
-    () => modules.map(m => ({ ...m, area: CATEGORIES_BY_ID[m.category]?.label || "" })),
-    [modules],
+    // Shown in the reader's language; search also finds the English name.
+    () => modules.map(m => ({
+      ...m,
+      english: `${m.label} ${CATEGORIES_BY_ID[m.category]?.label || ""}`,
+      label: moduleName(m.id, m.label),
+      area: areaName(m.category, CATEGORIES_BY_ID[m.category]?.label || ""),
+    })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- names follow the language
+    [modules, i18n.language],
   );
 
   const changeView = (v) => {
@@ -164,7 +176,7 @@ export default function CareFeed() {
 
   const q = query.trim().toLowerCase();
   const shown = useMemo(
-    () => (q ? named.filter(m => `${m.label} ${m.area}`.toLowerCase().includes(q)) : named),
+    () => (q ? named.filter(m => `${m.label} ${m.area} ${m.english}`.toLowerCase().includes(q)) : named),
     [named, q],
   );
   const open = (m) => m.path && navigate(m.path);
@@ -172,7 +184,7 @@ export default function CareFeed() {
   return (
     <div style={{ padding: `${spacing.lg}px ${spacing.lg}px 0` }}>
       <div style={{ ...typography.h1, color: colors.text.primary, marginBottom: spacing.lg }}>
-        Care
+        {t("nav.care")}
       </div>
 
       {modules.length === 0 ? (
@@ -181,7 +193,7 @@ export default function CareFeed() {
           border: `1px dashed ${colors.surface.border}`, borderRadius: 20,
           color: colors.text.muted, marginBottom: spacing.lg,
         }}>
-          <div style={{ ...typography.caption }}>No care modules available for your account.</div>
+          <div style={{ ...typography.caption }}>{t("care.empty")}</div>
         </div>
       ) : (
         <>
@@ -198,15 +210,15 @@ export default function CareFeed() {
               autoComplete="off"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search modules"
-              aria-label="Search modules"
+              placeholder={t("care.search")}
+              aria-label={t("care.search")}
               style={{
                 flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent",
                 ...typography.body, fontSize: 16, color: colors.text.primary,
               }}
             />
             {query && (
-              <button type="button" aria-label="Clear search" onClick={() => setQuery("")} style={{
+              <button type="button" aria-label={t("care.clear")} onClick={() => setQuery("")} style={{
                 width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center",
                 border: "none", background: "none", cursor: "pointer", flexShrink: 0,
               }}>
@@ -217,14 +229,14 @@ export default function CareFeed() {
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm }}>
             <div style={{ ...typography.caption, fontWeight: typography.weight.semibold, color: colors.text.muted }}>
-              MODULES{q ? ` · ${shown.length}` : ""}
+              {t("care.modules")}{q ? ` · ${shown.length}` : ""}
             </div>
             <ViewSwitch view={view} onChange={changeView} />
           </div>
 
           {shown.length === 0 ? (
             <div style={{ ...typography.caption, color: colors.text.muted, textAlign: "center", padding: spacing.xl }}>
-              No module matches “{query.trim()}”.
+              {t("care.noMatch", { q: query.trim() })}
             </div>
           ) : view === "list" ? (
             <div style={{

@@ -19,6 +19,8 @@ import { useAuth }        from "../contexts/AuthContext";
 import { useIsMobile }    from "../hooks/useIsMobile";
 import PhoneMenus         from "../staffMobile/screens/PhoneMenus";
 import { schoolDaysAgo, schoolToday } from "../utils/schoolDate";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "../i18n/format";
 
 // ── Helpers ───────────────────────────────────────────────────────
 
@@ -206,6 +208,8 @@ function MealCell({ mealType, itemName, unitType }) {
 
 export default function FoodMenu() {
   const isMobile = useIsMobile();
+  const { t } = useTranslation("staff");
+  const longDate = iso => formatDate(`${iso}T00:00:00`, { weekday: "short", day: "numeric", month: "short" });
   const { canDo } = useAuth();
   const perm = {
     create: canDo("food_menu", "create"),
@@ -317,12 +321,12 @@ export default function FoodMenu() {
       // Saving only ever adds rows, so a day that has a menu must be updated instead.
       if (menus.some(m => m.date === date)) await foodMenuService.updateMenu(date, { meals: mealsArray });
       else await foodMenuService.saveMenu({ date, meals: mealsArray });
-      toast.success(`Menu for ${fmtTableDate(date)} saved`);
+      toast.success(t("menuForm.saved", { date: longDate(date) }));
       setShowEntryModal(false);
       setDay(date);
       await loadMenus();
     } catch (err) {
-      toast.error(err.message || "Could not save menu.");
+      toast.error(err.message || t("menuForm.saveFailed"));
       throw err;  // keep modal open
     }
   };
@@ -337,11 +341,11 @@ export default function FoodMenu() {
   const handleEditSave = async (date, mealsArray) => {
     try {
       await foodMenuService.updateMenu(date, { meals: mealsArray });
-      toast.success(`Menu for ${fmtTableDate(date)} updated`);
+      toast.success(t("menuForm.updated", { date: longDate(date) }));
       setEditTarget(null);
       await loadMenus();
     } catch (err) {
-      toast.error(err.message || "Could not update menu.");
+      toast.error(err.message || t("menuForm.updateFailed"));
       throw err;
     }
   };
@@ -356,11 +360,11 @@ export default function FoodMenu() {
   const handleDeleteConfirm = async () => {
     try {
       await foodMenuService.deleteMenu(deleteTarget.date);
-      toast.success(`Menu for ${fmtTableDate(deleteTarget.date)} deleted`);
+      toast.success(t("menuForm.deleted", { date: longDate(deleteTarget.date) }));
       setDeleteTarget(null);
       await loadMenus();
     } catch (err) {
-      toast.error(err.message || "Could not delete menu.");
+      toast.error(err.message || t("menuForm.deleteFailed"));
       throw err;
     }
   };

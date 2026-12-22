@@ -7,12 +7,15 @@ import { UtensilsCrossed } from "lucide-react";
 import { GhostList, Problem } from "../components/PhoneUI";
 import { DayHead, DayPicker } from "../components/PhoneDay";
 import { MEAL_ICONS, formatDay } from "../components/phoneFood";
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../../i18n/values";
 
 /**
  * days: { [date]: [{ type, item }] }, only days that have a menu.
  * onAdd(date, copyFrom?), onEdit(date) and onDelete(date) are null when not allowed.
  */
 export default function PhoneMenus({ loading, error, onRetry, days, today, day, maxDay, onDay, onAdd, onEdit, onDelete }) {
+  const { t } = useTranslation("staff");
   const meals = days[day];
   const previous = Object.keys(days).filter(d => d < day).sort().pop();
   const isToday = day === today;
@@ -21,17 +24,17 @@ export default function PhoneMenus({ loading, error, onRetry, days, today, day, 
     <div className="pu">
       <DayPicker
         day={day} today={today} maxDay={maxDay} onDay={onDay}
-        marked={d => (loading || error ? null : !!days[d])} markLabels={["menu added", "no menu"]}
+        marked={d => (loading || error ? null : !!days[d])} markLabels={[t("menus.marked"), t("menus.unmarked")]}
       />
 
       {loading ? <GhostList /> : error ? (
-        <Problem text="Could not load the menus. Check your connection." onRetry={onRetry} />
+        <Problem text={t("menus.loadFailed")} onRetry={onRetry} />
       ) : (
         <>
           <DayHead day={day} today={today} onDay={onDay}>
             {meals && (onEdit
-              ? <button className="pu-act pu-act--plain" onClick={() => onEdit(day)}>Edit</button>
-              : onDelete && <button className="pu-act pu-act--plain" onClick={() => onDelete(day)}>Delete</button>)}
+              ? <button className="pu-act pu-act--plain" onClick={() => onEdit(day)}>{t("menus.edit")}</button>
+              : onDelete && <button className="pu-act pu-act--plain" onClick={() => onDelete(day)}>{t("menus.delete")}</button>)}
           </DayHead>
 
           {meals ? (
@@ -41,7 +44,7 @@ export default function PhoneMenus({ loading, error, onRetry, days, today, day, 
                 return (
                   <li key={m.type}>
                     <span className="fm-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.75} /></span>
-                    <span><b>{m.item}</b><small>{m.type}</small></span>
+                    <span><b>{m.item}</b><small>{translateValue("meal", m.type)}</small></span>
                   </li>
                 );
               })}
@@ -49,12 +52,12 @@ export default function PhoneMenus({ loading, error, onRetry, days, today, day, 
           ) : (
             <div className="fm-none">
               <span className="fm-icon" aria-hidden="true"><UtensilsCrossed size={28} strokeWidth={1.75} /></span>
-              <h3>No menu for {isToday ? "today" : "this day"}</h3>
-              {day <= today && <p>Meals can't be recorded until it's added.</p>}
-              {onAdd && <button className="pu-act pu-act--out" onClick={() => onAdd(day)}>Add {isToday ? "today's" : "a"} menu</button>}
+              <h3>{isToday ? t("menus.noneToday") : t("menus.noneDay")}</h3>
+              {day <= today && <p>{t("menus.addFirst")}</p>}
+              {onAdd && <button className="pu-act pu-act--out" onClick={() => onAdd(day)}>{isToday ? t("menus.addToday") : t("menus.add")}</button>}
               {onAdd && previous && (
                 <button className="pu-act pu-act--plain" onClick={() => onAdd(day, previous)}>
-                  Copy from {formatDay(previous, { weekday: "short", day: "numeric", month: "short" })}
+                  {t("menus.copyFrom", { date: formatDay(previous, { weekday: "short", day: "numeric", month: "short" }) })}
                 </button>
               )}
             </div>

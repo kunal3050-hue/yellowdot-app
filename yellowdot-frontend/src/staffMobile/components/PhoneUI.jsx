@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
 import { avatarGradient, initials } from "../../pages/gateRegister/helpers";
 import "./phoneUI.css";
+import { useTranslation } from "react-i18next";
 
 /** The classes the given children are really in, for a class filter. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -25,18 +26,19 @@ export function BarButton({ icon: Icon, label, onClick, pressed }) {
 /** Search that hides behind a title-bar icon. Place `button` and `field`. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useSearch(value, onChange, placeholder) {
+  const { t } = useTranslation("staff");
   const [open, setOpen] = useState(!!value);
   function toggle() {
     if (open) onChange("");
     setOpen(!open);
   }
   return {
-    button: <BarButton icon={Search} label="Search" onClick={toggle} pressed={open} />,
+    button: <BarButton icon={Search} label={t("ui.search")} onClick={toggle} pressed={open} />,
     field: open && (
       <div className="pu-search">
         <Search size={16} aria-hidden="true" />
         <input
-          autoFocus type="search" enterKeyHint="search" placeholder={placeholder} aria-label="Search"
+          autoFocus type="search" enterKeyHint="search" placeholder={placeholder} aria-label={t("ui.search")}
           value={value} onChange={e => onChange(e.target.value)}
         />
       </div>
@@ -68,13 +70,14 @@ export function Chip({ label, count, active, alert, onClick }) {
 
 /** `all` is the value that means "every class"; null when one must be chosen. */
 export function ClassSelect({ classes, value, onChange, all = "" }) {
+  const { t } = useTranslation("staff");
   if (classes.length < 2) return null;
   return (
     <select
       className={`pu-chip pu-chip--class${all !== null && value !== all ? " pu-chip--set" : ""}`}
-      value={value} onChange={e => onChange(e.target.value)} aria-label="Class"
+      value={value} onChange={e => onChange(e.target.value)} aria-label={t("ui.class")}
     >
-      {all !== null && <option value={all}>All classes</option>}
+      {all !== null && <option value={all}>{t("ui.allClasses")}</option>}
       {classes.map(c => <option key={c} value={c}>{c}</option>)}
     </select>
   );
@@ -86,8 +89,9 @@ export function Avatar({ name, photo }) {
 }
 
 export function GhostList() {
+  const { t } = useTranslation("staff");
   return (
-    <ul className="pu-list" aria-label="Loading">
+    <ul className="pu-list" aria-label={t("ui.loading")}>
       {Array.from({ length: 7 }, (_, i) => <li key={i} className="pu-row pu-row--ghost"><span className="pu-ava" /><span className="pu-bar" /></li>)}
     </ul>
   );
@@ -98,16 +102,18 @@ export function Empty({ children }) {
 }
 
 export function Problem({ text, onRetry }) {
+  const { t } = useTranslation("common");
   return (
     <div className="pu-empty" role="alert">
       <p>{text}</p>
-      <button className="pu-act pu-act--plain" onClick={onRetry}>Try again</button>
+      <button className="pu-act pu-act--plain" onClick={onRetry}>{t("common:actions.retry")}</button>
     </div>
   );
 }
 
 /** A panel that slides up from the bottom edge and covers the dock. */
 export function Sheet({ title, onClose, children }) {
+  const { t } = useTranslation("common");
   const ref = useRef(null);
   // Once, on opening. Pages with a running clock re-render every second, and
   // taking focus again then would pull it out of a field being typed in.
@@ -122,7 +128,7 @@ export function Sheet({ title, onClose, children }) {
       <div className="pu-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} onClick={e => e.stopPropagation()}>
         <div className="pu-sheet-head">
           <h2>{title}</h2>
-          <button className="pu-more" onClick={onClose} aria-label="Close"><X size={20} /></button>
+          <button className="pu-more" onClick={onClose} aria-label={t("common:actions.close")}><X size={20} /></button>
         </div>
         {children}
       </div>

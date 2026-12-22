@@ -36,6 +36,7 @@ import CareFeed from "./CareFeed";
 import ProfileTab from "./ProfileTab";
 import StaffDock from "./components/StaffDock";
 import UnreadBadge from "../components/staffNotifications/UnreadBadge";
+import { useTranslation } from "react-i18next";
 
 const TABS = { home: HomeFeed, care: CareFeed, profile: ProfileTab };
 
@@ -44,6 +45,7 @@ export default function StaffHome() {
   const activeTab = TABS[params.get("tab")] ? params.get("tab") : "home";
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { t } = useTranslation("staff");
   const firstName = (user?.name || "").split(" ")[0];
   const initial = (user?.name || "?").charAt(0).toUpperCase();
 
@@ -85,7 +87,7 @@ export default function StaffHome() {
             display: "flex", alignItems: "center", justifyContent: "center",
             color: colors.text.primary, cursor: "pointer",
           }}
-          aria-label="Notifications"
+          aria-label={t("shell.notifications")}
         >
           <Bell size={21} strokeWidth={1.9} />
           <UnreadBadge />
@@ -100,7 +102,7 @@ export default function StaffHome() {
             fontSize: 13, fontWeight: typography.weight.bold, color: colors.yellow700,
             cursor: "pointer",
           }}
-          aria-label={firstName ? `${firstName}'s profile` : "Profile"}
+          aria-label={firstName ? t("shell.profileOf", { name: firstName }) : t("shell.profile")}
         >
           {initial}
         </button>

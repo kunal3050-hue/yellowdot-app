@@ -17,6 +17,8 @@ import { useToast } from "../../components/ui";
 import { MobileBarActions } from "../components/MobileBar";
 import { Avatar, BarButton, ClassSelect, Empty, GhostList, PhoneTools, Problem, Sheet, classesOf, useSearch } from "../components/PhoneUI";
 import { formatTime } from "../../i18n/format";
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../../i18n/values";
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -40,21 +42,22 @@ function fmtTime(iso) {
 }
 
 function LogSheet({ student, busyType, onLog, onClose }) {
+  const { t } = useTranslation("staff");
   const [notes, setNotes] = useState("");
   return (
     <Sheet title={sname(student)} onClose={onClose}>
       <div className="pu-body">
         <div className="pu-grid">
-          {TYPES.map(t => (
-            <button key={t.id} disabled={!!busyType} onClick={() => onLog(t.id, notes.trim())}>
-              {busyType === t.id
-                ? <span className="pu-busy" role="status" aria-label="Saving" />
-                : <><span aria-hidden="true" style={{ fontSize: 18 }}>{t.emoji}</span>{t.label}</>}
+          {TYPES.map(ty => (
+            <button key={ty.id} disabled={!!busyType} onClick={() => onLog(ty.id, notes.trim())}>
+              {busyType === ty.id
+                ? <span className="pu-busy" role="status" aria-label={t("hygiene.saving")} />
+                : <><span aria-hidden="true" style={{ fontSize: 18 }}>{ty.emoji}</span>{t(`hygiene.types.${ty.id}`, { defaultValue: ty.label })}</>}
             </button>
           ))}
         </div>
         <textarea
-          className="pu-text" rows={2} aria-label="Note" placeholder="Note (optional). Type it before choosing above."
+          className="pu-text" rows={2} aria-label={t("hygiene.note")} placeholder={t("hygiene.notePlaceholder")}
           value={notes} onChange={e => setNotes(e.target.value)} disabled={!!busyType}
         />
       </div>
@@ -63,6 +66,7 @@ function LogSheet({ student, busyType, onLog, onClose }) {
 }
 
 export default function MobileCareHygiene() {
+  const { t } = useTranslation("staff");
   const toast = useToast();
   const mountedRef = useRef(true);
   const [students, setStudents] = useState([]);
@@ -71,7 +75,7 @@ export default function MobileCareHygiene() {
   const [failed, setFailed] = useState(false);
   const [cls, setCls] = useState("");
   const [search, setSearch] = useState("");
-  const searchBox = useSearch(search, setSearch, "Student name");
+  const searchBox = useSearch(search, setSearch, t("hygiene.search"));
   const [logFor, setLogFor] = useState(null);
   const [busyType, setBusyType] = useState(null);
   const [showDay, setShowDay] = useState(false);
@@ -111,9 +115,9 @@ export default function MobileCareHygiene() {
       if (!mountedRef.current) return;
       setRecords(prev => [{ ...entry, loggedAt: new Date().toISOString() }, ...prev]);
       setLogFor(null);
-      toast.show(`${entry.studentName}: ${type} logged`, "success");
+      toast.show(t("hygiene.logged", { name: entry.studentName, type: translateValue("care", type) }), "success");
     } catch {
-      toast.show(`Not saved for ${entry.studentName}. Check your connection and try again.`, "error");
+      toast.show(t("hygiene.notSaved", { name: entry.studentName }), "error");
     } finally {
       if (mountedRef.current) setBusyType(null);
     }
@@ -132,7 +136,7 @@ export default function MobileCareHygiene() {
     <div className="pu">
       <MobileBarActions>
         {searchBox.button}
-        <BarButton icon={MoreVertical} label="Today's log" onClick={() => setShowDay(true)} />
+        <BarButton icon={MoreVertical} label={t("hygiene.todaysLog")} onClick={() => setShowDay(true)} />
       </MobileBarActions>
 
       {(classes.length > 1 || searchBox.field) && (
@@ -142,9 +146,9 @@ export default function MobileCareHygiene() {
       )}
 
       {loading ? <GhostList /> : failed ? (
-        <Problem text="Could not load the children. Check your connection." onRetry={retry} />
+        <Problem text={t("hygiene.loadFailed")} onRetry={retry} />
       ) : visible.length === 0 ? (
-        <Empty>{q || cls ? "No students match." : "No students found."}</Empty>
+        <Empty>{q || cls ? t("hygiene.noMatch") : t("hygiene.noStudents")}</Empty>
       ) : (
         <ul className="pu-list">
           {visible.map(s => {
@@ -155,10 +159,10 @@ export default function MobileCareHygiene() {
                 <div className="pu-info">
                   <div className="pu-name">{sname(s)}</div>
                   <div className="pu-meta">
-                    {last ? [last.type, fmtTime(last.loggedAt)].filter(Boolean).join(" · ") : "Nothing logged today"}
+                    {last ? [translateValue("care", last.type), fmtTime(last.loggedAt)].filter(Boolean).join(" · ") : t("hygiene.nothingToday")}
                   </div>
                 </div>
-                <button className="pu-act pu-act--out pu-act--end" onClick={() => setLogFor(s)} aria-label={`Log care for ${sname(s)}`}>Log</button>
+                <button className="pu-act pu-act--out pu-act--end" onClick={() => setLogFor(s)} aria-label={t("hygiene.logFor", { name: sname(s) })}>{t("hygiene.log")}</button>
               </li>
             );
           })}
@@ -168,12 +172,12 @@ export default function MobileCareHygiene() {
       {logFor && <LogSheet student={logFor} busyType={busyType} onLog={handleLog} onClose={() => !busyType && setLogFor(null)} />}
 
       {showDay && (
-        <Sheet title="Today's log" onClose={() => setShowDay(false)}>
-          {records.length === 0 ? <p className="pu-none">Nothing logged yet today.</p> : (
+        <Sheet title={t("hygiene.todaysLog")} onClose={() => setShowDay(false)}>
+          {records.length === 0 ? <p className="pu-none">{t("hygiene.nothingYetToday")}</p> : (
             <ul className="pu-feed">
               {records.map((r, i) => (
                 <li key={r.logId || i}>
-                  <span><b>{r.studentName}</b> {r.type}{r.notes ? <><br />{r.notes}</> : null}</span>
+                  <span><b>{r.studentName}</b> {translateValue("care", r.type)}{r.notes ? <><br />{r.notes}</> : null}</span>
                   <time>{fmtTime(r.loggedAt)}</time>
                 </li>
               ))}

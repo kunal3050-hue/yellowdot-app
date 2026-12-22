@@ -9,6 +9,10 @@ import { uploadIncidentPhotos } from "../services/storageService";
 import { api } from "../services/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import PhoneIncidents from "../staffMobile/screens/PhoneIncidents";
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../i18n/values";
+import { formatDate, formatTime } from "../i18n/format";
+import i18n from "../i18n";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -41,10 +45,10 @@ function fmtDate(iso) {
   if (!iso) return "";
   return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
+/** "14:05" as "2:05 PM", in the reader's language. */
 function fmtTime(t) {
   if (!t) return "";
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2,"0")} ${h >= 12 ? "PM" : "AM"}`;
+  return formatTime(`2000-01-01T${t}`, { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
@@ -94,6 +98,7 @@ const studentName  = s => s?.studentName || s?.Student_Name || "";
 const studentClass = s => s?.class || s?.Class || "";
 
 function StudentPicker({ students, value, onChange, loadError }) {
+  const { t } = useTranslation("staff");
   const [query, setQuery]   = useState("");
   const [open,  setOpen]    = useState(false);
   const ref = useRef(null);
@@ -118,7 +123,7 @@ function StudentPicker({ students, value, onChange, loadError }) {
     <div ref={ref} className="relative">
       <input
         className={inputCls + (selected ? " font-semibold" : " placeholder:text-[#a39070]")}
-        placeholder="Search student…"
+        placeholder={t("incidents.searchStudent")}
         value={open ? query : (selected ? studentName(selected) : "")}
         onFocus={() => { setOpen(true); setQuery(""); }}
         onChange={e => setQuery(e.target.value)}
@@ -129,7 +134,7 @@ function StudentPicker({ students, value, onChange, loadError }) {
             {loadError ? (
               <p className="px-4 py-3 text-sm text-red-500">{loadError}</p>
             ) : filtered.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-[#9a7a18]">{students.length === 0 ? "No students available." : "No students match your search."}</p>
+              <p className="px-4 py-3 text-sm text-[#9a7a18]">{students.length === 0 ? t("incidents.noStudents") : t("incidents.noStudentMatch")}</p>
             ) : filtered.map(s => (
               <button key={s.studentId} type="button"
                 onClick={() => { onChange(s.studentId); setOpen(false); setQuery(""); }}
@@ -148,6 +153,7 @@ function StudentPicker({ students, value, onChange, loadError }) {
 // ── Incident Form Modal ───────────────────────────────────────────────────────
 
 function IncidentModal({ incident, students, studentsError, staff, onSave, onClose }) {
+  const { t } = useTranslation("staff");
   const isEdit   = !!incident?.id;
   const uploaderRef = useRef(null);
 
@@ -182,16 +188,16 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.studentId)      return setError("Select a student.");
-    if (!form.incidentType)   return setError("Select incident type.");
-    if (!form.incidentDate)   return setError("Incident date is required.");
-    if (!form.incidentTime)   return setError("Incident time is required.");
-    if (!form.location)       return setError("Location is required.");
-    if (form.location === "Other" && !form.locationOther.trim()) return setError("Specify the other location.");
-    if (!form.description.trim())      return setError("Description is required.");
-    if (!form.actionTaken.trim())      return setError("Action taken is required.");
-    if (!form.immediateResponse.trim()) return setError("Immediate response is required.");
-    if (!form.reportedByName.trim())   return setError("Staff member reporting is required.");
+    if (!form.studentId)      return setError(t("incidents.errStudent"));
+    if (!form.incidentType)   return setError(t("incidents.errType"));
+    if (!form.incidentDate)   return setError(t("incidents.errDate"));
+    if (!form.incidentTime)   return setError(t("incidents.errTime"));
+    if (!form.location)       return setError(t("incidents.errLocation"));
+    if (form.location === "Other" && !form.locationOther.trim()) return setError(t("incidents.errOther"));
+    if (!form.description.trim())      return setError(t("incidents.errDesc"));
+    if (!form.actionTaken.trim())      return setError(t("incidents.errAction"));
+    if (!form.immediateResponse.trim()) return setError(t("incidents.errResponse"));
+    if (!form.reportedByName.trim())   return setError(t("incidents.errReporter"));
 
     setSaving(true);
     setError("");
@@ -204,7 +210,7 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
       await onSave({ ...form, photoUrls });
       onClose();
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || "Failed to save.");
+      setError(e?.response?.data?.error || e.message || t("incidents.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -231,8 +237,8 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
         {/* Header */}
         <div className="sticky top-0 z-10 px-7 pt-6 pb-5 rounded-t-3xl"
           style={{ background: "linear-gradient(160deg,#fff7d6 0%,#f8ebbf 50%,#f5e4a8 100%)" }}>
-          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.22em] uppercase mb-1">SAFETY & COMPLIANCE · INCIDENTS</p>
-          <h2 className="text-xl font-black text-[#2a1c06]">{isEdit ? "Edit Incident Report" : "New Incident Report"}</h2>
+          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.22em] uppercase mb-1">{t("incidents.eyebrow")}</p>
+          <h2 className="text-xl font-black text-[#2a1c06]">{isEdit ? t("incidents.editTitle") : t("incidents.newTitle")}</h2>
           <button onClick={onClose}
             className="absolute top-5 right-5 p-2 rounded-xl hover:bg-[#f0c930]/30 text-[#9a7a18] transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -242,52 +248,52 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
         <form onSubmit={handleSubmit} className="px-7 py-6 flex flex-col gap-4">
 
           {/* ── Section 1: Incident Details ─────────────────────── */}
-          <p className={sectionCls}>Incident Details</p>
+          <p className={sectionCls}>{t("incidents.details")}</p>
 
           <div>
-            <label className={labelCls}>Student *</label>
+            <label className={labelCls}>{t("incidents.studentLabel")}</label>
             <StudentPicker students={students} loadError={studentsError} value={form.studentId} onChange={v => set("studentId", v)} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelCls}>Incident Type *</label>
+              <label className={labelCls}>{t("incidents.typeLabel")}</label>
               <select value={form.incidentType} onChange={e => set("incidentType", e.target.value)} className={inputCls}>
-                <option value="">Select type…</option>
-                {INCIDENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                <option value="">{t("incidents.selectType")}</option>
+                {INCIDENT_TYPES.map(ty => <option key={ty} value={ty}>{translateValue("incidentType", ty)}</option>)}
               </select>
             </div>
             <div>
-              <label className={labelCls}>Location *</label>
+              <label className={labelCls}>{t("incidents.locationLabel")}</label>
               <select value={form.location} onChange={e => set("location", e.target.value)} className={inputCls}>
-                <option value="">Select location…</option>
-                {LOCATIONS.map(l => <option key={l} value={l}>{l}</option>)}
+                <option value="">{t("incidents.selectLocation")}</option>
+                {LOCATIONS.map(l => <option key={l} value={l}>{translateValue("location", l)}</option>)}
               </select>
             </div>
           </div>
 
           {form.location === "Other" && (
             <div>
-              <label className={labelCls}>Specify Location *</label>
-              <input className={inputCls} placeholder="e.g. Music Room, Office corridor…"
+              <label className={labelCls}>{t("incidents.otherLabel")}</label>
+              <input className={inputCls} placeholder={t("incidents.otherPh")}
                 value={form.locationOther} onChange={e => set("locationOther", e.target.value)} />
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelCls}>Incident Date *</label>
+              <label className={labelCls}>{t("incidents.dateLabel")}</label>
               <input type="date" className={inputCls} value={form.incidentDate} onChange={e => set("incidentDate", e.target.value)} />
             </div>
             <div>
-              <label className={labelCls}>Incident Time *</label>
+              <label className={labelCls}>{t("incidents.timeLabel")}</label>
               <input type="time" className={inputCls} value={form.incidentTime} onChange={e => set("incidentTime", e.target.value)} />
             </div>
           </div>
 
           {/* Severity */}
           <div>
-            <label className={labelCls}>Severity *</label>
+            <label className={labelCls}>{t("incidents.severityLabelReq")}</label>
             <div className="flex gap-2">
               {SEVERITIES.map(s => (
                 <button key={s.value} type="button"
@@ -299,7 +305,7 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
                   }}>
                   <span className="flex flex-col items-center gap-0.5">
                     <span className="w-2 h-2 rounded-full" style={{ background: s.dot }} />
-                    {s.label}
+                    {t(`incidents.severities.${s.value}`, { defaultValue: s.label })}
                   </span>
                 </button>
               ))}
@@ -307,41 +313,41 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
           </div>
 
           {/* ── Section 2: What Happened ────────────────────────── */}
-          <p className={sectionCls}>What Happened</p>
+          <p className={sectionCls}>{t("incidents.whatHappened")}</p>
 
           <div>
-            <label className={labelCls}>Description *</label>
+            <label className={labelCls}>{t("incidents.descLabel")}</label>
             <textarea rows={3} className={inputCls + " resize-none"}
-              placeholder="Describe what happened in detail…"
+              placeholder={t("incidents.descPh")}
               value={form.description} onChange={e => set("description", e.target.value)} />
           </div>
 
           <div>
-            <label className={labelCls}>Immediate Response *</label>
+            <label className={labelCls}>{t("incidents.responseLabel")}</label>
             <textarea rows={2} className={inputCls + " resize-none"}
-              placeholder="What was done immediately after the incident?"
+              placeholder={t("incidents.responsePh")}
               value={form.immediateResponse} onChange={e => set("immediateResponse", e.target.value)} />
           </div>
 
           <div>
-            <label className={labelCls}>Action Taken *</label>
+            <label className={labelCls}>{t("incidents.actionLabel")}</label>
             <textarea rows={2} className={inputCls + " resize-none"}
-              placeholder="What follow-up actions were taken or planned?"
+              placeholder={t("incidents.actionPh")}
               value={form.actionTaken} onChange={e => set("actionTaken", e.target.value)} />
           </div>
 
           {/* ── Section 3: Staff ─────────────────────────────────── */}
-          <p className={sectionCls}>Staff Information</p>
+          <p className={sectionCls}>{t("incidents.staffInfo")}</p>
 
           <div>
-            <label className={labelCls}>Staff Member Reporting *</label>
-            <input className={inputCls} placeholder="Full name of the reporting staff member"
+            <label className={labelCls}>{t("incidents.reporterLabel")}</label>
+            <input className={inputCls} placeholder={t("incidents.reporterPh")}
               value={form.reportedByName} onChange={e => set("reportedByName", e.target.value)} />
           </div>
 
           {staff.length > 0 && (
             <div>
-              <label className={labelCls}>Witness Staff (optional)</label>
+              <label className={labelCls}>{t("incidents.witnessLabel")}</label>
               <div className="flex flex-wrap gap-2">
                 {staff.map(s => {
                   const sel = form.witnessStaffIds.includes(s.userId);
@@ -359,7 +365,7 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
           )}
 
           {/* ── Section 4: Photo Evidence ─────────────────────────── */}
-          <p className={sectionCls}>Photo Evidence</p>
+          <p className={sectionCls}>{t("incidents.photos")}</p>
           <PhotoUploaderWithRef
             existingUrls={form.photoUrls}
             onUrlsChange={urls => set("photoUrls", urls)}
@@ -367,15 +373,15 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
           />
 
           {/* ── Section 5: Options ───────────────────────────────── */}
-          <p className={sectionCls}>Options</p>
+          <p className={sectionCls}>{t("incidents.options")}</p>
           <div className="flex flex-col gap-3">
             <label className="flex items-start gap-3 cursor-pointer p-3 rounded-2xl border border-[#e5dfc0] hover:bg-[#fff7d6] transition-colors">
               <input type="checkbox" checked={form.notifyParent}
                 onChange={e => set("notifyParent", e.target.checked)}
                 className="mt-0.5 w-4 h-4 rounded accent-[#f4c430]" />
               <div>
-                <p className="text-sm font-bold text-[#2a1c06]">Notify Parent Immediately</p>
-                <p className="text-[11px] text-[#9a7a18]">Send a push notification to the parent when this report is saved.</p>
+                <p className="text-sm font-bold text-[#2a1c06]">{t("incidents.notify")}</p>
+                <p className="text-[11px] text-[#9a7a18]">{t("incidents.notifyHint")}</p>
               </div>
             </label>
             <label className="flex items-start gap-3 cursor-pointer p-3 rounded-2xl border border-[#e5dfc0] hover:bg-[#fff7d6] transition-colors">
@@ -383,8 +389,8 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
                 onChange={e => set("acknowledgementRequired", e.target.checked)}
                 className="mt-0.5 w-4 h-4 rounded accent-[#f4c430]" />
               <div>
-                <p className="text-sm font-bold text-[#2a1c06]">Parent Acknowledgement Required</p>
-                <p className="text-[11px] text-[#9a7a18]">Parent must acknowledge having read this report in the Parent App.</p>
+                <p className="text-sm font-bold text-[#2a1c06]">{t("incidents.ackRequired")}</p>
+                <p className="text-[11px] text-[#9a7a18]">{t("incidents.ackHint")}</p>
               </div>
             </label>
           </div>
@@ -394,12 +400,12 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose}
               className="flex-1 py-3 rounded-2xl border border-[#e5dfc0] text-[#9a7228] font-semibold text-sm hover:bg-[#f8f4d8] transition-colors">
-              Cancel
+              {t("form.cancel")}
             </button>
             <button type="submit" disabled={saving}
               className="flex-1 py-3 rounded-2xl font-bold text-sm text-[#5a4010] disabled:opacity-50 transition-all"
               style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.35)" }}>
-              {saving ? "Saving…" : isEdit ? "Save Changes" : "File Report"}
+              {saving ? t("form.saving") : isEdit ? t("form.saveChanges") : t("incidents.file")}
             </button>
           </div>
         </form>
@@ -410,6 +416,7 @@ function IncidentModal({ incident, students, studentsError, staff, onSave, onClo
 
 // Wrap PhotoUploader to expose upload fn via ref
 function PhotoUploaderWithRef({ existingUrls, onUrlsChange, uploaderRef }) {
+  const { t } = useTranslation("staff");
   const [previews, setPreviews]   = useState([]);
   const [existing, setExisting]   = useState(existingUrls);
   const [uploading, setUploading] = useState(false);
@@ -466,10 +473,10 @@ function PhotoUploaderWithRef({ existingUrls, onUrlsChange, uploaderRef }) {
         <button type="button" onClick={() => inputRef.current?.click()}
           className="w-20 h-20 rounded-xl border-2 border-dashed border-[#e5dfc0] flex flex-col items-center justify-center gap-1 hover:border-[#d4b830] hover:bg-[#fff7d6] transition-colors text-[#9a7a18]">
           <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          <span className="text-[9px] font-semibold uppercase tracking-wide">Add</span>
+          <span className="text-[9px] font-semibold uppercase tracking-wide">{t("incidents.addPhoto")}</span>
         </button>
       </div>
-      {uploading && <p className="text-[11px] text-[#9a7a18] mt-1">Uploading photos…</p>}
+      {uploading && <p className="text-[11px] text-[#9a7a18] mt-1">{t("incidents.uploading")}</p>}
       <input ref={inputRef} type="file" accept="image/*" multiple className="hidden"
         onChange={e => addFiles(e.target.files)} />
     </div>
@@ -600,6 +607,7 @@ function IncidentCard({ incident, studentMap, deleting, onEdit, onDelete, onStat
 
 export default function Incidents() {
   const isMobile = useIsMobile();
+  const { t } = useTranslation("staff");
   const [sp] = useSearchParams();
   const openId = sp.get("open");      // the report a notification is about
   const [incidents,   setIncidents]   = useState([]);
@@ -653,7 +661,7 @@ export default function Incidents() {
       setStudents(Array.isArray(sData) ? sData : sData?.students || []);
       setStaff(staffData.staff || []);
     }).catch(e => {
-      setStudentsError(e?.response?.data?.error || "Couldn't load students. Close and reopen the form to retry.");
+      setStudentsError(e?.response?.data?.error || i18n.t("staff:incidents.studentsFailed"));
     });
   }, []);
 
@@ -670,13 +678,13 @@ export default function Incidents() {
   };
 
   const handleDelete = async (incident) => {
-    if (!window.confirm(`Delete this ${incident.incidentType} report? This cannot be undone.`)) return;
+    if (!window.confirm(t("incidents.deleteConfirm", { type: translateValue("incidentType", incident.incidentType) }))) return;
     setDeleting(incident.id);
     try {
       await incidentService.deleteIncident(incident.id);
       setIncidents(is => is.filter(i => i.id !== incident.id));
       incidentService.getDashboard().then(d => setStats(d.stats)).catch(() => {});
-    } catch (e) { alert(e?.response?.data?.error || "Delete failed."); }
+    } catch (e) { alert(e?.response?.data?.error || t("incidents.deleteFailed")); }
     finally { setDeleting(null); }
   };
 
@@ -685,7 +693,7 @@ export default function Incidents() {
       await incidentService.updateStatus(id, status);
       setIncidents(is => is.map(i => i.id === id ? { ...i, status } : i));
       incidentService.getDashboard().then(d => setStats(d.stats)).catch(() => {});
-    } catch (e) { alert(e?.response?.data?.error || "Status update failed."); }
+    } catch (e) { alert(e?.response?.data?.error || t("incidents.statusFailed")); }
   };
 
   // Apply filters
@@ -711,8 +719,8 @@ export default function Incidents() {
           reports={filtered.map(inc => ({
             inc, severity: severityMeta(inc.severity), status: statusMeta(inc.status),
             child: studentName(studentMap[inc.studentId]) || inc.studentName || "",
-            when: [fmtDate(inc.incidentDate), fmtTime(inc.incidentTime)].filter(Boolean).join(", "),
-            place: inc.location === "Other" ? inc.locationOther : inc.location,
+            when: [inc.incidentDate && formatDate(`${inc.incidentDate}T00:00:00`, { day: "numeric", month: "short", year: "numeric" }), fmtTime(inc.incidentTime)].filter(Boolean).join(", "),
+            place: inc.location === "Other" ? inc.locationOther : translateValue("location", inc.location),
           }))}
           total={incidents.length}
           counts={incidents.reduce((n, i) => ({ ...n, [i.status]: (n[i.status] || 0) + 1 }), {})}

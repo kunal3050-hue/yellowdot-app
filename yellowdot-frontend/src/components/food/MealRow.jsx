@@ -10,6 +10,9 @@
 //   onClear    () => void
 // ─────────────────────────────────────────────────────────────────
 
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../../i18n/values";
+
 export const UNITS = ["pcs", "bowl", "cup", "glass", "plate", "packet"];
 
 // Per-meal colour tokens — all warm gold tonal family only
@@ -23,6 +26,8 @@ const MEAL_STYLE = {
 };
 
 export default function MealRow({ emoji, mealType, itemName, unitType, hasError, onChange, onClear }) {
+  const { t } = useTranslation("staff");
+  const meal = translateValue("meal", mealType);
   const style      = MEAL_STYLE[mealType] ?? { pill: "bg-gray-50 text-gray-600 border-gray-100", accent: "border-l-gray-300" };
   const isFilled   = itemName && itemName.trim() !== "";
   const showError  = hasError && !isFilled;
@@ -42,7 +47,7 @@ export default function MealRow({ emoji, mealType, itemName, unitType, hasError,
       <div className="flex items-center gap-2.5 sm:w-44 flex-shrink-0">
         <span className="text-[22px] leading-none select-none">{emoji}</span>
         <span className={`inline-flex items-center px-2.5 py-1 rounded-xl border text-[11px] font-bold tracking-wide whitespace-nowrap ${style.pill}`}>
-          {mealType}
+          {meal}
         </span>
       </div>
 
@@ -51,7 +56,7 @@ export default function MealRow({ emoji, mealType, itemName, unitType, hasError,
         type="text"
         value={itemName}
         onChange={e => onChange("itemName", e.target.value)}
-        placeholder={`Enter ${mealType.toLowerCase()} item…`}
+        placeholder={t("menuForm.itemPh", { meal: meal.toLowerCase() })}
         className={`
           order-3 sm:order-none flex-1 min-w-0 bg-white rounded-xl px-4 py-2.5 text-sm text-[#4a3f2a]
           placeholder-[#c4b090] outline-none border transition-all duration-150
@@ -71,7 +76,7 @@ export default function MealRow({ emoji, mealType, itemName, unitType, hasError,
                      transition-all cursor-pointer"
         >
           {UNITS.map(u => (
-            <option key={u} value={u}>{u}</option>
+            <option key={u} value={u}>{t(`menuForm.units.${u}`)}</option>
           ))}
         </select>
         {/* dropdown chevron */}
@@ -83,7 +88,7 @@ export default function MealRow({ emoji, mealType, itemName, unitType, hasError,
         type="button"
         onClick={onClear}
         disabled={!isFilled}
-        title="Clear this row" aria-label={`Clear ${mealType}`}
+        title={t("menuForm.clearRow")} aria-label={t("menuForm.clearMeal", { meal })}
         className="
           order-2 justify-self-end sm:order-none flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-xl
           text-[#d4c8b0] hover:text-[#c0402a] hover:bg-[#fee8e2]

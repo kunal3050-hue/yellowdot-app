@@ -8,6 +8,8 @@ import { usePermissions } from "../platform/permissions/usePermissions";
 import academicsService from "../services/academicsService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import PhoneRecords from "../staffMobile/screens/PhoneRecords";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "../i18n/format";
 
 const NOTICE_TYPES = ["General", "Academic", "Fees", "Transport", "Event", "Safety", "Urgent"];
 
@@ -83,6 +85,7 @@ function ClassBadges({ notice, classMap }) {
 // ── ClassMultiSelect ──────────────────────────────────────────────────────────
 
 function ClassMultiSelect({ classes, selectedIds, onChange }) {
+  const { t } = useTranslation("staff");
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -103,10 +106,10 @@ function ClassMultiSelect({ classes, selectedIds, onChange }) {
   };
 
   const label = selectedIds.length === 0
-    ? "Select classes…"
+    ? t("form.selectClasses")
     : selectedIds.length === 1
       ? (classes.find(c => c.id === selectedIds[0])?.name || selectedIds[0])
-      : `${selectedIds.length} classes selected`;
+      : t("form.classesSelected", { count: selectedIds.length });
 
   return (
     <div ref={ref} className="relative">
@@ -128,7 +131,7 @@ function ClassMultiSelect({ classes, selectedIds, onChange }) {
           style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.10)" }}>
           <div className="max-h-48 overflow-y-auto py-1.5">
             {classes.length === 0 ? (
-              <div className="px-4 py-3 text-[#a3957e] text-sm text-center">No active classes found</div>
+              <div className="px-4 py-3 text-[#a3957e] text-sm text-center">{t("form.noClasses")}</div>
             ) : classes.map(cls => {
               const checked = selectedIds.includes(cls.id);
               return (
@@ -253,6 +256,7 @@ const EMPTY = {
 };
 
 function NoticeModal({ initial, onSave, onClose }) {
+  const { t } = useTranslation("staff");
   const [form, setForm] = useState(initial ? {
     ...EMPTY, ...initial,
     publishAt: initial.publishAt ? initial.publishAt.slice(0,16) : "",
@@ -278,7 +282,7 @@ function NoticeModal({ initial, onSave, onClose }) {
       classIds: form.appliesTo === "all" ? [] : form.classIds,
     };
     try { await onSave(payload); }
-    catch (e) { alert(e?.response?.data?.error || "Not saved. Check your connection and try again."); }
+    catch (e) { alert(e?.response?.data?.error || t("form.notSaved")); }
     finally { setSaving(false); }
   };
 
@@ -295,8 +299,8 @@ function NoticeModal({ initial, onSave, onClose }) {
           style={{ background: "linear-gradient(160deg,#fff7d6 0%,#f8ebbf 50%,#f5e4a8 100%)" }}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-1">COMMUNICATIONS · NOTICES</p>
-              <h2 className="text-[#3a2a08] font-bold text-lg">{initial ? "Edit Notice" : "New Notice"}</h2>
+              <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-1">{t("notices.eyebrow")}</p>
+              <h2 className="text-[#3a2a08] font-bold text-lg">{initial ? t("notices.edit") : t("notices.new")}</h2>
             </div>
             <button onClick={onClose} disabled={saving}
               className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#f0d880]/40 hover:bg-[#f0d880]/80 text-[#8b6a18] transition-all">
@@ -311,29 +315,29 @@ function NoticeModal({ initial, onSave, onClose }) {
         <div className="px-7 py-5 space-y-4 bg-white flex-1 min-h-0 overflow-y-auto">
           {/* Title */}
           <div>
-            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Title *</label>
+            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("notices.title")}</label>
             <input value={form.title} onChange={e => set("title", e.target.value)}
-              placeholder="Notice title…"
+              placeholder={t("notices.titlePh")}
               className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all placeholder-[#c4b090]"/>
           </div>
 
           {/* Content */}
           <div>
-            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Content</label>
+            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("notices.content")}</label>
             <textarea value={form.body} onChange={e => set("body", e.target.value)}
-              rows={5} placeholder="Write the notice content…"
+              rows={5} placeholder={t("notices.contentPh")}
               className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all resize-none placeholder-[#c4b090]"/>
           </div>
 
           {/* Affected Classes */}
           <div>
             <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-2">
-              Affected Classes *
+              {t("notices.classes")}
             </label>
             <div className="flex gap-3 mb-3">
               {[
-                { value: "all",      label: "All Classes" },
-                { value: "selected", label: "Selected Classes" },
+                { value: "all",      label: t("form.allClasses") },
+                { value: "selected", label: t("form.selectedClasses") },
               ].map(({ value, label }) => (
                 <button key={value} type="button"
                   onClick={() => set("appliesTo", value)}
@@ -364,19 +368,19 @@ function NoticeModal({ initial, onSave, onClose }) {
           {/* Type + Status */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Type</label>
+              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("notices.type")}</label>
               <select value={form.type} onChange={e => set("type", e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none cursor-pointer">
-                {NOTICE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                {NOTICE_TYPES.map(ty => <option key={ty} value={ty}>{t(`notices.types.${ty}`)}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Status</label>
+              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("notices.status")}</label>
               <select value={form.status} onChange={e => set("status", e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none cursor-pointer">
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-                <option value="scheduled">Scheduled</option>
+                <option value="draft">{t("notices.draft")}</option>
+                <option value="published">{t("notices.published")}</option>
+                <option value="scheduled">{t("notices.scheduled")}</option>
               </select>
             </div>
           </div>
@@ -384,12 +388,12 @@ function NoticeModal({ initial, onSave, onClose }) {
           {/* Publish / Expiry */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Publish At</label>
+              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("notices.publishAt")}</label>
               <input type="datetime-local" value={form.publishAt} onChange={e => set("publishAt", e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 cursor-pointer"/>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Expires At</label>
+              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("notices.expiresAt")}</label>
               <input type="datetime-local" value={form.expiresAt} onChange={e => set("expiresAt", e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 cursor-pointer"/>
             </div>
@@ -411,7 +415,7 @@ function NoticeModal({ initial, onSave, onClose }) {
                 </svg>
               )}
             </div>
-            Require parent acknowledgement
+            {t("notices.requireAck")}
           </button>
         </div>
 
@@ -419,12 +423,12 @@ function NoticeModal({ initial, onSave, onClose }) {
         <div className="px-7 py-4 border-t border-[#F1F1F1] flex gap-3 bg-white flex-shrink-0">
           <button onClick={onClose} disabled={saving}
             className="flex-1 py-2.5 rounded-2xl border border-[#F1F1F1] text-sm font-bold text-[#6f624f] hover:bg-[#faf6ea] transition-all disabled:opacity-50">
-            Cancel
+            {t("form.cancel")}
           </button>
           <button onClick={handleSave} disabled={saving || !canSave}
             className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-[#5a4010] disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
             style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.28)" }}>
-            {saving ? "Saving…" : initial ? "Save Changes" : "Create Notice"}
+            {saving ? t("form.saving") : initial ? t("form.saveChanges") : t("notices.create")}
           </button>
         </div>
       </div>
@@ -468,8 +472,20 @@ function EmptyState({ tab, onAdd, canWrite }) {
 
 const TABS = ["all", "draft", "published"];
 
+/** "5m ago" for the phone list, in the reader's language. */
+function phoneAgo(t, iso) {
+  if (!iso) return "";
+  const diff = Date.now() - new Date(iso).getTime();
+  if (diff < 60_000) return t("common:time.justNow");
+  if (diff < 3_600_000) return t("common:time.minutesAgo", { count: Math.floor(diff / 60_000) });
+  if (diff < 86_400_000) return t("common:time.hoursAgo", { count: Math.floor(diff / 3_600_000) });
+  return formatDate(iso, { day: "numeric", month: "short", year: "numeric" });
+}
+
 export default function Notices() {
   const isMobile = useIsMobile();
+  const { t } = useTranslation("staff");
+  const phoneDate = iso => (iso ? formatDate(iso, { day: "numeric", month: "short", year: "numeric" }) : "");
   const { can } = usePermissions();
   // "notifications.create", not "notices.create": no live role document
   // carries a notices key at all, so gating on the per-module capability
@@ -523,11 +539,11 @@ export default function Notices() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this notice?")) return;
+    if (!window.confirm(t("notices.deleteConfirm"))) return;
     try {
       await communicationService.deleteNotice(id);
       setNotices(prev => prev.filter(n => n.id !== id));
-    } catch (e) { alert(e?.response?.data?.error || "Could not delete this notice."); }
+    } catch (e) { alert(e?.response?.data?.error || t("notices.deleteFailed")); }
   };
 
   const filtered = notices
@@ -541,31 +557,31 @@ export default function Notices() {
     <div className="min-w-0">
       {isMobile ? (
         <PhoneRecords
-          loading={loading} error={failed && "Could not load the notices. Check your connection."} onRetry={load}
+          loading={loading} error={failed && t("notices.loadFailed")} onRetry={load}
           records={filtered.map(n => ({
             id: n.id, title: n.title, text: n.body, lead: { dot: ACCENT_LEFT[n.type] || ACCENT_LEFT.General },
-            meta: [n.type, timeAgo(n.createdAt)].filter(Boolean).join(" · "),
-            note: n.status === "published" ? null : { tone: "wait", text: n.status === "scheduled" ? `Scheduled for ${fmtDate(n.publishAt)}` : "Draft, not sent yet" },
+            meta: [n.type && t(`notices.types.${n.type}`, { defaultValue: n.type }), phoneAgo(t, n.createdAt)].filter(Boolean).join(" · "),
+            note: n.status === "published" ? null : { tone: "wait", text: n.status === "scheduled" ? t("notices.scheduledFor", { date: phoneDate(n.publishAt) }) : t("notices.draftNote") },
             sections: [
-              ["Classes", n.appliesTo === "selected" ? (n.classIds || []).map(id => classMap[id] || id).join(", ") : "All classes"],
-              ["Published", n.status === "published" ? fmtDate(n.publishAt) : ""],
-              ["Expires", fmtDate(n.expiresAt)],
-              ["Parents", n.requireAck ? "Asked to acknowledge" : ""],
+              [t("notices.classesHead"), n.appliesTo === "selected" ? (n.classIds || []).map(id => classMap[id] || id).join(", ") : t("notices.allClassesText")],
+              [t("notices.publishedHead"), n.status === "published" ? phoneDate(n.publishAt) : ""],
+              [t("notices.expires"), phoneDate(n.expiresAt)],
+              [t("notices.parents"), n.requireAck ? t("notices.askedAck") : ""],
             ],
           }))}
-          empty={notices.length === 0 ? "No notices yet." : "No notices match."}
-          chips={[{ key: "all", label: "All", count: counts.all }, { key: "published", label: "Published", count: counts.published }, { key: "draft", label: "Drafts", count: counts.draft }]}
+          empty={notices.length === 0 ? t("notices.none") : t("notices.noMatch")}
+          chips={[{ key: "all", label: t("notices.all"), count: counts.all }, { key: "published", label: t("notices.published"), count: counts.published }, { key: "draft", label: t("notices.drafts"), count: counts.draft }]}
           chip={tab} onChip={setTab}
-          filters={[{ label: "Type", value: typeFilter, onChange: setTypeFilter, any: "All", options: ["All", ...NOTICE_TYPES].map(t => ({ value: t, label: t === "All" ? "All types" : t })) }]}
-          search={search} onSearch={setSearch} searchHint="Search notices"
-          addLabel="New notice" onAdd={canWrite ? () => setModal({ mode: "add", data: null }) : null}
+          filters={[{ label: t("notices.type"), value: typeFilter, onChange: setTypeFilter, any: "All", options: ["All", ...NOTICE_TYPES].map(ty => ({ value: ty, label: ty === "All" ? t("notices.allTypes") : t(`notices.types.${ty}`) })) }]}
+          search={search} onSearch={setSearch} searchHint={t("notices.search")}
+          addLabel={t("notices.newShort")} onAdd={canWrite ? () => setModal({ mode: "add", data: null }) : null}
           actionsFor={id => {
             if (!canWrite) return [];
             const n = notices.find(x => x.id === id);
             return [
-              ...(n.status === "draft" ? [{ label: "Publish now", onClick: () => handlePublish(n) }] : []),
-              { label: "Edit", onClick: () => setModal({ mode: "edit", data: n }) },
-              { label: "Delete", danger: true, onClick: () => handleDelete(id) },
+              ...(n.status === "draft" ? [{ label: t("notices.publishNow"), onClick: () => handlePublish(n) }] : []),
+              { label: t("form.edit"), onClick: () => setModal({ mode: "edit", data: n }) },
+              { label: t("form.delete"), danger: true, onClick: () => handleDelete(id) },
             ];
           }}
         />

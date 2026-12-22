@@ -8,6 +8,7 @@ import { MobileBarActions } from "./MobileBar";
 import { BarButton } from "./PhoneUI";
 import { formatDay, weekOf } from "./phoneFood";
 import "./phoneFood.css";
+import { useTranslation } from "react-i18next";
 
 /**
  * marked(date), optional: whether the day gets a dot, or null while unknown.
@@ -15,6 +16,7 @@ import "./phoneFood.css";
  * children: more title-bar buttons.
  */
 export function DayPicker({ day, today, maxDay, onDay, marked, markLabels, children }) {
+  const { t } = useTranslation("staff");
   const picker = useRef(null);
 
   function openCalendar() {
@@ -25,14 +27,14 @@ export function DayPicker({ day, today, maxDay, onDay, marked, markLabels, child
     <>
       <MobileBarActions>
         {children}
-        <BarButton icon={CalendarDays} label="Choose a date" onClick={openCalendar} />
+        <BarButton icon={CalendarDays} label={t("ui.chooseDate")} onClick={openCalendar} />
         <input
           ref={picker} type="date" className="fm-picker" tabIndex={-1} aria-hidden="true"
           value={day} max={maxDay} onChange={e => e.target.value && onDay(e.target.value)}
         />
       </MobileBarActions>
 
-      <div className="fm-week" role="group" aria-label="Day">
+      <div className="fm-week" role="group" aria-label={t("ui.day")}>
         {weekOf(day).map(d => {
           const mark = marked ? marked(d) : null;
           return (
@@ -54,10 +56,11 @@ export function DayPicker({ day, today, maxDay, onDay, marked, markLabels, child
 
 /** "Today, 17 Dec", a way back when today is in another week, and the page's own control. */
 export function DayHead({ day, today, onDay, children }) {
+  const { t } = useTranslation("staff");
   return (
     <div className="fm-head">
-      <h2>{day === today ? `Today, ${formatDay(day, { day: "numeric", month: "short" })}` : formatDay(day, { weekday: "long", day: "numeric", month: "short" })}</h2>
-      {!weekOf(day).includes(today) && <button className="fm-back" onClick={() => onDay(today)}>Today</button>}
+      <h2>{day === today ? t("ui.todayOn", { date: formatDay(day, { day: "numeric", month: "short" }) }) : formatDay(day, { weekday: "long", day: "numeric", month: "short" })}</h2>
+      {!weekOf(day).includes(today) && <button className="fm-back" onClick={() => onDay(today)}>{t("ui.today")}</button>}
       {children}
     </div>
   );
