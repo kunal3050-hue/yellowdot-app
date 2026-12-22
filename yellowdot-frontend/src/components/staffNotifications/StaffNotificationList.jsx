@@ -8,6 +8,8 @@ import { Bell, CalendarCheck, CalendarClock, CalendarX, CheckCheck, FileText, Id
 import service from "../../services/staffNotificationService";
 import { setStaffUnread, useStaffUnread } from "../../hooks/useStaffUnread";
 import "./staffNotifications.css";
+import { useTranslation } from "react-i18next";
+import { formatDate, formatTime } from "../../i18n/format";
 
 const LOOK = {
   pickup_approved:       [ShieldCheck,   "good"],
@@ -27,17 +29,17 @@ const LOOK = {
   visitor_arrived:       [IdCard,        "info"],
 };
 
-function when(iso) {
+function when(iso, t) {
   const d = new Date(iso);
   const mins = Math.floor((Date.now() - d) / 60_000);
-  if (mins < 1)  return "Just now";
-  if (mins < 60) return `${mins} min ago`;
-  const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  if (mins < 1)  return t("bell.justNow");
+  if (mins < 60) return t("bell.minsAgo", { count: mins });
+  const time = formatTime(d, { hour: "numeric", minute: "2-digit" });
   const day = new Date(); day.setHours(0, 0, 0, 0);
   if (d >= day) return time;
   day.setDate(day.getDate() - 1);
-  if (d >= day) return `Yesterday, ${time}`;
-  return `${d.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${time}`;
+  if (d >= day) return t("bell.yesterdayAt", { time });
+  return t("bell.dayAt", { day: formatDate(d, { day: "numeric", month: "short" }), time });
 }
 
 /** The newest alerts, refetched whenever the unread number goes up. */
@@ -71,6 +73,7 @@ function useStaffNotifications(limit) {
 }
 
 export default function StaffNotificationList({ limit = 50, onOpen, header }) {
+  const { t } = useTranslation("staff");
   const navigate = useNavigate();
   const { items, failed, unread, load, read, readAll } = useStaffNotifications(limit);
 
@@ -85,13 +88,13 @@ export default function StaffNotificationList({ limit = 50, onOpen, header }) {
       {header({ unread, readAll })}
       {items === null ? (
         failed
-          ? <div className="yd-sn-empty" role="alert"><p>Could not load notifications.</p><button type="button" className="yd-sn-link" onClick={load}>Try again</button></div>
-          : <div className="yd-sn-empty" role="status">Loading…</div>
+          ? <div className="yd-sn-empty" role="alert"><p>{t("bell.loadFailed")}</p><button type="button" className="yd-sn-link" onClick={load}>{t("bell.retry")}</button></div>
+          : <div className="yd-sn-empty" role="status">{t("bell.loading")}</div>
       ) : items.length === 0 ? (
         <div className="yd-sn-empty">
           <Bell size={26} strokeWidth={1.6} aria-hidden="true" />
-          <p><b>No notifications yet</b></p>
-          <p>Pickup answers, incidents and leave requests will show here.</p>
+          <p><b>{t("bell.emptyTitle")}</b></p>
+          <p>{t("bell.emptyBody")}</p>
         </div>
       ) : (
         <ul className="yd-sn-list">
@@ -104,9 +107,9 @@ export default function StaffNotificationList({ limit = 50, onOpen, header }) {
                   <span className="yd-sn-text">
                     <span className="yd-sn-title">{n.title}</span>
                     <span className="yd-sn-msg">{n.message}</span>
-                    <time className="yd-sn-time" dateTime={n.createdAt}>{when(n.createdAt)}</time>
+                    <time className="yd-sn-time" dateTime={n.createdAt}>{when(n.createdAt, t)}</time>
                   </span>
-                  {!n.read && <span className="yd-sn-dot" role="img" aria-label="Unread" />}
+                  {!n.read && <span className="yd-sn-dot" role="img" aria-label={t("bell.unread")} />}
                 </button>
               </li>
             );

@@ -5,7 +5,8 @@
  * school needs to know, and each person's own list of alerts.
  *
  * Storage: staffInbox/{schoolId}__{userId}/items/{id}
- *   type, title, message, deepLink, priority, read, createdAt
+ *   type, title, message, deepLink, priority, read, createdAt,
+ *   templateKey, templateParams   (module 62: re-worded in each reader's language)
  * One sub-collection per person and school, so the newest-first query needs no
  * composite index and one school's alerts can never be read through another.
  * firestore.rules has no rule for it, so browsers are refused: API only.
@@ -26,6 +27,8 @@ const roleSvc = require("./roleService");
 const allocationSvc = require("./teacherAllocationService");
 const devicesSvc = require("./staffDeviceService");
 const { isBypassRole } = require("../config/permissionsBackend");
+const { text, localise } = require("./notificationText");
+const { languagesFor } = require("./notificationService");
 
 const TYPES = {
   PICKUP_APPROVED:       "pickup_approved",
@@ -110,16 +113,31 @@ const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(t
  * also go to the recipients' phones, after the bell is written: a push that
  * fails is logged and changes nothing else.
  */
-async function send({ schoolId, to, actor, type, title, message, deepLink, priority = "medium" }) {
+async function send({ schoolId, to, actor, type, title, message, template, deepLink, priority = "medium" }) {
   const self = new Set([actor?.accountId, actor?.userId].filter(Boolean));
   const recipients = [...new Set(to)].filter(id => !self.has(id));
-  const doc = { type, title, message, deepLink, priority, read: false, createdAt: new Date().toISOString() };
+  const doc = {
+    type, title, message, deepLink, priority, read: false, createdAt: new Date().toISOString(),
+    ...(template ? { templateKey: template.key, templateParams: template.params || {} } : {}),
+  };
   await Promise.all(recipients.map(id => items(schoolId, id).add(doc)));
   if (recipients.length && shouldPush(type, priority)) {
-    await devicesSvc.push(recipients, doc)
-      .catch(e => console.error("[staffNotification] push failed:", e.message));
+    // One push per language, each worded for the people who read it.
+    const langs = await staffLanguages(recipients, schoolId);
+    const byLang = new Map();
+    recipients.forEach(id => {
+      const lang = langs.get(id) || "en";
+      byLang.set(lang, [...(byLang.get(lang) || []), id]);
+    });
+    await Promise.all([...byLang].map(([lang, ids]) => devicesSvc.push(ids, localise(doc, lang))
+      .catch(e => console.error("[staffNotification] push failed:", e.message))));
   }
   return recipients;
+}
+
+/** Each person's language (module 62); English for anyone it cannot read. */
+async function staffLanguages(userIds, schoolId) {
+  return languagesFor(userIds.map(uid => ({ uid, schoolId })));
 }
 
 /** Resolves to the people told; never rejects, so callers need not wait. */
@@ -139,12 +157,13 @@ const pickupDecided = quietly(async (request) => {
       match: u => FRONT_DESK.has(u.role) || (refused && LEADERS.has(u.role)),
     }),
   ]);
-  const person = relation && relation !== "Unknown" ? `${personName} (${relation})` : personName;
+  const withRelation = relation && relation !== "Unknown";
   return send({
     schoolId, to: [...asked, ...desk],
     type:     refused ? TYPES.PICKUP_REJECTED : TYPES.PICKUP_APPROVED,
-    title:    refused ? `Do not release ${studentName}` : `Pickup approved for ${studentName}`,
-    message:  refused ? `The parent refused ${person}.` : `The parent approved ${person} for today.`,
+    ...text(refused ? "staffPickupRefused" : "staffPickupApproved", {
+      child: studentName, person: personName, ...(withRelation ? { relation, _variant: "rel" } : {}),
+    }),
     deepLink: "/child-presence",
     priority: "high",
   });
@@ -155,12 +174,14 @@ const incidentReported = quietly(async (incident, { centerId, actor } = {}) => {
     schoolId: incident.schoolId, centerId, routeKey: "incidents", match: u => LEADERS.has(u.role),
   });
   const serious = ["high", "critical"].includes(incident.severity);
-  const by = incident.reportedByName ? ` Reported by ${incident.reportedByName}.` : "";
+  const variant = [serious ? incident.severity : "", incident.reportedByName ? "by" : ""].filter(Boolean).join("_");
   return send({
     schoolId: incident.schoolId, to, actor,
     type:     TYPES.INCIDENT_REPORTED,
-    title:    `${incident.incidentType}: ${incident.studentName || "a child"}`,
-    message:  `${serious ? `${incident.severity === "critical" ? "Critical" : "High"} severity. ` : ""}${incident.location}.${by}`,
+    ...text("staffIncidentReported", {
+      incidentType: incident.incidentType, child: incident.studentName, location: incident.location,
+      by: incident.reportedByName, ...(variant ? { _variant: variant } : {}),
+    }),
     deepLink: `/incidents?open=${encodeURIComponent(incident.id)}`,
     priority: serious ? "high" : "medium",
   });
@@ -173,13 +194,12 @@ const incidentReported = quietly(async (incident, { centerId, actor } = {}) => {
  */
 const visitorArrived = quietly(async (visit, { schoolId, actor } = {}) => {
   const who = visit.company ? `${visit.name} (${visit.company})` : visit.name;
-  const party = visit.partySize > 1 ? ` with ${visit.partySize - 1} other${visit.partySize > 2 ? "s" : ""}` : "";
+  const party = visit.partySize > 1 ? { count: visit.partySize - 1 } : { _variant: "alone" };
   return send({
     schoolId, actor,
     to:       await resolveStaff(visit.hostUserId, schoolId),
     type:     TYPES.VISITOR_ARRIVED,
-    title:    "Your visitor has arrived",
-    message:  `${who}${party} is at reception: ${visit.purpose}`,
+    ...text("staffVisitorArrived", { who, purpose: visit.purpose, ...party }),
     deepLink: "",
     priority: "high",
   });
@@ -192,8 +212,7 @@ const documentReceived = quietly(async (document, { student }) => {
   return send({
     schoolId, to,
     type:     TYPES.DOCUMENT_RECEIVED,
-    title:    `${document.type} received for ${studentName || "a child"}`,
-    message:  `Sent by ${document.uploadedByName || "a parent"} from the parent app.`,
+    ...text("staffDocumentReceived", { docType: document.type, child: studentName, by: document.uploadedByName }),
     deepLink: `/student-profile/${encodeURIComponent(studentId)}?tab=documents`,
   });
 });
@@ -203,16 +222,20 @@ const incidentAcknowledged = quietly(async (incident) => send({
   schoolId: incident.schoolId,
   to:       await resolveStaff(incident.createdBy, incident.schoolId),
   type:     TYPES.INCIDENT_ACKNOWLEDGED,
-  title:    "Parent has seen the report",
-  message:  `${incident.incidentType}${incident.studentName ? `, ${incident.studentName}` : ""}.`,
+  ...text("staffIncidentAcknowledged", {
+    incidentType: incident.incidentType, child: incident.studentName, ...(incident.studentName ? {} : { _variant: "nochild" }),
+  }),
   deepLink: `/incidents?open=${encodeURIComponent(incident.id)}`,
   priority: "low",
 }));
 
 const leaveLink = r => `/staff/leave/approvals?status=${r.status}&focus=${encodeURIComponent(r.requestId)}`;
-const shortDay  = iso => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-const leaveDates = r =>
-  `${r.leaveName}, ${r.fromDate === r.toDate ? shortDay(r.fromDate) : `${shortDay(r.fromDate)} to ${shortDay(r.toDate)}`}`;
+/** The leave's name and days, as template params; `comment` adds a quoted note. */
+const leaveParams = (r, comment) => {
+  const range = r.fromDate !== r.toDate;
+  const variant = [range ? "range" : "", comment ? "comment" : ""].filter(Boolean).join("_");
+  return { leave: r.leaveName, fromDate: r.fromDate, toDate: r.toDate, comment, ...(variant ? { _variant: variant } : {}) };
+};
 
 /** A request waiting for an answer: everyone who can give one. */
 const leaveRequested = quietly(async (request, { actor } = {}) => {
@@ -226,8 +249,7 @@ const leaveRequested = quietly(async (request, { actor } = {}) => {
   return send({
     schoolId, actor, to: approvers.filter(id => !applicant.includes(id)),
     type:     TYPES.LEAVE_REQUESTED,
-    title:    `${request.displayName || "A staff member"} asked for leave`,
-    message:  `${leaveDates(request)}.`,
+    ...text("staffLeaveRequested", { name: request.displayName, ...leaveParams(request) }),
     deepLink: leaveLink(request),
   });
 });
@@ -237,15 +259,15 @@ const LEAVE_TYPE = {
   rejected:  TYPES.LEAVE_REJECTED,
   cancelled: TYPES.LEAVE_CANCELLED,
 };
+const LEAVE_TEXT = { approved: "staffLeaveApproved", rejected: "staffLeaveRejected", cancelled: "staffLeaveCancelled" };
 
 /** Approved, rejected or cancelled by someone else: tell the employee. */
 const leaveDecided = quietly(async (request, { actor } = {}) => send({
   schoolId: request.schoolId, actor,
   to:       await loginOfStaff(request.staffId, request.schoolId),
   type:     LEAVE_TYPE[request.status],
-  title:    `Your leave was ${request.status}`,
   // A manager's cancel stores a stock "Cancelled by applicant" comment.
-  message:  `${leaveDates(request)}.${request.approverComment && request.status !== "cancelled" ? ` "${request.approverComment}"` : ""}`,
+  ...text(LEAVE_TEXT[request.status], leaveParams(request, request.status !== "cancelled" ? request.approverComment : undefined)),
   deepLink: leaveLink(request),
 }));
 
@@ -258,9 +280,10 @@ const medicationRequested = quietly(async (request, { actor } = {}) => send({
   schoolId: request.schoolId, actor,
   to:       await staffWith({ schoolId: request.schoolId, centerId: request.centerId, routeKey: "medication" }),
   type:     TYPES.MEDICATION_REQUESTED,
-  title:    `Medicine for ${request.studentName || "a child"}`,
-  message:  `${request.medicineName}, ${request.dosage} at ${timesText(request.times)}` +
-            `${request.startDate === request.endDate ? ` on ${request.startDate}` : `, ${request.startDate} to ${request.endDate}`}.`,
+  ...text("staffMedicationRequested", {
+    child: request.studentName, medicine: request.medicineName, dosage: request.dosage, times: timesText(request.times),
+    startDate: request.startDate, endDate: request.endDate, ...(request.startDate === request.endDate ? {} : { _variant: "range" }),
+  }),
   deepLink: "/medication",
   priority: "high",
 }));
@@ -294,8 +317,10 @@ const chatMessageReceived = quietly(async (message, { student, actor } = {}) => 
   schoolId: student.schoolId, actor,
   to:       await chatRecipients(student),
   type:     TYPES.CHAT_MESSAGE,
-  title:    `${message.senderName || "A parent"} · ${student.studentName || "a child"}'s parent`,
-  message:  message.text ? message.text.slice(0, 160) : "📷 Sent a photo",
+  ...text("staffChatMessage", {
+    sender: message.senderName, child: student.studentName,
+    ...(message.text ? { text: message.text.slice(0, 160) } : { _variant: "photo" }),
+  }),
   deepLink: `/chat?child=${encodeURIComponent(student.studentId)}`,
 }));
 
@@ -304,8 +329,7 @@ const medicationStopped = quietly(async (request, { actor } = {}) => send({
   schoolId: request.schoolId, actor,
   to:       await staffWith({ schoolId: request.schoolId, centerId: request.centerId, routeKey: "medication" }),
   type:     TYPES.MEDICATION_STOPPED,
-  title:    `Stop ${request.medicineName} for ${request.studentName || "a child"}`,
-  message:  "The parent cancelled this medicine. Do not give further doses.",
+  ...text("staffMedicationStopped", { medicine: request.medicineName, child: request.studentName }),
   deepLink: "/medication",
   priority: "high",
 }));
@@ -323,10 +347,7 @@ const medicationReminder = quietly(async ({ schoolId, centerId, time, stage, dos
     schoolId,
     to:       await staffWith({ schoolId, centerId, routeKey: "medication" }),
     type:     overdue ? TYPES.MEDICATION_OVERDUE : TYPES.MEDICATION_DUE,
-    title:    overdue
-      ? `Overdue: ${fmt12(time)} medicine not recorded`
-      : `Medicine due at ${fmt12(time)}`,
-    message:  who.join("; ") + (overdue ? ". Give it or record why not." : "."),
+    ...text(overdue ? "staffMedicationOverdue" : "staffMedicationDue", { time: fmt12(time), doses: who.join("; ") }),
     deepLink: "/medication",
     priority: "high",
   });
@@ -334,9 +355,14 @@ const medicationReminder = quietly(async ({ schoolId, centerId, time, stage, dos
 
 // ── One person's list ────────────────────────────────────────────────
 
+/** Newest first, re-worded in the reader's language as it is now. */
 async function list({ schoolId, userId, limit = 50 }) {
-  const snap = await items(schoolId, userId).orderBy("createdAt", "desc").limit(limit).get();
-  return snap.docs.map(d => ({ ...d.data(), id: d.id }));
+  const [snap, langs] = await Promise.all([
+    items(schoolId, userId).orderBy("createdAt", "desc").limit(limit).get(),
+    staffLanguages([userId], schoolId),
+  ]);
+  const lang = langs.get(userId) || "en";
+  return snap.docs.map(d => localise({ ...d.data(), id: d.id }, lang));
 }
 
 async function unreadCount({ schoolId, userId }) {

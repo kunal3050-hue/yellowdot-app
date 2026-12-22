@@ -8,20 +8,23 @@ import { useState } from "react";
 import { CalendarPlus, ChevronRight, UserPlus } from "lucide-react";
 import { MobileBarActions } from "../components/MobileBar";
 import { Avatar, BarButton, Chip, Empty, GhostList, PhoneTools, Problem, Sheet, useSearch } from "../components/PhoneUI";
-import { STATUS, typeLabel, fmtSince, partyText, whenText } from "../../pages/visitors/visitorMeta";
+import { STATUS } from "../../pages/visitors/visitorMeta";
+import { typeName, whenText, since } from "../visitorWords";
+import { useTranslation } from "react-i18next";
 
 function Detail({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, onClose }) {
+  const { t } = useTranslation("staff");
   const parts = [
-    ["Purpose", v.purpose],
-    ["Type", typeLabel(v.visitorType)],
-    ["Here to see", v.hostName],
-    ["Phone", v.phone],
-    ["Badge", v.badgeNumber],
-    ["People", partyText(v)],
-    ["Vehicle", v.vehicleNumber],
-    ["Notes", v.notes],
-    ["Signed in by", v.signedInByName],
-    ["Signed out by", v.signedOutByName],
+    [t("visitors.purpose"), v.purpose],
+    [t("visitors.type"), typeName(t, v.visitorType)],
+    [t("visitors.hereToSee"), v.hostName],
+    [t("visitors.phone"), v.phone],
+    [t("visitors.badge"), v.badgeNumber],
+    [t("visitors.people"), v.partySize > 1 ? t("visitors.partySize", { count: v.partySize }) : ""],
+    [t("visitors.vehicle"), v.vehicleNumber],
+    [t("visitors.notes"), v.notes],
+    [t("visitors.signedInBy"), v.signedInByName],
+    [t("visitors.signedOutBy"), v.signedOutByName],
   ].filter(([, text]) => text);
   const close = fn => () => { onClose(); fn(v); };
 
@@ -29,20 +32,20 @@ function Detail({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, on
     <Sheet title={v.name} onClose={onClose}>
       <div className="pu-body">
         {v.company && <p><b>{v.company}</b></p>}
-        <p>{whenText(v, today)}{v.status === "on_site" ? ` · here ${fmtSince(v.signedInAt, now)}` : ""}</p>
+        <p>{whenText(t, v, today)}{v.status === "on_site" ? t("visitors.hereFor", { d: since(v.signedInAt, now) }) : ""}</p>
         {parts.map(([title, text]) => <div key={title}><h3>{title}</h3><p>{text}</p></div>)}
       </div>
       {v.status === "on_site" && (
         <>
-          <button className="pu-item pu-item--refresh" disabled={busy} onClick={close(onSignOut)}>{busy ? "Signing out…" : "Sign out"}</button>
-          <button className="pu-item" onClick={close(onEdit)}>Edit details</button>
+          <button className="pu-item pu-item--refresh" disabled={busy} onClick={close(onSignOut)}>{busy ? t("visitors.signingOut") : t("visitors.signOut")}</button>
+          <button className="pu-item" onClick={close(onEdit)}>{t("visitors.editDetails")}</button>
         </>
       )}
       {v.status === "expected" && (
         <>
-          <button className="pu-item pu-item--refresh" onClick={close(onArrive)}>They have arrived</button>
-          <button className="pu-item" onClick={close(onEdit)}>Edit booking</button>
-          <button className="pu-item pu-item--danger" onClick={close(onCancel)}>Cancel visit</button>
+          <button className="pu-item pu-item--refresh" onClick={close(onArrive)}>{t("visitors.arrived")}</button>
+          <button className="pu-item" onClick={close(onEdit)}>{t("visitors.editBooking")}</button>
+          <button className="pu-item pu-item--danger" onClick={close(onCancel)}>{t("visitors.cancelVisit")}</button>
         </>
       )}
     </Sheet>
@@ -53,34 +56,35 @@ export default function PhoneVisitors({
   view, onView, loading, error, onRetry, visits, counts, today, now, busyId,
   search, onSearch, onWalkIn, onBook, onSignOut, onArrive, onEdit, onCancel,
 }) {
-  const searchBox = useSearch(search, onSearch, "Name, phone or badge");
+  const { t } = useTranslation("staff");
+  const searchBox = useSearch(search, onSearch, t("visitors.search"));
   const [openId, setOpenId] = useState(null);
   const open = openId && visits.find(v => v.id === openId);
 
-  const empty = search ? "No visitors match." : {
-    on_site: "Nobody is signed in right now.",
-    expected: "No visits are booked for the next 30 days.",
-    history: "No visitors in the last week.",
+  const empty = search ? t("visitors.noMatch") : {
+    on_site: t("visitors.emptyOnSite"),
+    expected: t("visitors.emptyExpected"),
+    history: t("visitors.emptyHistory"),
   }[view];
 
   return (
     <div className="pu">
       <MobileBarActions>
         {searchBox.button}
-        <BarButton icon={CalendarPlus} label="Book a visit" onClick={onBook} />
-        <BarButton icon={UserPlus} label="Sign in visitor" onClick={onWalkIn} />
+        <BarButton icon={CalendarPlus} label={t("visitors.book")} onClick={onBook} />
+        <BarButton icon={UserPlus} label={t("visitors.signIn")} onClick={onWalkIn} />
       </MobileBarActions>
 
       <PhoneTools search={searchBox.field}>
-        <Chip label="On site" count={loading ? null : counts.onSite} active={view === "on_site"} onClick={() => onView("on_site")} />
-        <Chip label="Expected" count={loading ? null : counts.upcoming} active={view === "expected"} onClick={() => onView("expected")} />
-        <Chip label="Log" active={view === "history"} onClick={() => onView("history")} />
+        <Chip label={t("visitors.onSite")} count={loading ? null : counts.onSite} active={view === "on_site"} onClick={() => onView("on_site")} />
+        <Chip label={t("visitors.expected")} count={loading ? null : counts.upcoming} active={view === "expected"} onClick={() => onView("expected")} />
+        <Chip label={t("visitors.log")} active={view === "history"} onClick={() => onView("history")} />
       </PhoneTools>
 
       {loading ? <GhostList /> : error ? <Problem text={error} onRetry={onRetry} /> : visits.length === 0 ? (
         <Empty>
           <p>{empty}</p>
-          {view === "on_site" && !search && <button className="pu-act pu-act--out" onClick={onWalkIn}>Sign in visitor</button>}
+          {view === "on_site" && !search && <button className="pu-act pu-act--out" onClick={onWalkIn}>{t("visitors.signIn")}</button>}
         </Empty>
       ) : (
         <ul className="pu-list">
@@ -92,9 +96,9 @@ export default function PhoneVisitors({
                   <Avatar name={v.name} />
                   <span className="pu-info">
                     <span className="pu-name">{v.name}{v.badgeNumber ? ` · ${v.badgeNumber}` : ""}</span>
-                    <span className="pu-meta">{[v.company || typeLabel(v.visitorType), v.hostName && `to see ${v.hostName}`].filter(Boolean).join(" · ")}</span>
-                    {stale ? <span className="pu-note pu-note--bad">Never signed out</span>
-                      : <span className="pu-meta">{whenText(v, today)}{view === "history" ? ` · ${STATUS[v.status].label}` : ""}</span>}
+                    <span className="pu-meta">{[v.company || typeName(t, v.visitorType), v.hostName && t("visitors.toSee", { name: v.hostName })].filter(Boolean).join(" · ")}</span>
+                    {stale ? <span className="pu-note pu-note--bad">{t("visitors.neverOut")}</span>
+                      : <span className="pu-meta">{whenText(t, v, today)}{view === "history" ? ` · ${t(`visitors.statuses.${v.status}`, { defaultValue: STATUS[v.status].label })}` : ""}</span>}
                   </span>
                   <ChevronRight size={18} className="pu-chev" aria-hidden="true" />
                 </button>

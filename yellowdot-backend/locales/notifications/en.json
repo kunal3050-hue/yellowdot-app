@@ -225,6 +225,88 @@
     "feeOverdue": {
       "title": "Fee overdue",
       "message": "{{amount}} for {{name}} was due on {{dueDate}}. Please pay at the earliest."
+    },
+    "staffPickupRefused": {
+      "title": "Do not release {{child}}",
+      "message": "The parent refused {{person}}.",
+      "message_rel": "The parent refused {{person}} ({{relation}})."
+    },
+    "staffPickupApproved": {
+      "title": "Pickup approved for {{child}}",
+      "message": "The parent approved {{person}} for today.",
+      "message_rel": "The parent approved {{person}} ({{relation}}) for today."
+    },
+    "staffIncidentReported": {
+      "title": "{{incidentType}}: {{child|aChild}}",
+      "message": "{{location}}.",
+      "message_by": "{{location}}. Reported by {{by}}.",
+      "message_critical": "Critical severity. {{location}}.",
+      "message_critical_by": "Critical severity. {{location}}. Reported by {{by}}.",
+      "message_high": "High severity. {{location}}.",
+      "message_high_by": "High severity. {{location}}. Reported by {{by}}."
+    },
+    "staffVisitorArrived": {
+      "title": "Your visitor has arrived",
+      "message_alone": "{{who}} is at reception: {{purpose}}",
+      "message_one": "{{who}} with {{count}} other is at reception: {{purpose}}",
+      "message_other": "{{who}} with {{count}} others is at reception: {{purpose}}"
+    },
+    "staffDocumentReceived": {
+      "title": "{{docType}} received for {{child|aChild}}",
+      "message": "Sent by {{by|aParent}} from the parent app."
+    },
+    "staffIncidentAcknowledged": {
+      "title": "Parent has seen the report",
+      "message": "{{incidentType}}, {{child}}.",
+      "message_nochild": "{{incidentType}}."
+    },
+    "staffLeaveRequested": {
+      "title": "{{name|aStaffMember}} asked for leave",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} to {{toDate}}."
+    },
+    "staffLeaveApproved": {
+      "title": "Your leave was approved",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} to {{toDate}}.",
+      "message_comment": "{{leave}}, {{fromDate}}. “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} to {{toDate}}. “{{comment}}”"
+    },
+    "staffLeaveRejected": {
+      "title": "Your leave was rejected",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} to {{toDate}}.",
+      "message_comment": "{{leave}}, {{fromDate}}. “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} to {{toDate}}. “{{comment}}”"
+    },
+    "staffLeaveCancelled": {
+      "title": "Your leave was cancelled",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} to {{toDate}}.",
+      "message_comment": "{{leave}}, {{fromDate}}. “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} to {{toDate}}. “{{comment}}”"
+    },
+    "staffMedicationRequested": {
+      "title": "Medicine for {{child|aChild}}",
+      "message": "{{medicine}}, {{dosage}} at {{times}} on {{startDate}}.",
+      "message_range": "{{medicine}}, {{dosage}} at {{times}}, {{startDate}} to {{endDate}}."
+    },
+    "staffChatMessage": {
+      "title": "{{sender|aParent}} · {{child|aChild}}'s parent",
+      "message": "{{text}}",
+      "message_photo": "📷 Sent a photo"
+    },
+    "staffMedicationStopped": {
+      "title": "Stop {{medicine}} for {{child|aChild}}",
+      "message": "The parent cancelled this medicine. Do not give further doses."
+    },
+    "staffMedicationDue": {
+      "title": "Medicine due at {{time}}",
+      "message": "{{doses}}."
+    },
+    "staffMedicationOverdue": {
+      "title": "Overdue: {{time}} medicine not recorded",
+      "message": "{{doses}}. Give it or record why not."
     }
   },
   "values": {
@@ -309,6 +391,20 @@
       "first_day_at_school": "First Day at School 🎒",
       "30_days_at_school": "30 Days at School 🌟",
       "100_days_at_school": "100 Days at School 🎉"
+    },
+    "location": {
+      "classroom": "Classroom",
+      "playground": "Playground",
+      "washroom": "Washroom",
+      "dining_area": "Dining Area",
+      "corridor": "Corridor",
+      "school_bus": "School Bus",
+      "other": "Other"
     }
+  },
+  "words": {
+    "aChild": "a child",
+    "aParent": "a parent",
+    "aStaffMember": "A staff member"
   }
 }

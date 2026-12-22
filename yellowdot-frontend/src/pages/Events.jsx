@@ -7,6 +7,8 @@ import eventService from "../services/eventService";
 import academicsService from "../services/academicsService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import PhoneRecords from "../staffMobile/screens/PhoneRecords";
+import { useTranslation } from "react-i18next";
+import { formatDay } from "../staffMobile/components/phoneFood";
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const DAYS   = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -158,6 +160,7 @@ function EventCard({ event, onEdit, onDelete, classMap }) {
 // ── ClassMultiSelect ──────────────────────────────────────────────────────────
 
 function ClassMultiSelect({ classes, selectedIds, onChange }) {
+  const { t } = useTranslation("staff");
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -178,10 +181,10 @@ function ClassMultiSelect({ classes, selectedIds, onChange }) {
   };
 
   const label = selectedIds.length === 0
-    ? "Select classes…"
+    ? t("form.selectClasses")
     : selectedIds.length === 1
       ? (classes.find(c => c.id === selectedIds[0])?.name || selectedIds[0])
-      : `${selectedIds.length} classes selected`;
+      : t("form.classesSelected", { count: selectedIds.length });
 
   return (
     <div ref={ref} className="relative">
@@ -203,7 +206,7 @@ function ClassMultiSelect({ classes, selectedIds, onChange }) {
           style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.10)" }}>
           <div className="max-h-48 overflow-y-auto py-1.5">
             {classes.length === 0 ? (
-              <div className="px-4 py-3 text-[#a3957e] text-sm text-center">No active classes found</div>
+              <div className="px-4 py-3 text-[#a3957e] text-sm text-center">{t("form.noClasses")}</div>
             ) : classes.map(cls => {
               const checked = selectedIds.includes(cls.id);
               return (
@@ -255,6 +258,7 @@ function EventModal({ initial, onSave, onClose }) {
     appliesTo: initial?.appliesTo || "all",
     classIds:  initial?.classIds  || [],
   }));
+  const { t } = useTranslation("staff");
   const [saving,  setSaving]  = useState(false);
   const [classes, setClasses] = useState([]);
 
@@ -281,7 +285,7 @@ function EventModal({ initial, onSave, onClose }) {
         ...form,
         classIds: form.appliesTo === "all" ? [] : form.classIds,
       });
-    } catch (e) { alert(e?.response?.data?.error || "Not saved. Check your connection and try again."); }
+    } catch (e) { alert(e?.response?.data?.error || t("form.notSaved")); }
     finally { setSaving(false); }
   };
 
@@ -303,10 +307,10 @@ function EventModal({ initial, onSave, onClose }) {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-1">
-                COMMUNICATIONS · EVENTS
+                {t("events.eyebrow")}
               </p>
               <h2 className="text-[#3a2a08] font-bold text-lg">
-                {initial?.id ? "Edit Event" : "Add Event"}
+                {initial?.id ? t("events.edit") : t("events.add")}
               </h2>
             </div>
             <button onClick={onClose} disabled={saving}
@@ -323,33 +327,33 @@ function EventModal({ initial, onSave, onClose }) {
 
           {/* Title */}
           <div>
-            <label className={labelCls}>Event Title *</label>
-            <input className={inputCls} placeholder="e.g. Annual Sports Day"
+            <label className={labelCls}>{t("events.title")}</label>
+            <input className={inputCls} placeholder={t("events.titlePh")}
               value={form.title} onChange={e => set("title", e.target.value)} />
           </div>
 
           {/* Description */}
           <div>
-            <label className={labelCls}>Description</label>
+            <label className={labelCls}>{t("form.description")}</label>
             <textarea className={inputCls + " min-h-[72px] resize-none"} rows={2}
-              placeholder="Optional details for parents and staff…"
+              placeholder={t("events.descPh")}
               value={form.description} onChange={e => set("description", e.target.value)} />
           </div>
 
           {/* Date + Times */}
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className={labelCls}>Event Date *</label>
+              <label className={labelCls}>{t("events.date")}</label>
               <input type="date" className={inputCls}
                 value={form.eventDate} onChange={e => set("eventDate", e.target.value)} />
             </div>
             <div>
-              <label className={labelCls}>Start Time *</label>
+              <label className={labelCls}>{t("events.start")}</label>
               <input type="time" className={inputCls}
                 value={form.startTime} onChange={e => set("startTime", e.target.value)} />
             </div>
             <div>
-              <label className={labelCls}>End Time</label>
+              <label className={labelCls}>{t("events.end")}</label>
               <input type="time" className={inputCls}
                 value={form.endTime} onChange={e => set("endTime", e.target.value)} />
             </div>
@@ -357,18 +361,18 @@ function EventModal({ initial, onSave, onClose }) {
 
           {/* Venue */}
           <div>
-            <label className={labelCls}>Venue / Location *</label>
-            <input className={inputCls} placeholder="e.g. School Grounds, Main Hall"
+            <label className={labelCls}>{t("events.venue")}</label>
+            <input className={inputCls} placeholder={t("events.venuePh")}
               value={form.venue} onChange={e => set("venue", e.target.value)} />
           </div>
 
           {/* Affected Classes */}
           <div>
-            <label className={labelCls}>Affected Classes *</label>
+            <label className={labelCls}>{t("events.classes")}</label>
             <div className="flex gap-3 mb-3">
               {[
-                { value: "all",      label: "All Classes" },
-                { value: "selected", label: "Selected Classes" },
+                { value: "all",      label: t("form.allClasses") },
+                { value: "selected", label: t("form.selectedClasses") },
               ].map(({ value, label }) => (
                 <button key={value} type="button"
                   onClick={() => { set("appliesTo", value); if (value === "all") set("classIds", []); }}
@@ -399,8 +403,8 @@ function EventModal({ initial, onSave, onClose }) {
           {/* Toggles */}
           <div className="flex items-center gap-3 flex-wrap">
             {[
-              { key: "pushToParentApp", label: "Push to parent app" },
-              { key: "rsvpRequired",    label: "RSVP required" },
+              { key: "pushToParentApp", label: t("events.push") },
+              { key: "rsvpRequired",    label: t("events.rsvp") },
             ].map(({ key, label }) => (
               <button key={key} type="button" onClick={() => set(key, !form[key])}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all ${
@@ -427,7 +431,7 @@ function EventModal({ initial, onSave, onClose }) {
         <div className="px-7 py-4 border-t border-[#F1F1F1] flex gap-3 bg-white flex-shrink-0">
           <button onClick={onClose} disabled={saving}
             className="flex-1 py-2.5 rounded-2xl border border-[#F1F1F1] text-sm font-bold text-[#6f624f] hover:bg-[#faf6ea] transition-all disabled:opacity-50">
-            Cancel
+            {t("form.cancel")}
           </button>
           <button onClick={handleSave} disabled={saving || !canSave}
             className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-[#5a4010] disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
@@ -440,7 +444,7 @@ function EventModal({ initial, onSave, onClose }) {
                 : "none",
               color: canSave && !saving ? "#5a4010" : "#a3957e",
             }}>
-            {saving ? "Saving…" : initial?.id ? "Save Changes" : "Add Event"}
+            {saving ? t("form.saving") : initial?.id ? t("form.saveChanges") : t("events.add")}
           </button>
         </div>
       </div>
@@ -488,6 +492,9 @@ const STATUS_FILTERS = ["All", "Upcoming", "Ongoing", "Completed"];
 
 export default function Events() {
   const isMobile = useIsMobile();
+  const { t } = useTranslation("staff");
+  // Phone list dates in the reader's language.
+  const phoneDate = iso => (iso ? formatDay(iso, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "");
   const [events,   setEvents]   = useState([]);
   const [loading,  setLoading]  = useState(true);
   const [error,    setError]    = useState(null);
@@ -526,11 +533,11 @@ export default function Events() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this event?")) return;
+    if (!window.confirm(t("events.deleteConfirm"))) return;
     try {
       await eventService.deleteEvent(id);
       setEvents(prev => prev.filter(e => e.id !== id));
-    } catch (e) { alert(e?.response?.data?.error || "Could not delete this event."); }
+    } catch (e) { alert(e?.response?.data?.error || t("events.deleteFailed")); }
   };
 
   // Filter + search
@@ -551,24 +558,24 @@ export default function Events() {
         <PhoneRecords
           loading={loading} error={error} onRetry={load}
           records={[...upcoming, ...completed].map(ev => ({
-            id: ev.id, title: ev.title, group: ev.eventDate && ev.eventDate < today ? "Past" : "Coming up",
-            lead: { top: ev.eventDate ? MONTHS[new Date(ev.eventDate + "T00:00:00").getMonth()] : "", main: dayNum(ev.eventDate) },
-            meta: [ev.eventDate === today ? "Today" : fmtDate(ev.eventDate), fmtTime(ev.startTime) + (ev.endTime ? ` to ${fmtTime(ev.endTime)}` : "")].filter(Boolean).join(" · "),
+            id: ev.id, title: ev.title, group: ev.eventDate && ev.eventDate < today ? t("events.past") : t("events.comingUp"),
+            lead: { top: ev.eventDate ? formatDay(ev.eventDate, { month: "short" }) : "", main: dayNum(ev.eventDate) },
+            meta: [ev.eventDate === today ? t("events.today") : phoneDate(ev.eventDate), ev.endTime ? t("events.fromTo", { from: fmtTime(ev.startTime), to: fmtTime(ev.endTime) }) : fmtTime(ev.startTime)].filter(Boolean).join(" · "),
             text: ev.venue,
             sections: [
-              ["About", ev.description],
-              ["Classes", ev.appliesTo === "selected" ? (ev.classIds || []).map(id => classMap[id] || id).join(", ") : "All classes"],
-              ["Replies", ev.rsvpRequired ? `${ev.rsvpCount || 0} attending` : ""],
-              ["Parent app", ev.pushToParentApp ? "Shown to parents" : "Not shown to parents"],
+              [t("events.about"), ev.description],
+              [t("events.classesHead"), ev.appliesTo === "selected" ? (ev.classIds || []).map(id => classMap[id] || id).join(", ") : t("events.allClassesText")],
+              [t("events.replies"), ev.rsvpRequired ? t("events.attending", { count: ev.rsvpCount || 0 }) : ""],
+              [t("events.parentApp"), ev.pushToParentApp ? t("events.shown") : t("events.notShown")],
             ],
           }))}
-          empty={events.length === 0 ? "No events yet." : "No events match."}
-          chips={STATUS_FILTERS.map(f => ({ key: f, label: f === "Ongoing" ? "Today" : f === "Completed" ? "Past" : f }))} chip={filter} onChip={setFilter}
-          search={search} onSearch={setSearch} searchHint="Event or venue"
-          addLabel="Add event" onAdd={() => setModal({ initial: null })}
+          empty={events.length === 0 ? t("events.none") : t("events.noMatch")}
+          chips={STATUS_FILTERS.map(f => ({ key: f, label: t(`events.chips.${f}`) }))} chip={filter} onChip={setFilter}
+          search={search} onSearch={setSearch} searchHint={t("events.search")}
+          addLabel={t("events.addShort")} onAdd={() => setModal({ initial: null })}
           actionsFor={id => [
-            { label: "Edit", onClick: () => setModal({ initial: events.find(x => x.id === id) }) },
-            { label: "Delete", danger: true, onClick: () => handleDelete(id) },
+            { label: t("form.edit"), onClick: () => setModal({ initial: events.find(x => x.id === id) }) },
+            { label: t("form.delete"), danger: true, onClick: () => handleDelete(id) },
           ]}
         />
       ) : (

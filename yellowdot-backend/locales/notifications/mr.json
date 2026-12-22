@@ -225,6 +225,88 @@
     "feeOverdue": {
       "title": "फी थकीत",
       "message": "{{name}} यांच्या {{amount}} ची शेवटची तारीख {{dueDate}} होती. कृपया लवकरात लवकर भरा."
+    },
+    "staffPickupRefused": {
+      "title": "{{child}} ला सोडू नका",
+      "message": "पालकांनी {{person}} यांना नकार दिला.",
+      "message_rel": "पालकांनी {{person}} ({{relation}}) यांना नकार दिला."
+    },
+    "staffPickupApproved": {
+      "title": "{{child}} चे पिकअप मंजूर",
+      "message": "पालकांनी आजसाठी {{person}} यांना मंजुरी दिली.",
+      "message_rel": "पालकांनी आजसाठी {{person}} ({{relation}}) यांना मंजुरी दिली."
+    },
+    "staffIncidentReported": {
+      "title": "{{incidentType}}: {{child|aChild}}",
+      "message": "{{location}}.",
+      "message_by": "{{location}}. {{by}} यांनी नोंदवले.",
+      "message_critical": "गंभीर तीव्रता. {{location}}.",
+      "message_critical_by": "गंभीर तीव्रता. {{location}}. {{by}} यांनी नोंदवले.",
+      "message_high": "जास्त तीव्रता. {{location}}.",
+      "message_high_by": "जास्त तीव्रता. {{location}}. {{by}} यांनी नोंदवले."
+    },
+    "staffVisitorArrived": {
+      "title": "तुमचे अभ्यागत आले आहेत",
+      "message_alone": "{{who}} रिसेप्शनवर आहेत: {{purpose}}",
+      "message_one": "{{who}} आणखी {{count}} व्यक्तीसोबत रिसेप्शनवर आहेत: {{purpose}}",
+      "message_other": "{{who}} आणखी {{count}} लोकांसोबत रिसेप्शनवर आहेत: {{purpose}}"
+    },
+    "staffDocumentReceived": {
+      "title": "{{child|aChild}} चे {{docType}} मिळाले",
+      "message": "{{by|aParent}} यांनी पालक अ‍ॅपवरून पाठवले."
+    },
+    "staffIncidentAcknowledged": {
+      "title": "पालकांनी अहवाल पाहिला",
+      "message": "{{incidentType}}, {{child}}.",
+      "message_nochild": "{{incidentType}}."
+    },
+    "staffLeaveRequested": {
+      "title": "{{name|aStaffMember}} यांनी रजा मागितली",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} ते {{toDate}}."
+    },
+    "staffLeaveApproved": {
+      "title": "तुमची रजा मंजूर झाली",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} ते {{toDate}}.",
+      "message_comment": "{{leave}}, {{fromDate}}. “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} ते {{toDate}}. “{{comment}}”"
+    },
+    "staffLeaveRejected": {
+      "title": "तुमची रजा नामंजूर झाली",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} ते {{toDate}}.",
+      "message_comment": "{{leave}}, {{fromDate}}. “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} ते {{toDate}}. “{{comment}}”"
+    },
+    "staffLeaveCancelled": {
+      "title": "तुमची रजा रद्द झाली",
+      "message": "{{leave}}, {{fromDate}}.",
+      "message_range": "{{leave}}, {{fromDate}} ते {{toDate}}.",
+      "message_comment": "{{leave}}, {{fromDate}}. “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} ते {{toDate}}. “{{comment}}”"
+    },
+    "staffMedicationRequested": {
+      "title": "{{child|aChild}} साठी औषध",
+      "message": "{{medicine}}, {{dosage}}, {{times}} ला, {{startDate}} रोजी.",
+      "message_range": "{{medicine}}, {{dosage}}, {{times}} ला, {{startDate}} ते {{endDate}}."
+    },
+    "staffChatMessage": {
+      "title": "{{sender|aParent}} · {{child|aChild}} चे पालक",
+      "message": "{{text}}",
+      "message_photo": "📷 फोटो पाठवला"
+    },
+    "staffMedicationStopped": {
+      "title": "{{child|aChild}} चे {{medicine}} थांबवा",
+      "message": "पालकांनी हे औषध रद्द केले. पुढचे डोस देऊ नका."
+    },
+    "staffMedicationDue": {
+      "title": "{{time}} ला औषध द्यायचे आहे",
+      "message": "{{doses}}."
+    },
+    "staffMedicationOverdue": {
+      "title": "उशीर: {{time}} चे औषध नोंदलेले नाही",
+      "message": "{{doses}}. द्या किंवा का दिले नाही ते नोंदवा."
     }
   },
   "values": {
@@ -309,6 +391,20 @@
       "first_day_at_school": "शाळेचा पहिला दिवस 🎒",
       "30_days_at_school": "शाळेत 30 दिवस 🌟",
       "100_days_at_school": "शाळेत 100 दिवस 🎉"
+    },
+    "location": {
+      "classroom": "वर्ग",
+      "playground": "खेळाचे मैदान",
+      "washroom": "वॉशरूम",
+      "dining_area": "जेवणाची जागा",
+      "corridor": "व्हरांडा",
+      "school_bus": "शाळेची बस",
+      "other": "इतर"
     }
+  },
+  "words": {
+    "aChild": "मूल",
+    "aParent": "एक पालक",
+    "aStaffMember": "एक स्टाफ सदस्य"
   }
 }

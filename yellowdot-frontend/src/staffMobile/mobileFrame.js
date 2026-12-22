@@ -16,44 +16,52 @@ export const useMobileFrame = () => useContext(MobileFrameContext);
 const FOCUSED = /^\/(students\/new|add-student|edit-student|child-journey\/(observe|artwork|milestone)|certificates\/issue|staff\/employees\/new|staff\/leave\/apply|billing\/(invoices|plans)\/new|billing\/plans\/[^/]+\/edit)(\/|$)/;
 export const isFocusedPath = (pathname) => FOCUSED.test(pathname);
 
-/** Pages the sidebar does not list, as [path, title]. */
+/** Pages the sidebar does not list, as [path, title, id]. The id names the
+ *  title in staff.json → modules, so the bar can show it translated. */
 const EXTRA_TITLES = [
-  ["/students/new", "Add Student"],
-  ["/add-student", "Add Student"],
-  ["/edit-student", "Edit Student"],
-  ["/student-profile", "Student"],
-  ["/child-journey/observe", "New Observation"],
-  ["/child-journey/artwork", "New Artwork"],
-  ["/child-journey/milestone", "New Milestone"],
-  ["/certificates/issue", "Issue Certificates"],
-  ["/billing/invoices/new", "New Invoice"],
-  ["/billing/plans/new", "New Fee Plan"],
-  ["/billing/receipts", "Receipt"],
-  ["/pickup-history", "Pickup History"],
-  ["/pickup-migration", "Pickup Migration"],
-  ["/qr-management", "QR Badges"],
-  ["/staff-checkout", "Staff Checkout"],
-  ["/staff/employees/new", "Add Employee"],
-  ["/staff/leave/apply", "Apply for Leave"],
-  ["/profile", "My Profile"],
-  ["/notifications", "Notifications"],
-  ["/settings/security", "Security"],
-  ["/quick-nav", "Quick Navigation"],
+  ["/students/new", "Add Student", "add_student"],
+  ["/add-student", "Add Student", "add_student"],
+  ["/edit-student", "Edit Student", "edit_student"],
+  ["/student-profile", "Student", "student_profile"],
+  ["/child-journey/observe", "New Observation", "new_observation"],
+  ["/child-journey/artwork", "New Artwork", "new_artwork"],
+  ["/child-journey/milestone", "New Milestone", "new_milestone"],
+  ["/certificates/issue", "Issue Certificates", "issue_certificates"],
+  ["/billing/invoices/new", "New Invoice", "new_invoice"],
+  ["/billing/plans/new", "New Fee Plan", "new_fee_plan"],
+  ["/billing/receipts", "Receipt", "receipt"],
+  ["/pickup-history", "Pickup History", "pickup_history"],
+  ["/pickup-migration", "Pickup Migration", "pickup_migration"],
+  ["/qr-management", "QR Badges", "qr_badges"],
+  ["/staff-checkout", "Staff Checkout", "staff_checkout"],
+  ["/staff/employees/new", "Add Employee", "add_employee"],
+  ["/staff/leave/apply", "Apply for Leave", "apply_leave"],
+  ["/profile", "My Profile", "my_profile"],
+  ["/notifications", "Notifications", "notifications"],
+  ["/settings/security", "Security", "security"],
+  ["/quick-nav", "Quick Navigation", "quick_nav"],
 ];
 
 const TITLES = [
   ...EXTRA_TITLES,
   ...SIDEBAR_GROUPS.flatMap(g => g.items)
     .filter(i => i.path)
-    .flatMap(i => [i.path, ...(i.matchPaths || [])].map(p => [p.replace(/\/$/, ""), i.label])),
+    .flatMap(i => [i.path, ...(i.matchPaths || [])].map(p => [p.replace(/\/$/, ""), i.label, i.id])),
 ];
 
-/** The bar's title: the most specific known address wins. */
-export function titleForPath(pathname) {
-  let best = ["", ""];
-  for (const [path, label] of TITLES) {
+function bestTitle(pathname) {
+  let best = ["", "", ""];
+  for (const entry of TITLES) {
+    const path = entry[0];
     const match = pathname === path || pathname.startsWith(`${path}/`);
-    if (match && path.length > best[0].length) best = [path, label];
+    if (match && path.length > best[0].length) best = entry;
   }
-  return best[1];
+  return best;
 }
+
+/** The bar's title in English: the most specific known address wins. Pages
+ *  compare it with their own English heading (PageHeader). */
+export const titleForPath = (pathname) => bestTitle(pathname)[1];
+
+/** The id of that title, for staff.json → modules. */
+export const titleIdForPath = (pathname) => bestTitle(pathname)[2];

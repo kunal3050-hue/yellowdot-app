@@ -6,9 +6,13 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { useMobileFrame } from "../mobileFrame";
+import { useTranslation } from "react-i18next";
+import { moduleName } from "../names";
 
-export default function MobileBar({ title, slotRef }) {
+export default function MobileBar({ title, titleId, slotRef }) {
   const navigate = useNavigate();
+  const { t } = useTranslation("common");
+  useTranslation("staff");
 
   // React Router numbers the entries it pushes. Zero means this page was opened
   // directly (a link, a refresh after install), so there is nothing to go back to.
@@ -19,10 +23,10 @@ export default function MobileBar({ title, slotRef }) {
 
   return (
     <header className="yd-mbar">
-      <button type="button" className="yd-mbar-btn" onClick={back} aria-label="Back">
+      <button type="button" className="yd-mbar-btn" onClick={back} aria-label={t("actions.back")}>
         <ChevronLeft size={24} strokeWidth={2.2} />
       </button>
-      <h1 className="yd-mbar-title">{title}</h1>
+      <h1 className="yd-mbar-title">{moduleName(titleId, title)}</h1>
       <div className="yd-mbar-actions" ref={slotRef} />
     </header>
   );

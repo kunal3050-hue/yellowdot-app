@@ -1,5 +1,6 @@
 /** phoneFood.js — what the two food screens on a phone share: days and meal icons. */
 import { Cookie, CookingPot, EggFried, Milk, Soup, Wheat } from "lucide-react";
+import { formatDate } from "../../i18n/format";
 
 /** In the order they are eaten. */
 export const MEAL_ICONS = {
@@ -10,7 +11,7 @@ export const MEAL_ICONS = {
 const asDate = iso => new Date(`${iso}T00:00:00Z`);
 
 export function formatDay(iso, options) {
-  return asDate(iso).toLocaleDateString("en-IN", { ...options, timeZone: "UTC" });
+  return formatDate(asDate(iso), { ...options, timeZone: "UTC" });
 }
 
 /** Monday to Sunday of the week `iso` falls in. */

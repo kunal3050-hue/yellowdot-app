@@ -22,6 +22,8 @@ import medicationService, {
   doseState, fmtClock, fmtDateRange, fmtDoseTime, fmtUndo, schoolNowHHMM, STATE_LABEL,
 } from "../services/medicationService";
 import PhoneMedication from "../staffMobile/screens/PhoneMedication";
+import { Trans, useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 const STATE_BADGE = { given: "success", skipped: "danger", overdue: "danger", due: "warn", upcoming: "neutral" };
 
@@ -31,6 +33,7 @@ export default function Medication() {
   const isMobile = useIsMobile();
   const { canDo } = useAuth();
   const { show: toast } = useToast();
+  const { t } = useTranslation("staff");
   const canRecord = canDo("medication", "mark");
   const canStop   = canDo("medication", "edit");
   const nowTick   = useNow(30_000);
@@ -56,7 +59,7 @@ export default function Medication() {
   const loadDay = useCallback(async () => {
     setLoading(true); setError("");
     try { setDay(await medicationService.getDay(date)); }
-    catch (e) { setError(errorText(e, "Could not load today's medicines.")); }
+    catch (e) { setError(errorText(e, i18n.t("staff:meds.loadFailedDay"))); }
     finally { setLoading(false); }
   }, [date]);
 
@@ -102,7 +105,7 @@ export default function Medication() {
         requestId: row.request.id, date: row.date, time: row.time, status, note,
       });
       setDay(d => ({ ...d, rows: d.rows.map(r => r.doseId === row.doseId ? { ...r, dose, canUndo: true } : r) }));
-      toast(status === "given" ? `Recorded: ${row.request.medicineName} given to ${row.request.studentName}` : "Recorded as not given", "success");
+      toast(status === "given" ? t("meds.recordedGiven", { medicine: row.request.medicineName, name: row.request.studentName }) : t("meds.recordedSkipped"), "success");
       setRecording(null);
     } catch (e) {
       const dose = e?.response?.data?.dose;
@@ -111,7 +114,7 @@ export default function Medication() {
         setDay(d => ({ ...d, rows: d.rows.map(r => r.doseId === row.doseId ? { ...r, dose, canUndo: false } : r) }));
         setRecording(null);
       }
-      toast(errorText(e, "Could not record the dose. Try again."), "error");
+      toast(errorText(e, t("meds.recordFailed")), "error");
     } finally { setBusy(false); }
   }
 
@@ -125,9 +128,9 @@ export default function Medication() {
       setDay(d => ({ ...d, rows: d.rows.map(r => r.doseId === row.doseId
         ? { ...r, dose: null, canUndo: false, undos: [undo, ...(r.undos || [])] } : r) }));
       setUndoing(null);
-      toast("Record withdrawn. The dose is due again and the parent has been told.", "success");
+      toast(t("meds.withdrawnOk"), "success");
     } catch (e) {
-      toast(errorText(e, "Could not withdraw the record."), "error");
+      toast(errorText(e, t("meds.withdrawFailed")), "error");
       if (e?.response?.status === 404) { setUndoing(null); loadDay(); }
     } finally { setBusy(false); }
   }
@@ -146,9 +149,9 @@ export default function Medication() {
       const { request } = await medicationService.cancelRequest(stopping.id, stopReason);
       setRequests(rs => rs.map(r => r.id === request.id ? request : r));
       setStopping(null);
-      toast("Request stopped. The parent has been told.", "success");
+      toast(t("meds.stoppedOk"), "success");
       loadDay();
-    } catch (e) { toast(errorText(e, "Could not stop the request."), "error"); }
+    } catch (e) { toast(errorText(e, t("meds.stopFailed")), "error"); }
     finally { setBusy(false); }
   }
 
@@ -157,15 +160,15 @@ export default function Medication() {
       <Modal
         isOpen={!!recording}
         onClose={() => !busy && setRecording(null)}
-        title={recording?.status === "given" ? "Record dose as given?" : "Record dose as not given?"}
+        title={recording?.status === "given" ? t("meds.confirmGiven") : t("meds.confirmSkipped")}
         footer={
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, width: "100%" }}>
-            <Button variant="outline" size="sm" onClick={() => setRecording(null)} disabled={busy}>Cancel</Button>
+            <Button variant="outline" size="sm" onClick={() => setRecording(null)} disabled={busy}>{t("form.cancel")}</Button>
             <Button
               variant={recording?.status === "given" ? "primary" : "danger"} size="sm" loading={busy}
               disabled={recording?.status === "skipped" && !note.trim()} onClick={confirmRecord}
             >
-              {recording?.status === "given" ? "Yes, it was given" : "Record not given"}
+              {recording?.status === "given" ? t("meds.yesGiven") : t("meds.recordNotGiven")}
             </Button>
           </div>
         }
@@ -174,10 +177,10 @@ export default function Medication() {
           <>
             <DoseSummary row={recording.row} />
             <Input
-              label={recording.status === "given" ? "Note (optional)" : "Why was it not given?"}
-              placeholder={recording.status === "given" ? "e.g. took it with water" : "e.g. child was asleep, spat it out"}
+              label={recording.status === "given" ? t("meds.noteOptional") : t("meds.whyNot")}
+              placeholder={recording.status === "given" ? t("meds.givenPh") : t("meds.skippedPh")}
               value={note} onChange={e => setNote(e.target.value)} maxLength={200}
-              hint="The parent sees this."
+              hint={t("meds.parentSees")}
             />
           </>
         )}
@@ -186,11 +189,11 @@ export default function Medication() {
       <Modal
         isOpen={!!undoing}
         onClose={() => !busy && setUndoing(null)}
-        title="Withdraw this record?"
+        title={t("meds.withdrawTitle")}
         footer={
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, width: "100%" }}>
-            <Button variant="outline" size="sm" onClick={() => setUndoing(null)} disabled={busy}>Keep it</Button>
-            <Button variant="danger" size="sm" loading={busy} disabled={undoReason.trim().length < 3} onClick={confirmUndo}>Withdraw record</Button>
+            <Button variant="outline" size="sm" onClick={() => setUndoing(null)} disabled={busy}>{t("meds.keep")}</Button>
+            <Button variant="danger" size="sm" loading={busy} disabled={undoReason.trim().length < 3} onClick={confirmUndo}>{t("meds.withdraw")}</Button>
           </div>
         }
       >
@@ -200,44 +203,43 @@ export default function Medication() {
             <p style={{ marginTop: 0, fontSize: 13, color: "var(--yd-charcoal)" }}>
               Use this only if the record is wrong. It says <strong>{undoing.dose.status === "given" ? "given" : "not given"}</strong>
               {undoing.dose.recordedByName ? <> by {undoing.dose.recordedByName}</> : null} at {fmtClock(undoing.dose.recordedAt)}.
-              The dose will show as not recorded again, with this withdrawal noted on it, and the parent is told.
+              {t("meds.withdrawBody")}
             </p>
             {undoing.dose.status === "given" && (
               <p style={warnLine}>
                 <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                <span>If the medicine was actually given, do not withdraw this. Giving it again would be a double dose.</span>
+                <span>{t("meds.doubleDose")}</span>
               </p>
             )}
-            <Input label="What was wrong?" placeholder="e.g. recorded for the wrong child" value={undoReason}
-              onChange={e => setUndoReason(e.target.value)} maxLength={200} hint="The parent sees this." />
+            <Input label={t("meds.whatWrong")} placeholder={t("meds.wrongPh")} value={undoReason}
+              onChange={e => setUndoReason(e.target.value)} maxLength={200} hint={t("meds.parentSees")} />
           </>
         )}
       </Modal>
 
-      <Modal isOpen={!!photo} onClose={() => setPhoto(null)} title={photo ? `Prescription · ${photo.request.studentName}` : ""}>
-        {photo && (photo.src === null ? <p style={muted}>Loading…</p>
-          : photo.src ? <img src={photo.src} alt="Prescription" style={{ width: "100%", borderRadius: 10 }} />
-          : <p style={muted}>No photo was attached.</p>)}
+      <Modal isOpen={!!photo} onClose={() => setPhoto(null)} title={photo ? t("meds.prescriptionOf", { name: photo.request.studentName }) : ""}>
+        {photo && (photo.src === null ? <p style={muted}>{t("meds.loadingPhoto")}</p>
+          : photo.src ? <img src={photo.src} alt={t("meds.prescription")} style={{ width: "100%", borderRadius: 10 }} />
+          : <p style={muted}>{t("meds.noPhoto")}</p>)}
       </Modal>
 
       <Modal
         isOpen={!!stopping}
         onClose={() => !busy && setStopping(null)}
-        title="Stop this medicine?"
+        title={t("meds.stopTitle")}
         footer={
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, width: "100%" }}>
-            <Button variant="outline" size="sm" onClick={() => setStopping(null)} disabled={busy}>Keep it</Button>
-            <Button variant="danger" size="sm" loading={busy} disabled={!stopReason.trim()} onClick={confirmStop}>Stop medicine</Button>
+            <Button variant="outline" size="sm" onClick={() => setStopping(null)} disabled={busy}>{t("meds.keep")}</Button>
+            <Button variant="danger" size="sm" loading={busy} disabled={!stopReason.trim()} onClick={confirmStop}>{t("meds.stopMedicine")}</Button>
           </div>
         }
       >
         {stopping && (
           <>
             <p style={{ marginTop: 0, fontSize: 13, color: "var(--yd-charcoal)" }}>
-              No more doses of <strong>{stopping.medicineName}</strong> will be due for <strong>{stopping.studentName}</strong>.
-              Doses already recorded stay on the record. The parent is told.
+              <Trans t={t} i18nKey="meds.stopBody" values={{ medicine: stopping.medicineName, name: stopping.studentName }} components={{ b: <strong /> }} />
             </p>
-            <Input label="Reason" placeholder="e.g. doctor advised stopping" value={stopReason}
+            <Input label={t("meds.reason")} placeholder={t("meds.reasonPh")} value={stopReason}
               onChange={e => setStopReason(e.target.value)} maxLength={200} />
           </>
         )}

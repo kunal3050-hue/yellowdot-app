@@ -12,8 +12,10 @@ import { Camera, X } from "lucide-react";
 import { Button, Modal, Input } from "../../components/ui";
 import consentFormService, { consentError } from "../../services/consentFormService";
 import { shrinkPhoto } from "../../utils/shrinkPhoto";
+import { useTranslation } from "react-i18next";
 
 export default function PaperSlipDialog({ form, row, onClose, onSaved, toast }) {
+  const { t } = useTranslation("staff");
   const prior = row.response?.signedVia === "paper" ? row.response : null;
   const [decision, setDecision] = useState(prior?.decision || "");
   const [answers, setAnswers]   = useState(prior?.answers || {});
@@ -41,28 +43,28 @@ export default function PaperSlipDialog({ form, row, onClose, onSaved, toast }) 
         answers: decision === "agreed" ? answers : {},
         ...(photo ? { slipPhoto: photo } : {}),
       });
-      toast?.(`Paper slip recorded for ${row.studentName}. Their parent has been told.`, "success");
+      toast?.(t("slip.recorded", { name: row.studentName }), "success");
       onSaved();
-    } catch (err) { setProblem(consentError(err, "Could not record the slip.")); }
+    } catch (err) { setProblem(consentError(err, t("slip.failed"))); }
     finally { setBusy(false); }
   }
 
   return (
     <Modal
-      isOpen onClose={() => !busy && onClose()} title={`${prior ? "Correct" : "Record"} paper slip · ${row.studentName}`}
+      isOpen onClose={() => !busy && onClose()} title={t(prior ? "slip.titleCorrect" : "slip.titleRecord", { name: row.studentName })}
       footer={<div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-        <Button variant="primary" loading={busy} disabled={!ready} onClick={save}>{prior ? "Save correction" : "Record slip"}</Button>
+        <Button variant="ghost" onClick={onClose} disabled={busy}>{t("form.cancel")}</Button>
+        <Button variant="primary" loading={busy} disabled={!ready} onClick={save}>{prior ? t("slip.saveCorrection") : t("slip.record")}</Button>
       </div>}
     >
       <div style={{ display: "grid", gap: 14 }}>
         <p style={note}>Enter what the parent wrote on “{form.title}”. Keep the paper slip on file.</p>
 
         <fieldset style={plain}>
-          <legend style={label}>The slip says</legend>
+          <legend style={label}>{t("slip.says")}</legend>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Choice on={decision === "agreed"} onClick={() => setDecision("agreed")}>Agreed</Choice>
-            {form.allowDecline && <Choice on={decision === "declined"} onClick={() => setDecision("declined")}>Did not agree</Choice>}
+            <Choice on={decision === "agreed"} onClick={() => setDecision("agreed")}>{t("slip.agreed")}</Choice>
+            {form.allowDecline && <Choice on={decision === "declined"} onClick={() => setDecision("declined")}>{t("slip.declined")}</Choice>}
           </div>
         </fieldset>
 
@@ -71,13 +73,13 @@ export default function PaperSlipDialog({ form, row, onClose, onSaved, toast }) 
             <div style={label}>{q.label}{q.required ? "" : " (optional)"}</div>
             {q.type === "yes_no" ? (
               <div style={{ display: "flex", gap: 8 }}>
-                <Choice on={answers[q.id] === "yes"} onClick={() => setAnswer(q.id, "yes")}>Yes</Choice>
-                <Choice on={answers[q.id] === "no"} onClick={() => setAnswer(q.id, "no")}>No</Choice>
-                {answers[q.id] && <Button size="xs" variant="ghost" onClick={() => setAnswer(q.id, "")}>Not answered</Button>}
+                <Choice on={answers[q.id] === "yes"} onClick={() => setAnswer(q.id, "yes")}>{t("slip.yes")}</Choice>
+                <Choice on={answers[q.id] === "no"} onClick={() => setAnswer(q.id, "no")}>{t("slip.no")}</Choice>
+                {answers[q.id] && <Button size="xs" variant="ghost" onClick={() => setAnswer(q.id, "")}>{t("slip.notAnswered")}</Button>}
               </div>
             ) : q.type === "choice" ? (
               <select className="yd-input" aria-label={q.label} value={answers[q.id] || ""} onChange={e => setAnswer(q.id, e.target.value)}>
-                <option value="">Not answered</option>
+                <option value="">{t("slip.notAnswered")}</option>
                 {q.options.map(o => <option key={o} value={o}>{o}</option>)}
               </select>
             ) : (
@@ -86,23 +88,23 @@ export default function PaperSlipDialog({ form, row, onClose, onSaved, toast }) 
           </div>
         ))}
 
-        <Input label="Name signed on the slip" value={signedName} maxLength={80} onChange={e => setName(e.target.value)}
-          placeholder="e.g. Meera Sharma" />
+        <Input label={t("slip.signedName")} value={signedName} maxLength={80} onChange={e => setName(e.target.value)}
+          placeholder={t("slip.signedPh")} />
 
         <div>
-          <div style={label}>Photo of the slip (optional)</div>
+          <div style={label}>{t("slip.photo")}</div>
           {photo ? (
             <div style={{ position: "relative", display: "inline-block" }}>
-              <img src={photo} alt="The paper slip" style={{ maxWidth: "100%", maxHeight: 180, borderRadius: 8, border: "1px solid var(--yd-border)" }} />
-              <button type="button" onClick={() => setPhoto("")} aria-label="Remove photo" style={removeBtn}><X size={14} /></button>
+              <img src={photo} alt={t("slip.photoAlt")} style={{ maxWidth: "100%", maxHeight: 180, borderRadius: 8, border: "1px solid var(--yd-border)" }} />
+              <button type="button" onClick={() => setPhoto("")} aria-label={t("slip.removePhoto")} style={removeBtn}><X size={14} /></button>
             </div>
           ) : (
             <label style={photoBtn}>
-              <Camera size={15} /> Take or choose a photo
+              <Camera size={15} /> {t("slip.takePhoto")}
               <input type="file" accept="image/*" capture="environment" onChange={pick} style={{ display: "none" }} />
             </label>
           )}
-          {prior?.hasSlipPhoto && !photo && <div style={note}>Saving without a new photo removes the earlier one.</div>}
+          {prior?.hasSlipPhoto && !photo && <div style={note}>{t("slip.photoRemoved")}</div>}
         </div>
 
         {problem && <div role="alert" style={{ color: "var(--yd-danger)", fontSize: 13 }}>{problem}</div>}

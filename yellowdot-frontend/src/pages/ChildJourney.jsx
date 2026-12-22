@@ -11,6 +11,9 @@ import { currentAcademicYear } from "../utils/academicYear";
 import { useIsMobile } from "../hooks/useIsMobile";
 import PhoneRecords from "../staffMobile/screens/PhoneRecords";
 import ChildFace from "../components/ui/ChildFace";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "../i18n/format";
+import { labelFor } from "../i18n/values";
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const W = {
@@ -191,6 +194,7 @@ function EntryCard({ entry, photo, onDelete }) {
 export default function ChildJourney() {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
+  const { t } = useTranslation("staff");
 
   const [allEntries,    setAllEntries]    = useState([]);
   const [students,      setStudents]      = useState([]);
@@ -267,35 +271,39 @@ export default function ChildJourney() {
           records={entries.map(e => {
             const kind = KIND_META[e.kind] || KIND_META.observation;
             return {
-              id: e.id, title: e.studentName || "Student", 
-              lead: { name: e.studentName || "Student", photo: photoOf(e) },
-              meta: [kind.label, DOMAIN_LABELS[e.domain] || ARTWORK_LABELS[e.artworkCategory], fmtDate(e.date)].filter(Boolean).join(" · "),
+              id: e.id, title: e.studentName || t("journey.student"),
+              lead: { name: e.studentName || t("journey.student"), photo: photoOf(e) },
+              meta: [
+                t(`journey.kinds.${KIND_META[e.kind] ? e.kind : "observation"}`, { defaultValue: kind.label }),
+                e.domain ? labelFor("domain", e.domain, DOMAIN_LABELS[e.domain]) : e.artworkCategory ? labelFor("artwork", e.artworkCategory, ARTWORK_LABELS[e.artworkCategory]) : "",
+                e.date ? formatDate(`${e.date}T00:00:00`, { weekday: "short", day: "numeric", month: "short" }) : "",
+              ].filter(Boolean).join(" · "),
               text: e.observationText || e.milestoneTitle || e.artworkTitle || e.caption,
               media: e.mediaUrl && { kind: e.kind, url: e.mediaUrl, thumb: e.kind === "video" ? e.thumbnailUrl : e.thumbnailUrl || e.mediaUrl },
               sections: [
-                ["Level", e.level ? `${e.level} of 5` : ""],
-                ["Caption", (e.observationText || e.milestoneTitle || e.artworkTitle) ? e.caption : ""],
+                [t("journey.level"), e.level ? t("journey.levelOf", { level: e.level }) : ""],
+                [t("journey.caption"), (e.observationText || e.milestoneTitle || e.artworkTitle) ? e.caption : ""],
               ],
             };
           })}
-          empty={allEntries.length === 0 ? "No journey entries yet." : "Nothing of this kind yet."}
-          chips={CATEGORIES.map(c => ({ key: c.key, label: c.label, count: c.key === "all" ? allEntries.length : stats[c.key] }))}
+          empty={allEntries.length === 0 ? t("journey.none") : t("journey.noneKind")}
+          chips={CATEGORIES.map(c => ({ key: c.key, label: t(`parent:journey.cat.${c.key}`, { defaultValue: c.label }), count: c.key === "all" ? allEntries.length : stats[c.key] }))}
           chip={category} onChip={setCategory}
           filters={[
-            { label: "Student", value: filterStudent, onChange: setFilterStudent, any: "", options: [
-              { value: "", label: "All students" },
+            { label: t("journey.student"), value: filterStudent, onChange: setFilterStudent, any: "", options: [
+              { value: "", label: t("journey.allStudents") },
               ...students.map(s => ({ value: s.studentId, label: s.studentName || s.studentId })),
-              ...(studentsFailed ? [{ value: "failed", label: "Could not load students", disabled: true }] : []),
+              ...(studentsFailed ? [{ value: "failed", label: t("journey.studentsFailed"), disabled: true }] : []),
             ] },
-            { label: "Year", value: filterYear, onChange: setFilterYear, options: ["2024-25", "2025-26", "2026-27", "2027-28"].map(y => ({ value: y, label: y })) },
+            { label: t("journey.year"), value: filterYear, onChange: setFilterYear, options: ["2024-25", "2025-26", "2026-27", "2027-28"].map(y => ({ value: y, label: y })) },
           ]}
-          addLabel="Add to a child's journey"
+          addLabel={t("journey.add")}
           addChoices={[
-            { label: "Observation", onClick: () => navigate("/child-journey/observe") },
-            { label: "Artwork", onClick: () => navigate("/child-journey/artwork") },
-            { label: "Milestone", onClick: () => navigate("/child-journey/milestone") },
+            { label: t("journey.observation"), onClick: () => navigate("/child-journey/observe") },
+            { label: t("journey.artwork"), onClick: () => navigate("/child-journey/artwork") },
+            { label: t("journey.milestone"), onClick: () => navigate("/child-journey/milestone") },
           ]}
-          actionsFor={id => [{ label: "Delete", danger: true, onClick: () => window.confirm("Delete this entry?") && handleDelete(id) }]}
+          actionsFor={id => [{ label: t("form.delete"), danger: true, onClick: () => window.confirm(t("journey.deleteConfirm")) && handleDelete(id) }]}
         />
       </div>
     );

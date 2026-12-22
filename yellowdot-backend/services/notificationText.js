@@ -30,6 +30,10 @@
  *   - `count` picks `<field>_one` / `<field>_other` when the template has them.
  *   - Optional parts: a template may name `<field>_<variant>` and the call
  *     passes `_variant`, e.g. a note that is only sometimes there.
+ *   - {{child|aChild}} shows the catalog's `words.aChild` when child is
+ *     missing ("a child" in the reader's language).
+ *   - Staff alerts (staffNotificationService.js) use the same catalogs, under
+ *     keys starting `staff`.
  */
 const fs   = require("fs");
 const path = require("path");
@@ -43,8 +47,8 @@ const CATALOG = Object.fromEntries(LANGUAGE_CODES.map(code => {
 }));
 
 /** Params whose value is stored in English and has a translation table. */
-const VALUE_PARAMS = ["care", "meal", "status", "relation", "incidentType", "domain", "decision", "mediaKind", "milestone"];
-const DATE_PARAMS  = ["date", "dueDate", "startDate", "paidOn", "weekOf"];
+const VALUE_PARAMS = ["care", "meal", "status", "relation", "incidentType", "location", "domain", "decision", "mediaKind", "milestone"];
+const DATE_PARAMS  = ["date", "dueDate", "startDate", "endDate", "fromDate", "toDate", "paidOn", "weekOf"];
 
 const slug = s => String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const locale = lang => (lang === BASE_LANGUAGE ? "en-IN" : `${lang}-IN-u-nu-latn`);
@@ -76,7 +80,13 @@ function pick(entry, field, lang, params) {
 }
 
 function fill(template, lang, params) {
-  return String(template).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name) => formatParam(lang, name, params[name]));
+  return String(template).replace(/\{\{\s*(\w+)(?:\|(\w+))?\s*\}\}/g, (_, name, fallback) => {
+    const v = params[name];
+    if ((v === undefined || v === null || v === "") && fallback) {
+      return CATALOG[lang]?.words?.[fallback] ?? CATALOG[BASE_LANGUAGE]?.words?.[fallback] ?? "";
+    }
+    return formatParam(lang, name, v);
+  });
 }
 
 /**

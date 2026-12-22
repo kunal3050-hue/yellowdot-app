@@ -10,22 +10,24 @@ import { useNavigate } from "react-router-dom";
 import { Home, CheckSquare, User } from "lucide-react";
 import { useStaffUnread } from "../../hooks/useStaffUnread";
 import { colors, radius, shadows, typography, layout } from "../../theme/staffMobile";
+import { useTranslation } from "react-i18next";
 
 // Care is the center, raised/emphasized tab — same treatment and position as
 // Parent Home's "Daily Care" dock button. It is the "go do something" hub.
 const TABS = [
-  { id: "home",    label: "Home",    icon: Home },
-  { id: "care",    label: "Care",    icon: CheckSquare, center: true },
-  { id: "profile", label: "Profile", icon: User },
+  { id: "home",    icon: Home },
+  { id: "care",    icon: CheckSquare, center: true },
+  { id: "profile", icon: User },
 ];
 
 export default function StaffDock({ activeTab, replace = false }) {
   const navigate = useNavigate();
+  const { t } = useTranslation("staff");
   const unread = useStaffUnread();   // the bell is on Home, so Home carries the dot
   const open = (id) => navigate(id === "home" ? "/staff-mobile" : `/staff-mobile?tab=${id}`, { replace });
 
   return (
-    <nav aria-label="Main" style={{
+    <nav aria-label={t("shell.mainNav")} style={{
       position: "fixed",
       bottom: 0, left: 0, right: 0,
       // Below the z-50 that sheets and dialogs use, so a form covers the dock.
@@ -38,7 +40,8 @@ export default function StaffDock({ activeTab, replace = false }) {
       borderTop: `1px solid ${colors.surface.border}`,
       display: "flex", alignItems: "stretch",
     }}>
-      {TABS.map(({ id, label, icon: Icon, center }) => {
+      {TABS.map(({ id, icon: Icon, center }) => {
+        const label = t(`nav.${id}`);
         const active = activeTab === id;
 
         if (center) {
@@ -97,7 +100,7 @@ export default function StaffDock({ activeTab, replace = false }) {
             )}
             <Icon size={20} strokeWidth={active ? 2.2 : 1.8} style={{ position: "relative" }} />
             {id === "home" && !active && unread > 0 && (
-              <span role="img" aria-label="Unread notifications" style={{
+              <span role="img" aria-label={t("shell.unread")} style={{
                 position: "absolute", top: 12, left: "calc(50% + 7px)", width: 9, height: 9, boxSizing: "border-box",
                 borderRadius: radius.pill, background: "#DC2626", border: `1.5px solid ${colors.surface.card}`,
               }} />

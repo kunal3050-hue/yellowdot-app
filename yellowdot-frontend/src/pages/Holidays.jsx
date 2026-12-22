@@ -7,6 +7,10 @@ import communicationService from "../services/communicationService";
 import academicsService from "../services/academicsService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import PhoneRecords from "../staffMobile/screens/PhoneRecords";
+import { useTranslation } from "react-i18next";
+import { formatDay } from "../staffMobile/components/phoneFood";
+import { formatDate } from "../i18n/format";
+import { translateValue } from "../i18n/values";
 
 const HOLIDAY_TYPES = [
   "National Holiday", "Festival", "School Holiday",
@@ -167,13 +171,13 @@ function CalendarGrid({ holidays }) {
         <button onClick={prevMonth} className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-[#f8f0d4] text-[#8b7228] transition-all">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <span className="text-[#2a1c06] font-bold text-sm">{MONTHS[viewMonth]} {viewYear}</span>
+        <span className="text-[#2a1c06] font-bold text-sm">{formatDate(new Date(viewYear, viewMonth, 1), { month: "short", year: "numeric" })}</span>
         <button onClick={nextMonth} className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-[#f8f0d4] text-[#8b7228] transition-all">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
       <div className="grid grid-cols-7 px-4 pt-3">
-        {DAYS.map(d => <div key={d} className="text-center text-[10px] font-semibold text-[#c4b090] py-1">{d}</div>)}
+        {DAYS.map((d, i) => <div key={d} className="text-center text-[10px] font-semibold text-[#c4b090] py-1">{formatDate(new Date(2024, 0, 7 + i), { weekday: "short" })}</div>)}
       </div>
       <div className="grid grid-cols-7 px-4 pb-5 gap-y-1">
         {cells.map((day, i) => {
@@ -198,6 +202,7 @@ function CalendarGrid({ holidays }) {
 // ── ClassMultiSelect ──────────────────────────────────────────────────────────
 
 function ClassMultiSelect({ classes, selectedIds, onChange }) {
+  const { t } = useTranslation("staff");
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -218,10 +223,10 @@ function ClassMultiSelect({ classes, selectedIds, onChange }) {
   };
 
   const label = selectedIds.length === 0
-    ? "Select classes…"
+    ? t("form.selectClasses")
     : selectedIds.length === 1
       ? (classes.find(c => c.id === selectedIds[0])?.name || selectedIds[0])
-      : `${selectedIds.length} classes selected`;
+      : t("form.classesSelected", { count: selectedIds.length });
 
   return (
     <div ref={ref} className="relative">
@@ -243,7 +248,7 @@ function ClassMultiSelect({ classes, selectedIds, onChange }) {
           style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.10)" }}>
           <div className="max-h-48 overflow-y-auto py-1.5">
             {classes.length === 0 ? (
-              <div className="px-4 py-3 text-[#a3957e] text-sm text-center">No active classes found</div>
+              <div className="px-4 py-3 text-[#a3957e] text-sm text-center">{t("form.noClasses")}</div>
             ) : classes.map(cls => {
               const checked = selectedIds.includes(cls.id);
               return (
@@ -289,6 +294,7 @@ const EMPTY = {
 };
 
 function HolidayModal({ initial, onSave, onClose }) {
+  const { t } = useTranslation("staff");
   const [form,    setForm]    = useState(() => ({
     ...EMPTY,
     ...initial,
@@ -314,7 +320,7 @@ function HolidayModal({ initial, onSave, onClose }) {
       classIds: form.appliesTo === "all" ? [] : form.classIds,
     };
     try { await onSave(payload); }
-    catch (e) { alert(e?.response?.data?.error || "Not saved. Check your connection and try again."); }
+    catch (e) { alert(e?.response?.data?.error || t("form.notSaved")); }
     finally { setSaving(false); }
   };
 
@@ -331,8 +337,8 @@ function HolidayModal({ initial, onSave, onClose }) {
           style={{ background: "linear-gradient(160deg,#fff7d6 0%,#f8ebbf 50%,#f5e4a8 100%)" }}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-1">COMMUNICATIONS · HOLIDAYS</p>
-              <h2 className="text-[#3a2a08] font-bold text-lg">{initial ? "Edit Holiday" : "Add Holiday"}</h2>
+              <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-1">{t("holidays.eyebrow")}</p>
+              <h2 className="text-[#3a2a08] font-bold text-lg">{initial ? t("holidays.edit") : t("holidays.add")}</h2>
             </div>
             <button onClick={onClose} disabled={saving}
               className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#f0d880]/40 hover:bg-[#f0d880]/80 text-[#8b6a18] transition-all">
@@ -347,21 +353,21 @@ function HolidayModal({ initial, onSave, onClose }) {
         <div className="px-7 py-5 space-y-4 bg-white flex-1 min-h-0 overflow-y-auto">
           {/* Title */}
           <div>
-            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Title *</label>
+            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("holidays.title")}</label>
             <input value={form.title} onChange={e => set("title", e.target.value)}
-              placeholder="e.g. Ram Navami"
+              placeholder={t("holidays.titlePh")}
               className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all placeholder-[#c4b090]"/>
           </div>
 
           {/* Dates */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Start Date *</label>
+              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("holidays.start")}</label>
               <input type="date" value={form.startDate} onChange={e => set("startDate", e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all cursor-pointer"/>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">End Date</label>
+              <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("holidays.end")}</label>
               <input type="date" value={form.endDate} min={form.startDate} onChange={e => set("endDate", e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all cursor-pointer"/>
             </div>
@@ -369,22 +375,22 @@ function HolidayModal({ initial, onSave, onClose }) {
 
           {/* Type */}
           <div>
-            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Type</label>
+            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("holidays.type")}</label>
             <select value={form.type} onChange={e => set("type", e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 cursor-pointer">
-              {HOLIDAY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+              {HOLIDAY_TYPES.map(ty => <option key={ty} value={ty}>{translateValue("holidayType", ty)}</option>)}
             </select>
           </div>
 
           {/* Affected Classes */}
           <div>
             <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-2">
-              Affected Classes *
+              {t("holidays.classes")}
             </label>
             <div className="flex gap-3 mb-3">
               {[
-                { value: "all",      label: "All Classes" },
-                { value: "selected", label: "Selected Classes" },
+                { value: "all",      label: t("form.allClasses") },
+                { value: "selected", label: t("form.selectedClasses") },
               ].map(({ value, label }) => (
                 <button key={value} type="button"
                   onClick={() => set("appliesTo", value)}
@@ -415,17 +421,17 @@ function HolidayModal({ initial, onSave, onClose }) {
 
           {/* Description */}
           <div>
-            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Description</label>
+            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("form.description")}</label>
             <textarea value={form.description} onChange={e => set("description", e.target.value)}
-              rows={2} placeholder="Optional note for staff or parents…"
+              rows={2} placeholder={t("holidays.descPh")}
               className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all resize-none placeholder-[#c4b090]"/>
           </div>
 
           {/* Toggles */}
           <div className="flex items-center gap-4">
             {[
-              { key: "recurring",     label: "Repeats yearly" },
-              { key: "pushToParents", label: "Push to parent app" },
+              { key: "recurring",     label: t("holidays.recurring") },
+              { key: "pushToParents", label: t("holidays.push") },
             ].map(({ key, label }) => (
               <button key={key} type="button" onClick={() => set(key, !form[key])}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all ${
@@ -452,13 +458,13 @@ function HolidayModal({ initial, onSave, onClose }) {
         <div className="px-7 py-4 border-t border-[#F1F1F1] flex gap-3 bg-white flex-shrink-0">
           <button onClick={onClose} disabled={saving}
             className="flex-1 py-2.5 rounded-2xl border border-[#F1F1F1] text-sm font-bold text-[#6f624f] hover:bg-[#faf6ea] transition-all disabled:opacity-50">
-            Cancel
+            {t("form.cancel")}
           </button>
           <button onClick={handleSave}
             disabled={saving || !form.title.trim() || !form.startDate || (form.appliesTo === "selected" && form.classIds.length === 0)}
             className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-[#5a4010] disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
             style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.28)" }}>
-            {saving ? "Saving…" : initial ? "Save Changes" : "Add Holiday"}
+            {saving ? t("form.saving") : initial ? t("form.saveChanges") : t("holidays.add")}
           </button>
         </div>
       </div>
@@ -496,6 +502,8 @@ function EmptyState({ onAdd }) {
 
 export default function Holidays() {
   const isMobile = useIsMobile();
+  const { t } = useTranslation("staff");
+  const phoneDate = iso => (iso ? formatDay(iso, { day: "numeric", month: "short", year: "numeric" }) : "");
   const currentYear = String(new Date().getFullYear());
   const [holidays,   setHolidays]   = useState([]);
   const [loading,    setLoading]    = useState(true);
@@ -539,11 +547,11 @@ export default function Holidays() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this holiday?")) return;
+    if (!window.confirm(t("holidays.deleteConfirm"))) return;
     try {
       await communicationService.deleteHoliday(id);
       setHolidays(prev => prev.filter(h => h.id !== id));
-    } catch (e) { alert(e?.response?.data?.error || "Could not delete this holiday."); }
+    } catch (e) { alert(e?.response?.data?.error || t("holidays.deleteFailed")); }
   };
 
   const years    = [currentYear, String(Number(currentYear) + 1), String(Number(currentYear) - 1)];
@@ -558,30 +566,30 @@ export default function Holidays() {
     <div className="min-w-0">
       {isMobile ? (
         <PhoneRecords
-          loading={loading} error={failed && "Could not load the holidays. Check your connection."} onRetry={() => load(year)}
+          loading={loading} error={failed && t("holidays.loadFailed")} onRetry={() => load(year)}
           records={[...upcoming, ...past].map(h => ({
-            id: h.id, title: h.title, group: (h.endDate || h.startDate) < todayStr ? "Past" : "Coming up",
-            lead: { top: h.startDate ? MONTHS[new Date(h.startDate + "T00:00:00").getMonth()] : "", main: dayNum(h.startDate) },
-            meta: h.endDate && h.endDate !== h.startDate ? `${fmtDate(h.startDate)} to ${fmtDate(h.endDate)}` : fmtDate(h.startDate),
-            text: h.type,
+            id: h.id, title: h.title, group: (h.endDate || h.startDate) < todayStr ? t("holidays.past") : t("holidays.comingUp"),
+            lead: { top: h.startDate ? formatDay(h.startDate, { month: "short" }) : "", main: dayNum(h.startDate) },
+            meta: h.endDate && h.endDate !== h.startDate ? t("holidays.fromTo", { from: phoneDate(h.startDate), to: phoneDate(h.endDate) }) : phoneDate(h.startDate),
+            text: translateValue("holidayType", h.type),
             sections: [
-              ["Note", h.description],
-              ["Classes", h.appliesTo === "selected" ? (h.classIds || []).map(id => classMap[id] || id).join(", ") : "All classes"],
-              ["Repeats", h.recurring ? "Every year" : ""],
-              ["Parent app", h.pushToParents ? "Shown to parents" : "Not shown to parents"],
+              [t("holidays.note"), h.description],
+              [t("holidays.classesHead"), h.appliesTo === "selected" ? (h.classIds || []).map(id => classMap[id] || id).join(", ") : t("holidays.allClassesText")],
+              [t("holidays.repeats"), h.recurring ? t("holidays.everyYear") : ""],
+              [t("holidays.parentApp"), h.pushToParents ? t("holidays.shown") : t("holidays.notShown")],
             ],
           }))}
-          empty={holidays.length === 0 ? `No holidays in ${year}.` : "No holidays match."}
-          chips={[{ key: "list", label: "List" }, { key: "calendar", label: "Calendar" }]} chip={view} onChip={setView}
+          empty={holidays.length === 0 ? t("holidays.noneIn", { year }) : t("holidays.noMatch")}
+          chips={[{ key: "list", label: t("holidays.list") }, { key: "calendar", label: t("holidays.calendar") }]} chip={view} onChip={setView}
           filters={[
-            { label: "Year", value: year, onChange: setYear, options: years.map(y => ({ value: y, label: y })) },
-            { label: "Type", value: typeFilter, onChange: setTypeFilter, any: "All", options: ["All", ...HOLIDAY_TYPES].map(t => ({ value: t, label: t === "All" ? "All types" : t })) },
+            { label: t("holidays.year"), value: year, onChange: setYear, options: years.map(y => ({ value: y, label: y })) },
+            { label: t("holidays.type"), value: typeFilter, onChange: setTypeFilter, any: "All", options: ["All", ...HOLIDAY_TYPES].map(ty => ({ value: ty, label: ty === "All" ? t("holidays.allTypes") : translateValue("holidayType", ty) })) },
           ]}
-          search={search} onSearch={setSearch} searchHint="Search holidays"
-          addLabel="Add holiday" onAdd={() => setModal({ mode: "add", data: null })}
+          search={search} onSearch={setSearch} searchHint={t("holidays.search")}
+          addLabel={t("holidays.addShort")} onAdd={() => setModal({ mode: "add", data: null })}
           actionsFor={id => [
-            { label: "Edit", onClick: () => setModal({ mode: "edit", data: holidays.find(x => x.id === id) }) },
-            { label: "Delete", danger: true, onClick: () => handleDelete(id) },
+            { label: t("form.edit"), onClick: () => setModal({ mode: "edit", data: holidays.find(x => x.id === id) }) },
+            { label: t("form.delete"), danger: true, onClick: () => handleDelete(id) },
           ]}
         >
           {view === "calendar" && <div className="pu-calendar"><CalendarGrid holidays={holidays} /></div>}

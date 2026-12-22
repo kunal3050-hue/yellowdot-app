@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ChevronRight, UserPlus } from "lucide-react";
 import { MobileBarActions } from "../components/MobileBar";
 import { Avatar, BarButton, Chip, ClassSelect, Empty, GhostList, PhoneTools, Problem, classesOf, useSearch } from "../components/PhoneUI";
+import { useTranslation } from "react-i18next";
 
 const statusOf = s => s.Status || "Active";
 
@@ -14,7 +15,8 @@ export default function PhoneStudents({ loading, failed, onRetry, students, onOp
   const [search, setSearch] = useState("");
   const [cls, setCls] = useState("");
   const [status, setStatus] = useState("Active");
-  const searchBox = useSearch(search, setSearch, "Name, ID, parent or phone");
+  const { t } = useTranslation("staff");
+  const searchBox = useSearch(search, setSearch, t("students.search"));
 
   const q = search.trim().toLowerCase();
   const count = key => students.filter(s => statusOf(s) === key).length;
@@ -28,21 +30,21 @@ export default function PhoneStudents({ loading, failed, onRetry, students, onOp
     <div className="pu">
       <MobileBarActions>
         {searchBox.button}
-        {onAdd && <BarButton icon={UserPlus} label="Add student" onClick={onAdd} />}
+        {onAdd && <BarButton icon={UserPlus} label={t("students.add")} onClick={onAdd} />}
       </MobileBarActions>
 
       <PhoneTools search={searchBox.field}>
         <ClassSelect classes={classesOf(students)} value={cls} onChange={setCls} />
         {["Active", "Inactive", "Alumni"].map(k => (
-          <Chip key={k} label={k} count={loading ? null : count(k)} active={status === k} onClick={() => setStatus(k)} />
+          <Chip key={k} label={t(`students.${k}`)} count={loading ? null : count(k)} active={status === k} onClick={() => setStatus(k)} />
         ))}
-        <Chip label="All" count={loading ? null : students.length} active={status === "All"} onClick={() => setStatus("All")} />
+        <Chip label={t("students.all")} count={loading ? null : students.length} active={status === "All"} onClick={() => setStatus("All")} />
       </PhoneTools>
 
       {loading && students.length === 0 ? <GhostList /> : failed ? (
-        <Problem text="Could not load the students. Check your connection." onRetry={onRetry} />
+        <Problem text={t("students.loadFailed")} onRetry={onRetry} />
       ) : rows.length === 0 ? (
-        <Empty>No students match.</Empty>
+        <Empty>{t("students.noMatch")}</Empty>
       ) : (
         <ul className="pu-list">
           {rows.map(s => (

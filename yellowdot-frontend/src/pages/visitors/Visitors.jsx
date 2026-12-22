@@ -26,8 +26,11 @@ import { PageShell, PageHeader, KpiRow, KpiCard, Tabs, Button, Modal, Input, Sel
 import visitorService, { visitorError } from "../../services/visitorService";
 import PhoneVisitors from "../../staffMobile/screens/PhoneVisitors";
 import {
-  VISITOR_TYPES, STATUS, typeLabel, fmtDay, fmtSince, addDays, partyText, whenText, matches, sortVisits,
+  VISITOR_TYPES, STATUS, typeLabel, fmtSince, addDays, partyText, whenText, matches, sortVisits,
 } from "./visitorMeta";
+import { Trans, useTranslation } from "react-i18next";
+import i18n from "../../i18n";
+import { typeName, dayName, whenText as phoneWhen } from "../../staffMobile/visitorWords";
 
 const BLANK = {
   name: "", phone: "", visitorType: "", company: "", purpose: "", hostUserId: "",
@@ -37,8 +40,9 @@ const BLANK = {
 export default function Visitors() {
   const isMobile = useIsMobile();
   const { show: toast } = useToast();
+  const { t } = useTranslation("staff");
   // The server says whether it alerted the host (never someone about their own action).
-  const toldText = (v, hostTold) => (hostTold ? ` ${v.hostName} has been told.` : "");
+  const toldText = (v, hostTold) => (hostTold ? t("visitorForm.told", { name: v.hostName }) : "");
   const now = useNow(60_000);
   const [params, setParams] = useSearchParams();
 
@@ -71,14 +75,14 @@ export default function Visitors() {
       const t = schoolToday();
       const data = await visitorService.list({ from: t, to: addDays(t, 30) });
       setVisits(data.visits); setToday(data.today);
-    } catch (e) { setError(visitorError(e, "Could not load visitors.")); }
+    } catch (e) { setError(visitorError(e, i18n.t("staff:visitorForm.loadFailed"))); }
     finally { setLoading(false); }
   }, []);
 
   const loadHistory = useCallback(async (range) => {
     setHistLoading(true); setHistError("");
     try { setHistory((await visitorService.list(range)).visits); }
-    catch (e) { setHistError(visitorError(e, "Could not load the log.")); }
+    catch (e) { setHistError(visitorError(e, i18n.t("staff:visitorForm.logFailed"))); }
     finally { setHistLoading(false); }
   }, []);
 
@@ -130,20 +134,20 @@ export default function Visitors() {
       if (mode === "edit") {
         const saved = await visitorService.update(visit.id, fields);
         replace(saved);
-        toast(`${saved.name} updated.`, "success");
+        toast(t("visitorForm.updated", { name: saved.name }), "success");
       } else {
         const { visit: saved, hostTold } = await visitorService.create({ ...fields, mode });
         replace(saved);
         if (mode === "book") {
-          toast(`${saved.name} booked for ${saved.expectedDate === today ? "today" : fmtDay(saved.expectedDate)}.`, "success");
+          toast(t("visitorForm.booked", { name: saved.name, day: saved.expectedDate === today ? t("ui.today").toLowerCase() : dayName(saved.expectedDate) }), "success");
           setView("expected");
         } else {
-          toast(`${saved.name} signed in.${toldText(saved, hostTold)}`, "success");
+          toast(t("visitorForm.signedIn", { name: saved.name, told: toldText(saved, hostTold) }), "success");
           setView("on_site");
         }
       }
       setForm(null);
-    } catch (e) { toast(visitorError(e, "Could not save the visitor."), "error"); }
+    } catch (e) { toast(visitorError(e, t("visitorForm.saveFailed")), "error"); }
     finally { setSaving(false); }
   }
 
@@ -157,9 +161,9 @@ export default function Visitors() {
     try {
       const { visit: saved, hostTold } = await visitorService.signIn(arriving.id, arrival);
       replace(saved);
-      toast(`${saved.name} signed in.${toldText(saved, hostTold)}`, "success");
+      toast(t("visitorForm.signedIn", { name: saved.name, told: toldText(saved, hostTold) }), "success");
       setArriving(null);
-    } catch (e) { toast(visitorError(e, "Could not sign them in."), "error"); }
+    } catch (e) { toast(visitorError(e, t("visitorForm.signInFailed")), "error"); }
     finally { setSaving(false); }
   }
 
@@ -168,8 +172,8 @@ export default function Visitors() {
     try {
       const saved = await visitorService.signOut(v.id);
       replace(saved);
-      toast(`${saved.name} signed out.${saved.badgeNumber ? ` Collect badge ${saved.badgeNumber}.` : ""}`, "success");
-    } catch (e) { toast(visitorError(e, "Could not sign them out."), "error"); }
+      toast(t("visitorForm.signedOut", { name: saved.name }) + (saved.badgeNumber ? t("visitorForm.collectBadge", { badge: saved.badgeNumber }) : ""), "success");
+    } catch (e) { toast(visitorError(e, t("visitorForm.signOutFailed")), "error"); }
     finally { setBusyId(null); }
   }
 
@@ -178,9 +182,9 @@ export default function Visitors() {
     try {
       const saved = await visitorService.cancel(cancelling.id);
       replace(saved);
-      toast(`${saved.name}'s visit cancelled.`, "success");
+      toast(t("visitorForm.cancelledOk", { name: saved.name }), "success");
       setCancelling(null);
-    } catch (e) { toast(visitorError(e, "Could not cancel the visit."), "error"); }
+    } catch (e) { toast(visitorError(e, t("visitorForm.cancelFailed")), "error"); }
     finally { setSaving(false); }
   }
 
@@ -193,7 +197,7 @@ export default function Visitors() {
     && (mode === "book" ? !!fields.expectedDate : fields.phone.trim());
   const footer = (onCancel, label, onOk, ok = true, variant = "primary") => (
     <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, width: "100%" }}>
-      <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>Back</Button>
+      <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>{t("visitorForm.back")}</Button>
       <Button variant={variant} size="sm" loading={saving} disabled={!ok} onClick={onOk}>{label}</Button>
     </div>
   );
@@ -202,47 +206,47 @@ export default function Visitors() {
     <>
       <Modal
         isOpen={!!form} onClose={() => !saving && setForm(null)} size="wide"
-        title={form?.mode === "edit" ? `Edit ${form.visit.name}` : form?.mode === "book" ? "Book a visit" : "Sign in a visitor"}
+        title={form?.mode === "edit" ? t("visitorForm.editTitle", { name: form.visit.name }) : form?.mode === "book" ? t("visitorForm.bookTitle") : t("visitorForm.walkInTitle")}
         footer={footer(() => setForm(null),
-          form?.mode === "edit" ? "Save changes" : form?.mode === "book" ? "Book visit" : "Sign in", saveForm, canSave)}
+          form?.mode === "edit" ? t("visitorForm.saveChanges") : form?.mode === "book" ? t("visitorForm.bookBtn") : t("visitorForm.signInBtn"), saveForm, canSave)}
       >
         {form && (
           <div style={grid}>
-            <Input label="Name *" value={fields.name} maxLength={80} autoFocus
-              onChange={e => set("name", e.target.value)} placeholder="Full name" />
-            <Input label={mode === "book" ? "Phone" : "Phone *"} value={fields.phone} maxLength={20} inputMode="tel"
-              onChange={e => set("phone", e.target.value)} placeholder="e.g. 98765 43210"
-              hint={mode === "book" ? "Needed when they sign in; add it now if you have it." : undefined} />
-            <Select label="Type of visitor *" value={fields.visitorType} placeholder="Choose…"
-              options={VISITOR_TYPES} onChange={e => set("visitorType", e.target.value)} />
-            <Input label="Company or organisation" value={fields.company} maxLength={80}
-              onChange={e => set("company", e.target.value)} placeholder="Optional" />
+            <Input label={t("visitorForm.name")} value={fields.name} maxLength={80} autoFocus
+              onChange={e => set("name", e.target.value)} placeholder={t("visitorForm.namePh")} />
+            <Input label={mode === "book" ? t("visitorForm.phone") : t("visitorForm.phoneReq")} value={fields.phone} maxLength={20} inputMode="tel"
+              onChange={e => set("phone", e.target.value)} placeholder={t("visitorForm.phonePh")}
+              hint={mode === "book" ? t("visitorForm.phoneHint") : undefined} />
+            <Select label={t("visitorForm.type")} value={fields.visitorType} placeholder={t("visitorForm.choose")}
+              options={VISITOR_TYPES.map(o => ({ ...o, label: typeName(t, o.value) }))} onChange={e => set("visitorType", e.target.value)} />
+            <Input label={t("visitorForm.company")} value={fields.company} maxLength={80}
+              onChange={e => set("company", e.target.value)} placeholder={t("visitorForm.optional")} />
             <div style={full}>
-              <Input label="Purpose of visit *" value={fields.purpose} maxLength={200}
-                onChange={e => set("purpose", e.target.value)} placeholder="e.g. School tour for Playgroup admission" />
+              <Input label={t("visitorForm.purpose")} value={fields.purpose} maxLength={200}
+                onChange={e => set("purpose", e.target.value)} placeholder={t("visitorForm.purposePh")} />
             </div>
-            <Select label="Here to see" value={fields.hostUserId}
-              options={[{ value: "", label: "No one in particular" }, ...hosts.map(h => ({ value: h.userId, label: h.name }))]}
+            <Select label={t("visitorForm.host")} value={fields.hostUserId}
+              options={[{ value: "", label: t("visitorForm.noHost") }, ...hosts.map(h => ({ value: h.userId, label: h.name }))]}
               onChange={e => set("hostUserId", e.target.value)}
-              hint={fields.hostUserId ? "They get a notification when the visitor is signed in." : undefined} />
-            <Input label="Number of people" type="number" min={1} max={20} value={fields.partySize}
+              hint={fields.hostUserId ? t("visitorForm.hostHint") : undefined} />
+            <Input label={t("visitorForm.party")} type="number" min={1} max={20} value={fields.partySize}
               onChange={e => set("partySize", e.target.value === "" ? "" : Number(e.target.value))} />
             {mode === "book" ? (
               <>
-                <Input label="Expected on *" type="date" min={today} value={fields.expectedDate}
+                <Input label={t("visitorForm.expectedOn")} type="date" min={today} value={fields.expectedDate}
                   onChange={e => set("expectedDate", e.target.value)} />
-                <Input label="Expected at" type="time" value={fields.expectedTime}
-                  onChange={e => set("expectedTime", e.target.value)} hint="Leave blank for any time that day." />
+                <Input label={t("visitorForm.expectedAt")} type="time" value={fields.expectedTime}
+                  onChange={e => set("expectedTime", e.target.value)} hint={t("visitorForm.anyTimeHint")} />
               </>
             ) : (
-              <Input label="Badge number" value={fields.badgeNumber} maxLength={12}
-                onChange={e => set("badgeNumber", e.target.value)} placeholder="Optional, e.g. V3" />
+              <Input label={t("visitorForm.badge")} value={fields.badgeNumber} maxLength={12}
+                onChange={e => set("badgeNumber", e.target.value)} placeholder={t("visitorForm.badgePh")} />
             )}
-            <Input label="Vehicle number" value={fields.vehicleNumber} maxLength={20}
-              onChange={e => set("vehicleNumber", e.target.value)} placeholder="Optional" />
+            <Input label={t("visitorForm.vehicle")} value={fields.vehicleNumber} maxLength={20}
+              onChange={e => set("vehicleNumber", e.target.value)} placeholder={t("visitorForm.optional")} />
             <div style={full}>
-              <Input label="Notes" value={fields.notes} maxLength={300}
-                onChange={e => set("notes", e.target.value)} placeholder="Optional" />
+              <Input label={t("visitorForm.notes")} value={fields.notes} maxLength={300}
+                onChange={e => set("notes", e.target.value)} placeholder={t("visitorForm.optional")} />
             </div>
           </div>
         )}
@@ -250,21 +254,21 @@ export default function Visitors() {
 
       <Modal
         isOpen={!!arriving} onClose={() => !saving && setArriving(null)}
-        title={arriving ? `Sign in ${arriving.name}` : ""}
-        footer={footer(() => setArriving(null), "Sign in", confirmArrival, !!arrival.phone.trim())}
+        title={arriving ? t("visitorForm.signInName", { name: arriving.name }) : ""}
+        footer={footer(() => setArriving(null), t("visitorForm.signInBtn"), confirmArrival, !!arrival.phone.trim())}
       >
         {arriving && (
           <>
             <p style={{ ...lead, marginBottom: 14 }}>
-              {typeLabel(arriving.visitorType)} · {arriving.purpose}
-              {arriving.hostName && <><br />Here to see {arriving.hostName}, who gets a notification unless it is you.</>}
+              {typeName(t, arriving.visitorType)} · {arriving.purpose}
+              {arriving.hostName && <><br />{t("visitorForm.hereToSee", { name: arriving.hostName })}</>}
             </p>
             <div style={{ display: "grid", gap: 14 }}>
-            <Input label="Phone *" value={arrival.phone} maxLength={20} inputMode="tel" autoFocus={!arrival.phone}
+            <Input label={t("visitorForm.phoneReq")} value={arrival.phone} maxLength={20} inputMode="tel" autoFocus={!arrival.phone}
               onChange={e => setArrival(a => ({ ...a, phone: e.target.value }))} />
-            <Input label="Badge number" value={arrival.badgeNumber} maxLength={12} placeholder="Optional, e.g. V3"
+            <Input label={t("visitorForm.badge")} value={arrival.badgeNumber} maxLength={12} placeholder={t("visitorForm.badgePh")}
               onChange={e => setArrival(a => ({ ...a, badgeNumber: e.target.value }))} />
-            <Input label="Number of people" type="number" min={1} max={20} value={arrival.partySize}
+            <Input label={t("visitorForm.party")} type="number" min={1} max={20} value={arrival.partySize}
               onChange={e => setArrival(a => ({ ...a, partySize: e.target.value === "" ? "" : Number(e.target.value) }))} />
             </div>
           </>
@@ -272,13 +276,13 @@ export default function Visitors() {
       </Modal>
 
       <Modal
-        isOpen={!!cancelling} onClose={() => !saving && setCancelling(null)} title="Cancel this visit?"
-        footer={footer(() => setCancelling(null), "Cancel visit", confirmCancel, true, "danger")}
+        isOpen={!!cancelling} onClose={() => !saving && setCancelling(null)} title={t("visitorForm.cancelTitle")}
+        footer={footer(() => setCancelling(null), t("visitorForm.cancelBtn"), confirmCancel, true, "danger")}
       >
         {cancelling && (
           <p style={{ ...lead, marginBottom: 0 }}>
-            <strong>{cancelling.name}</strong> will no longer be expected {whenText(cancelling, today).toLowerCase()}.
-            The booking stays in the log as cancelled.
+            <Trans t={t} i18nKey="visitorForm.noLongerExpected" values={{ name: cancelling.name, when: phoneWhen(t, cancelling, today).toLowerCase() }} components={{ b: <strong /> }} />{" "}
+            {t("visitorForm.staysInLog")}
           </p>
         )}
       </Modal>
