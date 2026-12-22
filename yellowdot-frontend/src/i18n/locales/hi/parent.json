@@ -744,5 +744,37 @@
         "sub": "खास उपलब्धियाँ और अपने आप पहचानी गई उपलब्धियाँ यहाँ दिखेंगी।"
       }
     }
+  },
+  "feed": {
+    "checkedIn": "चेक इन हुआ",
+    "checkedOut": "चेक आउट हुआ",
+    "arrived": "डेकेयर पहुँचे",
+    "left": "डेकेयर से गए",
+    "markedAbsent": "अनुपस्थित दर्ज",
+    "didNotAttend": "आज नहीं आए।",
+    "menuUpdated": "खाने का मेन्यू अपडेट हुआ",
+    "menuItems_one": "{{count}} चीज़",
+    "menuItems_other": "{{count}} चीज़ें",
+    "menuMeals_one": "{{count}} भोजन",
+    "menuMeals_other": "{{count}} भोजन",
+    "napRecorded": "झपकी दर्ज हुई",
+    "sleeping": "सो रहे हैं…",
+    "slept": "सोए",
+    "drank": "{{qty}} पिया",
+    "didntEat": "नहीं खाया",
+    "ate": "{{qty}} खाया",
+    "logged": "दर्ज",
+    "memoryAdded": "नई याद जोड़ी गई",
+    "newVideo": "नया वीडियो",
+    "newPhoto": "नई फ़ोटो",
+    "loggedAtSchool": "स्कूल में दर्ज",
+    "observation": "अवलोकन",
+    "artwork": "कलाकृति",
+    "newArtwork": "नई कलाकृति",
+    "achievement": "उपलब्धि",
+    "achievementRecorded": "एक नई उपलब्धि दर्ज की गई।",
+    "eventHighlight": "कार्यक्रम की झलक",
+    "eventShared": "स्कूल के एक कार्यक्रम की झलक साझा की गई।",
+    "birthday": "{{name}} का जन्मदिन"
   }
 }

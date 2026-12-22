@@ -744,5 +744,37 @@
         "sub": "Special achievements and auto-detected milestones will appear here."
       }
     }
+  },
+  "feed": {
+    "checkedIn": "Checked In",
+    "checkedOut": "Checked Out",
+    "arrived": "Arrived at daycare",
+    "left": "Left daycare",
+    "markedAbsent": "Marked Absent",
+    "didNotAttend": "Did not attend.",
+    "menuUpdated": "Food Menu Updated",
+    "menuItems_one": "{{count}} item",
+    "menuItems_other": "{{count}} items",
+    "menuMeals_one": "{{count}} meal",
+    "menuMeals_other": "{{count}} meals",
+    "napRecorded": "Nap Recorded",
+    "sleeping": "Sleeping…",
+    "slept": "Slept",
+    "drank": "Drank {{qty}}",
+    "didntEat": "Didn't eat",
+    "ate": "Ate {{qty}}",
+    "logged": "Logged",
+    "memoryAdded": "Memory Added",
+    "newVideo": "New video",
+    "newPhoto": "New photo",
+    "loggedAtSchool": "Logged at school",
+    "observation": "Observation",
+    "artwork": "Artwork",
+    "newArtwork": "New artwork",
+    "achievement": "Achievement",
+    "achievementRecorded": "A new achievement was recorded.",
+    "eventHighlight": "Event Highlight",
+    "eventShared": "A school event was shared.",
+    "birthday": "{{name}}'s Birthday"
   }
 }

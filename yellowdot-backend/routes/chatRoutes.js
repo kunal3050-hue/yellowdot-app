@@ -20,6 +20,7 @@ const svc        = require("../services/chatService");
 const notif      = require("../services/notificationService");
 const studentSvc = require("../services/studentService");
 const { authenticate, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
+const { text } = require("../services/notificationText");
 
 router.use("/api/chat", authenticate, blockUnknown, staffOnly, authorizeRoute("parent-chat"));
 
@@ -74,8 +75,10 @@ router.post("/api/chat/threads/:studentId/messages", async (req, res) => {
     notif.notifyAsync(() => notif.fireForStudent(student.studentId, req.user.schoolId, {
       type:     notif.TYPES.CHAT_MESSAGE,
       childId:  student.studentId,
-      title:    `💬 ${message.senderName || "Your child's centre"}`,
-      message:  message.text ? message.text.slice(0, 160) : "📷 Sent a photo",
+      ...text(message.text ? "chatMessage" : "chatPhoto", {
+        sender: message.senderName, text: message.text ? message.text.slice(0, 160) : undefined,
+        _variant: message.senderName ? undefined : "school",
+      }),
       deepLink: `/parent-chat?child=${encodeURIComponent(student.studentId)}`,
     }));
 

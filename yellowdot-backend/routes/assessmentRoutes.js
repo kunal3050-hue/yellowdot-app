@@ -35,6 +35,7 @@ const { LEARNING_AREAS, AGE_GROUPS } = require("../services/lessonPlanService");
 const { getAcademicYear } = require("../utils/academicYear");
 const { schoolToday } = require("../utils/schoolDate");
 const { isBypassRole } = require("../config/permissionsBackend");
+const { text } = require("../services/notificationText");
 
 const MANAGE_ROLES = ["admin", "center_admin", "center_owner"];
 const manage = authorize(...MANAGE_ROLES);
@@ -63,8 +64,7 @@ function tellParents(reports, schoolId) {
       await notif.fireForStudent(r.studentId, schoolId, {
         type: notif.TYPES.PROGRESS_REPORT_PUBLISHED,
         childId: r.studentId,
-        title: `📊 ${first}'s ${r.termLabel} progress report`,
-        message: `${first}'s progress report for ${r.termLabel} (${r.academicYear}) is ready to read and download.`,
+        ...text("reportPublished", { name: first, term: r.termLabel, year: r.academicYear }),
         deepLink: `/parent-reports?report=${encodeURIComponent(r.id)}&child=${encodeURIComponent(r.studentId)}`,
       }).catch(() => {});
     }

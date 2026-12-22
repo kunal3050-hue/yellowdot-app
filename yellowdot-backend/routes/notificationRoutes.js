@@ -85,6 +85,7 @@ router.get("/api/parent/notifications", loadParent, async (req, res) => {
       type:     type    || null,
       limit:    Math.min(Number(limit) || 50, 100),
       before:   before  || null,
+      lang:     await notifSvc.languageForParent(req.parent),
     });
     res.json({ notifications });
   } catch (e) {

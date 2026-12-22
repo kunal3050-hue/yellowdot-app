@@ -744,5 +744,37 @@
         "sub": "ખાસ સિદ્ધિઓ અને આપમેળે ઓળખાયેલી સિદ્ધિઓ અહીં દેખાશે."
       }
     }
+  },
+  "feed": {
+    "checkedIn": "ચેક ઇન થયું",
+    "checkedOut": "ચેક આઉટ થયું",
+    "arrived": "ડેકેરમાં પહોંચ્યાં",
+    "left": "ડેકેરમાંથી ગયાં",
+    "markedAbsent": "ગેરહાજર નોંધાયું",
+    "didNotAttend": "આજે આવ્યાં નહીં.",
+    "menuUpdated": "જમવાનું મેનુ અપડેટ થયું",
+    "menuItems_one": "{{count}} વાનગી",
+    "menuItems_other": "{{count}} વાનગીઓ",
+    "menuMeals_one": "{{count}} ભોજન",
+    "menuMeals_other": "{{count}} ભોજન",
+    "napRecorded": "ઊંઘ નોંધાઈ",
+    "sleeping": "સૂઈ રહ્યાં છે…",
+    "slept": "સૂતાં",
+    "drank": "{{qty}} પીધું",
+    "didntEat": "ખાધું નહીં",
+    "ate": "{{qty}} ખાધું",
+    "logged": "નોંધાયું",
+    "memoryAdded": "નવી યાદ ઉમેરાઈ",
+    "newVideo": "નવો વીડિયો",
+    "newPhoto": "નવો ફોટો",
+    "loggedAtSchool": "શાળામાં નોંધાયું",
+    "observation": "અવલોકન",
+    "artwork": "કલાકૃતિ",
+    "newArtwork": "નવી કલાકૃતિ",
+    "achievement": "સિદ્ધિ",
+    "achievementRecorded": "એક નવી સિદ્ધિ નોંધાઈ.",
+    "eventHighlight": "કાર્યક્રમની ઝલક",
+    "eventShared": "શાળાના એક કાર્યક્રમની ઝલક શેર કરાઈ.",
+    "birthday": "{{name}}નો જન્મદિવસ"
   }
 }

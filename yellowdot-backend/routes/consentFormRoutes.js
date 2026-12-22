@@ -32,6 +32,7 @@ const { authenticate, authorize, authorizeRoute, blockUnknown, staffOnly } = req
 const svc   = require("../services/consentFormService");
 const notif = require("../services/notificationService");
 const { isBypassRole } = require("../config/permissionsBackend");
+const { text } = require("../services/notificationText");
 
 const MANAGE_ROLES = ["admin", "center_admin", "center_owner"];
 const manage = authorize(...MANAGE_ROLES);
@@ -51,12 +52,6 @@ const handle = (where, status, fn) => async (req, res) => {
   }
 };
 
-const fmtDue = d => {
-  if (!d) return "";
-  const dt = new Date(`${d}T00:00:00Z`);
-  return dt.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-};
-
 /** Fire-and-forget: a push that fails must not fail the publish. One per child. */
 function askParents(form, children, { reminder }) {
   notif.notifyAsync(async () => {
@@ -65,10 +60,9 @@ function askParents(form, children, { reminder }) {
       await notif.fireForStudent(child.studentId, form.schoolId || "", {
         type:    reminder ? notif.TYPES.CONSENT_REMINDER : notif.TYPES.CONSENT_REQUESTED,
         childId: child.studentId,
-        title:   reminder ? `✍️ Reminder: ${form.title}` : `✍️ Please sign: ${form.title}`,
-        message: reminder
-          ? `The school is still waiting for your answer for ${first}${form.dueDate ? ` (due ${fmtDue(form.dueDate)})` : ""}.`
-          : `The school needs your consent for ${first}${form.dueDate ? ` by ${fmtDue(form.dueDate)}` : ""}. It takes a minute on your phone.`,
+        ...text(reminder ? "consentReminder" : "consentRequested", {
+          form: form.title, name: first, dueDate: form.dueDate, _variant: form.dueDate ? "due" : undefined,
+        }),
         deepLink: `/parent-forms?form=${encodeURIComponent(form.id)}&child=${encodeURIComponent(child.studentId)}`,
       }).catch(() => {});
     }
@@ -132,9 +126,10 @@ router.post("/api/consent-forms/:id/paper", handle("POST consent-forms paper", 2
   notif.notifyAsync(() => notif.fireForStudent(child.studentId, req.user.schoolId, {
     type:    notif.TYPES.CONSENT_RECORDED,
     childId: child.studentId,
-    title:   `📝 Paper slip recorded: ${form.title}`,
-    message: `The school recorded your paper slip for ${(child.studentName || "your child").split(" ")[0]}: ` +
-             `${response.decision === "agreed" ? "you agreed" : "you did not agree"}. You can change it in the app while the form is open.`,
+    ...text("consentRecorded", {
+      form: form.title, name: (child.studentName || "").split(" ")[0],
+      _variant: response.decision === "agreed" ? "agreed" : undefined,
+    }),
     deepLink: `/parent-forms?form=${encodeURIComponent(form.id)}&child=${encodeURIComponent(child.studentId)}`,
   }).catch(() => {}));
   return { response, corrected };

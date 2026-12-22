@@ -9,6 +9,7 @@
 
 const svc   = require("../services/foodConsumptionService");
 const notif = require("../services/notificationService");
+const { text } = require("../services/notificationText");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -91,15 +92,15 @@ async function saveConsumption(req, res) {
     );
 
     const pct    = Number(entry.quantity) > 0 ? `${entry.quantity}${entry.unit ? " " + entry.unit : ""}` : "";
-    const ateMsg = entry.status === "Ate" && pct
-      ? `${entry.studentName || entry.studentId} consumed ${pct} of ${entry.mealType?.toLowerCase() || "meal"}.`
-      : `${entry.studentName || entry.studentId} had ${entry.mealType?.toLowerCase() || "a meal"} — marked as "${entry.status}".`;
+    const name   = entry.studentName || entry.studentId;
+    const meal   = entry.mealType || "Meal";
 
     notif.notifyAsync(() => notif.fireForStudent(entry.studentId, entry.schoolId || schoolId, {
       type:     notif.TYPES.FOOD_CONSUMPTION,
       childId:  entry.studentId,
-      title:    `${entry.mealType || "Meal"} update for ${entry.studentName || entry.studentId}`,
-      message:  ateMsg,
+      ...(entry.status === "Ate" && pct
+        ? text("mealAmount", { name, meal, amount: pct })
+        : text("mealStatus", { name, meal, status: entry.status })),
       deepLink: "/parent-daily-care",
     }));
 

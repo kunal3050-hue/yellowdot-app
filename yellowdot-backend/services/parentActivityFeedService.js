@@ -38,6 +38,8 @@ const todayISO = () => new Date().toISOString().slice(0, 10);
 // Falls back to converting a bare "HH:MM:SS" UTC string if no ISO is available
 // (covers legacy records written before checkInAt was added).
 function toISTDisplay(isoTimestamp, fallbackUtcHms) {
+  // Some records keep a full ISO timestamp in the old time field.
+  if (!isoTimestamp && /^\d{4}-\d{2}-\d{2}T/.test(fallbackUtcHms || "")) isoTimestamp = fallbackUtcHms;
   if (isoTimestamp) {
     const d = new Date(isoTimestamp);
     if (!isNaN(d.getTime())) {
@@ -114,6 +116,19 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
   // Dates covered by gate records — staff attendance records for these dates are suppressed
   const gateDates = new Set(Object.values(gateByKey).map(r => r.date));
 
+  // ── Words in the parent's language (module 62) ──────────────────────
+  // Next to the English title/subtitle, each item carries `i18n`: the same
+  // text as parts the app translates (HomeFeed.jsx, parent.json → feed.*).
+  //   k(key, params)  a sentence from the app's catalog
+  //   v(cat, raw)     a word the school stores in English (meal, care, mood…)
+  //   s(text)         shown as is: names, notes, times, captions
+  //   d(minutes)      a duration, "1h 20m" in the language
+  const k = (key, p) => (p ? { k: key, p } : { k: key });
+  const v = (cat, raw) => ({ v: raw, cat });
+  const s = text => ({ s: String(text) });
+  const d = minutes => ({ d: Number(minutes) || 0 });
+  const withTime = (key, time) => (time ? [k(key), s(` · ${time}`)] : [k(key)]);
+
   // Gate attendance items
   const attItems = [];
   for (const r of Object.values(gateByKey)) {
@@ -125,6 +140,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
       emoji:     isIn ? "🟢" : "🔵",
       title:     isIn ? "Checked In" : "Checked Out",
       subtitle:  `${isIn ? "Arrived at daycare" : "Left daycare"}${tStr ? ` · ${tStr}` : ""}`,
+      i18n:      { title: [k(isIn ? "checkedIn" : "checkedOut")], subtitle: withTime(isIn ? "arrived" : "left", tStr) },
       date:      r.date,
       timestamp: pickTs(r.createdAt, noon(r.date)),
     });
@@ -136,6 +152,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
       attItems.push({
         id: `absent-${e.date}`, kind: "absent", emoji: "⭕",
         title: "Marked Absent", subtitle: "Did not attend.",
+        i18n: { title: [k("markedAbsent")], subtitle: [k("didNotAttend")] },
         date: e.date, timestamp: pickTs(e.updatedAt, e.createdAt, noon(e.date)),
       });
     } else {
@@ -145,6 +162,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
           id: `checkin-${e.date}`, kind: "checkin", emoji: "🟢",
           title: "Checked In",
           subtitle: `Arrived at daycare${inTime ? ` · ${inTime}` : ""}`,
+          i18n: { title: [k("checkedIn")], subtitle: withTime("arrived", inTime) },
           date: e.date, timestamp: pickTs(e.checkInAt, e.createdAt, noon(e.date)),
         });
       }
@@ -154,6 +172,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
           id: `checkout-${e.date}`, kind: "checkout", emoji: "🔵",
           title: "Checked Out",
           subtitle: `Left daycare${outTime ? ` · ${outTime}` : ""}`,
+          i18n: { title: [k("checkedOut")], subtitle: withTime("left", outTime) },
           date: e.date, timestamp: pickTs(e.checkOutAt, e.updatedAt, noon(e.date)),
         });
       }
@@ -175,6 +194,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
       id: `foodMenu-${date}`, kind: "foodMenu", emoji: "🍽️",
       title: "Food Menu Updated",
       subtitle: `${o.items.length} item${o.items.length === 1 ? "" : "s"} · ${o.meals.size} meal${o.meals.size === 1 ? "" : "s"}`,
+      i18n: { title: [k("menuUpdated")], subtitle: [k("menuItems", { count: o.items.length }), s(" · "), k("menuMeals", { count: o.meals.size })] },
       date, timestamp: o.ts || noon(date),
     }));
 
@@ -185,6 +205,10 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
       id: `nap-${n.napId}`, kind: "nap", emoji: "😴",
       title: "Nap Recorded",
       subtitle: sleeping ? "Sleeping…" : `Slept ${hm(n.duration)}${n.mood ? ` · ${n.mood}` : ""}`,
+      i18n: {
+        title: [k("napRecorded")],
+        subtitle: sleeping ? [k("sleeping")] : [k("slept"), s(" "), d(n.duration), ...(n.mood ? [s(" · "), v("mood", n.mood)] : [])],
+      },
       date: n.date, timestamp: pickTs(n.updatedAt, n.endTime, n.startTime, n.createdAt, noon(n.date)),
     };
   });
@@ -242,6 +266,20 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
     return map[u.toLowerCase().trim()] || u;
   }
 
+  // The same choices as buildConsSubtitle, as parts.
+  function consParts(e) {
+    const food = toTitleCase((e.foodItem || "").trim());
+    const unit = expandUnit(e.unit || "");
+    const qty  = e.quantity ? `${e.quantity}${unit ? " " + unit : ""}` : "";
+    const isLiquid = ["Milk", "Water"].includes(e.mealType);
+    if (isLiquid) return qty ? [k("drank", { qty })] : food ? [s(food)] : e.status ? [v("consumption", e.status)] : [k("logged")];
+    if (e.status === "Didn't Eat" || e.status === "Skipped") return food ? [s(food), s(" • "), k("didntEat")] : [k("didntEat")];
+    if (food && qty) return [s(food), s(" • "), k("ate", { qty })];
+    if (food)        return [s(food)];
+    if (qty)         return [k("ate", { qty })];
+    return e.status ? [v("consumption", e.status)] : [k("logged")];
+  }
+
   function buildConsSubtitle(e) {
     const food = toTitleCase((e.foodItem || "").trim());
     const unit = expandUnit(e.unit || "");
@@ -265,6 +303,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
       emoji:     getFoodEmoji(e.mealType, e.foodItem),
       title:     e.mealType,
       subtitle:  buildConsSubtitle(e),
+      i18n:      { title: [v("meal", e.mealType)], subtitle: consParts(e) },
       mealType:  e.mealType,
       foodItem:  e.foodItem || "",
       quantity:  e.quantity || "",
@@ -279,6 +318,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
     id: `memory-${m.id}`, kind: "memory", emoji: "📸",
     title: "Memory Added",
     subtitle: m.caption || (m.type === "video" ? "New video" : "New photo"),
+    i18n: { title: [k("memoryAdded")], subtitle: m.caption ? [s(m.caption)] : [k(m.type === "video" ? "newVideo" : "newPhoto")] },
     image: m.thumbnailUrl || m.mediaUrl || "",
     date: m.date, timestamp: pickTs(m.createdAt, noon(m.date)),
   }));
@@ -295,6 +335,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
     emoji:     CARE_EMOJI[c.type] || "🩺",
     title:     c.type,
     subtitle:  c.notes || "Logged at school",
+    i18n:      { title: [v("care", c.type)], subtitle: c.notes ? [s(c.notes)] : [k("loggedAtSchool")] },
     date:      c.date,
     timestamp: pickTs(c.loggedAt, c.createdAt, noon(c.date)),
   }));
@@ -317,6 +358,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
           emoji:     "👩‍🏫",
           title:     DOMAIN_LABELS[e.domain] || "Observation",
           subtitle:  `${LEVEL_DOTS(e.level)}${e.level ? "  " : ""}${e.observationText?.slice(0, 90) || ""}`,
+          i18n:      { title: [DOMAIN_LABELS[e.domain] ? v("domain", e.domain) : k("observation")] },
           date:      e.date,
           timestamp: pickTs(e.createdAt, noon(e.date)),
         };
@@ -327,6 +369,12 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
           emoji:     "🎨",
           title:     e.artworkTitle || "Artwork",
           subtitle:  e.artworkCategory ? `${e.artworkCategory.charAt(0).toUpperCase()}${e.artworkCategory.slice(1)}${e.caption ? ` · ${e.caption}` : ""}` : (e.caption || "New artwork"),
+          i18n: {
+            title: e.artworkTitle ? [s(e.artworkTitle)] : [k("artwork")],
+            subtitle: e.artworkCategory
+              ? [v("artwork", e.artworkCategory), ...(e.caption ? [s(` · ${e.caption}`)] : [])]
+              : e.caption ? [s(e.caption)] : [k("newArtwork")],
+          },
           image:     e.thumbnailUrl || e.mediaUrl || "",
           date:      e.date,
           timestamp: pickTs(e.createdAt, noon(e.date)),
@@ -338,6 +386,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
           emoji:     "🏆",
           title:     "Achievement",
           subtitle:  e.caption || e.observationText || "A new achievement was recorded.",
+          i18n:      { title: [k("achievement")], subtitle: (e.caption || e.observationText) ? [s(e.caption || e.observationText)] : [k("achievementRecorded")] },
           date:      e.date,
           timestamp: pickTs(e.createdAt, noon(e.date)),
         };
@@ -348,6 +397,7 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {})
           emoji:     "🎉",
           title:     "Event Highlight",
           subtitle:  e.caption || "A school event was shared.",
+          i18n:      { title: [k("eventHighlight")], subtitle: e.caption ? [s(e.caption)] : [k("eventShared")] },
           image:     e.thumbnailUrl || e.mediaUrl || "",
           date:      e.date,
           timestamp: pickTs(e.createdAt, noon(e.date)),

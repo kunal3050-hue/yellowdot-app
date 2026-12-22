@@ -18,6 +18,7 @@ const studentSvc = require("../services/studentService");
 const QRCode     = require("qrcode");
 const notif      = require("../services/notificationService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { text } = require("../services/notificationText");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -97,10 +98,9 @@ async function markAttendance(req, res) {
     notif.notifyAsync(() => notif.fireForStudent(studentId, schoolId, {
       type:     notif.TYPES.ATTENDANCE_MARKED,
       childId:  studentId,
-      title:    status === "Present" ? `${studentName || studentId} is at school` : `Attendance update for ${studentName || studentId}`,
-      message:  status === "Present"
-        ? `${studentName || studentId} was marked Present at Yellow Dot Preschool.`
-        : `${studentName || studentId} was marked ${status} today.`,
+      ...(status === "Present"
+        ? text("attendancePresent", { name: studentName || studentId })
+        : text("attendanceOther", { name: studentName || studentId, status })),
       deepLink: "/parent-attendance",
     }));
 
@@ -256,8 +256,7 @@ async function processQRScan(req, res) {
     notif.notifyAsync(() => notif.fireForStudent(student.studentId, schoolId, {
       type:     notif.TYPES.CHILD_CHECKED_IN,
       childId:  student.studentId,
-      title:    `${student.studentName} arrived at school`,
-      message:  `${student.studentName} checked in at ${at}.`,
+      ...text("checkedIn", { name: student.studentName, time: at }),
       deepLink: "/parent-attendance",
     }));
 

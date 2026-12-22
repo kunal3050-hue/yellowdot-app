@@ -32,6 +32,8 @@ const { db } = require("../firebaseAdmin");
 const { getMessaging } = require("firebase-admin/messaging");
 const { webPushMessage, newPushId } = require("./pushMessage");
 const { FieldValue } = require("firebase-admin/firestore");
+const { render, localise, text } = require("./notificationText");
+const languageSvc = require("./languageService");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const nowISO    = () => new Date().toISOString();
@@ -164,7 +166,7 @@ const BATCH_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
 const col = () => db.collection("notifications");
 
 // ── Shape a notification doc ──────────────────────────────────────
-function buildDoc({ parentId, childId = null, schoolId, type, title, message, deepLink = null, batchKey = null }) {
+function buildDoc({ parentId, childId = null, schoolId, type, title, message, deepLink = null, batchKey = null, template = null }) {
   const meta = TYPE_META[type] || { priority: PRIORITY.LOW };
   return {
     parentId,
@@ -173,6 +175,8 @@ function buildDoc({ parentId, childId = null, schoolId, type, title, message, de
     type,
     title,
     message,
+    // Module 62: re-rendered in each parent's language (notificationText.js).
+    ...(template ? { templateKey: template.key, templateParams: template.params || {} } : {}),
     read:       false,
     createdAt:  nowISO(),
     deepLink,
@@ -209,10 +213,44 @@ const DEAD_TOKEN = new Set([
   "messaging/invalid-registration-token",
 ]);
 
+// ── Each parent's language (module 62) ───────────────────────────
+// Their own choice if the school still offers it, else the school default.
+// One read per school and one batched read of preferences, so a school-wide
+// alert costs two reads however many parents it reaches. Never throws: a
+// parent whose language cannot be read gets English.
+async function languagesFor(parents) {
+  const out = new Map(parents.map(p => [p.uid, "en"]));
+  try {
+    const schoolIds = [...new Set(parents.map(p => p.schoolId).filter(Boolean))];
+    const schools = new Map(await Promise.all(schoolIds.map(async id => [id, await languageSvc.getSchoolLanguages(id)])));
+    // Nothing to look up while every school offers English only.
+    if (![...schools.values()].some(s => s.enabled.length > 1)) return out;
+    const refs = parents.map(p => db.collection("languagePreferences").doc(p.uid));
+    const snaps = refs.length ? await db.getAll(...refs) : [];
+    snaps.forEach((snap, i) => {
+      const p = parents[i];
+      const preferred = snap.exists ? snap.data().language : null;
+      out.set(p.uid, languageSvc.effectiveLanguage(preferred, schools.get(p.schoolId)));
+    });
+  } catch (e) {
+    console.warn(`[notificationService] language lookup failed: ${e.message}`);
+  }
+  return out;
+}
+
+/** One parent's language, for reading their own list. */
+async function languageForParent(parent) {
+  return (await languagesFor([parent])).get(parent.uid) || "en";
+}
+
 // ── Send FCM push if parent has a token ──────────────────────────
-async function sendPush(parent, { title, message, type, deepLink }) {
+async function sendPush(parent, payload, lang = "en") {
   const token = parent.fcmToken;
   if (!token) return;
+  const { type, deepLink } = payload;
+  const { title, message } = payload.template && lang !== "en"
+    ? render(lang, payload.template.key, payload.template.params, payload)
+    : payload;
   // Data-only: the service worker shows it once (see pushMessage.js).
   const pushId = newPushId();
   try {
@@ -253,7 +291,10 @@ async function findBatchable(parentId, batchKey, windowMs = BATCH_WINDOW_MS) {
 // ── Create a single notification for one parent ───────────────────
 // Respects batchKey dedup: if a recent batched notification exists, updates
 // it with an incremented count instead of creating a new document.
-async function createOne(parent, payload) {
+// `lang` is the parent's language (languagesFor); English when not given.
+// A batched update re-words the stored alert through `batchText(count)`,
+// a `text()` result, or the older `batchMessageFn(count)` English string.
+async function createOne(parent, payload, lang) {
   const { uid: parentId, schoolId } = parent;
 
   // Anti-spam check
@@ -261,13 +302,14 @@ async function createOne(parent, payload) {
     const existing = await findBatchable(parentId, payload.batchKey);
     if (existing) {
       const newCount = (existing.batchCount || 1) + 1;
-      const updatedMessage = payload.batchMessageFn
-        ? payload.batchMessageFn(newCount)
-        : payload.message;
-      await col().doc(existing.id).update({
-        batchCount: newCount,
-        message:    updatedMessage,
-      });
+      const update = { batchCount: newCount };
+      if (payload.batchText) {
+        const t = payload.batchText(newCount);
+        Object.assign(update, { message: t.message, templateKey: t.template.key, templateParams: t.template.params });
+      } else {
+        update.message = payload.batchMessageFn ? payload.batchMessageFn(newCount) : payload.message;
+      }
+      await col().doc(existing.id).update(update);
       return { id: existing.id, batched: true, count: newCount };
     }
   }
@@ -275,7 +317,7 @@ async function createOne(parent, payload) {
   const doc  = buildDoc({ parentId, schoolId, ...payload });
   const ref  = await col().add(doc);
   // Fire push in background — don't await so it never blocks
-  sendPush(parent, payload).catch(() => {});
+  sendPush(parent, payload, lang || (await languageForParent(parent))).catch(() => {});
   return { id: ref.id, batched: false };
 }
 
@@ -283,7 +325,8 @@ async function createOne(parent, payload) {
 async function fireForStudent(studentId, schoolId, payload) {
   const parents = await getParentsByStudentId(studentId, schoolId);
   if (!parents.length) return [];
-  const results = await Promise.all(parents.map(p => createOne(p, payload)));
+  const langs = await languagesFor(parents);
+  const results = await Promise.all(parents.map(p => createOne(p, payload, langs.get(p.uid))));
   return results;
 }
 
@@ -296,7 +339,8 @@ async function fireForSchool(schoolId, payload) {
 
   // Deduplicate by uid in case of duplicates in the collection
   const unique = [...new Map(parents.map(p => [p.uid, p])).values()];
-  const results = await Promise.all(unique.map(p => createOne(p, { ...payload, childId: null })));
+  const langs = await languagesFor(unique);
+  const results = await Promise.all(unique.map(p => createOne(p, { ...payload, childId: null }, langs.get(p.uid))));
   return results;
 }
 
@@ -315,7 +359,8 @@ function notifyAsync(fn) {
 // ── List notifications for a parent ──────────────────────────────
 // Single equality filter on parentId — no composite index required.
 // Sorting, pagination, and type/child filtering are done in-memory.
-async function listNotifications({ parentId, childId, type, limit = 50, before } = {}) {
+// `lang`: the reader's language; alerts with a template are re-worded in it.
+async function listNotifications({ parentId, childId, type, limit = 50, before, lang = "en" } = {}) {
   const snap = await col()
     .where("parentId", "==", parentId)
     .get();
@@ -328,7 +373,7 @@ async function listNotifications({ parentId, childId, type, limit = 50, before }
   if (type)    docs = docs.filter(d => d.type === type);
   if (before)  docs = docs.filter(d => (d.createdAt || "") < before);
 
-  return docs.slice(0, Number(limit) || 50);
+  return docs.slice(0, Number(limit) || 50).map(d => localise(d, lang));
 }
 
 // ── Unread count ──────────────────────────────────────────────────
@@ -384,4 +429,7 @@ module.exports = {
   markAllRead,
   storeFcmToken,
   getParentsByStudentId,
+  languagesFor,
+  languageForParent,
+  text,
 };

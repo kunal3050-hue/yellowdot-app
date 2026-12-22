@@ -33,3 +33,19 @@ export function labelFor(category, id, fallback) {
   if (!id) return fallback;
   return i18n.t(`parent:values.${category}.${id}`, { defaultValue: fallback ?? String(id) });
 }
+
+/**
+ * Text the server sent as parts (module 62, parentActivityFeedService.js):
+ * {k, p} a sentence from parent.json → feed.*, {v, cat} a stored English word,
+ * {s} shown as is, {d} a duration in minutes. Returns `fallback` (the
+ * server's English) when there are no parts.
+ */
+export function fromParts(parts, fallback) {
+  if (!Array.isArray(parts) || !parts.length) return fallback;
+  return parts.map(part => {
+    if (part.k) return i18n.t(`parent:feed.${part.k}`, part.p || {});
+    if (part.v !== undefined) return translateValue(part.cat, part.v);
+    if (part.d !== undefined) return formatDuration(part.d);
+    return part.s ?? "";
+  }).join("");
+}
