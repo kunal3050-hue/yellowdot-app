@@ -26,6 +26,7 @@ import { useActiveChild } from "../contexts/ActiveChildContext";
 import { colors, spacing, radius, shadows, typography, layout } from "../theme";
 import { formatDate, formatAgo } from "../../../i18n/format";
 import i18n from "../../../i18n";
+import { fromParts } from "../../../i18n/values";
 import { useTranslation } from "react-i18next";
 
 // ── Per-kind presentation ──────────────────────────────────────────
@@ -195,6 +196,9 @@ export default function HomeFeed() {
   );
 }
 
+// A highlight the server worded itself (the birthday card) carries a key.
+const highlightTitle = h => (h.titleKey ? i18n.t(`parent:feed.${h.titleKey}`, h.titleParams || {}) : h.title);
+
 // ── Activity row ───────────────────────────────────────────────────
 function ActivityRow({ item, isNew }) {
   const meta = KIND_META[item.kind] || KIND_META.foodMenu;
@@ -213,12 +217,12 @@ function ActivityRow({ item, isNew }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
           <span style={{ ...typography.title, color: colors.text.primary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {item.title}
+            {fromParts(item.i18n?.title, item.title)}
           </span>
           {isNew && <NewBadge />}
         </div>
         <div style={{ ...typography.caption, color: colors.text.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {item.subtitle}
+          {fromParts(item.i18n?.subtitle, item.subtitle)}
         </div>
       </div>
 
@@ -375,7 +379,7 @@ function HighlightCard({ h, onOpen }) {
         <div style={{ ...typography.meta, color: a.c, fontWeight: typography.weight.bold, textTransform: "uppercase", letterSpacing: typography.tracking.wider }}>
           {tp(meta.labelKey)}
         </div>
-        <div style={{ ...typography.title, color: colors.text.primary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h.title}</div>
+        <div style={{ ...typography.title, color: colors.text.primary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{highlightTitle(h)}</div>
         <div style={{ ...typography.caption, color: colors.text.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</div>
       </div>
       <span style={{ ...typography.title, color: a.c, opacity: 0.7, flexShrink: 0 }}>›</span>
@@ -411,7 +415,7 @@ function HighlightDetailModal({ highlight: h, onClose }) {
             <div style={{ ...typography.meta, color: a.c, fontWeight: typography.weight.bold, textTransform: "uppercase", letterSpacing: typography.tracking.wider }}>
               {tp(meta.labelKey)}
             </div>
-            <div style={{ ...typography.h2, color: colors.text.primary }}>{h.title}</div>
+            <div style={{ ...typography.h2, color: colors.text.primary }}>{highlightTitle(h)}</div>
           </div>
           <button onClick={onClose} aria-label={i18n.t("common:actions.close")} style={{
             width: 32, height: 32, borderRadius: radius.pill, flexShrink: 0,

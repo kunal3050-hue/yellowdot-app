@@ -24,6 +24,7 @@ const notif    = require("../services/notificationService");
 const staffNotif = require("../services/staffNotificationService");
 const studentSvc = require("../services/studentService");
 const { checkIncidentAccess } = require("../middleware/incidentAccess");
+const { text } = require("../services/notificationText");
 
 // Staff-only end to end: blockUnknown + staffOnly reject "unknown" and
 // "parent" roles at the door. Parents get incident data exclusively through
@@ -33,10 +34,10 @@ router.use("/api/incidents", authenticate, blockUnknown, staffOnly);
 
 // ── Helpers ────────────────────────────────────────────────────────
 
-async function notifyParentForStudent(studentId, schoolId, type, { title, message, deepLink }) {
+async function notifyParentForStudent(studentId, schoolId, type, { title, message, template, deepLink }) {
   try {
     notif.notifyAsync(() =>
-      notif.fireForStudent(studentId, schoolId, { type, title, message, deepLink })
+      notif.fireForStudent(studentId, schoolId, { type, title, message, template, deepLink })
     );
   } catch { /* non-critical */ }
 }
@@ -126,8 +127,7 @@ router.post("/api/incidents", async (req, res) => {
       const isCritical = incident.severity === "critical";
 
       notifyParentForStudent(studentId, req.user.schoolId, isCritical ? notif.TYPES.CRITICAL_INCIDENT : notif.TYPES.INCIDENT_REPORTED, {
-        title:    isCritical ? `⚠️ Critical Incident: ${incident.incidentType}` : `Incident Report: ${incident.incidentType}`,
-        message:  `An incident involving your child was reported on ${incident.incidentDate}. Please check the Parent App for details.`,
+        ...text(isCritical ? "incidentCritical" : "incidentReported", { incidentType: incident.incidentType, date: incident.incidentDate }),
         deepLink: "/parent-incidents",
       });
     }
@@ -184,8 +184,7 @@ router.put("/api/incidents/:id", async (req, res) => {
 
     if (incident.notifyParent) {
       notifyParentForStudent(incident.studentId, req.user.schoolId, notif.TYPES.INCIDENT_UPDATED, {
-        title:    `Incident Update: ${incident.incidentType}`,
-        message:  "The incident report for your child has been updated. Please check the Parent App.",
+        ...text("incidentUpdated", { incidentType: incident.incidentType }),
         deepLink: "/parent-incidents",
       });
     }

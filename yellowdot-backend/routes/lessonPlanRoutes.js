@@ -29,6 +29,7 @@ const { authenticate, authorize, authorizeRoute, blockUnknown, staffOnly } = req
 const svc   = require("../services/lessonPlanService");
 const notif = require("../services/notificationService");
 const { isBypassRole } = require("../config/permissionsBackend");
+const { text } = require("../services/notificationText");
 
 const MANAGE_ROLES = ["admin", "center_admin", "center_owner"];
 const manage = authorize(...MANAGE_ROLES);
@@ -48,8 +49,6 @@ const handle = (where, status, fn) => async (req, res) => {
   }
 };
 
-const fmtWeek = iso => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-
 /** Fire-and-forget: a push that fails must not fail the share. One per child. */
 function tellParents(plan, children, schoolId) {
   notif.notifyAsync(async () => {
@@ -58,8 +57,7 @@ function tellParents(plan, children, schoolId) {
       await notif.fireForStudent(child.studentId, schoolId, {
         type:    notif.TYPES.LESSON_PLAN_SHARED,
         childId: child.studentId,
-        title:   `📚 This week in ${plan.className}${plan.theme ? `: ${plan.theme}` : ""}`,
-        message: `See what ${first} will be learning in the week of ${fmtWeek(plan.period)}.`,
+        ...text("lessonShared", { className: plan.className, theme: plan.theme, name: first, weekOf: plan.period, _variant: plan.theme ? "theme" : undefined }),
         deepLink: `/parent-lessons?week=${encodeURIComponent(plan.period)}&child=${encodeURIComponent(child.studentId)}`,
       }).catch(() => {});
     }

@@ -24,6 +24,7 @@ const notif   = require("../services/notificationService");
 const { authenticate, authorize, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const { schoolToday } = require("../utils/schoolDate");
 const { isBypassRole } = require("../config/permissionsBackend");
+const { text } = require("../services/notificationText");
 
 const CANCEL_ROLES = ["admin", "center_admin", "center_owner"];
 
@@ -90,12 +91,10 @@ router.post("/api/medication/doses", async (req, res) => {
     notif.notifyAsync(() => notif.fireForStudent(request.studentId, req.user.schoolId, {
       type:     given ? notif.TYPES.MEDICATION_GIVEN : notif.TYPES.MEDICATION_SKIPPED,
       childId:  request.studentId,
-      title:    given
-        ? `💊 ${request.medicineName} given to ${request.studentName || "your child"}`
-        : `💊 ${request.medicineName} not given`,
-      message:  given
-        ? `${request.dosage} at ${fmt12(dose.time)} dose${dose.note ? ` · ${dose.note}` : ""}.`
-        : `The ${fmt12(dose.time)} dose was not given: ${dose.note}`,
+      ...text(given ? "medGiven" : "medSkipped", {
+        medicine: request.medicineName, name: request.studentName || "", dosage: request.dosage,
+        time: fmt12(dose.time), note: dose.note, _variant: given && dose.note ? "note" : undefined,
+      }),
       deepLink: "/parent-medication",
     }));
 
@@ -114,8 +113,10 @@ router.post("/api/medication/doses/:doseId/undo", async (req, res) => {
     notif.notifyAsync(() => notif.fireForStudent(studentId, req.user.schoolId, {
       type:     notif.TYPES.MEDICATION_CORRECTED,
       childId:  studentId,
-      title:    `💊 Correction: ${undo.medicineName} ${fmt12(undo.time)} dose`,
-      message:  `The school withdrew the "${undo.previousStatus === "given" ? "given" : "not given"}" record: ${undo.reason}`,
+      ...text("medCorrected", {
+        medicine: undo.medicineName, time: fmt12(undo.time), reason: undo.reason,
+        _variant: undo.previousStatus === "given" ? "given" : undefined,
+      }),
       deepLink: "/parent-medication",
     }));
     res.json({ undo });
@@ -130,8 +131,7 @@ router.post("/api/medication/requests/:id/cancel", authorize(...CANCEL_ROLES), a
     notif.notifyAsync(() => notif.fireForStudent(request.studentId, req.user.schoolId, {
       type:     notif.TYPES.MEDICATION_CANCELLED,
       childId:  request.studentId,
-      title:    `💊 ${request.medicineName} stopped by the school`,
-      message:  request.cancelReason || "No more doses will be given from this request.",
+      ...text("medCancelled", { medicine: request.medicineName, reason: request.cancelReason, _variant: request.cancelReason ? "reason" : undefined }),
       deepLink: "/parent-medication",
     }));
     res.json({ request });

@@ -14,6 +14,7 @@
 const { db }         = require("../firebaseAdmin");
 const journeyService = require("./journeyService");
 const notifService   = require("./notificationService");
+const { text } = require("./notificationText");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "ydseawoods";
 
@@ -53,12 +54,12 @@ async function getStudent(studentId) {
   return { ...d, id: studentId, name: d.studentName || d.name || `${d.firstName || ""} ${d.lastName || ""}`.trim() };
 }
 
-async function fireMilestoneNotif(studentId, schoolId, title, message) {
+// `words` is a text() result (notificationText.js): the alert in each parent's language.
+async function fireMilestoneNotif(studentId, schoolId, words) {
   notifService.notifyAsync(() =>
     notifService.fireForStudent(studentId, schoolId, {
       type:          notifService.TYPES.MILESTONE_ACHIEVED,
-      title,
-      message,
+      ...words,
       deepLink:      "/parent-journey",
       milestoneFlag: true,
     })
@@ -107,8 +108,7 @@ async function checkAutoMilestones({ studentId, schoolId = SCHOOL_ID, date }) {
 
     await fireMilestoneNotif(
       studentId, schoolId,
-      `⭐ ${threshold.title}`,
-      `${studentName} has reached a wonderful milestone!`
+      text("milestoneDays", { milestone: threshold.title, name: studentName }),
     );
     created.push(entry);
   }
@@ -140,8 +140,7 @@ async function checkAutoMilestones({ studentId, schoolId = SCHOOL_ID, date }) {
 
         await fireMilestoneNotif(
           studentId, schoolId,
-          `🎂 Happy Birthday, ${studentName}!`,
-          "Wishing a very happy birthday from the whole school team!"
+          text("birthday", { name: studentName }),
         );
         created.push(entry);
       }
@@ -182,8 +181,7 @@ async function createTeacherMilestone(data, { schoolId = SCHOOL_ID, actorUserId 
 
   await fireMilestoneNotif(
     studentId, schoolId,
-    `⭐ ${milestoneTitle}`,
-    momentNote || "A new milestone has been achieved."
+    text("milestone", { title: milestoneTitle, note: momentNote, _variant: momentNote ? "note" : undefined }),
   );
 
   return entry;

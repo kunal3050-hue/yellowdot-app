@@ -1,0 +1,314 @@
+{
+  "alerts": {
+    "attendancePresent": {
+      "title": "{{name}} is at school",
+      "message": "{{name}} was marked present at school."
+    },
+    "attendanceOther": {
+      "title": "Attendance update for {{name}}",
+      "message": "{{name}} was marked {{status}} today."
+    },
+    "checkedIn": {
+      "title": "{{name}} arrived at school",
+      "message": "{{name}} checked in at {{time}}."
+    },
+    "checkedOut": {
+      "title": "{{name}} left school",
+      "message": "{{name}} checked out at {{time}}. Collected by {{by}}."
+    },
+    "checkInCorrection": {
+      "title": "Correction: {{name}} is not checked in",
+      "message": "The last message about {{name}} arriving was sent by mistake. Please ignore it."
+    },
+    "careWater": {
+      "title": "{{name}} — {{care}}",
+      "message": "{{name}}'s water bottle was refilled.",
+      "message_note": "{{name}}'s water bottle was refilled · {{note}}."
+    },
+    "careLogged": {
+      "title": "{{name}} — {{care}}",
+      "message": "{{emoji}} {{care}} logged at school.",
+      "message_note": "{{emoji}} {{care}} logged: {{note}}."
+    },
+    "mealAmount": {
+      "title": "{{meal}} update for {{name}}",
+      "message": "{{name}} ate {{amount}} at {{meal}}."
+    },
+    "mealStatus": {
+      "title": "{{meal}} update for {{name}}",
+      "message": "{{name}}'s {{meal}} was marked \"{{status}}\"."
+    },
+    "napStarted": {
+      "title": "{{name}} is napping",
+      "message": "{{name}}'s nap started at {{time}}."
+    },
+    "napEnded": {
+      "title": "{{name}} woke up",
+      "message": "{{name}} slept from {{from}} to {{to}}.",
+      "message_duration": "{{name}} slept from {{from}} to {{to}} ({{minutes}} min)."
+    },
+    "pickupRequest": {
+      "title": "Unknown person at the gate for {{name}}",
+      "message": "{{person}} ({{relation}}) is asking to pick up {{name}}. Staff member: {{staff}}."
+    },
+    "reportPublished": {
+      "title": "📊 {{name}}'s {{term}} progress report",
+      "message": "{{name}}'s progress report for {{term}} ({{year}}) is ready to read and download."
+    },
+    "chatMessage": {
+      "title": "💬 {{sender}}",
+      "title_school": "💬 Your child's centre",
+      "message": "{{text}}"
+    },
+    "chatPhoto": {
+      "title": "💬 {{sender}}",
+      "title_school": "💬 Your child's centre",
+      "message": "📷 Sent a photo"
+    },
+    "emergencyClosure": {
+      "title": "School closure announced",
+      "message": "Emergency closure: {{title}}. School will be closed on {{startDate}}."
+    },
+    "holidayAnnounced": {
+      "title": "Holiday: {{title}}",
+      "message": "School holiday announced: {{title}} on {{startDate}}."
+    },
+    "circular": {
+      "title": "{{title}}",
+      "message": "A new circular has been published: \"{{title}}\". Please check the app for details."
+    },
+    "announcement": {
+      "title": "{{title}}",
+      "message": "{{title}}.",
+      "message_body": "{{title}}: {{body}}"
+    },
+    "consentRequested": {
+      "title": "✍️ Please sign: {{form}}",
+      "message": "The school needs your consent for {{name}}. It takes a minute on your phone.",
+      "message_due": "The school needs your consent for {{name}} by {{dueDate}}. It takes a minute on your phone."
+    },
+    "consentReminder": {
+      "title": "✍️ Reminder: {{form}}",
+      "message": "The school is still waiting for your answer for {{name}}.",
+      "message_due": "The school is still waiting for your answer for {{name}} (due {{dueDate}})."
+    },
+    "consentRecorded": {
+      "title": "📝 Paper slip recorded: {{form}}",
+      "message_agreed": "The school recorded your paper slip for {{name}}: you agreed. You can change it in the app while the form is open.",
+      "message": "The school recorded your paper slip for {{name}}: you did not agree. You can change it in the app while the form is open."
+    },
+    "eventCreated": {
+      "title": "New event: {{title}}",
+      "message": "{{title}} on {{date}}.",
+      "message_venue": "{{title}} on {{date}} at {{venue}}."
+    },
+    "eventUpdated": {
+      "title": "Event updated: {{title}}",
+      "message": "Details for {{title}} have been updated."
+    },
+    "incidentReported": {
+      "title": "Incident report: {{incidentType}}",
+      "message": "An incident involving your child was reported on {{date}}. Please check the app for details."
+    },
+    "incidentCritical": {
+      "title": "⚠️ Critical incident: {{incidentType}}",
+      "message": "An incident involving your child was reported on {{date}}. Please check the app for details."
+    },
+    "incidentUpdated": {
+      "title": "Incident update: {{incidentType}}",
+      "message": "The incident report for your child has been updated. Please check the app."
+    },
+    "observation": {
+      "title": "📝 New observation from teacher",
+      "message": "{{domain}}",
+      "message_text": "{{domain}} · {{text}}"
+    },
+    "newMedia": {
+      "title": "📸 New {{mediaKind}} from school",
+      "message": "A new moment was captured.",
+      "message_caption": "{{caption}}"
+    },
+    "newArtwork": {
+      "title": "🎨 New artwork from school",
+      "message": "New artwork has been added to the journey.",
+      "message_caption": "{{caption}}"
+    },
+    "achievement": {
+      "title": "🏆 New achievement recorded",
+      "message": "A new achievement was added.",
+      "message_caption": "{{caption}}"
+    },
+    "milestone": {
+      "title": "⭐ {{title}}",
+      "message": "A new milestone has been achieved.",
+      "message_note": "{{note}}"
+    },
+    "milestoneDays": {
+      "title": "⭐ {{milestone}}",
+      "message": "{{name}} has reached a wonderful milestone!"
+    },
+    "birthday": {
+      "title": "🎂 Happy Birthday, {{name}}!",
+      "message": "Wishing a very happy birthday from the whole school team!"
+    },
+    "lessonShared": {
+      "title": "📚 This week in {{className}}",
+      "title_theme": "📚 This week in {{className}}: {{theme}}",
+      "message": "See what {{name}} will be learning in the week of {{weekOf}}."
+    },
+    "medGiven": {
+      "title": "💊 {{medicine}} given to {{name}}",
+      "message": "{{dosage}} at {{time}} dose.",
+      "message_note": "{{dosage}} at {{time}} dose · {{note}}."
+    },
+    "medSkipped": {
+      "title": "💊 {{medicine}} not given",
+      "message": "The {{time}} dose was not given: {{note}}"
+    },
+    "medCorrected": {
+      "title": "💊 Correction: {{medicine}} {{time}} dose",
+      "message_given": "The school withdrew the \"given\" record: {{reason}}",
+      "message": "The school withdrew the \"not given\" record: {{reason}}"
+    },
+    "medCancelled": {
+      "title": "💊 {{medicine}} stopped by the school",
+      "message": "No more doses will be given from this request.",
+      "message_reason": "{{reason}}"
+    },
+    "ptmCreated": {
+      "title": "New PTM: {{title}}",
+      "message": "A parent-teacher meeting has been scheduled for {{date}}. Book your slot now."
+    },
+    "ptmBooked": {
+      "title": "PTM slot booked",
+      "message": "Your slot for \"{{title}}\" has been confirmed."
+    },
+    "ptmRescheduled": {
+      "title": "PTM slot rescheduled",
+      "message": "Your PTM appointment has been rescheduled."
+    },
+    "newMemory": {
+      "title": "New memory added for {{name}}",
+      "message": "A new classroom memory has been added for {{name}}.",
+      "message_other": "{{count}} new memories have been added for {{name}}."
+    },
+    "feeInvoice": {
+      "title": "New fee bill for {{name}}",
+      "message": "{{amount}}. Tap to view the bill.",
+      "message_due": "{{amount}}, due {{dueDate}}. Tap to view the bill."
+    },
+    "feePayment": {
+      "title": "Payment received for {{name}}",
+      "message": "{{amount}} received, thank you. The bill is fully paid.",
+      "message_left": "{{amount}} received, thank you. {{left}} still due."
+    },
+    "feeVoid": {
+      "title": "Fee bill cancelled for {{name}}",
+      "message": "The {{amount}} bill has been cancelled. You don't need to pay it.",
+      "message_month": "The {{amount}} bill for {{month}} has been cancelled. You don't need to pay it."
+    },
+    "feeReversed": {
+      "title": "Payment reversed for {{name}}",
+      "message": "The {{amount}} payment has been reversed. Please contact the school if you have questions.",
+      "message_on": "The {{amount}} payment recorded on {{paidOn}} has been reversed. Please contact the school if you have questions.",
+      "message_due": "The {{amount}} payment has been reversed. {{left}} is now due. Please contact the school if you have questions.",
+      "message_onDue": "The {{amount}} payment recorded on {{paidOn}} has been reversed. {{left}} is now due. Please contact the school if you have questions."
+    },
+    "feeReminder": {
+      "title": "Fee due on {{dueDate}}",
+      "message": "{{amount}} for {{name}} is due in 3 days."
+    },
+    "feeDueToday": {
+      "title": "Fee due today",
+      "message": "{{amount}} for {{name}} is due today."
+    },
+    "feeOverdue": {
+      "title": "Fee overdue",
+      "message": "{{amount}} for {{name}} was due on {{dueDate}}. Please pay at the earliest."
+    }
+  },
+  "values": {
+    "care": {
+      "urine": "Urine",
+      "motion": "Motion",
+      "both": "Both",
+      "diaper_change": "Diaper Change",
+      "toilet_visit": "Toilet Visit",
+      "accident": "Accident",
+      "water_refilled": "Water Refilled"
+    },
+    "meal": {
+      "breakfast": "Breakfast",
+      "mid_morning": "Mid-Morning",
+      "morning_snack": "Morning Snack",
+      "lunch": "Lunch",
+      "milk": "Milk",
+      "water": "Water",
+      "snack": "Snack",
+      "snacks": "Snacks",
+      "evening_snack": "Evening Snack",
+      "evening_snacks": "Evening Snacks",
+      "fruits": "Fruits",
+      "dinner": "Dinner",
+      "roti_sabzi": "Roti Sabzi",
+      "dal_rice": "Dal Rice"
+    },
+    "relation": {
+      "father": "Father",
+      "mother": "Mother",
+      "guardian": "Guardian",
+      "unknown": "relation not given",
+      "grandparent": "Grandparent",
+      "grandfather": "Grandfather",
+      "grandmother": "Grandmother",
+      "uncle": "Uncle",
+      "aunt": "Aunt",
+      "driver": "Driver",
+      "sibling": "Sibling",
+      "other": "Other"
+    },
+    "incidentType": {
+      "minor_fall": "Minor Fall",
+      "scratch": "Scratch",
+      "bump": "Bump",
+      "bite_incident": "Bite Incident",
+      "conflict_between_children": "Conflict Between Children",
+      "medical_incident": "Medical Incident",
+      "allergy_reaction": "Allergy Reaction",
+      "injury": "Injury",
+      "lost_child_protocol": "Lost Child Protocol",
+      "other": "Other"
+    },
+    "domain": {
+      "social": "Social",
+      "emotional": "Emotional",
+      "communication": "Communication",
+      "creativity": "Creativity",
+      "leadership": "Leadership",
+      "confidence": "Confidence",
+      "fine_motor": "Fine Motor",
+      "gross_motor": "Gross Motor"
+    },
+    "status": {
+      "present": "Present",
+      "absent": "Absent",
+      "late": "Late",
+      "half_day": "Half day",
+      "leave": "On leave",
+      "ate": "Ate",
+      "skipped": "Skipped",
+      "partial": "Partial",
+      "partially_ate": "Partially ate",
+      "didn_t_eat": "Didn't eat"
+    },
+    "mediaKind": {
+      "photo": "photo",
+      "video": "video"
+    },
+    "milestone": {
+      "first_day_at_school": "First Day at School 🎒",
+      "30_days_at_school": "30 Days at School 🌟",
+      "100_days_at_school": "100 Days at School 🎉"
+    }
+  }
+}

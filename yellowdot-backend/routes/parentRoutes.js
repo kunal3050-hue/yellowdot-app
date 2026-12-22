@@ -47,6 +47,7 @@ const lessonSvc                      = require("../services/lessonPlanService");
 const assessSvc                      = require("../services/assessmentService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
+const { text } = require("../services/notificationText");
 
 // ── Parent-only guard ──────────────────────────────────────────────
 function parentOnly(req, res, next) {
@@ -461,8 +462,7 @@ router.post("/api/parent/ptm/:id/book", loadParent, async (req, res) => {
     notif.notifyAsync(() =>
       notif.fireForStudent(studentId, SCHOOL_ID, {
         type:     notif.TYPES.PTM_BOOKED,
-        title:    `PTM Slot Booked`,
-        message:  `Your slot for "${ptm.title}" has been confirmed.`,
+        ...text("ptmBooked", { title: ptm.title }),
         deepLink: "/parent-ptm",
       })
     );
@@ -487,8 +487,7 @@ router.patch("/api/parent/ptm/bookings/:bookingId/reschedule", loadParent, async
     notif.notifyAsync(() =>
       notif.fireForStudent(booking.studentId, SCHOOL_ID, {
         type:     notif.TYPES.PTM_RESCHEDULED,
-        title:    "PTM Slot Rescheduled",
-        message:  "Your PTM appointment has been rescheduled successfully.",
+        ...text("ptmRescheduled"),
         deepLink: "/parent-ptm",
       })
     );

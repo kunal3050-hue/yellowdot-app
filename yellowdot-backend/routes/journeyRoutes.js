@@ -17,6 +17,7 @@ const journeySvc    = require("../services/journeyService");
 const milestoneSvc  = require("../services/milestoneService");
 const notif         = require("../services/notificationService");
 const { authenticate, blockUnknown, staffOnly, requireOwnChild } = require("../middleware/authMiddleware");
+const { text } = require("../services/notificationText");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "ydseawoods";
 
@@ -30,24 +31,15 @@ function resolveCtx(req) {
   };
 }
 
-const DOMAIN_LABELS = {
-  social:        "Social Development",
-  emotional:     "Emotional Development",
-  communication: "Communication",
-  creativity:    "Creativity",
-  leadership:    "Leadership",
-  confidence:    "Confidence",
-  fine_motor:    "Fine Motor Skills",
-  gross_motor:   "Gross Motor Skills",
-};
-
 function buildNotification(entry) {
   switch (entry.kind) {
     case "observation":
       return {
         type:     notif.TYPES.NEW_OBSERVATION,
-        title:    "📝 New observation from teacher",
-        message:  `${DOMAIN_LABELS[entry.domain] || entry.domain}${entry.observationText ? ` · ${entry.observationText.slice(0, 80)}` : ""}`,
+        ...text("observation", {
+          domain: entry.domain, text: entry.observationText ? entry.observationText.slice(0, 80) : undefined,
+          _variant: entry.observationText ? "text" : undefined,
+        }),
         deepLink: "/parent-journey",
         batchKey: `obs-${entry.studentId}-${entry.date}`,
       };
@@ -55,32 +47,28 @@ function buildNotification(entry) {
     case "video":
       return {
         type:     notif.TYPES.NEW_MEMORY,
-        title:    `📸 New ${entry.kind} from school`,
-        message:  entry.caption || "A new moment was captured.",
+        ...text("newMedia", { mediaKind: entry.kind, caption: entry.caption, _variant: entry.caption ? "caption" : undefined }),
         deepLink: "/parent-journey",
         batchKey: `media-${entry.studentId}-${entry.date}`,
       };
     case "artwork":
       return {
         type:     notif.TYPES.NEW_ARTWORK,
-        title:    "🎨 New artwork from school",
-        message:  entry.artworkTitle || entry.caption || "New artwork has been added to the journey.",
+        ...text("newArtwork", { caption: entry.artworkTitle || entry.caption, _variant: (entry.artworkTitle || entry.caption) ? "caption" : undefined }),
         deepLink: "/parent-journey",
         batchKey: `art-${entry.studentId}-${entry.date}`,
       };
     case "milestone":
       return {
         type:          notif.TYPES.MILESTONE_ACHIEVED,
-        title:         `⭐ ${entry.milestoneTitle || "A milestone was reached!"}`,
-        message:       entry.momentNote || "A new milestone has been achieved.",
+        ...text("milestone", { title: entry.milestoneTitle || "", note: entry.momentNote, _variant: entry.momentNote ? "note" : undefined }),
         deepLink:      "/parent-journey",
         milestoneFlag: true,
       };
     case "achievement":
       return {
         type:     notif.TYPES.NEW_OBSERVATION,
-        title:    "🏆 New achievement recorded",
-        message:  entry.caption || entry.observationText || "A new achievement was added.",
+        ...text("achievement", { caption: entry.caption || entry.observationText, _variant: (entry.caption || entry.observationText) ? "caption" : undefined }),
         deepLink: "/parent-journey",
         batchKey: `ach-${entry.studentId}-${entry.date}`,
       };

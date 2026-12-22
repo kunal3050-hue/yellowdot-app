@@ -220,6 +220,7 @@ app.use(parentRoutes);         // /api/parent/*    (Parent Module V1 — parent-
 const { resolveContext } = require("./middleware/requestScope");
 const { checkMedicalAccess, checkNotesAccess } = require("./middleware/studentRecordAccess");
 const { checkStudentAccess } = require("./middleware/studentAccess");
+const { text } = require("./services/notificationText");
 
 // ============================================================
 // HEALTH CHECK  (public)
@@ -587,11 +588,10 @@ app.post("/api/memories", authenticate, blockUnknown, authorize("admin","center_
     notif.notifyAsync(() => notif.fireForStudent(memory.studentId, schoolId, {
       type:     notif.TYPES.NEW_MEMORY,
       childId:  memory.studentId,
-      title:    `New memory added for ${memory.studentName || memory.studentId}`,
-      message:  `A new classroom memory has been added for ${memory.studentName || memory.studentId}.`,
+      ...text("newMemory", { name: memory.studentName || memory.studentId }),
       deepLink: "/parent-memories",
       batchKey: `memory-${schoolId}-${memory.studentId}-${memory.date || new Date().toISOString().slice(0, 10)}`,
-      batchMessageFn: (count) => `${count} new memories have been added for ${memory.studentName || memory.studentId}.`,
+      batchText: (count) => text("newMemory", { name: memory.studentName || memory.studentId, count }),
     }));
 
     res.json({ success: true, memory });

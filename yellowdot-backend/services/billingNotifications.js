@@ -36,6 +36,7 @@
 const { db } = require("../firebaseAdmin");
 const notif  = require("./notificationService");
 const { schoolToday, SCHOOL_TIMEZONE } = require("../utils/schoolDate");
+const { text } = require("./notificationText");
 
 const TICK_MS          = 60 * 60 * 1000;   // hourly
 const REMIND_FROM_HOUR = 10;               // 10:00 school time
@@ -85,12 +86,11 @@ const firstName = name => String(name || "").trim().split(/\s+/)[0] || "your chi
 function invoiceRaised(invoice, { schoolId } = {}) {
   if (!invoice?.studentId || !schoolId) return;
   const who = firstName(invoice.studentName);
-  const due = shortDate(invoice.dueDate);
+  const due = shortDate(invoice.dueDate) ? invoice.dueDate : undefined;
   notif.notifyAsync(() => notif.fireForStudent(invoice.studentId, schoolId, {
     type:     notif.TYPES.FEE_INVOICE,
     childId:  invoice.studentId,
-    title:    `New fee bill for ${who}`,
-    message:  `${rupees(invoice.totalAmount)}${due ? `, due ${due}` : ""}. Tap to view the bill.`,
+    ...text("feeInvoice", { name: who, amount: rupees(invoice.totalAmount), dueDate: due, _variant: due ? "due" : undefined }),
     deepLink: invoice.invoiceId ? `/parent-fees/invoice/${invoice.invoiceId}` : "/parent-fees",
   }));
 }
@@ -102,9 +102,10 @@ function paymentRecorded(payment, invoice, { schoolId } = {}) {
   notif.notifyAsync(() => notif.fireForStudent(payment.studentId, schoolId, {
     type:     notif.TYPES.FEE_PAYMENT,
     childId:  payment.studentId,
-    title:    `Payment received for ${who}`,
-    message:  `${rupees(payment.amount)} received, thank you.` +
-              (left > 0 ? ` ${rupees(left)} still due.` : " The bill is fully paid."),
+    ...text("feePayment", {
+      name: who, amount: rupees(payment.amount), left: left > 0 ? rupees(left) : undefined,
+      _variant: left > 0 ? "left" : undefined,
+    }),
     deepLink: payment.paymentId ? `/parent-fees/receipt/${payment.paymentId}` : "/parent-fees",
   }));
 }
@@ -112,12 +113,11 @@ function paymentRecorded(payment, invoice, { schoolId } = {}) {
 function invoiceVoided(invoice, { schoolId } = {}) {
   if (!invoice?.studentId || !schoolId) return;
   const who = firstName(invoice.studentName);
-  const month = monthName(invoice.period);
+  const month = monthName(invoice.period) ? invoice.period : undefined;
   notif.notifyAsync(() => notif.fireForStudent(invoice.studentId, schoolId, {
     type:     notif.TYPES.FEE_INVOICE_VOID,
     childId:  invoice.studentId,
-    title:    `Fee bill cancelled for ${who}`,
-    message:  `The ${rupees(invoice.totalAmount)} bill${month ? ` for ${month}` : ""} has been cancelled. You don't need to pay it.`,
+    ...text("feeVoid", { name: who, amount: rupees(invoice.totalAmount), month, _variant: month ? "month" : undefined }),
     deepLink: invoice.invoiceId ? `/parent-fees/invoice/${invoice.invoiceId}` : "/parent-fees",
   }));
 }
@@ -125,15 +125,15 @@ function invoiceVoided(invoice, { schoolId } = {}) {
 function paymentReversed(payment, invoice, { schoolId } = {}) {
   if (!payment?.studentId || !schoolId) return;
   const who = firstName(payment.studentName);
-  const on = shortDate(payment.paymentDate);
+  const on = shortDate(payment.paymentDate) ? payment.paymentDate : undefined;
   const due = Number(invoice?.balance) || 0;
   notif.notifyAsync(() => notif.fireForStudent(payment.studentId, schoolId, {
     type:     notif.TYPES.FEE_PAYMENT_REVERSED,
     childId:  payment.studentId,
-    title:    `Payment reversed for ${who}`,
-    message:  `The ${rupees(payment.amount)} payment${on ? ` recorded on ${on}` : ""} has been reversed.` +
-              (due > 0 ? ` ${rupees(due)} is now due.` : "") +
-              " Please contact the school if you have questions.",
+    ...text("feeReversed", {
+      name: who, amount: rupees(payment.amount), paidOn: on, left: due > 0 ? rupees(due) : undefined,
+      _variant: on && due > 0 ? "onDue" : on ? "on" : due > 0 ? "due" : undefined,
+    }),
     deepLink: invoice?.invoiceId ? `/parent-fees/invoice/${invoice.invoiceId}` : "/parent-fees",
   }));
 }
@@ -153,18 +153,15 @@ function reminderText(stage, inv) {
   switch (stage) {
     case "before_3": return {
       type: notif.TYPES.FEE_REMINDER,
-      title: `Fee due on ${shortDate(inv.dueDate)}`,
-      message: `${amount} for ${who} is due in 3 days.`,
+      ...text("feeReminder", { name: who, amount, dueDate: inv.dueDate }),
     };
     case "due": return {
       type: notif.TYPES.FEE_DUE_TODAY,
-      title: "Fee due today",
-      message: `${amount} for ${who} is due today.`,
+      ...text("feeDueToday", { name: who, amount }),
     };
     default: return {
       type: notif.TYPES.FEE_OVERDUE,
-      title: "Fee overdue",
-      message: `${amount} for ${who} was due on ${shortDate(inv.dueDate)}. Please pay at the earliest.`,
+      ...text("feeOverdue", { name: who, amount, dueDate: inv.dueDate }),
     };
   }
 }
@@ -199,9 +196,9 @@ async function runReminders({ now = new Date(), notify = notif.fireForStudent } 
     if (!(await claim(inv.invoiceId, stage, {
       schoolId: inv.schoolId, studentId: inv.studentId, dueDate: inv.dueDate, balance: Number(inv.balance), date: today,
     }))) continue;
-    const text = reminderText(stage, inv);
+    const words = reminderText(stage, inv);
     await notify(inv.studentId, inv.schoolId, {
-      ...text,
+      ...words,
       childId:  inv.studentId,
       deepLink: `/parent-fees/invoice/${inv.invoiceId}`,
     });

@@ -15,6 +15,7 @@ const staffNotif = require("../services/staffNotificationService");
 const studentSvc = require("../services/studentService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 const { photoTooLarge } = require("../utils/photo");
+const { text } = require("../services/notificationText");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -104,8 +105,7 @@ async function createPickupRequest(req, res) {
     notif.notifyAsync(() =>
       notif.fireForStudent(studentId, schoolId, {
         type:     notif.TYPES.PICKUP_REQUEST,
-        title:    `Unknown person at the gate for ${studentName}`,
-        message:  `${personName || "Someone"} (${relation || "unknown relation"}) is requesting to pick up ${studentName}. Staff member: ${staffName || "Staff"}.`,
+        ...text("pickupRequest", { name: studentName, person: personName || "—", relation: relation || "unknown", staff: staffName || "—" }),
         deepLink: "/parent-pickup-approval",
         childId:  studentId,
       })

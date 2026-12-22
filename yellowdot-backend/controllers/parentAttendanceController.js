@@ -15,6 +15,7 @@ const historySvc    = require("../services/pickupHistoryService");
 const { authoriseRelease, ReleaseDenied } = require("../services/pickupReleaseService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 const { photoTooLarge }     = require("../utils/photo");
+const { text } = require("../services/notificationText");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -201,16 +202,14 @@ async function createParentAttendance(req, res) {
     if (action === "Check_In") {
       notif.notifyAsync(() => notif.fireForStudent(studentId, schoolId, {
         type:     notif.TYPES.CHILD_CHECKED_IN,
-        title:    `${studentName} arrived at school`,
-        message:  `${studentName} checked in at ${istTime}.`,
+        ...text("checkedIn", { name: studentName, time: istTime }),
         deepLink: "/parent-attendance",
         childId:  studentId,
       }));
     } else if (action === "Check_Out") {
       notif.notifyAsync(() => notif.fireForStudent(studentId, schoolId, {
         type:     notif.TYPES.CHILD_CHECKED_OUT,
-        title:    `${studentName} left school`,
-        message:  `${studentName} checked out at ${istTime}. Collected by ${parentName}.`,
+        ...text("checkedOut", { name: studentName, time: istTime, by: parentName }),
         deepLink: "/parent-attendance",
         childId:  studentId,
       }));
@@ -240,8 +239,7 @@ async function undoCheckIn(req, res) {
     const event = await svc.undoCheckIn(req.params.entryId, { schoolId, actorUserId });
     notif.notifyAsync(() => notif.fireForStudent(event.studentId, schoolId, {
       type:     notif.TYPES.CHILD_CHECKED_IN,
-      title:    `Correction: ${event.studentName} is not checked in`,
-      message:  `The last message about ${event.studentName} arriving was sent by mistake. Please ignore it.`,
+      ...text("checkInCorrection", { name: event.studentName }),
       deepLink: "/parent-attendance",
       childId:  event.studentId,
     }));

@@ -95,6 +95,26 @@ for (const file of walk(SRC)) {
   }
 }
 
+// ── 3. Feed keys the server sends exist (module 62, Phase 3) ─────────
+// parentActivityFeedService.js sends k("checkedIn") parts; HomeFeed shows
+// them as parent:feed.checkedIn. The highlight birthday uses titleKey.
+const FEED_SRC = join(__dirname, "../yellowdot-backend/services/parentActivityFeedService.js");
+const HL_SRC   = join(__dirname, "../yellowdot-backend/services/parentHighlightsService.js");
+let feedKeys = 0;
+for (const file of [FEED_SRC, HL_SRC]) {
+  let src;
+  try { src = readFileSync(file, "utf8"); } catch { fail(`${relative(__dirname, file)} not found`); continue; }
+  const used = [
+    ...[...src.matchAll(/\bk\(\s*(?:[^,()]*\?\s*)?"(\w+)"(?:\s*:\s*"(\w+)")?/g)].flatMap(m => [m[1], m[2]]),
+    ...[...src.matchAll(/titleKey:\s*"(\w+)"/g)].map(m => m[1]),
+  ].filter(Boolean);
+  for (const key of used) {
+    feedKeys++;
+    if (!plainKeys.parent.has(`feed.${key}`)) fail(`${relative(__dirname, file)}: feed key "${key}" is not in en/parent.json`);
+  }
+}
+if (feedKeys < 20) fail(`expected the server's feed keys to be found, saw ${feedKeys}`);
+
 if (errors.length) {
   console.error(`verify:i18n — ${errors.length} problem(s):`);
   for (const e of errors.slice(0, 60)) console.error("  " + e);
@@ -102,4 +122,4 @@ if (errors.length) {
   process.exit(1);
 }
 const total = namespaces.reduce((n, ns) => n + base[ns].size, 0);
-console.log(`verify:i18n — ${languages.length} languages × ${total} keys agree; ${checked} keys used in code all exist.`);
+console.log(`verify:i18n — ${languages.length} languages × ${total} keys agree; ${checked} keys used in code all exist; ${feedKeys} feed keys from the server too.`);

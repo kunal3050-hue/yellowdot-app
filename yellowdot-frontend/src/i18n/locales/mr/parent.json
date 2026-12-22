@@ -744,5 +744,37 @@
         "sub": "खास कामगिरी आणि आपोआप ओळखलेले टप्पे इथे दिसतील."
       }
     }
+  },
+  "feed": {
+    "checkedIn": "चेक इन झाले",
+    "checkedOut": "चेक आउट झाले",
+    "arrived": "डेकेअरमध्ये आले",
+    "left": "डेकेअरमधून गेले",
+    "markedAbsent": "गैरहजर नोंद",
+    "didNotAttend": "आज आले नाहीत.",
+    "menuUpdated": "जेवणाचा मेन्यू अपडेट झाला",
+    "menuItems_one": "{{count}} पदार्थ",
+    "menuItems_other": "{{count}} पदार्थ",
+    "menuMeals_one": "{{count}} जेवण",
+    "menuMeals_other": "{{count}} जेवणे",
+    "napRecorded": "झोप नोंदवली",
+    "sleeping": "झोपले आहेत…",
+    "slept": "झोपले",
+    "drank": "{{qty}} प्याले",
+    "didntEat": "खाल्ले नाही",
+    "ate": "{{qty}} खाल्ले",
+    "logged": "नोंदवले",
+    "memoryAdded": "नवीन आठवण जोडली",
+    "newVideo": "नवीन व्हिडिओ",
+    "newPhoto": "नवीन फोटो",
+    "loggedAtSchool": "शाळेत नोंदवले",
+    "observation": "निरीक्षण",
+    "artwork": "कलाकृती",
+    "newArtwork": "नवीन कलाकृती",
+    "achievement": "यश",
+    "achievementRecorded": "एक नवीन यश नोंदवले गेले.",
+    "eventHighlight": "कार्यक्रमाची झलक",
+    "eventShared": "शाळेतील एका कार्यक्रमाची झलक शेअर केली.",
+    "birthday": "{{name}} चा वाढदिवस"
   }
 }
