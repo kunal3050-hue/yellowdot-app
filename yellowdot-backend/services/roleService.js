@@ -171,6 +171,8 @@ const MODULE_ROUTE_MAP = {
   // Report Center: one page, read-only. Each section also needs its own
   // module's page (see routes/reportCenterRoutes.js).
   report_center:     ["report-center"],
+  // Expense & Profit: one page (expenses with approval, and the month's profit).
+  expense_profit:    ["expense-profit"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
   pickup_auth:       ["pickup-authorization","pickup-history"],
@@ -359,6 +361,7 @@ const SYSTEM_ROLES = [
       students:          { view: true, create: true, edit: true, delete: true, export: true },
       admissions:        { view: true, create: true, edit: true, approve: true },
       report_center:     { view: true, export: true },
+      expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
       pickup_auth:       { view: true, create: true, edit: true, approve: true },
@@ -429,6 +432,7 @@ const SYSTEM_ROLES = [
       students:          { view: true, create: true, edit: true, delete: true, export: true },
       admissions:        { view: true, create: true, edit: true, approve: true },
       report_center:     { view: true, export: true },
+      expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
       pickup_auth:       { view: true, create: true, edit: true, approve: true },
@@ -488,6 +492,7 @@ const SYSTEM_ROLES = [
       students:          { view: true, create: true, edit: true, delete: false, export: true },
       admissions:        { view: true, create: true, edit: true, approve: true },
       report_center:     { view: true, export: true },
+      expense_profit:    { view: true, create: true, edit: true, delete: true, approve: false, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
       pickup_auth:       { view: true, create: true, edit: true, approve: true },

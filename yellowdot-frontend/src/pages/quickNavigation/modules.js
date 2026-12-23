@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -77,6 +77,8 @@ export const SECTIONS = [
       { id: "child_journey", label: "Child Journey", path: "/child-journey", routeKey: "child-journey", icon: Sparkles, description: "Milestones, artwork and memories for every child." },
       { id: "certificates",  label: "Certificates",  path: "/certificates",  routeKey: "certificates",  icon: Award,    description: "Issue, reprint and track certificates for every child." },
       { id: "billing",       label: "Billing",       path: "/billing",       routeKey: "billing",       icon: Wallet,   description: "Fee plans, invoices, payments and who still owes what." },
+      // desktopOnly: Control Center leaves it out on a phone-sized screen.
+      { id: "expense_profit", label: "Expense & Profit", path: "/expense-profit", routeKey: "expense-profit", icon: PiggyBank, desktopOnly: true, description: "Record expenses with receipts, approve them, and see the month's profit." },
     ],
   },
   {

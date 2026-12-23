@@ -213,6 +213,9 @@ export const PERMISSION_CATEGORIES = [
       // the fee catalogue. routes/billingRoutes.js enforces the same four tiers
       // server-side with authorize().
       { id: "billing",         label: "Billing & Payments", actions: ["view", "create", "edit", "delete"] },
+      // Expenses wait for approval; only approved ones count. Profit reads
+      // Billing and Payroll and never writes to them (routes/expenseRoutes.js).
+      { id: "expense_profit",  label: "Expense & Profit",   actions: ["view", "create", "edit", "delete", "approve", "export"] },
     ],
   },
   ];
@@ -224,6 +227,7 @@ const MODULE_ROUTE_MAP = {
   students:          ["students"],
   admissions:        ["admissions", "students"],
   report_center:     ["report-center"],
+  expense_profit:    ["expense-profit"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
   pickup_auth:       ["pickup-authorization", "pickup-history"],
@@ -420,6 +424,14 @@ export const PERMISSION_DESCRIPTIONS = {
     view:   "Open Report Center on a computer: attendance, fees, staff and admissions reports (each also needs that module)",
     export: "Download Report Center tables as spreadsheets (CSV)",
   },
+  expense_profit: {
+    view:    "Open Expense & Profit on a computer: the school's expenses and the month's profit",
+    create:  "Add an expense with its receipt (waits for approval unless the role can approve)",
+    edit:    "Edit expenses (without approve: only their own, before it is approved)",
+    delete:  "Delete expenses (without approve: only their own, before it is approved)",
+    approve: "Approve or reject expenses; their own expenses are approved on save",
+    export:  "Download expenses and the profit table as spreadsheets (CSV)",
+  },
   admissions: {
     view:    "Open Admissions: enquiries, follow-ups, the board and the numbers",
     create:  "Log a new enquiry from a call, walk-in or visit",
@@ -548,6 +560,10 @@ export const RISK_LEVELS = {
   "students.export":          "sensitive",
   "analytics.export":         "sensitive",
   "report_center.export":     "sensitive",
+  "expense_profit.view":      "sensitive",
+  "expense_profit.approve":   "sensitive",
+  "expense_profit.delete":    "sensitive",
+  "expense_profit.export":    "sensitive",
   "settings.edit":            "sensitive",
   "staff.create":             "sensitive",
   "staff.edit":               "sensitive",

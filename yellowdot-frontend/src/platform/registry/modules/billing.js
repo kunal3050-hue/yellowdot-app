@@ -95,4 +95,34 @@ export const billingModule = defineModule({
   ],
 });
 
-export default [billingModule];
+/**
+ * Expense & Profit — the school's expenses (each waits for an owner or admin
+ * to approve it) and the month's profit: fee payments from Billing minus
+ * approved expenses and payroll. Reads Billing and Payroll, never writes to
+ * them. Desktop only: no `surfaces.care`, so the phone Care tab never lists
+ * it, and the page asks for a computer on a phone-sized screen.
+ */
+export const expenseProfitModule = defineModule({
+  id: "expense_profit",
+  label: "Expense & Profit",
+  icon: "PiggyBank",
+  category: "billing",
+  capability: "expense_profit.view",
+  actions: ["view", "create", "edit", "delete", "approve", "export"],
+  desktopOnly: true,
+  keywords: [
+    "expense", "expenses", "spend", "spending", "cost", "costs", "profit", "loss",
+    "p&l", "profit and loss", "margin", "rent", "electricity", "bills", "receipt",
+    "vendor", "approve expense", "income", "money",
+  ],
+  routes: [
+    {
+      path: "/expense-profit", routeKey: "expense-profit", label: "Expense & Profit", icon: "PiggyBank",
+      nav: [{ category: "billing", order: 40 }],
+      grid: { section: "students", label: "Expense & Profit", icon: "PiggyBank",
+              description: "Record expenses with receipts, approve them, and see the month's profit." },
+    },
+  ],
+});
+
+export default [billingModule, expenseProfitModule];

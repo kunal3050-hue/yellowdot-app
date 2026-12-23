@@ -184,6 +184,7 @@ async function seedRoles() {
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
+        expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
       },
     },
     center_owner: {
@@ -200,6 +201,7 @@ async function seedRoles() {
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
+        expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
       },
     },
     center_admin: {
@@ -214,6 +216,7 @@ async function seedRoles() {
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
+        expense_profit: { view: true, create: true, edit: true, delete: true, approve: false, export: true },
         documents: { view: true, create: true, delete: false },
       },
     },
@@ -654,6 +657,7 @@ async function main() {
     assess:    await require("./seedAssessmentsDemo").seedAssessments({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
     dailyCare: await seedDailyCare(students),
     enquiries: await require("./seedAdmissionsDemo").seedAdmissions({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
+    expenses:  await require("./seedExpenseDemo").seedExpenses({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO }),
   };
 
   console.log("✅ Seed complete\n");
@@ -669,6 +673,7 @@ async function main() {
   console.log(`   lesson plans    ${counts.lessons.plans} (year, month, two weeks; Butterfly Room shared)`);
   console.log(`   assessments     ${counts.assess.reports} progress reports (published, draft, submitted, returned), ${counts.assess.observations} observations`);
   console.log(`   enquiries       ${counts.enquiries.enquiries} across every stage, ${counts.enquiries.activities} activity entries; follow-ups due today and overdue`);
+  console.log(`   expenses        ${counts.expenses.expenses} over three months, ${counts.expenses.pending} waiting for approval`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
   console.log(`\n👥 Demo logins — password for ALL: ${DEMO_PASSWORD}`);

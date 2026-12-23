@@ -104,6 +104,7 @@ const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans")
 const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
+const ExpenseProfit       = lazy(() => import("./pages/expenseProfit/ExpenseProfit"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
@@ -768,6 +769,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="report-center">
                   <MainLayout><ReportCenter /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Expense & Profit — desktop only, like Report Center. */}
+            <Route
+              path="/expense-profit"
+              element={
+                <ProtectedRoute routeKey="expense-profit">
+                  <MainLayout><ExpenseProfit /></MainLayout>
                 </ProtectedRoute>
               }
             />
