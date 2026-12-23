@@ -396,6 +396,17 @@ export const SIDEBAR_GROUPS = [
         routeKey:   ROUTES.BILLING,
         icon:       "ListChecks",
       },
+      {
+        // Desktop only, like Report Center: the phone app never renders this
+        // sidebar, the Care tab lists only modules with surfaces.care (this
+        // has none), and the page asks for a computer on a phone-sized screen.
+        id:          "expense_profit",
+        label:       "Expense & Profit",
+        path:        "/expense-profit",
+        routeKey:    ROUTES.EXPENSE_PROFIT,
+        icon:        "PiggyBank",
+        desktopOnly: true,
+      },
     ],
   },
 
