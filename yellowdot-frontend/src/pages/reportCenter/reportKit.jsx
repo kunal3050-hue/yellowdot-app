@@ -50,7 +50,7 @@ export function ErrorLine({ error, onRetry }) {
  *   download: { section, table, params } — omitted when the role cannot export.
  */
 export function ReportTable({ title, subtitle, columns, rows, empty = "Nothing to show for this period.", download, initialSort, maxHeight = 520 }) {
-  const toast = useToast();
+  const { show: toast } = useToast();
   const [sort, setSort] = useState(initialSort || null);
   const [busy, setBusy] = useState(false);
 
