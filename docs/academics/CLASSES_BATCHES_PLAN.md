@@ -90,6 +90,10 @@ timetables, parent-side display of batch. Fees by class/batch are not touched.
    staff languages. Matches the login by `accountId || userId`, so Google sign-in mirrors work.
 5. Tests (emulator suite), `verify:all`, render check on desktop and phone, PR, deploy,
    backfill on production, MASTER_PLATFORM_STATUS + CHANGELOG.
+   Done 2026-12-23: PR #240 merged (`fc4855f`), backend and frontend deployed. Production classes
+   created with `classService.create` (actor `release:pr-240`): Daycare 5 (16 children), Playgroup 1
+   (3), Nursery 2 (1), LKG 3 (1); 0 active children left without a class. No teacher allocations or
+   batches exist in production yet, so My Classes is empty until an admin makes them.
 
 ## Coordination
 
