@@ -181,6 +181,7 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        timetable:     { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
@@ -198,6 +199,7 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        timetable:     { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
@@ -213,6 +215,7 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        timetable:     { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
@@ -232,6 +235,7 @@ async function seedRoles() {
         consent_forms: { view: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers plan, tick and share weeks.
         lesson_plans: { view: true, create: true, edit: true },
+        timetable:    { view: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers rate, remark and submit.
         assessments:  { view: true, create: true, edit: true },
         observations: { view: true, create: true, edit: true },
@@ -635,7 +639,7 @@ async function main() {
   await wipe([
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "enquiryActivity", "enquiryReminders", "roles", "users",
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
-    "lessonPlans", "curriculumActivities",
+    "lessonPlans", "curriculumActivities", "timetables", "timetableChanges",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
   ]);
 
@@ -658,6 +662,7 @@ async function main() {
     dailyCare: await seedDailyCare(students),
     enquiries: await require("./seedAdmissionsDemo").seedAdmissions({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
     expenses:  await require("./seedExpenseDemo").seedExpenses({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO }),
+    timetable: await require("./seedTimetableDemo").seedTimetables({ db, SCHOOL_ID, TODAY_ISO }),
   };
 
   console.log("✅ Seed complete\n");
@@ -674,6 +679,7 @@ async function main() {
   console.log(`   assessments     ${counts.assess.reports} progress reports (published, draft, submitted, returned), ${counts.assess.observations} observations`);
   console.log(`   enquiries       ${counts.enquiries.enquiries} across every stage, ${counts.enquiries.activities} activity entries; follow-ups due today and overdue`);
   console.log(`   expenses        ${counts.expenses.expenses} over three months, ${counts.expenses.pending} waiting for approval`);
+  console.log(`   timetables      ${counts.timetable.templates} class weeks, ${counts.timetable.changes} day changes (sports day, school holiday)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
   console.log(`\n👥 Demo logins — password for ALL: ${DEMO_PASSWORD}`);

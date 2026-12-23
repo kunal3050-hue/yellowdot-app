@@ -42,6 +42,9 @@ export const FLAGS = {
   // Child Journey already declared its Care tile for Teacher; the flag was the
   // only thing keeping it out of production.
   CHILD_JOURNEY:      true,
+  // ── Built 2026-12-23 (Timetable module) ─────────────────────────────────
+  // Every plan has it; the timetable role grant decides who sees it.
+  TIMETABLE:          true,
 
   // ── In development — Yellow Dot only ─────────────────────────────────────
   // Flip to `true` when approved for production rollout.
@@ -51,7 +54,6 @@ export const FLAGS = {
 
   // ── Coming soon — not yet built ───────────────────────────────────────────
   MESSAGING:          false,
-  TIMETABLE:          false,
   PAYROLL:            false,
 };
 
@@ -61,9 +63,9 @@ export const FLAGS = {
 export const FLAG_GROUPS = {
   production: ['STUDENTS', 'ATTENDANCE', 'NOTIFICATIONS',
                'GATE_MANAGEMENT', 'PARENT_PORTAL', 'FAMILY_MODULE', 'CHILD_PRESENCE', 'PICKUP_REQUEST',
-               'DAILY_CARE', 'CHILD_JOURNEY'],
+               'DAILY_CARE', 'CHILD_JOURNEY', 'TIMETABLE'],
   staging:    ['HIGHLIGHTS', 'LIVE_DASHBOARD', 'STUDENT_REPORTS_V2'],
-  planned:    ['MESSAGING', 'TIMETABLE', 'PAYROLL'],
+  planned:    ['MESSAGING', 'PAYROLL'],
 };
 
 /**

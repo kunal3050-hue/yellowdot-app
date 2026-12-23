@@ -300,3 +300,13 @@ export async function getProgressReportPdf(id, studentId) {
   });
   return data;
 }
+
+// ── Timetable ───────────────────────────────────────────────────────
+/** { classId, className, week, prevWeek, nextWeek, today, hasTemplate, days: [{ day, date, closed, change, slots, otherLessons }] } */
+export async function getTimetable(studentId, week) {
+  const params = {};
+  if (studentId) params.studentId = studentId;
+  if (week) params.week = week;
+  const { data } = await api.get("/api/parent/timetable", { params });
+  return data;
+}

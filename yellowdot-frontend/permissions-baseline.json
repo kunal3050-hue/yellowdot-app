@@ -46,6 +46,7 @@
     "settings",
     "staff-checkout",
     "students",
+    "timetable",
     "user-management",
     "visitors"
   ],
@@ -90,6 +91,7 @@
     "settings",
     "staff-checkout",
     "students",
+    "timetable",
     "user-management",
     "visitors"
   ],
@@ -134,6 +136,7 @@
     "settings",
     "staff-checkout",
     "students",
+    "timetable",
     "user-management",
     "visitors"
   ],
@@ -166,7 +169,8 @@
     "profile",
     "ptm",
     "staff-checkout",
-    "students"
+    "students",
+    "timetable"
   ],
   "accountant": [
     "analytics",
