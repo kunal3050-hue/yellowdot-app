@@ -253,3 +253,27 @@ test("a staff member's list is worded in the language they chose, even from thei
   assert.equal(theirs.title, "Minor Fall: Diya Patel", "English for someone who chose nothing");
   assert.equal(theirs.message, "High severity. Playground. Reported by Asha.");
 });
+
+test("a store order reaches everyone who runs the store, in their language", async () => {
+  const order = {
+    studentName: "Diya Patel", parentName: "Meera", total: 1224.5,
+    lines: [
+      { name: "School T-shirt", variantLabel: "Size 4", qty: 2, price: 350 },
+      { name: "Story book set", variantLabel: "", qty: 1, price: 499 },
+      { name: "Crayons", variantLabel: "", qty: 1, price: 25.5 },
+      { name: "Bag", variantLabel: "", qty: 1, price: 0 },
+    ],
+  };
+  // Owners and centre admins hold the Inventory page; reception and teachers do not.
+  assert.deepEqual(names(await svc.storeOrderPlaced(order, { schoolId: S })), ["adminA", "adminB", "owner"]);
+  const [n] = (await inbox("adminA")).filter(x => x.type === "store_order_placed");
+  assert.equal(n.type, "store_order_placed");
+  assert.equal(n.deepLink, "/inventory?tab=orders");
+  assert.equal(n.title, "New store order: Diya Patel");
+  assert.equal(n.message, "Meera ordered 5 items (2 × School T-shirt (Size 4), Story book set, Crayons +1), ₹1,224.5. They will pay at the office.");
+  assert.ok(svc.shouldPush("store_order_placed", "medium"), "store orders go to phones");
+  // The owner chose Hindi earlier in this file: their bell re-words it.
+  const [hi] = (await inbox("owner")).filter(x => x.type === "store_order_placed");
+  assert.equal(hi.title, "स्टोर का नया ऑर्डर: Diya Patel");
+  assert.match(hi.message, /^Meera ने 5 चीज़ें ऑर्डर कीं/);
+});

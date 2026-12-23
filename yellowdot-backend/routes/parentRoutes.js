@@ -895,6 +895,8 @@ router.post("/api/parent/store/orders", loadParent, async (req, res) => {
       parent: req.parent, child, lines: req.body?.lines, note: req.body?.note,
     });
     res.status(201).json({ order });
+    // After the reply: a failed alert never fails the order.
+    staffNotif.storeOrderPlaced({ ...order, parentName: req.parent.name || "" }, { schoolId: req.parent.schoolId });
   } catch (e) { sendStoreError(res, e, "POST /api/parent/store/orders"); }
 });
 

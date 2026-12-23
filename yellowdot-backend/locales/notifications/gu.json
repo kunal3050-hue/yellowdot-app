@@ -343,6 +343,11 @@
     "transportNear": {
       "title": "🚌 વાન {{stop}} પાસે છે",
       "message": "{{name}}ની વાન {{stop}}થી લગભગ 5 મિનિટ દૂર છે."
+    },
+    "staffStoreOrderPlaced": {
+      "title": "સ્ટોરનો નવો ઓર્ડર: {{child}}",
+      "message_one": "{{parent|aParent}} એ 1 વસ્તુ ઓર્ડર કરી ({{items}}), {{total}}. પૈસા ઓફિસમાં ભરાશે.",
+      "message_other": "{{parent|aParent}} એ {{count}} વસ્તુઓ ઓર્ડર કરી ({{items}}), {{total}}. પૈસા ઓફિસમાં ભરાશે."
     }
   },
   "values": {
