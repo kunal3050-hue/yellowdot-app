@@ -325,3 +325,24 @@ test("archive: hidden from the list, no new runs", async () => {
   await svc.ensureRuns("S1", "2027-01-05", { force: true });
   assert.strictEqual(fake.peek("staffChecklistRuns", `${openingId}__2027-01-05__t1`), null);
 });
+
+test("created after the due time: nothing owed today, runs from the next day", async () => {
+  const c = await svc.createChecklist("S1", {
+    kind: "daily", title: "Afternoon-made list", items: [{ text: "Door checked" }],
+    schedule: { days: ["mon", "tue", "wed", "thu", "fri"], dueTime: "09:00" },
+    assign: { userIds: ["t1"] },
+  }, { id: "a1", name: "Asha" });
+  const setCreated = at => db.collection("staffChecklists").doc(c.id).set({ createdAt: at.toISOString() }, { merge: true });
+
+  await setCreated(atIST(MON, "16:00"));            // made at 4 PM, due 9 AM
+  svc._forget("S1");
+  await svc.ensureRuns("S1", MON, { force: true });
+  assert.strictEqual(fake.peek("staffChecklistRuns", `${c.id}__${MON}__t1`), null, "today was already past due");
+  await svc.ensureRuns("S1", "2027-01-05", { force: true });
+  assert.ok(fake.peek("staffChecklistRuns", `${c.id}__2027-01-05__t1`), "tomorrow's run is made");
+
+  await setCreated(atIST("2027-01-06", "08:00"));   // made at 8 AM, due 9 AM: today counts
+  svc._forget("S1");
+  await svc.ensureRuns("S1", "2027-01-06", { force: true });
+  assert.ok(fake.peek("staffChecklistRuns", `${c.id}__2027-01-06__t1`), "still ahead of the due time");
+});
