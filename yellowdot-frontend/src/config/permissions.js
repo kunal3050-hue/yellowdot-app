@@ -161,6 +161,7 @@ export const ROUTES = {
   ASSESSMENTS:                   "assessments",
   ADMISSIONS:                    "admissions",
   REPORT_CENTER:                 "report-center",
+  MULTI_BRANCH:                  "multi-branch",
   EXPENSE_PROFIT:                "expense-profit",
   INVENTORY:                     "inventory",
   FEE_ADJUSTMENTS:               "fee-adjustments",
@@ -256,6 +257,8 @@ export const ROLE_PERMISSIONS = {
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
     ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
+    // Multi-branch dashboard: owners only, not center_admin (Dec 2026 scope).
+    ROUTES.MULTI_BRANCH,
   ],
 
   teacher: [

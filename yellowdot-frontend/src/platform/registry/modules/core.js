@@ -130,6 +130,31 @@ export const reportCenterModule = defineModule({
   ],
 });
 
+/**
+ * Multi-branch Dashboard — every centre an owner runs, side by side. Each
+ * centre is its own school; other centres appear only through a centre group
+ * the platform made (centreGroups). Read-only, owners only, desktop only: no
+ * `surfaces.care`, and the page asks for a computer on a phone-sized screen.
+ */
+export const multiBranchModule = defineModule({
+  id: "multi_branch",
+  label: "Multi-branch Dashboard",
+  icon: "Network",
+  category: "overview",
+  capability: "multi_branch.view",
+  actions: ["view", "export"],
+  desktopOnly: true,
+  keywords: ["branches", "branch", "centres", "centers", "multi-branch", "multi branch", "compare centres", "all schools", "group", "chain", "franchise", "owner dashboard"],
+  routes: [
+    {
+      path: "/multi-branch", routeKey: "multi-branch", label: "Multi-branch Dashboard", icon: "Network",
+      nav: [{ category: "overview", order: 45 }],
+      grid: { section: "dashboard", label: "Multi-branch Dashboard", icon: "Network",
+              description: "Every centre you run side by side: children, attendance, fees, profit, admissions and staff." },
+    },
+  ],
+});
+
 export const profileModule = defineModule({
   id: "profile",
   label: "Profile",
@@ -167,5 +192,5 @@ export const settingsModule = defineModule({
 });
 
 export default [
-  authModule, dashboardModule, reportCenterModule, profileModule, settingsModule,
+  authModule, dashboardModule, reportCenterModule, multiBranchModule, profileModule, settingsModule,
 ];

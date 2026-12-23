@@ -123,6 +123,7 @@ const assessmentRoutes       = require("./routes/assessmentRoutes");
 const enquiryRoutes          = require("./routes/enquiryRoutes");
 const reportCenterRoutes     = require("./routes/reportCenterRoutes");
 const expenseRoutes          = require("./routes/expenseRoutes");
+const multiBranchRoutes      = require("./routes/multiBranchRoutes");
 const inventoryRoutes        = require("./routes/inventoryRoutes");
 const feeAdjustmentRoutes    = require("./routes/feeAdjustmentRoutes");
 const timetableRoutes        = require("./routes/timetableRoutes");
@@ -211,6 +212,7 @@ app.use(enquiryRoutes);        // /api/enquiries/*     (Admissions & Enquiries �
 app.use(reportCenterRoutes);   // /api/report-center/* (Report Center — read-only reports, desktop only)
 app.use(inventoryRoutes);      // /api/inventory/* (Inventory & School Store — owners/admins, desktop only)
 app.use(expenseRoutes);        // /api/expenses/*, /api/profit/* (Expense & Profit — owners/admins, desktop only)
+app.use(multiBranchRoutes);    // /api/multi-branch/*, /api/centre-groups/* (Multi-branch dashboard — owners, desktop only)
 app.use(feeAdjustmentRoutes);  // /api/fee-adjustments/* (Discounts, Late Fees, Refunds & GST — owners/admins, desktop only)
 app.use(timetableRoutes);      // /api/timetable/*     (Timetable — admins edit, teachers view)
 app.use(staffChecklistRoutes); // /api/staff-checklists/* (Staff Checklists — staff tick, managers build)

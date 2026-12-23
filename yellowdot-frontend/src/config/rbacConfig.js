@@ -72,6 +72,9 @@ export const PERMISSION_CATEGORIES = [
       { id: "dashboard", label: "Dashboard", actions: ["view"] },
       { id: "documents", label: "Documents", actions: ["view", "upload", "delete", "export"] },
       { id: "report_center", label: "Report Center", actions: ["view", "export"] },
+      // Every centre an owner runs, side by side. Other centres come only from a
+      // centre group the platform made (routes/multiBranchRoutes.js).
+      { id: "multi_branch",  label: "Multi-branch Dashboard", actions: ["view", "export"] },
     ],
   },
   {
@@ -240,6 +243,7 @@ const MODULE_ROUTE_MAP = {
   students:          ["students"],
   admissions:        ["admissions", "students"],
   report_center:     ["report-center"],
+  multi_branch:      ["multi-branch"],
   expense_profit:    ["expense-profit"],
   inventory:         ["inventory"],
   fee_adjustments:   ["fee-adjustments"],
@@ -439,6 +443,10 @@ export const PERMISSION_DESCRIPTIONS = {
     delete: "Permanently remove student profiles",
     export: "Download student data as spreadsheets",
   },
+  multi_branch: {
+    view:   "Open the Multi-branch Dashboard on a computer: children, attendance, fees, profit, admissions and staff for every centre this owner runs",
+    export: "Download the Multi-branch Dashboard as a spreadsheet (CSV)",
+  },
   report_center: {
     view:   "Open Report Center on a computer: attendance, fees, staff and admissions reports (each also needs that module)",
     export: "Download Report Center tables as spreadsheets (CSV)",
@@ -613,6 +621,8 @@ export const RISK_LEVELS = {
   "students.export":          "sensitive",
   "analytics.export":         "sensitive",
   "report_center.export":     "sensitive",
+  "multi_branch.view":        "sensitive",
+  "multi_branch.export":      "sensitive",
   "expense_profit.view":      "sensitive",
   "expense_profit.approve":   "sensitive",
   "expense_profit.delete":    "sensitive",
