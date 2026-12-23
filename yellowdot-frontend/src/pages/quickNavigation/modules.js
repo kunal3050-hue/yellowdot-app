@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, CalendarClock, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Boxes, Network,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Boxes, Network, Clapperboard,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -129,6 +129,7 @@ export const SECTIONS = [
       { id: "notices",       label: "Notices",       path: "/notices",       routeKey: "notices",       icon: Bell,         description: "Share important notices with staff and parents." },
       { id: "announcements", label: "Announcements", path: "/announcements", routeKey: "announcements", icon: Megaphone,    description: "Broadcast school-wide announcements instantly." },
       { id: "parent-chat",   label: "Parent Chat",   path: "/chat",          routeKey: "parent-chat",   icon: MessageCircle, description: "Read and answer messages from parents." },
+      { id: "reel-maker",    label: "Reel Maker",    path: "/reel-maker",    routeKey: "reel-maker",    icon: Clapperboard,  description: "Turn photos and videos into a reel for Instagram and WhatsApp." },
     ],
   },
   {

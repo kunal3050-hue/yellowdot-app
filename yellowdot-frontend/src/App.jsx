@@ -109,6 +109,7 @@ const Assessments         = lazy(() => import("./pages/assessments/Assessments")
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
 const MultiBranch         = lazy(() => import("./pages/multiBranch/MultiBranch"));
+const ReelMaker           = lazy(() => import("./pages/reelMaker/ReelMaker"));
 const ExpenseProfit       = lazy(() => import("./pages/expenseProfit/ExpenseProfit"));
 const Inventory           = lazy(() => import("./pages/inventory/Inventory"));
 const FeeAdjustments      = lazy(() => import("./pages/feeAdjustments/FeeAdjustments"));
@@ -812,6 +813,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="report-center">
                   <MainLayout><ReportCenter /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Reel Maker — owners/admins; the reel is rendered in the browser. */}
+            <Route
+              path="/reel-maker"
+              element={
+                <ProtectedRoute routeKey="reel-maker">
+                  <MainLayout><ReelMaker /></MainLayout>
                 </ProtectedRoute>
               }
             />

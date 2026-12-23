@@ -175,6 +175,8 @@ const MODULE_ROUTE_MAP = {
   expense_profit:    ["expense-profit"],
   // Multi-branch dashboard: every centre an owner runs, side by side (read-only).
   multi_branch:      ["multi-branch"],
+  // Reel Maker: one page (make a reel in the browser, keep a library of them).
+  reels:             ["reel-maker"],
   // Inventory & School Store: one page (stock, assets, store orders). Parents
   // reach the store through /api/parent/store, not this page.
   inventory:         ["inventory"],
@@ -375,6 +377,7 @@ const SYSTEM_ROLES = [
       report_center:     { view: true, export: true },
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
       inventory:         { view: true, create: true, edit: true, delete: true, export: true },
+      reels:             { view: true, create: true, edit: true, delete: true },
       fee_adjustments:   { view: true, create: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
@@ -456,6 +459,7 @@ const SYSTEM_ROLES = [
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
       multi_branch:      { view: true, export: true },
       inventory:         { view: true, create: true, edit: true, delete: true, export: true },
+      reels:             { view: true, create: true, edit: true, delete: true },
       fee_adjustments:   { view: true, create: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
@@ -525,6 +529,7 @@ const SYSTEM_ROLES = [
       report_center:     { view: true, export: true },
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: false, export: true },
       inventory:         { view: true, create: true, edit: true, delete: false, export: true },
+      reels:             { view: true, create: true, edit: true, delete: false },
       fee_adjustments:   { view: true, create: true, edit: true, approve: false, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },

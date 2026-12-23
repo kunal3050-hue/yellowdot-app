@@ -157,6 +157,9 @@ export const PERMISSION_CATEGORIES = [
       // Reading the tracker and reminding parents needs view; writing, sending
       // and closing forms is kept to the admin tier by routes/consentFormRoutes.js.
       { id: "consent_forms", label: "Forms & Consent", actions: ["view", "create", "edit", "delete"] },
+      // Reels are rendered in the owner's browser and kept in a private library
+      // (routes/reelRoutes.js). Nothing is shown to parents.
+      { id: "reels",         label: "Reel Maker",      actions: ["view", "create", "edit", "delete"] },
     ],
   },
   {
@@ -305,6 +308,7 @@ const MODULE_ROUTE_MAP = {
   events:        ["events"],
   ptm:           ["ptm"],
   consent_forms: ["consent-forms"],
+  reels:         ["reel-maker"],
   lesson_plans:  ["lesson-plans"],
   timetable:     ["timetable"],
   transport:     ["transport"],
@@ -557,6 +561,12 @@ export const PERMISSION_DESCRIPTIONS = {
   announcements: { view: "View announcements" },
   events:        { view: "View scheduled events" },
   ptm:           { view: "View parent-teacher meeting scheduling" },
+  reels: {
+    view:   "Watch and download the school's reels",
+    create: "Make reels from photos and videos and save them to the library",
+    edit:   "Rename reels and change their description",
+    delete: "Delete reels from the library",
+  },
   consent_forms: {
     view:   "See which parents have signed a consent form and remind the rest",
     create: "Write consent forms from templates",
