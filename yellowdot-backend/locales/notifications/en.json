@@ -348,6 +348,16 @@
       "title": "New store order: {{child}}",
       "message_one": "{{parent|aParent}} ordered 1 item ({{items}}), {{total}}. They will pay at the office.",
       "message_other": "{{parent|aParent}} ordered {{count}} items ({{items}}), {{total}}. They will pay at the office."
+    },
+    "staffReelIdeaEvent": {
+      "title": "Make a reel of {{title}}",
+      "message_one": "1 photo is ready in Child Journey, with parents' consent. Tap to make a reel in a minute.",
+      "message_other": "{{count}} photos are ready in Child Journey, with parents' consent. Tap to make a reel in a minute."
+    },
+    "staffReelIdeaWeek": {
+      "title": "This week would make a lovely reel",
+      "message_one": "1 photo from this week is ready, with parents' consent. Tap to make a reel.",
+      "message_other": "{{count}} photos and videos from this week are ready, with parents' consent. Tap to make a reel."
     }
   },
   "values": {

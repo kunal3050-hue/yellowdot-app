@@ -50,6 +50,7 @@ const TYPES = {
   CHECKLIST_OVERDUE:     "checklist_overdue",
   CHECKLIST_ESCALATED:   "checklist_escalated",
   STORE_ORDER_PLACED:    "store_order_placed",
+  REEL_IDEAS:            "reel_ideas",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -110,6 +111,7 @@ const PUSHED_TYPES = new Set([
   TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, TYPES.MEDICATION_DUE, TYPES.MEDICATION_OVERDUE,
   TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED,
   TYPES.CHECKLIST_OVERDUE, TYPES.CHECKLIST_ESCALATED, TYPES.STORE_ORDER_PLACED,
+  TYPES.REEL_IDEAS,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
 
@@ -440,6 +442,27 @@ const checklistEscalated = quietly(async ({ schoolId, runs }) => {
   });
 });
 
+// ── Reel Maker ───────────────────────────────────────────────────────
+
+/**
+ * A reel is ready to make from this week's consented photos: everyone who
+ * can open Reel Maker. Sent on Mondays by reelIdeaReminders.js.
+ */
+const reelIdeas = quietly(async ({ schoolId, idea }) => {
+  const count = idea.items.length;
+  const isOccasion = idea.kind === "event" || idea.kind === "festival";
+  return send({
+    schoolId,
+    to:       await staffWith({ schoolId, routeKey: "reel-maker" }),
+    type:     TYPES.REEL_IDEAS,
+    ...(isOccasion
+      ? text("staffReelIdeaEvent", { title: idea.kind === "festival" ? idea.title.replace(/ celebrations$/, "") : idea.title, count })
+      : text("staffReelIdeaWeek", { count })),
+    deepLink: "/reel-maker",
+    priority: "medium",
+  });
+});
+
 // ── One person's list ────────────────────────────────────────────────
 
 /** Newest first, re-worded in the reader's language as it is now. */
@@ -481,6 +504,7 @@ module.exports = {
   chatMessageReceived, visitorArrived, enquiryFollowUps,
   checklistOverdue, checklistEscalated,
   storeOrderPlaced,
+  reelIdeas,
   staffWith,
   list, unreadCount, markRead, markAllRead,
   shouldPush,
