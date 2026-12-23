@@ -1532,12 +1532,12 @@ Current: PlatformAnalytics page with KPIs by status/plan. Enhancements: charts, 
 
 | Attribute | Detail |
 |-----------|--------|
-| Status | Not Started |
+| Status | Live 2026-12-23 as the Multi-branch Dashboard (PR #253, console screen PR #255) |
 | Priority | High |
 | Dependencies | Multi-School Dashboard, Tenant Management |
-| Estimated Phase | V5 |
+| Estimated Phase | ✅ Live |
 
-New concept: `franchises` collection — a franchise owns multiple tenants. Dashboard aggregates across all tenantIds in a franchise.
+Built as `centreGroups` (not `franchises`): a group lists schools and owner emails, managed from the platform console. `/multi-branch` aggregates across the group's schools. See MASTER_PLATFORM_STATUS.md §5.
 
 ---
 
