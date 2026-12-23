@@ -5,12 +5,13 @@
  * this month, each recent event or festival. One tap fills the maker with
  * the photos, a title, a description and a matching look.
  *
- * Only photos where every child tagged has a parent who said yes to social
- * media are offered (the backend decides). Coming festivals and events are
- * named so staff remember to take photos on the day.
+ * Photo consent is collected on the admission form, so every photo is
+ * offered unless a child in it has a parent who said no in the app (or it is
+ * staff-only); the backend decides. Coming festivals and events are named so
+ * staff remember to take photos on the day.
  */
 import { useEffect, useState } from "react";
-import { Sparkles, ShieldCheck, CalendarDays, Loader2, ImageIcon, Info } from "lucide-react";
+import { Sparkles, ShieldCheck, CalendarDays, Loader2, ImageIcon } from "lucide-react";
 import { Button } from "../../components/ui";
 import { suggestions } from "../../services/reelService";
 
@@ -58,20 +59,13 @@ export default function ReelIdeas({ onUse, usingId }) {
         <Sparkles size={18} aria-hidden style={{ color: "var(--yd-yellow-dark, #E0A800)" }} /> Ideas for you
       </h2>
 
-      {!consent.formFound ? (
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 8 }}>
-          <Info size={16} aria-hidden style={{ flexShrink: 0, marginTop: 2, color: "var(--yd-text-muted)" }} />
-          <p style={muted}>
-            Reels can be made straight from Child Journey photos once parents agree. Send the <strong>Photo and video consent</strong> form
-            from Consent Forms. Only children whose parents say yes to social media will be used.
-          </p>
-        </div>
-      ) : (
-        <p style={{ ...muted, display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
-          <ShieldCheck size={14} aria-hidden style={{ color: "var(--yd-success)" }} />
-          From Child Journey, only photos where every child has social media consent ({consent.clearedChildren} {consent.clearedChildren === 1 ? "child" : "children"}).
-        </p>
-      )}
+      <p style={{ ...muted, display: "flex", gap: 6, alignItems: "flex-start", marginTop: 4 }}>
+        <ShieldCheck size={14} aria-hidden style={{ color: "var(--yd-success)", flexShrink: 0, marginTop: 2 }} />
+        <span>
+          From Child Journey, using the photo consent on the admission form.
+          {consent.declinedChildren > 0 && ` Photos of ${consent.declinedChildren} ${consent.declinedChildren === 1 ? "child whose parent" : "children whose parents"} said no are left out.`}
+        </span>
+      </p>
 
       {ideas.length > 0 && (
         <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
@@ -88,7 +82,7 @@ export default function ReelIdeas({ onUse, usingId }) {
                   {" · "}{s.from === s.to ? fmtDay(s.from) : `${fmtDay(s.from)} – ${fmtDay(s.to)}`}
                 </span>
                 {s.held > 0 && (
-                  <span style={{ ...muted, fontSize: 12 }}>{s.held} left out: a child in {s.held === 1 ? "it" : "them"} has no social media consent.</span>
+                  <span style={{ ...muted, fontSize: 12 }}>{s.held} left out: a parent said no, or {s.held === 1 ? "it is" : "they are"} staff-only.</span>
                 )}
                 <Button size="sm" variant="primary" disabled={!!usingId} onClick={() => onUse(s)} leftIcon={busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}>
                   {busy ? "Loading…" : "Use these"}
@@ -99,9 +93,9 @@ export default function ReelIdeas({ onUse, usingId }) {
         </div>
       )}
 
-      {consent.formFound && !ideas.length && (
+      {!ideas.length && (
         <p style={{ ...muted, marginTop: 10 }}>
-          No ideas yet. Photos and videos added to Child Journey (of children with social media consent) will turn into ideas here.
+          No ideas yet. Photos and videos added to Child Journey this week will turn into ideas here.
         </p>
       )}
 
