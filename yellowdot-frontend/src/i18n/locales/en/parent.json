@@ -54,7 +54,8 @@
     "progress": "Progress",
     "fees": "Fees",
     "transport": "Van",
-    "store": "School Store"
+    "store": "School Store",
+    "extraHours": "Extra Hours"
   },
   "dailyCare": {
     "title": "Daily Care",
@@ -868,5 +869,28 @@
       "handed_over": "Collected",
       "cancelled": "Cancelled"
     }
+  },
+  "extraHours": {
+    "title": "Extra daycare hours",
+    "subtitle": "Time {{name}} spent outside daycare hours",
+    "hours": "Daycare hours",
+    "rule": "After {{grace}} min grace, ₹{{rate}} for every started {{block}} min.",
+    "ruleEarly": "Early drop-off counts too.",
+    "loadFailed": "Could not load extra hours.",
+    "off": "The school does not charge extra hours.",
+    "none": "No extra time in the last 3 months. 🎉",
+    "inOut": "In {{in}} · Out {{out}}",
+    "extra": "{{min}} min extra",
+    "early": "{{min}} min early",
+    "late": "{{min}} min late",
+    "status": {
+      "pending": "Waiting for school review",
+      "approved": "Will be on the next bill",
+      "waived": "Waived by the school",
+      "billed": "On bill {{invoice}}"
+    },
+    "pendingTotal": "Waiting for review",
+    "nextBill": "On the next bill",
+    "noChildren": "No child is linked to this account yet."
   }
 }

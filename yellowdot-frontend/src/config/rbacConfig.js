@@ -229,6 +229,9 @@ export const PERMISSION_CATEGORIES = [
       // Sibling discounts, concessions, late fees, refunds and GST. Changes
       // Billing's invoices (routes/feeAdjustmentRoutes.js).
       { id: "fee_adjustments", label: "Discounts, Late Fees, Refunds & GST", actions: ["view", "create", "edit", "approve", "export"] },
+      // Daycare time outside each child's hours, reviewed, then billed on the
+      // next invoice (routes/extraHoursRoutes.js).
+      { id: "extra_hours", label: "Daycare Extra Hours", actions: ["view", "edit", "approve", "export"] },
     ],
   },
   ];
@@ -243,6 +246,7 @@ const MODULE_ROUTE_MAP = {
   expense_profit:    ["expense-profit"],
   inventory:         ["inventory"],
   fee_adjustments:   ["fee-adjustments"],
+  extra_hours:       ["extra-hours"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
   pickup_auth:       ["pickup-authorization", "pickup-history"],
@@ -443,6 +447,12 @@ export const PERMISSION_DESCRIPTIONS = {
     view:   "Open Report Center on a computer: attendance, fees, staff and admissions reports (each also needs that module)",
     export: "Download Report Center tables as spreadsheets (CSV)",
   },
+  extra_hours: {
+    view:    "Open Daycare Extra Hours on a computer",
+    edit:    "Change the extra hours rule (hours, grace, block, rate) and each child's own hours; recalculate days",
+    approve: "Approve, lower or waive extra-hours charges before they are billed",
+    export:  "Download extra-hours charges (CSV)",
+  },
   fee_adjustments: {
     view:    "Open Discounts, Late Fees, Refunds & GST on a computer",
     create:  "Raise a refund against a payment (waits for approval unless the role can approve)",
@@ -618,6 +628,8 @@ export const RISK_LEVELS = {
   "expense_profit.delete":    "sensitive",
   "expense_profit.export":    "sensitive",
   "inventory.delete":         "sensitive",
+  "extra_hours.edit":         "sensitive",
+  "extra_hours.approve":      "sensitive",
   "fee_adjustments.edit":     "sensitive",
   "fee_adjustments.approve":  "sensitive",
   "fee_adjustments.export":   "sensitive",

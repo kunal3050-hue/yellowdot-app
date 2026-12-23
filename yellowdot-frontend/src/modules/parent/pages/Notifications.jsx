@@ -29,7 +29,7 @@ const FILTER_TABS = [
   { key: "daily_care",    label: "Daily Care",     types: ["nap_started","nap_ended","food_consumption","medication_given","medication_skipped","medication_cancelled","medication_corrected"] },
   { key: "memories",      label: "Memories",       types: ["new_memory","new_activity"] },
   { key: "communication", label: "Communication",  types: ["holiday_announced","circular_published","announcement","emergency_closure","chat_message","consent_requested","consent_reminder","consent_recorded","lesson_plan_shared","progress_report_published"] },
-  { key: "billing",       label: "Billing",        types: ["fee_invoice","fee_invoice_void","fee_reminder","fee_due_today","fee_overdue","payment_received","payment_reversed"] },
+  { key: "billing",       label: "Billing",        types: ["fee_invoice","fee_invoice_void","fee_reminder","fee_due_today","fee_overdue","payment_received","payment_reversed","daycare_extra_hours"] },
   { key: "security",     label: "Security",       types: ["pickup_request"] },
   { key: "transport",    label: "Transport",      types: ["transport_boarded","transport_dropped","transport_near_stop"] },
 ];
@@ -76,6 +76,7 @@ const TYPE_ICON = {
   transport_boarded:   "🚌",
   transport_dropped:   "🏠",
   transport_near_stop: "📍",
+  daycare_extra_hours: "⏰",
 };
 
 // ── Date grouping helpers ─────────────────────────────────────────

@@ -348,6 +348,10 @@
       "title": "New store order: {{child}}",
       "message_one": "{{parent|aParent}} ordered 1 item ({{items}}), {{total}}. They will pay at the office.",
       "message_other": "{{parent|aParent}} ordered {{count}} items ({{items}}), {{total}}. They will pay at the office."
+    },
+    "extraHours": {
+      "title": "⏰ Extra daycare time",
+      "message": "{{name}} stayed {{minutes}} min outside daycare hours on {{day}}. ₹{{amount}} is waiting for the school's review."
     }
   },
   "values": {

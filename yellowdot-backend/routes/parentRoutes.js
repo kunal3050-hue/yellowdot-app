@@ -839,6 +839,25 @@ router.get("/api/parent/transport", loadParent, async (req, res) => {
   }
 });
 
+// ── Daycare extra hours ────────────────────────────────────────────
+// The child's daycare hours, the school's rule, and each day the child was
+// outside them: time, amount, and whether the school has reviewed or billed
+// it. Only a linked child in the parent's school.
+
+// GET /api/parent/extra-hours?studentId=
+router.get("/api/parent/extra-hours", loadParent, async (req, res) => {
+  try {
+    const studentId = req.query.studentId || req.parent.studentIds?.[0];
+    if (!studentId || !req.parent.studentIds?.includes(studentId)) return res.status(404).json(CHILD_NOT_FOUND);
+    const child = await lessonSvc.childById(studentId, req.parent.schoolId);
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    res.json(await require("../services/extraHoursService").parentView(req.parent.schoolId, child.studentId));
+  } catch (e) {
+    console.error("[GET /api/parent/extra-hours]", e?.message);
+    res.status(500).json({ error: "Could not load extra hours." });
+  }
+});
+
 // ── Timetable ──────────────────────────────────────────────────────
 // The week as it will run for the child's class: the weekly schedule, with
 // that date's change where there is one. Lesson plan activities only once

@@ -441,6 +441,15 @@ export const SIDEBAR_GROUPS = [
         icon:        "BadgePercent",
         desktopOnly: true,
       },
+      {
+        // Desktop only, like Discounts & GST.
+        id:          "extra_hours",
+        label:       "Extra Hours",
+        path:        "/extra-hours",
+        routeKey:    ROUTES.EXTRA_HOURS,
+        icon:        "Timer",
+        desktopOnly: true,
+      },
     ],
   },
 

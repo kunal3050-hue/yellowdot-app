@@ -348,6 +348,10 @@
       "title": "स्टोर का नया ऑर्डर: {{child}}",
       "message_one": "{{parent|aParent}} ने 1 चीज़ ऑर्डर की ({{items}}), {{total}}। भुगतान ऑफ़िस में होगा।",
       "message_other": "{{parent|aParent}} ने {{count}} चीज़ें ऑर्डर कीं ({{items}}), {{total}}। भुगतान ऑफ़िस में होगा।"
+    },
+    "extraHours": {
+      "title": "⏰ डेकेयर में अतिरिक्त समय",
+      "message": "{{name}} {{day}} को डेकेयर समय से {{minutes}} मिनट अधिक रहे। ₹{{amount}} स्कूल की समीक्षा के लिए लंबित है।"
     }
   },
   "values": {

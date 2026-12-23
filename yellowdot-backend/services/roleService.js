@@ -178,6 +178,7 @@ const MODULE_ROUTE_MAP = {
   inventory:         ["inventory"],
   // Discounts, Late Fees, Refunds & GST: one page; changes Billing invoices.
   fee_adjustments:   ["fee-adjustments"],
+  extra_hours:       ["extra-hours"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
   pickup_auth:       ["pickup-authorization","pickup-history"],
@@ -374,6 +375,8 @@ const SYSTEM_ROLES = [
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
       inventory:         { view: true, create: true, edit: true, delete: true, export: true },
       fee_adjustments:   { view: true, create: true, edit: true, approve: true, export: true },
+      // Daycare extra hours: the rule, review/waive, billed on the next invoice.
+      extra_hours:       { view: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
       pickup_auth:       { view: true, create: true, edit: true, approve: true },
@@ -454,6 +457,8 @@ const SYSTEM_ROLES = [
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
       inventory:         { view: true, create: true, edit: true, delete: true, export: true },
       fee_adjustments:   { view: true, create: true, edit: true, approve: true, export: true },
+      // Daycare extra hours: the rule, review/waive, billed on the next invoice.
+      extra_hours:       { view: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
       pickup_auth:       { view: true, create: true, edit: true, approve: true },
@@ -523,6 +528,8 @@ const SYSTEM_ROLES = [
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: false, export: true },
       inventory:         { view: true, create: true, edit: true, delete: false, export: true },
       fee_adjustments:   { view: true, create: true, edit: true, approve: false, export: true },
+      // Daycare extra hours: the rule, review/waive, billed on the next invoice.
+      extra_hours:       { view: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
       pickup_auth:       { view: true, create: true, edit: true, approve: true },
