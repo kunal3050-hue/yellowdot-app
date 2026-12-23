@@ -17,12 +17,13 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { ToastProvider } from "../components/ui";
-import { canViewReleases } from "../config/permissions";
+import { canViewReleases, canManageTenants } from "../config/permissions";
 
 // `requires`, when set, hides the link from a role that would be refused at
 // the route (PlatformRoute requires=…) anyway.
 const NAV = [
   { to: "/platform/tenants",   label: "Preschools",      icon: "🏫" },
+  { to: "/platform/centre-groups", label: "Centre Groups", icon: "🔗", requires: canManageTenants },
   { to: "/platform/analytics", label: "Analytics",       icon: "📈" },
   { to: "/platform/audit",     label: "Audit Log",       icon: "📋" },
   { to: "/platform/releases",  label: "Staged Releases", icon: "🚀", requires: canViewReleases },

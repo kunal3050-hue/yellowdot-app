@@ -157,6 +157,7 @@ const TenantCreate        = lazy(() => import("./pages/superadmin/TenantCreate")
 const TenantDetail        = lazy(() => import("./pages/superadmin/TenantDetail"));
 const PlatformAnalytics   = lazy(() => import("./pages/superadmin/PlatformAnalytics"));
 const AuditLogs           = lazy(() => import("./pages/superadmin/AuditLogs"));
+const CentreGroups        = lazy(() => import("./pages/superadmin/CentreGroups"));
 const ReleasesDashboard   = lazy(() => import("./pages/releases/ReleasesDashboard"));
 const ReleaseBuild        = lazy(() => import("./pages/platform/ReleaseBuild"));
 const ImpersonateLogin    = lazy(() => import("./pages/superadmin/ImpersonateLogin"));
@@ -1022,6 +1023,16 @@ function App() {
             <Route
               path="/platform/tenants/:tenantId"
               element={<PlatformRoute><PlatformLayout><TenantDetail /></PlatformLayout></PlatformRoute>}
+            />
+            <Route
+              path="/platform/centre-groups"
+              element={
+                /* /api/centre-groups is super_admin / developer only, so a
+                   platform_admin is refused here rather than shown a 403. */
+                <PlatformRoute requires={canManageTenants}>
+                  <PlatformLayout><CentreGroups /></PlatformLayout>
+                </PlatformRoute>
+              }
             />
             <Route
               path="/platform/analytics"
