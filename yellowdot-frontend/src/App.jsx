@@ -113,6 +113,8 @@ const ReelMaker           = lazy(() => import("./pages/reelMaker/ReelMaker"));
 const ExpenseProfit       = lazy(() => import("./pages/expenseProfit/ExpenseProfit"));
 const Inventory           = lazy(() => import("./pages/inventory/Inventory"));
 const FeeAdjustments      = lazy(() => import("./pages/feeAdjustments/FeeAdjustments"));
+const Families            = lazy(() => import("./pages/families/Families"));
+const FamilyProfile       = lazy(() => import("./pages/families/FamilyProfile"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
@@ -858,6 +860,23 @@ function App() {
               element={
                 <ProtectedRoute routeKey="fee-adjustments">
                   <MainLayout><FeeAdjustments /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Families — brothers and sisters linked to one set of parents; desktop only. */}
+            <Route
+              path="/families"
+              element={
+                <ProtectedRoute routeKey="families">
+                  <MainLayout><Families /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/families/:familyId"
+              element={
+                <ProtectedRoute routeKey="families">
+                  <MainLayout><FamilyProfile /></MainLayout>
                 </ProtectedRoute>
               }
             />

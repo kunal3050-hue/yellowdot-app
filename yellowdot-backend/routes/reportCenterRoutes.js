@@ -7,8 +7,17 @@
  *   GET /api/report-center/staff                  — staff attendance and leave (?month=YYYY-MM)
  *   GET /api/report-center/admissions             — enquiry funnel and enrolment (?from, to)
  *   GET /api/report-center/checklists             — staff checklist completion (?from, to)
+ *   GET /api/report-center/tally                  — accounting vouchers for Tally (?from, to, kinds)
+ *   GET /api/report-center/tally/xml              — the same vouchers as a Tally import file
+ *   GET /api/report-center/tally/masters          — the ledgers those vouchers name, as a Tally masters file
+ *   GET /api/report-center/tally/settings         — the school's ledger names
+ *   PUT /api/report-center/tally/settings         — change them
  *   GET /api/report-center/:section/export        — one table as CSV (?table=… plus the section's filters)
  *                                                   needs report_center.export
+ *
+ * Tally is for owners and admins only: it needs the Expense & Profit page
+ * (admin, center_owner, center_admin), Billing in the plan, and
+ * report_center.export, because every view of it is a download in waiting.
  *
  * Every route needs a staff account holding the "report-center" page
  * (report_center.view: owner, admin and principal by default). A section
@@ -26,6 +35,7 @@ const { authenticate, authorizeRoute, blockUnknown, staffOnly } = require("../mi
 const { isBypassRole } = require("../config/permissionsBackend");
 const { planLocks } = require("../platform/features/planAccess");
 const svc = require("../services/reportCenterService");
+const tally = require("../services/tallyExportService");
 
 const BASE = "/api/report-center";
 router.use(BASE, authenticate, blockUnknown, staffOnly, authorizeRoute("report-center"));
@@ -41,6 +51,7 @@ const SECTIONS = [
     parts: { attendance: "staff-attendance-manage", leave: "staff-leave-approve" } },
   { id: "admissions", label: "Admissions & enrolment", routeKeys: ["admissions"], feature: "ADMISSIONS" },
   { id: "checklists", label: "Staff checklists",      routeKeys: ["staff-checklists-manage"] },
+  { id: "tally",      label: "Tally export",          routeKeys: ["expense-profit"], feature: "BILLING", needsExport: true },
 ];
 const BY_ID = Object.fromEntries(SECTIONS.map(s => [s.id, s]));
 
@@ -52,14 +63,15 @@ const holds = (req, key) => {
 };
 const lockedFeatures = req => (bypass(req) ? new Set() : new Set(planLocks(req.tenant).map(l => l.feature)));
 
+const canExport = req => bypass(req) || req.user.roleMatrix?.report_center?.export === true;
+
 /** { available, reason } for one section and this caller. */
 function access(req, section, locked = lockedFeatures(req)) {
   if (section.feature && locked.has(section.feature)) return { available: false, reason: "plan" };
   if (!section.routeKeys.some(k => holds(req, k))) return { available: false, reason: "role" };
+  if (section.needsExport && !canExport(req)) return { available: false, reason: "role" };
   return { available: true, reason: "" };
 }
-
-const canExport = req => bypass(req) || req.user.roleMatrix?.report_center?.export === true;
 
 const ctx = req => ({
   schoolId: req.user.schoolId,
@@ -80,12 +92,13 @@ function runSection(req, id) {
     }
     case "admissions": return svc.admissions(schoolId, { from: str(q.from), to: str(q.to) });
     case "checklists": return svc.checklists(schoolId, { from: str(q.from), to: str(q.to) });
+    case "tally":      return tally.report(schoolId, { from: str(q.from), to: str(q.to), kinds: str(q.kinds) });
     default:           return null;
   }
 }
 
 function sendError(res, err) {
-  if (err instanceof svc.ReportError) {
+  if (err instanceof svc.ReportError || err instanceof tally.TallyError) {
     return res.status(err.status).json({ success: false, error: err.message, code: err.code });
   }
   console.error("[report-center]", err);
@@ -122,6 +135,51 @@ router.get(`${BASE}/sections`, (req, res) => {
     maxDays: svc.MAX_DAYS,
   });
 });
+
+// ── Tally ───────────────────────────────────────────────────────────────────
+// Declared before the generic /:section routes. Each one runs the section
+// guard, so a role without Tally never reaches the files or the settings.
+
+const tallyGuard = (req, res, next) => {
+  req.params.section = "tally";
+  if (sectionFor(req, res)) next();
+};
+
+function sendFile(res, body, name, type) {
+  res.setHeader("Content-Type", `${type}; charset=utf-8`);
+  res.setHeader("Content-Disposition", `attachment; filename="${name.replace(/[^\w.-]/g, "_")}"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(body);
+}
+
+router.get(`${BASE}/tally/settings`, tallyGuard, async (req, res) => {
+  try {
+    res.json({ success: true, settings: tally.describeSettings(await tally.getSettings(ctx(req).schoolId)) });
+  } catch (err) { sendError(res, err); }
+});
+
+router.put(`${BASE}/tally/settings`, tallyGuard, express.json({ limit: "32kb" }), async (req, res) => {
+  try {
+    const actor = { id: req.user.accountId || req.user.userId || "system", name: req.user.name || "" };
+    const saved = await tally.saveSettings(ctx(req).schoolId, req.body || {}, actor);
+    res.json({ success: true, settings: tally.describeSettings(saved) });
+  } catch (err) { sendError(res, err); }
+});
+
+/** The Tally import files: vouchers, or the ledger masters they name. */
+const tallyFile = which => async (req, res) => {
+  try {
+    const report = await runSection(req, "tally");
+    const stamp = `${report.from}_to_${report.to}`;
+    const opts = { companyName: report.companyName };
+    if (which === "masters") {
+      return sendFile(res, tally.toMastersXml(report.ledgers, opts), `tally-ledgers-${stamp}.xml`, "application/xml");
+    }
+    return sendFile(res, tally.toTallyXml(report.vouchers, opts), `tally-vouchers-${stamp}.xml`, "application/xml");
+  } catch (err) { sendError(res, err); }
+};
+router.get(`${BASE}/tally/xml`, tallyGuard, tallyFile("xml"));
+router.get(`${BASE}/tally/masters`, tallyGuard, tallyFile("masters"));
 
 router.get(`${BASE}/:section/export`, async (req, res) => {
   if (!canExport(req)) {

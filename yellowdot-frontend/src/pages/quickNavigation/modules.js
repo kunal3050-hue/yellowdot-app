@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, CalendarClock, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Boxes, Network, Clapperboard,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Boxes, Network, HeartHandshake, Clapperboard,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -75,6 +75,8 @@ export const SECTIONS = [
     accent: ACCENT.students,
     items: [
       { id: "students",      label: "Students",     path: "/students",     routeKey: "students",     icon: Users,    description: "Manage admissions, profiles and student records." },
+      // desktopOnly: Control Center leaves it out on a phone-sized screen.
+      { id: "families",      label: "Families",     path: "/families",     routeKey: "families",     icon: HeartHandshake, desktopOnly: true, description: "Link brothers and sisters to their parents, with fees and documents for the family." },
       { id: "child_journey", label: "Child Journey", path: "/child-journey", routeKey: "child-journey", icon: Sparkles, description: "Milestones, artwork and memories for every child." },
       { id: "certificates",  label: "Certificates",  path: "/certificates",  routeKey: "certificates",  icon: Award,    description: "Issue, reprint and track certificates for every child." },
       { id: "billing",       label: "Billing",       path: "/billing",       routeKey: "billing",       icon: Wallet,   description: "Fee plans, invoices, payments and who still owes what." },

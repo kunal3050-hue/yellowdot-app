@@ -12,7 +12,10 @@
  * ID format:  FAM001, FAM002, … (atomic counter in _counters/families)
  */
 
+const { randomUUID } = require("crypto");
 const { db } = require("../firebaseAdmin");
+const store     = require("./privateFileStore");
+const { sniff, cleanName } = require("./studentDocumentService");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const col       = () => db.collection("families");
@@ -107,10 +110,10 @@ async function getOne(familyId) {
   return docToFamily(q.docs[0]);
 }
 
-async function getByStudentId(studentId) {
-  const q = await col().where("studentIds", "array-contains", studentId).limit(1).get();
-  if (q.empty) return null;
-  return docToFamily(q.docs[0]);
+async function getByStudentId(studentId, { schoolId } = {}) {
+  const q = await col().where("studentIds", "array-contains", studentId).get();
+  const hit = q.docs.map(docToFamily).find(f => !schoolId || f.schoolId === schoolId);
+  return hit || null;
 }
 
 async function count(schoolId = SCHOOL_ID) {
@@ -141,7 +144,9 @@ async function create(data, { schoolId = SCHOOL_ID, actorUserId = "system" } = {
     address:           (data.address           || "").trim(),
     centerId:          data.centerId           || "",
     schoolId,
-    studentIds:        Array.isArray(data.studentIds) ? data.studentIds : [],
+    // Children are linked one by one below, so each student doc gets its
+    // familyId and siblingOrder — billing reads those, not this array.
+    studentIds:        [],
     billingPreference: data.billingPreference  || "separate",
     active:            true,
     createdAt:         nowISO(),
@@ -155,6 +160,10 @@ async function create(data, { schoolId = SCHOOL_ID, actorUserId = "system" } = {
     description: `Family ${familyCode} created`,
     actorUserId,
   });
+  const toLink = Array.isArray(data.studentIds) ? [...new Set(data.studentIds.map(String))] : [];
+  for (const studentId of toLink) {
+    await addStudent(familyId, studentId, { schoolId, actorUserId });
+  }
   return { success: true, familyId, familyCode };
 }
 
@@ -184,7 +193,8 @@ async function update(familyId, data, { actorUserId = "system" } = {}) {
   if (data.centerId          !== undefined) updates.centerId          = data.centerId;
   if (data.active            !== undefined) updates.active            = Boolean(data.active);
   if (data.billingPreference !== undefined) updates.billingPreference = data.billingPreference;
-  if (Array.isArray(data.studentIds))       updates.studentIds        = data.studentIds;
+  // studentIds is deliberately not editable here: linking goes through
+  // addStudent/removeStudent so the student docs stay in step with it.
 
   await ref.update(updates);
   return { success: true, message: "Family updated successfully" };
@@ -192,88 +202,131 @@ async function update(familyId, data, { actorUserId = "system" } = {}) {
 
 // ── Student linking ────────────────────────────────────────────────
 
-async function addStudent(familyId, studentId, { actorUserId = "system" } = {}) {
+class FamilyError extends Error {
+  constructor(message, status = 400) { super(message); this.name = "FamilyError"; this.status = status; }
+}
+
+const studentName = d => d?.studentName || d?.Student_Name || "";
+
+/**
+ * A date of birth as "YYYY-MM-DD", or "". Most are stored that way, but the
+ * Add Student form has also written DD/MM/YYYY (Indian order); compared as
+ * text, "21/12/2022" would sort before "08/01/2023" and before any ISO date.
+ */
+function isoDob(dob) {
+  const v = String(dob || "").trim();
+  let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return "";
+}
+
+/**
+ * Number the family's children eldest first (by date of birth; a child with
+ * no date goes after those with one, in the order they were linked). Billing
+ * gives the sibling discount by this siblingOrder among ACTIVE children, so
+ * the eldest pays full fee whatever order the children were linked in.
+ */
+async function _reorder(studentIds) {
+  const snaps = await Promise.all(studentIds.map(id => db.collection("students").doc(id).get()));
+  const kids = snaps
+    .map((snap, i) => ({ id: studentIds[i], dob: snap.exists ? isoDob(snap.data().dob) : "", i, exists: snap.exists }))
+    .filter(k => k.exists);
+  kids.sort((a, b) => {
+    if (a.dob && b.dob && a.dob !== b.dob) return a.dob.localeCompare(b.dob);
+    if (a.dob && !b.dob) return -1;
+    if (!a.dob && b.dob) return 1;
+    return a.i - b.i;
+  });
+  const sibling = kids.length > 1;
+  await Promise.all(kids.map((k, n) => db.collection("students").doc(k.id).update({
+    siblingOrder: n + 1,
+    isSibling:    sibling,
+    updatedAt:    nowISO(),
+  })));
+}
+
+/**
+ * Link a child. The child must be in the family's own school; a child who is
+ * already in another family is moved (taken out of that one first), because
+ * billing can only read one familyId per child.
+ */
+async function addStudent(familyId, studentId, { schoolId, actorUserId = "system" } = {}) {
   const family = await getOne(familyId);
   if (!family) return null;
+  const scope = schoolId || family.schoolId;
+  if (family.schoolId !== scope) return null;
+
+  const studentSnap = await db.collection("students").doc(studentId).get();
+  if (!studentSnap.exists || studentSnap.data().schoolId !== scope) {
+    throw new FamilyError("Child not found.", 404);
+  }
+  const name = studentName(studentSnap.data()) || studentId;
 
   if (family.studentIds.includes(studentId)) {
     return { success: true, message: "Student already linked to this family" };
   }
 
-  const ref    = col().doc(familyId);
-  const newIds = [...family.studentIds, studentId];
+  const previous = studentSnap.data().familyId;
+  if (previous && previous !== family.familyId) {
+    const old = await getOne(previous);
+    if (old && old.schoolId === scope) {
+      await removeStudent(old.familyId, studentId, { schoolId: scope, actorUserId, movedTo: family.familyCode });
+    }
+  }
 
-  await ref.update({
+  const newIds = [...family.studentIds, studentId];
+  await col().doc(family.familyId).update({
     studentIds: newIds,
     updatedAt:  nowISO(),
     updatedBy:  actorUserId,
   });
+  await db.collection("students").doc(studentId).update({ familyId: family.familyId, updatedAt: nowISO() });
+  await _reorder(newIds);
 
-  // Mirror familyId onto the student doc
-  await db.collection("students").doc(studentId).update({
-    familyId,
-    isSibling:    newIds.length > 1,
-    siblingOrder: newIds.indexOf(studentId) + 1,
-    updatedAt:    nowISO(),
-  }).catch(() => {});
-
-  // Update isSibling flag for all others when a new child is added
-  for (let i = 0; i < newIds.length - 1; i++) {
-    await db.collection("students").doc(newIds[i]).update({ isSibling: true }).catch(() => {});
-  }
-
-  // Look up student name for the timeline event
-  const studentSnap = await db.collection("students").doc(studentId).get().catch(() => null);
-  const studentName = studentSnap?.exists
-    ? (studentSnap.data().studentName || studentSnap.data().Student_Name || studentId)
-    : studentId;
-
-  await _logEvent(familyId, {
+  await _logEvent(family.familyId, {
     type:        "CHILD_LINKED",
-    description: `${studentName} linked to family`,
+    description: `${name} linked to family`,
     actorUserId,
-    metadata:    { studentId, studentName },
+    metadata:    { studentId, studentName: name },
   });
 
   return { success: true, message: "Student linked to family" };
 }
 
-async function removeStudent(familyId, studentId, { actorUserId = "system" } = {}) {
+async function removeStudent(familyId, studentId, { schoolId, actorUserId = "system", movedTo = "" } = {}) {
   const family = await getOne(familyId);
   if (!family) return null;
+  if (schoolId && family.schoolId !== schoolId) return null;
+  if (!family.studentIds.includes(studentId)) {
+    throw new FamilyError("This child is not in this family.", 404);
+  }
 
   const newIds = family.studentIds.filter(id => id !== studentId);
-
-  const ref = col().doc(familyId);
-  await ref.update({
+  await col().doc(family.familyId).update({
     studentIds: newIds,
     updatedAt:  nowISO(),
     updatedBy:  actorUserId,
   });
 
-  // Clear familyId from student doc
-  await db.collection("students").doc(studentId).update({
-    familyId:     null,
-    isSibling:    false,
-    siblingOrder: null,
-    updatedAt:    nowISO(),
-  }).catch(() => {});
-
-  // If only 1 child remains, they're no longer a sibling
-  if (newIds.length === 1) {
-    await db.collection("students").doc(newIds[0]).update({ isSibling: false }).catch(() => {});
-  }
-
   const studentSnap = await db.collection("students").doc(studentId).get().catch(() => null);
-  const studentName = studentSnap?.exists
-    ? (studentSnap.data().studentName || studentSnap.data().Student_Name || studentId)
-    : studentId;
+  if (studentSnap?.exists && studentSnap.data().familyId === family.familyId) {
+    await db.collection("students").doc(studentId).update({
+      familyId:     null,
+      isSibling:    false,
+      siblingOrder: null,
+      updatedAt:    nowISO(),
+    });
+  }
+  await _reorder(newIds);
 
-  await _logEvent(familyId, {
+  const name = studentName(studentSnap?.exists ? studentSnap.data() : null) || studentId;
+  await _logEvent(family.familyId, {
     type:        "CHILD_UNLINKED",
-    description: `${studentName} removed from family`,
+    description: movedTo ? `${name} moved to family ${movedTo}` : `${name} removed from family`,
     actorUserId,
-    metadata:    { studentId, studentName },
+    metadata:    { studentId, studentName: name },
   });
 
   return { success: true, message: "Student removed from family" };
@@ -295,7 +348,16 @@ async function remove(familyId) {
     ),
   );
 
-  await col().doc(familyId).delete();
+  // Uploaded files first, so none is left behind with no entry pointing at it.
+  const docs = await col().doc(family.familyId).collection("documents").get();
+  for (const d of docs.docs) {
+    if (d.data().path) await store.remove(d.data().path);
+  }
+  for (const sub of ["documents", "notes", "timeline"]) {
+    const snap = await col().doc(family.familyId).collection(sub).get();
+    await Promise.all(snap.docs.map(d => d.ref.delete()));
+  }
+  await col().doc(family.familyId).delete();
   return true;
 }
 
@@ -351,36 +413,91 @@ async function deleteNote(familyId, noteId) {
 }
 
 // ── Documents ──────────────────────────────────────────────────────
+//
+// families/{id}/documents/{docId}: an uploaded file lives in privateFileStore
+// (path) and is only ever served through the API after the family's tenant
+// check. Entries from before uploads existed carry a pasted url instead and
+// are still listed, as links.
+
+const DOC_TYPES      = ["Address Proof", "ID Proof", "Agreement", "Fee Receipt", "Medical", "Photo", "Other"];
+const DOC_MAX_BYTES  = 10 * 1024 * 1024;
+const DOC_MAX_FAMILY = 30;
+
+const toPublicDoc = (id, d) => ({
+  docId:          id,
+  name:           d.name || d.fileName || "Document",
+  type:           d.type || "Other",
+  url:            d.path ? "" : (d.url || ""),
+  hasFile:        Boolean(d.path),
+  contentType:    d.contentType || "",
+  size:           Number(d.size) || 0,
+  uploadedByName: d.uploadedByName || "",
+  createdAt:      d.createdAt || "",
+});
 
 async function getDocuments(familyId) {
   const snap = await col().doc(familyId).collection("documents")
     .orderBy("createdAt", "desc").get();
-  return snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+  return snap.docs.map(d => toPublicDoc(d.id, d.data()));
 }
 
-async function addDocument(familyId, { name, url, type, uploadedBy, uploadedByName } = {}) {
-  if (!name?.trim()) throw new Error("Document name is required.");
-  const ref = col().doc(familyId).collection("documents").doc();
+async function addDocument(familyId, { type, fileName, buffer, uploadedBy, uploadedByName } = {}) {
+  const kind = DOC_TYPES.includes(type) ? type : null;
+  if (!kind) throw new FamilyError("Choose what kind of document this is.");
+  if (!Buffer.isBuffer(buffer) || !buffer.length) throw new FamilyError("The file is empty.");
+  if (buffer.length > DOC_MAX_BYTES) throw new FamilyError("The file is too large. The limit is 10 MB.", 413);
+  const sniffed = sniff(buffer);
+  if (!sniffed) throw new FamilyError("This kind of file can't be saved. Use a PDF, Word file or a JPG, PNG or WebP photo.", 415);
+  const existing = await col().doc(familyId).collection("documents").get();
+  if (existing.size >= DOC_MAX_FAMILY) {
+    throw new FamilyError(`This family already has ${DOC_MAX_FAMILY} documents. Remove some first.`, 409);
+  }
+
+  const id  = randomUUID();
+  const name = cleanName(fileName, kind, sniffed.ext);
   const doc = {
-    docId:          ref.id,
-    name:           name.trim(),
-    url:            url || "",
-    type:           type || "other",
+    docId:          id,
+    name,
+    type:           kind,
+    contentType:    sniffed.contentType,
+    size:           buffer.length,
+    path:           `family-documents/${familyId}/${id}.${sniffed.ext}`,
     uploadedBy:     uploadedBy     || "system",
     uploadedByName: uploadedByName || "Staff",
     createdAt:      nowISO(),
   };
-  await ref.set(doc);
+  await store.save(doc.path, buffer, sniffed.contentType);
+  try {
+    await col().doc(familyId).collection("documents").doc(id).set(doc);
+  } catch (e) {
+    await store.remove(doc.path).catch(() => {});   // never leave a file nobody can see
+    throw e;
+  }
   await _logEvent(familyId, {
     type:        "DOCUMENT_ADDED",
     description: `Document "${name}" added by ${uploadedByName || "Staff"}`,
     actorUserId: uploadedBy,
-    metadata:    { docId: ref.id, docName: name, docType: type },
+    metadata:    { docId: id, docName: name, docType: kind },
   });
-  return { success: true, document: doc };
+  return { success: true, document: toPublicDoc(id, doc) };
 }
 
+async function _findDocument(familyId, docId) {
+  const snap = await col().doc(familyId).collection("documents").doc(docId).get();
+  if (!snap.exists) throw new FamilyError("Document not found.", 404);
+  return snap.data();
+}
+
+async function openDocument(familyId, docId) {
+  const d = await _findDocument(familyId, docId);
+  if (!d.path) throw new FamilyError("This document is a link, not a stored file.", 404);
+  return { fileName: d.name, contentType: d.contentType, buffer: await store.read(d.path) };
+}
+
+/** File first: if that fails the entry stays, so it can be tried again. */
 async function deleteDocument(familyId, docId) {
+  const d = await _findDocument(familyId, docId);
+  if (d.path) await store.remove(d.path);
   await col().doc(familyId).collection("documents").doc(docId).delete();
   return { success: true };
 }
@@ -429,13 +546,14 @@ async function updateDiscountRules(rules, { schoolId = SCHOOL_ID, actorUserId = 
 
 module.exports = {
   // Core CRUD
-  getAll, getOne, getByStudentId, count,
+  getAll, getOne, getByStudentId, count, isoDob,
   create, update, remove,
   addStudent, removeStudent,
   search,
   // V2
   getNotes, addNote, deleteNote,
-  getDocuments, addDocument, deleteDocument,
+  getDocuments, addDocument, openDocument, deleteDocument,
+  DOC_TYPES, DOC_MAX_BYTES, FamilyError,
   getTimeline,
   getDiscountRules, updateDiscountRules,
 };

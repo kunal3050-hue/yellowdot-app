@@ -48,8 +48,9 @@ export function ErrorLine({ error, onRetry }) {
  * A sortable table with its own CSV button.
  *   columns: [{ key, label, align?, render?(row), sort?(row) }]
  *   download: { section, table, params } — omitted when the role cannot export.
+ *   rowKey(row): a unique key, when rows have no studentId/staffId/class/date of their own.
  */
-export function ReportTable({ title, subtitle, columns, rows, empty = "Nothing to show for this period.", download, initialSort, maxHeight = 520 }) {
+export function ReportTable({ title, subtitle, columns, rows, empty = "Nothing to show for this period.", download, initialSort, maxHeight = 520, rowKey }) {
   const { show: toast } = useToast();
   const [sort, setSort] = useState(initialSort || null);
   const [busy, setBusy] = useState(false);
@@ -111,7 +112,7 @@ export function ReportTable({ title, subtitle, columns, rows, empty = "Nothing t
             </thead>
             <tbody>
               {sorted.map((r, i) => (
-                <tr key={r.studentId || r.staffId || r.class || r.date || i} style={{ borderTop: "1px solid var(--yd-border)" }}>
+                <tr key={rowKey ? rowKey(r) : (r.studentId || r.staffId || r.class || r.date || i)} style={{ borderTop: "1px solid var(--yd-border)" }}>
                   {columns.map(c => (
                     <td key={c.key} style={{ ...td, textAlign: c.align || "left", fontVariantNumeric: c.align === "right" ? "tabular-nums" : undefined }}>
                       {c.render ? c.render(r) : r[c.key]}
