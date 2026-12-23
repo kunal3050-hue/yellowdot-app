@@ -22,7 +22,7 @@ import {
   LayoutDashboard, UserPlus, ListChecks, Users, Sparkles, CalendarCheck,
   DoorOpen, BookOpen, Layers, GraduationCap, School, Moon, Utensils,
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
-  Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, ClipboardCheck,
+  Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, CalendarClock, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
   Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank,
 } from "lucide-react";
@@ -97,6 +97,7 @@ export const SECTIONS = [
       { id: "academics_classes",             label: "Classes",              path: "/academics/classes",              routeKey: "academics-classes",              icon: BookOpen,      description: "Set up class sections and academic structure." },
       { id: "academics_batches",             label: "Batches",              path: "/academics/batches",              routeKey: "academics-batches",              icon: Layers,        description: "Organise batch timings and groupings." },
       { id: "academics_teacher_allocation",  label: "Teacher Allocation",   path: "/academics/teacher-allocation",   routeKey: "academics-teacher-allocation",   icon: GraduationCap, description: "Assign teachers to the classes they lead." },
+      { id: "timetable",                     label: "Timetable",            path: "/timetable",                      routeKey: "timetable",                      icon: CalendarClock, description: "Each class's daily schedule and day changes, for teachers and parents." },
       { id: "lesson-plans",                  label: "Lesson Plans",         path: "/lesson-plans",                   routeKey: "lesson-plans",                   icon: NotebookPen,   description: "Week, month and year plans, the activity library, and sharing with parents." },
       { id: "assessments",                   label: "Assessments",          path: "/assessments",                    routeKey: "assessments",                    icon: ClipboardCheck, description: "Skills ratings by term, teacher remarks, review, and progress report PDFs for parents." },
       { id: "academics_classroom_allocation",label: "Classroom Allocation", path: "/academics/classroom-allocation", routeKey: "academics-classroom-allocation", icon: School,        description: "Assign physical rooms to classes and batches." },

@@ -319,6 +319,21 @@
     "other": "Other",
     "mins": "{{count}} min"
   },
+  "timetable": {
+    "class": "Class",
+    "todayChip": "{{day}} · today",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "noClass": "No class to show.",
+    "closed": "School closed: {{reason}}",
+    "changed": "Changed today: {{reason}}",
+    "noSchool": "No school this day.",
+    "nothing": "Nothing scheduled for {{day}}.",
+    "makeOnComputer": "Timetables are made on a computer.",
+    "askAdmin": "Ask an admin to add the timetable.",
+    "now": "Now",
+    "alsoPlanned": "Also planned"
+  },
   "pickup": {
     "search": "Student name or class",
     "noStudents": "No students found.",

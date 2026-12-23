@@ -123,6 +123,7 @@ const assessmentRoutes       = require("./routes/assessmentRoutes");
 const enquiryRoutes          = require("./routes/enquiryRoutes");
 const reportCenterRoutes     = require("./routes/reportCenterRoutes");
 const expenseRoutes          = require("./routes/expenseRoutes");
+const timetableRoutes        = require("./routes/timetableRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
@@ -203,6 +204,7 @@ app.use(assessmentRoutes);     // /api/assessments/*   (Assessments & Progress R
 app.use(enquiryRoutes);        // /api/enquiries/*     (Admissions & Enquiries — staff only)
 app.use(reportCenterRoutes);   // /api/report-center/* (Report Center — read-only reports, desktop only)
 app.use(expenseRoutes);        // /api/expenses/*, /api/profit/* (Expense & Profit — owners/admins, desktop only)
+app.use(timetableRoutes);      // /api/timetable/*     (Timetable — admins edit, teachers view)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)
 app.use(staffRoutes);          // /api/staff/*       (Staff Management — Phase 1)
 app.use(departmentRoutes);     // /api/departments/* (Staff Management — Departments)
