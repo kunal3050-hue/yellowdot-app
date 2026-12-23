@@ -319,6 +319,29 @@ export async function getTransport(studentId) {
   return data;
 }
 
+// ── Vaccination & growth ────────────────────────────────────────────
+/** { today, child: { dob, sex }, vaccines: [{ code, name, group, optional, dueDate, status, record }], counts,
+ *    growth: { points: [{ date, heightCm, weightKg, bmi, ageMonths }], bands: { weight, height } | null } } */
+export async function getHealth(studentId) {
+  const { data } = await api.get("/api/parent/health", { params: studentId ? { studentId } : {} });
+  return data;
+}
+/** Mark a dose given: { code, givenOn, note, photo } — the school then verifies it. */
+export async function reportVaccine(studentId, body) {
+  const { data } = await api.post("/api/parent/health/doses", { studentId, ...body });
+  return data.record;
+}
+/** Choose not to give an optional dose; its reminders stop. */
+export async function skipVaccine(studentId, code, reason) {
+  const { data } = await api.post(`/api/parent/health/doses/${encodeURIComponent(code)}/skip`, { studentId, reason });
+  return data.record;
+}
+/** Take back their own report or skip, until the school verifies it. */
+export async function withdrawVaccine(studentId, code) {
+  const { data } = await api.delete(`/api/parent/health/doses/${encodeURIComponent(code)}`, { params: { studentId } });
+  return data;
+}
+
 // ── School store ────────────────────────────────────────────────────
 // Parents order; they pay and collect at the school office.
 /** [{ name, category, categoryLabel, note, variants: [{ itemId, label, price, unit, available }] }] */

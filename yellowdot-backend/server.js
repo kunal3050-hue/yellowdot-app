@@ -130,6 +130,7 @@ const feeAdjustmentRoutes    = require("./routes/feeAdjustmentRoutes");
 const timetableRoutes        = require("./routes/timetableRoutes");
 const staffChecklistRoutes   = require("./routes/staffChecklistRoutes");
 const transportRoutes        = require("./routes/transportRoutes");
+const vaccinationRoutes      = require("./routes/vaccinationRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
@@ -158,6 +159,7 @@ const milestoneScheduler     = require("./services/milestoneScheduler");
 const staffChecklistScheduler = require("./services/staffChecklistScheduler");
 const reelIdeaReminders       = require("./services/reelIdeaReminders");
 const billingNotifications   = require("./services/billingNotifications");
+const vaccineReminders       = require("./services/vaccineReminders");
 
 // ── Services (for inline routes below) ────────────────────────────
 const studentSvc        = require("./services/studentService");
@@ -220,6 +222,7 @@ app.use(feeAdjustmentRoutes);  // /api/fee-adjustments/* (Discounts, Late Fees, 
 app.use(timetableRoutes);      // /api/timetable/*     (Timetable — admins edit, teachers view)
 app.use(staffChecklistRoutes); // /api/staff-checklists/* (Staff Checklists — staff tick, managers build)
 app.use(transportRoutes);      // /api/transport/*     (Transport — routes, trips, live van location)
+app.use(vaccinationRoutes);    // /api/vaccination/*   (Vaccination & growth — schedule, doses, height/weight)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)
 app.use(staffRoutes);          // /api/staff/*       (Staff Management — Phase 1)
 app.use(departmentRoutes);     // /api/departments/* (Staff Management — Departments)
@@ -688,6 +691,8 @@ if (require.main === module) {
     // Same guard: tests must never send Monday reel ideas.
     reelIdeaReminders.start();
     billingNotifications.start();
+    // Same guard: tests must never push vaccine reminders to parents.
+    vaccineReminders.start();
   });
 
 }

@@ -349,6 +349,25 @@
       "message_one": "{{parent|aParent}} यांनी 1 वस्तू ऑर्डर केली ({{items}}), {{total}}. पैसे ऑफिसमध्ये भरले जातील.",
       "message_other": "{{parent|aParent}} यांनी {{count}} वस्तू ऑर्डर केल्या ({{items}}), {{total}}. पैसे ऑफिसमध्ये भरले जातील."
     },
+    "vaccineSoon": {
+      "title_one": "💉 {{name}} ची {{vaccines}} लस लवकरच",
+      "title_other": "💉 {{name}} च्या {{count}} लसी लवकरच",
+      "message": "{{dueDate}} रोजी: {{vaccines}}. लस दिल्यानंतर ती नोंदवा."
+    },
+    "vaccineDue": {
+      "title_one": "💉 {{name}} ची {{vaccines}} लस आता द्यायची आहे",
+      "title_other": "💉 {{name}} च्या {{count}} लसी आता द्यायच्या आहेत",
+      "message": "{{vaccines}}. लस दिल्यावर ती नोंदवा आणि कार्डचा फोटो जोडा."
+    },
+    "vaccineOverdue": {
+      "title_one": "💉 {{name}} ची {{vaccines}} लस राहिली आहे",
+      "title_other": "💉 {{name}} च्या {{count}} लसी राहिल्या आहेत",
+      "message": "{{vaccines}}. आधीच दिली असल्यास नोंदवा, म्हणजे शाळा नोंद अद्ययावत करेल."
+    },
+    "vaccineReturned": {
+      "title": "💉 कृपया {{name}} ची {{vaccine}} तपासा",
+      "message": "शाळा याची खात्री करू शकली नाही: {{reason}}"
+    },
     "staffReelIdeaEvent": {
       "title": "{{title}} ची रील बनवा",
       "message_one": "चाइल्ड जर्नीमध्ये पालकांच्या संमतीचा 1 फोटो तयार आहे. एका मिनिटात रील बनवण्यासाठी टॅप करा.",

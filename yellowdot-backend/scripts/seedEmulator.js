@@ -185,6 +185,7 @@ async function seedRoles() {
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
         transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+        vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
@@ -209,6 +210,7 @@ async function seedRoles() {
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
         transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+        vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
@@ -232,6 +234,7 @@ async function seedRoles() {
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
         transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+        vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
@@ -258,6 +261,7 @@ async function seedRoles() {
         // Mirroring roleService.SYSTEM_ROLES: ticks their duty lists.
         staff_checklists: { view: true },
         transport:    { view: true, mark: true },
+        vaccination_growth: { view: true, mark: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers rate, remark and submit.
         assessments:  { view: true, create: true, edit: true },
         observations: { view: true, create: true, edit: true },
@@ -289,6 +293,8 @@ async function seedRoles() {
         staff_checklists: { view: true },
         // Transport, mirroring roleService.SYSTEM_ROLES: runs van trips.
         transport:   { view: true, mark: true },
+        // Vaccination & growth, mirroring roleService.SYSTEM_ROLES.
+        vaccination_growth: { view: true, mark: true, approve: true },
       },
     },
     accountant: {
@@ -377,6 +383,8 @@ function buildStudents() {
       // Kept for any consumer reading the document directly rather than the API.
       name: `${FIRST[i]} ${LAST[i % LAST.length]}`,
       class: cls.name, classId: cls.id, batch: cls.batch,
+      // FIRST alternates boy, girl; Vaccination & growth needs it for the WHO lines.
+      gender: i % 2 === 0 ? "Male" : "Female",
       schoolId: SCHOOL_ID, centerId: CENTER_ID,
       admissionDate: iso(daysAgo(200 + i)),
       active: true,
@@ -665,7 +673,7 @@ async function main() {
   await wipe([
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "enquiryActivity", "enquiryReminders", "roles", "users",
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
-    "lessonPlans", "curriculumActivities", "timetables", "timetableChanges", "transportRoutes", "transportTrips",
+    "lessonPlans", "curriculumActivities", "timetables", "timetableChanges", "transportRoutes", "transportTrips", "vaccineSchedules", "vaccineRecords", "vaccineCardPhotos", "growthMeasurements", "vaccineReminderClaims",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
     "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
   ]);
@@ -692,6 +700,7 @@ async function main() {
     timetable: await require("./seedTimetableDemo").seedTimetables({ db, SCHOOL_ID, TODAY_ISO }),
     checklists: await require("./seedStaffChecklistsDemo").seedStaffChecklists({ db, SCHOOL_ID, TODAY_ISO }),
     transport: await require("./seedTransportDemo").seedTransport({ db, SCHOOL_ID, TODAY_ISO, students }),
+    vaccination: await require("./seedVaccinationDemo").seedVaccination({ db, SCHOOL_ID, TODAY_ISO, students }),
   };
 
   console.log("✅ Seed complete\n");
@@ -711,6 +720,7 @@ async function main() {
   console.log(`   timetables      ${counts.timetable.templates} class weeks, ${counts.timetable.changes} day changes (sports day, school holiday)`);
   console.log(`   checklists      ${counts.checklists.checklists} (one of each kind), ${counts.checklists.runs} runs, ${counts.checklists.finished} finished; one onboarding under way`);
   console.log(`   transport       ${counts.transport.routes} routes, ${counts.transport.riders} riders, this morning's trip done (afternoon free to start)`);
+  console.log(`   vaccination     ${counts.vaccination.records} dose records (${counts.vaccination.toVerify} to verify), ${counts.vaccination.measurements} height/weight entries (${counts.vaccination.flagged} flagged)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
   console.log(`\n👥 Demo logins — password for ALL: ${DEMO_PASSWORD}`);

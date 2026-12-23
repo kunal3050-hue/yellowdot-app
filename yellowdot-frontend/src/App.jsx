@@ -105,6 +105,7 @@ const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans")
 const MyClasses           = lazy(() => import("./pages/academics/MyClasses"));
 const Timetable           = lazy(() => import("./pages/timetable/Timetable"));
 const Transport           = lazy(() => import("./pages/transport/Transport"));
+const VaccinationGrowth   = lazy(() => import("./pages/vaccination/VaccinationGrowth"));
 const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
@@ -781,6 +782,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="transport">
                   <MainLayout><Transport /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Vaccination & growth — on a phone, teachers measure the class and record doses. */}
+            <Route
+              path="/vaccination-growth"
+              element={
+                <ProtectedRoute routeKey="vaccination-growth">
+                  <MainLayout><VaccinationGrowth /></MainLayout>
                 </ProtectedRoute>
               }
             />

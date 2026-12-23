@@ -349,6 +349,25 @@
       "message_one": "{{parent|aParent}} ने 1 चीज़ ऑर्डर की ({{items}}), {{total}}। भुगतान ऑफ़िस में होगा।",
       "message_other": "{{parent|aParent}} ने {{count}} चीज़ें ऑर्डर कीं ({{items}}), {{total}}। भुगतान ऑफ़िस में होगा।"
     },
+    "vaccineSoon": {
+      "title_one": "💉 {{name}} का {{vaccines}} जल्द होना है",
+      "title_other": "💉 {{name}} के {{count}} टीके जल्द होने हैं",
+      "message": "{{dueDate}} को: {{vaccines}}। टीका लगने के बाद इसे दर्ज करें।"
+    },
+    "vaccineDue": {
+      "title_one": "💉 {{name}} का {{vaccines}} अब होना है",
+      "title_other": "💉 {{name}} के {{count}} टीके अब होने हैं",
+      "message": "{{vaccines}}। टीका लगने पर इसे दर्ज करें और कार्ड की फ़ोटो जोड़ें।"
+    },
+    "vaccineOverdue": {
+      "title_one": "💉 {{name}} का {{vaccines}} बाकी है",
+      "title_other": "💉 {{name}} के {{count}} टीके बाकी हैं",
+      "message": "{{vaccines}}। अगर लग चुका है तो दर्ज करें, ताकि स्कूल रिकॉर्ड अपडेट कर सके।"
+    },
+    "vaccineReturned": {
+      "title": "💉 कृपया {{name}} का {{vaccine}} जाँचें",
+      "message": "स्कूल इसकी पुष्टि नहीं कर सका: {{reason}}"
+    },
     "staffReelIdeaEvent": {
       "title": "{{title}} की रील बनाएँ",
       "message_one": "चाइल्ड जर्नी में अभिभावकों की सहमति वाली 1 फ़ोटो तैयार है। एक मिनट में रील बनाने के लिए टैप करें।",

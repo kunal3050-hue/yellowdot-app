@@ -43,6 +43,7 @@ const MODULES = [
   { emoji: "📊", labelKey: "modules.progress", to: "/parent-reports",     active: true, feature: "ASSESSMENTS" },
   { emoji: "💳", labelKey: "modules.fees", to: "/parent-fees",        active: true, feature: "BILLING" },
   { emoji: "🛍️", labelKey: "modules.store", to: "/parent-store",       active: true },
+  { emoji: "💉", labelKey: "modules.health", to: "/parent-health",      active: true },
 ];
 
 const VIEW_KEY = "yd.parent.care.view";

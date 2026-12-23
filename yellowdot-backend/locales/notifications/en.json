@@ -349,6 +349,25 @@
       "message_one": "{{parent|aParent}} ordered 1 item ({{items}}), {{total}}. They will pay at the office.",
       "message_other": "{{parent|aParent}} ordered {{count}} items ({{items}}), {{total}}. They will pay at the office."
     },
+    "vaccineSoon": {
+      "title_one": "💉 {{vaccines}} due soon for {{name}}",
+      "title_other": "💉 {{count}} vaccines due soon for {{name}}",
+      "message": "Due on {{dueDate}}: {{vaccines}}. Tap to mark it done after the visit."
+    },
+    "vaccineDue": {
+      "title_one": "💉 {{vaccines}} is due for {{name}}",
+      "title_other": "💉 {{count}} vaccines are due for {{name}}",
+      "message": "{{vaccines}}. Once given, mark it done and add a photo of the card."
+    },
+    "vaccineOverdue": {
+      "title_one": "💉 {{vaccines}} is overdue for {{name}}",
+      "title_other": "💉 {{count}} vaccines are overdue for {{name}}",
+      "message": "{{vaccines}}. If already given, mark it done so the school can update the record."
+    },
+    "vaccineReturned": {
+      "title": "💉 Please check {{vaccine}} for {{name}}",
+      "message": "The school could not confirm it: {{reason}}"
+    },
     "staffReelIdeaEvent": {
       "title": "Make a reel of {{title}}",
       "message_one": "1 photo is ready in Child Journey, with parents' consent. Tap to make a reel in a minute.",
