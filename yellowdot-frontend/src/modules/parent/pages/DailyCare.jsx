@@ -38,9 +38,11 @@ const MODULES = [
   { emoji: "💊", labelKey: "modules.medication", to: "/parent-medication",  active: true },
   { emoji: "✍️", labelKey: "modules.formsConsent", to: "/parent-forms",       active: true, feature: "CONSENT_FORMS" },
   { emoji: "🕘", labelKey: "modules.timetable", to: "/parent-timetable",   active: true },
+  { emoji: "🚌", labelKey: "modules.transport", to: "/parent-transport",   active: true },
   { emoji: "📚", labelKey: "modules.learning", to: "/parent-lessons",     active: true, feature: "LESSON_PLANS" },
   { emoji: "📊", labelKey: "modules.progress", to: "/parent-reports",     active: true, feature: "ASSESSMENTS" },
   { emoji: "💳", labelKey: "modules.fees", to: "/parent-fees",        active: true, feature: "BILLING" },
+  { emoji: "🛍️", labelKey: "modules.store", to: "/parent-store",       active: true },
 ];
 
 const VIEW_KEY = "yd.parent.care.view";

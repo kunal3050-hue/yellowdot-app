@@ -173,6 +173,9 @@ const MODULE_ROUTE_MAP = {
   report_center:     ["report-center"],
   // Expense & Profit: one page (expenses with approval, and the month's profit).
   expense_profit:    ["expense-profit"],
+  // Inventory & School Store: one page (stock, assets, store orders). Parents
+  // reach the store through /api/parent/store, not this page.
+  inventory:         ["inventory"],
   // Discounts, Late Fees, Refunds & GST: one page; changes Billing invoices.
   fee_adjustments:   ["fee-adjustments"],
   attendance:        ["attendance"],
@@ -223,6 +226,7 @@ const MODULE_ROUTE_MAP = {
   // Staff Checklists: my lists (every staff role) and building / compliance.
   staff_checklists:        ["staff-checklists"],
   staff_checklists_manage: ["staff-checklists-manage"],
+  transport:          ["transport"],
   assessments:        ["assessments"],
   // Staff Management module — view grants dashboard + directory + dept/desig.
   // Sub-actions (create/edit/delete) are governed by manage flag in matrix.
@@ -368,6 +372,7 @@ const SYSTEM_ROLES = [
       admissions:        { view: true, create: true, edit: true, approve: true },
       report_center:     { view: true, export: true },
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+      inventory:         { view: true, create: true, edit: true, delete: true, export: true },
       fee_adjustments:   { view: true, create: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
@@ -420,6 +425,8 @@ const SYSTEM_ROLES = [
       // Staff Checklists: build checklists, start onboarding, see compliance.
       staff_checklists: { view: true },
       staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+      // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
+      transport:     { view: true, create: true, edit: true, delete: true, mark: true },
       // Assessments: reviewing, publishing, the checklist and terms are this
       // tier (routes/assessmentRoutes.js); teachers rate and submit.
       assessments:   { view: true, create: true, edit: true, delete: true },
@@ -445,6 +452,7 @@ const SYSTEM_ROLES = [
       admissions:        { view: true, create: true, edit: true, approve: true },
       report_center:     { view: true, export: true },
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+      inventory:         { view: true, create: true, edit: true, delete: true, export: true },
       fee_adjustments:   { view: true, create: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
@@ -493,6 +501,8 @@ const SYSTEM_ROLES = [
       // Staff Checklists: build checklists, start onboarding, see compliance.
       staff_checklists: { view: true },
       staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+      // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
+      transport:     { view: true, create: true, edit: true, delete: true, mark: true },
       // Assessments: reviewing, publishing, the checklist and terms are this
       // tier (routes/assessmentRoutes.js); teachers rate and submit.
       assessments:   { view: true, create: true, edit: true, delete: true },
@@ -511,6 +521,7 @@ const SYSTEM_ROLES = [
       admissions:        { view: true, create: true, edit: true, approve: true },
       report_center:     { view: true, export: true },
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: false, export: true },
+      inventory:         { view: true, create: true, edit: true, delete: false, export: true },
       fee_adjustments:   { view: true, create: true, edit: true, approve: false, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
@@ -559,6 +570,8 @@ const SYSTEM_ROLES = [
       // Staff Checklists: build checklists, start onboarding, see compliance.
       staff_checklists: { view: true },
       staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+      // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
+      transport:     { view: true, create: true, edit: true, delete: true, mark: true },
       // Assessments: reviewing, publishing, the checklist and terms are this
       // tier (routes/assessmentRoutes.js); teachers rate and submit.
       assessments:   { view: true, create: true, edit: true, delete: true },
@@ -596,6 +609,8 @@ const SYSTEM_ROLES = [
       timetable:         { view: true },
       // Staff Checklists: ticks the duty lists assigned to them.
       staff_checklists:  { view: true },
+      // Teachers can run a van trip (attendant on the phone) and see the routes.
+      transport:         { view: true, mark: true },
       // Teachers rate their class, write remarks and submit for review.
       assessments:       { view: true, create: true, edit: true },
       // Conversations belong to the centre: teachers read and reply too.
@@ -652,6 +667,8 @@ const SYSTEM_ROLES = [
       visitors:      { view: true },
       // Staff Checklists: ticks the duty lists assigned to them.
       staff_checklists: { view: true },
+      // Transport: the front desk can run a van trip and see the routes.
+      transport:     { view: true, mark: true },
     },
   },
 ];

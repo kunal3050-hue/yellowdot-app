@@ -31,6 +31,7 @@
     "food-menu",
     "holidays",
     "incidents",
+    "inventory",
     "lesson-plans",
     "medication",
     "nap-tracker",
@@ -50,6 +51,7 @@
     "staff-checkout",
     "students",
     "timetable",
+    "transport",
     "user-management",
     "visitors"
   ],
@@ -79,6 +81,7 @@
     "food-menu",
     "holidays",
     "incidents",
+    "inventory",
     "lesson-plans",
     "medication",
     "nap-tracker",
@@ -98,6 +101,7 @@
     "staff-checkout",
     "students",
     "timetable",
+    "transport",
     "user-management",
     "visitors"
   ],
@@ -127,6 +131,7 @@
     "food-menu",
     "holidays",
     "incidents",
+    "inventory",
     "lesson-plans",
     "medication",
     "nap-tracker",
@@ -146,6 +151,7 @@
     "staff-checkout",
     "students",
     "timetable",
+    "transport",
     "user-management",
     "visitors"
   ],
@@ -180,7 +186,8 @@
     "staff-checklists",
     "staff-checkout",
     "students",
-    "timetable"
+    "timetable",
+    "transport"
   ],
   "accountant": [
     "analytics",
@@ -201,6 +208,7 @@
     "staff-checklists",
     "staff-checkout",
     "students",
+    "transport",
     "visitors"
   ],
   "parent": [

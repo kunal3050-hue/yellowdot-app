@@ -103,10 +103,12 @@ const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms
 const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans"));
 const MyClasses           = lazy(() => import("./pages/academics/MyClasses"));
 const Timetable           = lazy(() => import("./pages/timetable/Timetable"));
+const Transport           = lazy(() => import("./pages/transport/Transport"));
 const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
 const ExpenseProfit       = lazy(() => import("./pages/expenseProfit/ExpenseProfit"));
+const Inventory           = lazy(() => import("./pages/inventory/Inventory"));
 const FeeAdjustments      = lazy(() => import("./pages/feeAdjustments/FeeAdjustments"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
@@ -759,6 +761,15 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            {/* Transport — routes set up on a computer; on a phone, the attendant runs a trip. */}
+            <Route
+              path="/transport"
+              element={
+                <ProtectedRoute routeKey="transport">
+                  <MainLayout><Transport /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
             {/* Timetable — admins edit on a computer; on a phone, a day's schedule. */}
             <Route
               path="/timetable"
@@ -790,6 +801,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="report-center">
                   <MainLayout><ReportCenter /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Inventory & School Store — desktop only, like Expense & Profit. */}
+            <Route
+              path="/inventory"
+              element={
+                <ProtectedRoute routeKey="inventory">
+                  <MainLayout><Inventory /></MainLayout>
                 </ProtectedRoute>
               }
             />

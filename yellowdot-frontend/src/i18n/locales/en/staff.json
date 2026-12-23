@@ -98,7 +98,8 @@
     "notifications": "Notifications",
     "security": "Security",
     "my_classes": "My Classes",
-    "staff_checklists": "Checklists"
+    "staff_checklists": "Checklists",
+    "transport": "Transport"
   },
   "areas": {
     "overview": "Overview",
@@ -1182,5 +1183,48 @@
     "addNote": "Add a note",
     "notePlaceholder": "Add a note",
     "save": "Save"
+  },
+  "transport": {
+    "running": "Trips running now",
+    "startedBy": "started by {{name}} at {{time}}",
+    "open": "Open",
+    "noRoutes": "No van routes yet.",
+    "setUpOnComputer": "An admin sets up routes on a computer.",
+    "cannotRun": "Your role can see the routes but not run trips.",
+    "noFreeRoutes": "Every route already has a trip running, or has no children yet.",
+    "startTrip": "Start a trip",
+    "routeSummary": "{{stops}} stops · {{children}} children",
+    "start": "Start trip",
+    "startFailed": "Could not start the trip.",
+    "keepOpenHint": "Keep this screen open during the trip: the van's location is sent only while it is open.",
+    "loadFailed": "Could not load the trip.",
+    "gpsMissing": "This phone cannot share its location.",
+    "gpsDenied": "Location is blocked. Allow location for this app in the browser settings.",
+    "gpsWaiting": "Finding the van's location…",
+    "sendFailed": "Could not send the location. Trying again…",
+    "sharing": "Sharing the van's location · sent {{sec}} s ago",
+    "ended": "Trip ended at {{time}}",
+    "keepOpen": "Keep this screen open until the trip ends. If the phone locks, parents stop seeing the van.",
+    "counts": "On board {{onBoard}} · dropped {{dropped}} · waiting {{waiting}} · not travelling {{absent}}",
+    "back": "Back",
+    "confirmEndSchool": "End the trip at school? Children still on board are marked dropped at school and their parents are told.",
+    "confirmEndHome": "End the trip? Every child should be dropped first.",
+    "endAnyway": "End the trip anyway?",
+    "endAtSchool": "Reached school: end trip",
+    "endTrip": "End trip",
+    "undo": "Undo",
+    "absent": "Absent",
+    "boarded": "On van",
+    "dropped": "Dropped",
+    "dir": {
+      "to_school": "To school",
+      "to_home": "To home"
+    },
+    "status": {
+      "waiting": "Waiting",
+      "boarded": "On the van",
+      "dropped": "Dropped",
+      "absent": "Not travelling"
+    }
   }
 }

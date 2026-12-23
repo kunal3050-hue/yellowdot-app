@@ -184,10 +184,12 @@ async function seedRoles() {
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        transport:     { view: true, create: true, edit: true, delete: true, mark: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+        inventory:      { view: true, create: true, edit: true, delete: true, export: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
       },
     },
@@ -205,10 +207,12 @@ async function seedRoles() {
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        transport:     { view: true, create: true, edit: true, delete: true, mark: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+        inventory:      { view: true, create: true, edit: true, delete: true, export: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
       },
     },
@@ -224,10 +228,12 @@ async function seedRoles() {
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        transport:     { view: true, create: true, edit: true, delete: true, mark: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: false, export: true },
+        inventory:      { view: true, create: true, edit: true, delete: false, export: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: false, export: true },
         documents: { view: true, create: true, delete: false },
       },
@@ -247,6 +253,7 @@ async function seedRoles() {
         timetable:    { view: true },
         // Mirroring roleService.SYSTEM_ROLES: ticks their duty lists.
         staff_checklists: { view: true },
+        transport:    { view: true, mark: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers rate, remark and submit.
         assessments:  { view: true, create: true, edit: true },
         observations: { view: true, create: true, edit: true },
@@ -276,6 +283,8 @@ async function seedRoles() {
         // Visitor Management, mirroring roleService.SYSTEM_ROLES (one permission).
         visitors:    { view: true },
         staff_checklists: { view: true },
+        // Transport, mirroring roleService.SYSTEM_ROLES: runs van trips.
+        transport:   { view: true, mark: true },
       },
     },
     accountant: {
@@ -652,7 +661,7 @@ async function main() {
   await wipe([
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "enquiryActivity", "enquiryReminders", "roles", "users",
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
-    "lessonPlans", "curriculumActivities", "timetables", "timetableChanges",
+    "lessonPlans", "curriculumActivities", "timetables", "timetableChanges", "transportRoutes", "transportTrips",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
     "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
   ]);
@@ -678,6 +687,7 @@ async function main() {
     expenses:  await require("./seedExpenseDemo").seedExpenses({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO }),
     timetable: await require("./seedTimetableDemo").seedTimetables({ db, SCHOOL_ID, TODAY_ISO }),
     checklists: await require("./seedStaffChecklistsDemo").seedStaffChecklists({ db, SCHOOL_ID, TODAY_ISO }),
+    transport: await require("./seedTransportDemo").seedTransport({ db, SCHOOL_ID, TODAY_ISO, students }),
   };
 
   console.log("✅ Seed complete\n");
@@ -696,6 +706,7 @@ async function main() {
   console.log(`   expenses        ${counts.expenses.expenses} over three months, ${counts.expenses.pending} waiting for approval`);
   console.log(`   timetables      ${counts.timetable.templates} class weeks, ${counts.timetable.changes} day changes (sports day, school holiday)`);
   console.log(`   checklists      ${counts.checklists.checklists} (one of each kind), ${counts.checklists.runs} runs, ${counts.checklists.finished} finished; one onboarding under way`);
+  console.log(`   transport       ${counts.transport.routes} routes, ${counts.transport.riders} riders, this morning's trip done (afternoon free to start)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
   console.log(`\n👥 Demo logins — password for ALL: ${DEMO_PASSWORD}`);
