@@ -11,7 +11,7 @@
  *
  * Teacher Allocation (who teaches which class), staff holding the
  * "academics-teacher-allocation" page:
- *   GET    /api/academics/teacher-allocations      — allocations + the staff and class pickers
+ *   GET    /api/academics/teacher-allocations      — allocations + the staff, class and batch pickers
  *   POST   /api/academics/teacher-allocations      — allocate a staff member to a class
  *   PUT    /api/academics/teacher-allocations/:id  — change one
  *   DELETE /api/academics/teacher-allocations/:id  — remove one
@@ -83,9 +83,10 @@ async function teacherFor(req) {
 router.get("/api/academics/teacher-allocations", async (req, res) => {
   try {
     const { schoolId } = req.user;
-    const [allocations, teachers] = await Promise.all([allocSvc.listForSchool(schoolId), allocSvc.teacherOptions(schoolId)]);
-    const classes = await allocSvc.classOptions(schoolId, allocations);
-    res.json({ allocations, teachers, classes });
+    const [allocations, teachers, options] = await Promise.all([
+      allocSvc.listForSchool(schoolId), allocSvc.teacherOptions(schoolId), allocSvc.classAndBatchOptions(schoolId),
+    ]);
+    res.json({ allocations, teachers, ...options });
   } catch (e) { sendAllocError(res, e, "GET /api/academics/teacher-allocations"); }
 });
 

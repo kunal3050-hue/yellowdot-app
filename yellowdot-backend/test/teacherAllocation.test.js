@@ -50,6 +50,15 @@ fake.seed("students", "s2", { schoolId: "S1", class: "Daycare", status: "active"
 fake.seed("students", "s3", { schoolId: "S1", class: "LKG", status: "Active" });
 fake.seed("students", "s4", { schoolId: "S1", class: "Nursery", status: "inactive" });
 fake.seed("students", "s9", { schoolId: "S2", class: "Secret Class", status: "active" });
+// Classes set up on Classes: allocations name one of these.
+fake.seed("classes", "5", { schoolId: "S1", name: "Daycare", nameKey: "daycare", status: "Active" });
+fake.seed("classes", "3", { schoolId: "S1", name: "LKG", nameKey: "lkg", status: "Active" });
+fake.seed("classes", "1", { schoolId: "S1", name: "Playgroup", nameKey: "playgroup", status: "Active" });
+fake.seed("classes", "9", { schoolId: "S1", name: "Abacus", nameKey: "abacus", status: "Inactive" });
+fake.seed("classes", "s2c", { schoolId: "S2", name: "Secret Class", nameKey: "secret class", status: "Active" });
+fake.seed("batches", "dc-am", { schoolId: "S1", name: "Morning", className: "Daycare", classKey: "daycare", startTime: "09:00", endTime: "13:00", capacity: 10, status: "Active" });
+fake.seed("batches", "dc-pm", { schoolId: "S1", name: "Afternoon", className: "Daycare", classKey: "daycare", startTime: "14:00", endTime: "18:00", capacity: 10, status: "Active" });
+fake.seed("batches", "pg-x", { schoolId: "S1", name: "Old", className: "Playgroup", classKey: "playgroup", startTime: "09:00", endTime: "10:00", capacity: 10, status: "Inactive" });
 
 const svc = require("../services/teacherAllocationService");
 const app = express();
@@ -76,10 +85,12 @@ test("only staff holding the page get in", async () => {
   assert.equal((await call("admin", "GET", URL_)).status, 200);
 });
 
-test("the pickers list this school's active staff logins and its students' classes", async () => {
+test("the pickers list this school's active staff logins, its classes and their batches", async () => {
   const { body } = await call("admin", "GET", URL_);
   assert.deepEqual(body.teachers.map(t => t.userId), ["t2", "t1", "a1"], "teachers first, then by name; no mirror, parent, inactive or other school");
-  assert.deepEqual(body.classes, [{ name: "Daycare", students: 2 }, { name: "LKG", students: 1 }]);
+  assert.deepEqual(body.classes.map(c => [c.id, c.name, c.students, c.status]),
+    [["9", "Abacus", 0, "Inactive"], ["5", "Daycare", 2, "Active"], ["3", "LKG", 1, "Active"], ["1", "Playgroup", 0, "Active"]]);
+  assert.deepEqual(body.batches.filter(b => b.classId === "5").map(b => b.name), ["Morning", "Afternoon"]);
   assert.deepEqual(body.allocations, []);
 });
 
@@ -89,6 +100,8 @@ test("allocate, then read it back", async () => {
   priyaDaycare = r.body.allocation.id;
   assert.equal(r.body.allocation.teacherName, "Priya");
   assert.equal(r.body.allocation.className, "Daycare");
+  assert.equal(r.body.allocation.classId, "5", "a class name resolves to the class on Classes");
+  assert.equal(r.body.allocation.classRole, "lead", "lead by default");
   assert.equal(r.body.allocation.status, "Active");
   const list = await call("admin", "GET", URL_);
   assert.equal(list.body.allocations.length, 1);
@@ -110,6 +123,39 @@ test("a teacher's active hours may not overlap; inactive ones do not count", asy
   assert.equal(paused.status, 201, "an inactive allocation may overlap");
 });
 
+test("a teacher may take a batch of a class too, as lead or assistant; hours default from the batch", async () => {
+  const r = await call("admin", "POST", URL_, { userId: "t2", classId: "5", batchId: "dc-pm", classRole: "assistant" });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.deepEqual([r.body.allocation.batchName, r.body.allocation.classRole, r.body.allocation.startTime, r.body.allocation.endTime],
+    ["Afternoon", "assistant", "14:00", "18:00"]);
+  const dup = await call("admin", "POST", URL_, { userId: "t2", classId: "5", batchId: "dc-pm" });
+  assert.equal(dup.body.code, "DUPLICATE");
+  assert.match(dup.body.error, /Daycare \(Afternoon\)/);
+
+  fake.seed("batches", "dc-pm", { ...fake.peek("batches", "dc-pm"), name: "Late" });
+  const listed = (await call("admin", "GET", URL_)).body.allocations.find(a => a.id === r.body.allocation.id);
+  assert.equal(listed.batchName, "Late", "a batch rename shows at once");
+  assert.equal((await call("admin", "DELETE", `${URL_}/${r.body.allocation.id}`)).status, 200);
+});
+
+test("the class must be set up and active; the batch must be an active batch of it", async () => {
+  const bad = async body => (await call("admin", "POST", URL_, { userId: "t2", ...body })).body.code;
+  assert.equal(await bad({ className: "Robotics" }), "BAD_CLASS");
+  assert.equal(await bad({ classId: "s2c" }), "BAD_CLASS", "another school's class");
+  assert.equal(await bad({ classId: "9" }), "CLASS_INACTIVE");
+  assert.equal(await bad({ classId: "3", batchId: "dc-am" }), "BAD_BATCH");
+  assert.equal(await bad({ classId: "1", batchId: "pg-x" }), "BATCH_INACTIVE");
+});
+
+test("a batch named by a teacher allocation cannot be deleted or moved to another class", async () => {
+  const r = await call("admin", "POST", URL_, { userId: "t2", classId: "5", batchId: "dc-am", classRole: "assistant", startTime: "14:00", endTime: "15:00" });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const batchSvc = require("../services/batchService");
+  await assert.rejects(batchSvc.remove("dc-am", { schoolId: "S1" }), e => e.code === "HAS_TEACHERS");
+  await assert.rejects(batchSvc.update("dc-am", { className: "LKG", code: "DC-AM" }, { schoolId: "S1", actorId: "a1" }), e => e.code === "HAS_TEACHERS");
+  assert.equal((await call("admin", "DELETE", `${URL_}/${r.body.allocation.id}`)).status, 200);
+});
+
 test("only this school's active staff can be allocated", async () => {
   for (const userId of ["x9", "p1", "gone", "t1-google", "nobody", undefined]) {
     const r = await call("admin", "POST", URL_, { userId, className: "Daycare" });
@@ -121,6 +167,7 @@ test("only this school's active staff can be allocated", async () => {
 test("bad input is refused with a reason", async () => {
   const bad = async body => (await call("admin", "POST", URL_, { userId: "t2", ...body })).body.code;
   assert.equal(await bad({ className: "  " }), "NO_CLASS");
+  assert.equal(await bad({}), "NO_CLASS");
   assert.equal(await bad({ className: "Daycare", startTime: "09:00" }), "BAD_TIME");
   assert.equal(await bad({ className: "Daycare", startTime: "11:00", endTime: "10:00" }), "BAD_TIME");
   assert.equal(await bad({ className: "Daycare", effectiveDate: "tomorrow" }), "BAD_DATE");

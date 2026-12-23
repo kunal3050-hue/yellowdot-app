@@ -81,6 +81,8 @@ timetables, parent-side display of batch. Fees by class/batch are not touched.
    batches with children cannot be deleted, re-classed or shrunk below them.
 3. **Teacher Allocation** — class picker, batch, role, hour defaults (production has no
    allocations yet, so `classId` is filled on save; reads still fall back to `classKey`).
+   Done 2026-12-23 (PR #240): class given by id or name (must exist on Classes), role stored as
+   `classRole`; a batch named by an allocation cannot be deleted or re-classed.
 4. **My classes on staff mobile.**
 5. Tests (emulator suite), `verify:all`, render check on desktop and phone, PR, deploy,
    backfill on production, MASTER_PLATFORM_STATUS + CHANGELOG.
