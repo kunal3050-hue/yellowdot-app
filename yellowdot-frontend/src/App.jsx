@@ -108,6 +108,7 @@ const Transport           = lazy(() => import("./pages/transport/Transport"));
 const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
+const MultiBranch         = lazy(() => import("./pages/multiBranch/MultiBranch"));
 const ExpenseProfit       = lazy(() => import("./pages/expenseProfit/ExpenseProfit"));
 const Inventory           = lazy(() => import("./pages/inventory/Inventory"));
 const FeeAdjustments      = lazy(() => import("./pages/feeAdjustments/FeeAdjustments"));
@@ -810,6 +811,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="report-center">
                   <MainLayout><ReportCenter /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Multi-branch Dashboard — owners only, desktop only. */}
+            <Route
+              path="/multi-branch"
+              element={
+                <ProtectedRoute routeKey="multi-branch">
+                  <MainLayout><MultiBranch /></MainLayout>
                 </ProtectedRoute>
               }
             />

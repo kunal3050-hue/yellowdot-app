@@ -212,6 +212,7 @@ async function seedRoles() {
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+        multi_branch: { view: true, export: true },
         inventory:      { view: true, create: true, edit: true, delete: true, export: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
       },

@@ -10,7 +10,7 @@ import {
   AlertTriangle, UsersRound, CalendarCheck, CalendarOff, Bell, Megaphone,
   Grid, BookOpen, Layers, UserCheck, QrCode, Heart, Building2, ScrollText,
   LayoutDashboard, Repeat, Wallet, Undo2, Settings2, Clock, TrendingUp, Award,
-  Receipt, ListChecks, Pill, MessageCircle, IdCard, FileSignature, NotebookPen, ClipboardCheck, UserPlus, FileBarChart, PiggyBank, CalendarClock, Bus, BadgePercent, Boxes,
+  Receipt, ListChecks, Pill, MessageCircle, IdCard, FileSignature, NotebookPen, ClipboardCheck, UserPlus, FileBarChart, PiggyBank, CalendarClock, Bus, BadgePercent, Boxes, Network,
 } from "lucide-react";
 
 export const NAV_ICONS = {
@@ -20,5 +20,5 @@ export const NAV_ICONS = {
   AlertTriangle, UsersRound, CalendarCheck, CalendarOff, Bell, Megaphone,
   Grid, BookOpen, Layers, UserCheck, QrCode, Heart, Building2, ScrollText,
   LayoutDashboard, Repeat, Wallet, Undo2, Settings2, Clock, TrendingUp, Award,
-  Receipt, ListChecks, Pill, MessageCircle, IdCard, FileSignature, NotebookPen, ClipboardCheck, UserPlus, FileBarChart, PiggyBank, CalendarClock, Bus, BadgePercent, Boxes,
+  Receipt, ListChecks, Pill, MessageCircle, IdCard, FileSignature, NotebookPen, ClipboardCheck, UserPlus, FileBarChart, PiggyBank, CalendarClock, Bus, BadgePercent, Boxes, Network,
 };

@@ -112,6 +112,15 @@ export const SIDEBAR_GROUPS = [
         icon:        "FileBarChart",
         desktopOnly: true,
       },
+      {
+        // Owners only, desktop only — same reasons as Report Center above.
+        id:          "multi_branch",
+        label:       "Multi-branch Dashboard",
+        path:        "/multi-branch",
+        routeKey:    ROUTES.MULTI_BRANCH,
+        icon:        "Network",
+        desktopOnly: true,
+      },
     ],
   },
 

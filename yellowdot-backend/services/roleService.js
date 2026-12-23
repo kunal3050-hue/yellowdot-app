@@ -173,6 +173,8 @@ const MODULE_ROUTE_MAP = {
   report_center:     ["report-center"],
   // Expense & Profit: one page (expenses with approval, and the month's profit).
   expense_profit:    ["expense-profit"],
+  // Multi-branch dashboard: every centre an owner runs, side by side (read-only).
+  multi_branch:      ["multi-branch"],
   // Inventory & School Store: one page (stock, assets, store orders). Parents
   // reach the store through /api/parent/store, not this page.
   inventory:         ["inventory"],
@@ -452,6 +454,7 @@ const SYSTEM_ROLES = [
       admissions:        { view: true, create: true, edit: true, approve: true },
       report_center:     { view: true, export: true },
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+      multi_branch:      { view: true, export: true },
       inventory:         { view: true, create: true, edit: true, delete: true, export: true },
       fee_adjustments:   { view: true, create: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
