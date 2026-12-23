@@ -26,7 +26,7 @@ function stub(rel, exports) {
   require.cache[file] = { id: file, filename: file, loaded: true, exports };
 }
 
-const ALL_PAGES = ["report-center", "attendance", "billing", "staff-attendance-manage", "staff-leave-approve", "admissions", "staff-checklists-manage"];
+const ALL_PAGES = ["report-center", "attendance", "billing", "staff-attendance-manage", "staff-leave-approve", "admissions", "staff-checklists-manage", "expense-profit"];
 const FULL = { report_center: { view: true, export: true } };
 const VIEW = { report_center: { view: true } };
 const pro = { tenantId: "S1", subscriptionPlan: "professional", planVersion: 1, status: "active" };
@@ -134,16 +134,16 @@ test("sections: what this person can open, and why not", async () => {
   const owner = await get("owner", "/api/report-center/sections");
   assert.equal(owner.status, 200);
   assert.deepEqual(owner.body.sections.map(s => [s.id, s.available]),
-    [["attendance", true], ["fees", true], ["staff", true], ["admissions", true], ["checklists", true]]);
+    [["attendance", true], ["fees", true], ["staff", true], ["admissions", true], ["checklists", true], ["tally", true]]);
   assert.deepEqual(owner.body.can, { export: true });
 
   const noFees = await get("noFees", "/api/report-center/sections");
-  assert.deepEqual(noFees.body.sections.filter(s => !s.available).map(s => [s.id, s.reason]), [["fees", "role"], ["admissions", "role"], ["checklists", "role"]]);
+  assert.deepEqual(noFees.body.sections.filter(s => !s.available).map(s => [s.id, s.reason]), [["fees", "role"], ["admissions", "role"], ["checklists", "role"], ["tally", "role"]]);
 
   // A starter school has bought neither Billing, Staff time nor Admissions.
   const st = await get("starter", "/api/report-center/sections");
   assert.deepEqual(st.body.sections.filter(s => !s.available).map(s => [s.id, s.reason]),
-    [["fees", "plan"], ["staff", "plan"], ["admissions", "plan"]]);
+    [["fees", "plan"], ["staff", "plan"], ["admissions", "plan"], ["tally", "plan"]]);
   assert.equal((await get("starter", "/api/report-center/fees")).body.code, "PLAN_LOCKED");
   assert.equal((await get("noFees", "/api/report-center/fees")).body.code, "FORBIDDEN");
   assert.equal((await get("owner", "/api/report-center/nope")).status, 404);
