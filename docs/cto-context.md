@@ -157,7 +157,7 @@ The long-term vision is a complete, AI-enhanced preschool operating system: ever
 | Invoice PDF (parent-facing) | Finance | jsPDF available, not wired |
 | Visitor Management (beyond parent gate) | Operations | Not started |
 | Transport Management | Operations | Not started |
-| Inventory & Asset Management | Operations | Not started |
+| Inventory & Asset Management | Operations | Live 2026-12-23 as Inventory & School Store (PR #246) |
 | AI School Assistant | AI | Not started |
 | AI Admission Assistant | AI | Not started |
 | AI Report Card Generator | AI | Not started |
@@ -1380,12 +1380,12 @@ Extends existing `parentAttendance` collection or adds `visitorLog` collection w
 
 | Attribute | Detail |
 |-----------|--------|
-| Status | Not Started |
+| Status | Live 2026-12-23 (PR #246), with a parent School Store |
 | Priority | Low |
 | Dependencies | None |
 | Estimated Phase | V5 |
 
-New collections: `assets`, `inventoryItems`, `stockMovements`.
+Collections: `assets`, `inventoryItems`, `stockMovements`, `storeOrders`. See MASTER_PLATFORM_STATUS.md §5.
 
 ---
 
