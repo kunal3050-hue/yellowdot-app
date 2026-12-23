@@ -138,7 +138,7 @@ export const childJourneyModule = defineModule({
   capability: "observations.view",
   featureFlag: "CHILD_JOURNEY",
   actions: ["view", "create", "edit", "delete"],
-  keywords: ["journey", "milestone", "observation", "artwork", "memories", "portfolio"],
+  keywords: ["journey", "milestone", "observation", "artwork", "memories", "portfolio", "photo", "photos", "video", "videos"],
   surfaces: { care: { order: 30, roles: { teacher: 30 } } },
   routes: [
     {
@@ -149,6 +149,7 @@ export const childJourneyModule = defineModule({
     },
     { path: "/child-journey/observe",   routeKey: "child-journey", capability: "observations.create" },
     { path: "/child-journey/artwork",   routeKey: "child-journey", capability: "artwork.create" },
+    { path: "/child-journey/media",     routeKey: "child-journey", capability: "observations.create" },
     { path: "/child-journey/milestone", routeKey: "child-journey", capability: "observations.create" },
   ],
 });

@@ -13,7 +13,7 @@ export const MobileFrameContext = createContext(null);
 export const useMobileFrame = () => useContext(MobileFrameContext);
 
 /** Screens that are one task: the dock steps aside until they are finished. */
-const FOCUSED = /^\/(students\/new|add-student|edit-student|child-journey\/(observe|artwork|milestone)|certificates\/issue|staff\/employees\/new|staff\/leave\/apply|billing\/(invoices|plans)\/new|billing\/plans\/[^/]+\/edit)(\/|$)/;
+const FOCUSED = /^\/(students\/new|add-student|edit-student|child-journey\/(observe|artwork|milestone|media)|certificates\/issue|staff\/employees\/new|staff\/leave\/apply|billing\/(invoices|plans)\/new|billing\/plans\/[^/]+\/edit)(\/|$)/;
 export const isFocusedPath = (pathname) => FOCUSED.test(pathname);
 
 /** Pages the sidebar does not list, as [path, title, id]. The id names the
@@ -25,6 +25,7 @@ const EXTRA_TITLES = [
   ["/student-profile", "Student", "student_profile"],
   ["/child-journey/observe", "New Observation", "new_observation"],
   ["/child-journey/artwork", "New Artwork", "new_artwork"],
+  ["/child-journey/media", "Photos & Videos", "new_media"],
   ["/child-journey/milestone", "New Milestone", "new_milestone"],
   ["/certificates/issue", "Issue Certificates", "issue_certificates"],
   ["/billing/invoices/new", "New Invoice", "new_invoice"],

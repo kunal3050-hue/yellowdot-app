@@ -3,6 +3,7 @@
  *
  * Staff endpoints (require auth + staff role):
  *   POST   /api/journey              — create entry (any kind)
+ *   POST   /api/journey/media        — photos/videos tagged to several children
  *   GET    /api/journey              — list entries (staff view, unfiltered)
  *   PUT    /api/journey/:id          — edit text fields
  *   DELETE /api/journey/:id          — delete entry
@@ -93,6 +94,31 @@ router.post("/api/journey", authenticate, blockUnknown, staffOnly, async (req, r
     res.status(201).json({ entry });
   } catch (e) {
     const status = /required|invalid|must be/i.test(e.message) ? 400 : 500;
+    res.status(status).json({ error: e.message });
+  }
+});
+
+// ── POST /api/journey/media — photos/videos tagged to several children ───────
+// One entry per child per file; one notification per child (not per file), so
+// a parent tagged in ten photos hears about it once.
+router.post("/api/journey/media", authenticate, blockUnknown, staffOnly, async (req, res) => {
+  try {
+    const { schoolId, centerId, actorUserId } = resolveCtx(req);
+    const result = await journeySvc.createMediaBatch(req.body, { schoolId, centerId, actorUserId });
+
+    for (const s of result.students) {
+      const mine = result.entries.filter(e => e.studentId === s.studentId);
+      if (!mine.length || mine[0].visibility === "staff_only") continue;
+      const first = mine[0];
+      const payload = buildNotification(first);
+      if (payload) {
+        notif.notifyAsync(() => notif.fireForStudent(first.studentId, schoolId, payload));
+      }
+    }
+
+    res.status(201).json({ batchId: result.batchId, count: result.entries.length, entries: result.entries });
+  } catch (e) {
+    const status = /required|invalid|must be|no more than|or shorter/i.test(e.message) ? 400 : 500;
     res.status(status).json({ error: e.message });
   }
 });
