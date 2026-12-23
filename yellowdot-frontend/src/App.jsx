@@ -107,6 +107,7 @@ const Assessments         = lazy(() => import("./pages/assessments/Assessments")
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
 const ExpenseProfit       = lazy(() => import("./pages/expenseProfit/ExpenseProfit"));
+const FeeAdjustments      = lazy(() => import("./pages/feeAdjustments/FeeAdjustments"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
@@ -797,6 +798,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="expense-profit">
                   <MainLayout><ExpenseProfit /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Discounts, Late Fees, Refunds & GST — desktop only. */}
+            <Route
+              path="/fee-adjustments"
+              element={
+                <ProtectedRoute routeKey="fee-adjustments">
+                  <MainLayout><FeeAdjustments /></MainLayout>
                 </ProtectedRoute>
               }
             />

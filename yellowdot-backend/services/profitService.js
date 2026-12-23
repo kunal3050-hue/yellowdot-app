@@ -2,7 +2,8 @@
  * profitService.js — Expense & Profit · the month's profit, read-only
  * ─────────────────────────────────────────────────────────────────────────────
  *   Income   = fee payments recorded in Billing (feePayments, by paymentDate),
- *              not reversed
+ *              not reversed, minus refunds paid back to families (feeRefunds,
+ *              by payout date)
  *   Expenses = approved expenses (expenses, by date)
  *   Payroll  = gross of payroll runs for that year/month that are processed or
  *              locked (not draft, not reversed) — the cost to the school
@@ -19,6 +20,7 @@
 const billing  = require("./billingService");
 const payroll  = require("./payrollService");
 const expenses = require("./expenseService");
+const refundsSvc = require("./feeRefundService");
 const { sumMoney, subtractMoney, isPeriod, periodEnd, periodOf } = require("./billingMoney");
 
 const COUNTED_RUNS = new Set(["processed", "locked"]);
@@ -51,7 +53,7 @@ const margin = (profit, income) => (income > 0 ? Math.round((profit / income) * 
  * Pure. One row per month in `months`, from already-loaded payments,
  * approved expenses and payroll runs.
  */
-function computeMonths(months, { payments = [], approvedExpenses = [], runs = [] }) {
+function computeMonths(months, { payments = [], approvedExpenses = [], runs = [], refunds = [] }) {
   return months.map(month => {
     const paid = payments.filter(p => !p.reversed && (p.paymentDate || "").startsWith(month));
     const spent = approvedExpenses.filter(e => e.status === "approved" && (e.date || "").startsWith(month));
@@ -59,7 +61,10 @@ function computeMonths(months, { payments = [], approvedExpenses = [], runs = []
     const monthRuns = runs.filter(r => COUNTED_RUNS.has(r.status) && Number(r.year) === y && Number(r.month) === m);
     const payrollRows = monthRuns.map(r => ({ gross: r.totals?.gross || 0 }));
 
-    const income = sumMoney(paid, "amount");
+    const refunded = refunds.filter(r => r.status === "paid" && (r.paidOutDate || "").startsWith(month));
+    const feesCollected = sumMoney(paid, "amount");
+    const refundTotal = sumMoney(refunded, "amount");
+    const income = subtractMoney(feesCollected, refundTotal);
     const expenseTotal = sumMoney(spent, "amount");
     const payrollTotal = sumMoney(payrollRows, "gross");
     const costs = sumMoney([{ v: expenseTotal }, { v: payrollTotal }], "v");
@@ -68,6 +73,7 @@ function computeMonths(months, { payments = [], approvedExpenses = [], runs = []
     return {
       month,
       income, paymentsCount: paid.length,
+      feesCollected, refunds: refundTotal, refundsCount: refunded.length,
       expenses: expenseTotal, expensesCount: spent.length,
       payroll: payrollTotal, payrollRuns: monthRuns.map(r => ({ runId: r.runId, status: r.status })),
       costs, profit, margin: margin(profit, income),
@@ -82,12 +88,13 @@ function byCategory(approvedExpenses, month) {
 }
 
 async function load(schoolId, from, to) {
-  const [payments, approvedExpenses, runs] = await Promise.all([
+  const [payments, approvedExpenses, runs, refunds] = await Promise.all([
     billing.listPayments({ schoolId, from, to, includeReversed: false }),
     expenses.approvedBetween(schoolId, from, to),
     payroll.listRuns({ schoolId }),
+    refundsSvc.paidBetween(schoolId, from, to),
   ]);
-  return { payments, approvedExpenses, runs };
+  return { payments, approvedExpenses, runs, refunds };
 }
 
 /** The P&L for one month, with expenses by category and how income came in. */
@@ -123,6 +130,7 @@ async function trend(schoolId, { endMonth = periodOf(), months = 12 } = {}) {
   const rows = computeMonths(list, data);
   const totals = {
     income:   sumMoney(rows, "income"),
+    refunds:  sumMoney(rows, "refunds"),
     expenses: sumMoney(rows, "expenses"),
     payroll:  sumMoney(rows, "payroll"),
   };

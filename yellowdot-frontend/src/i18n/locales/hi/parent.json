@@ -565,6 +565,7 @@
     "discount": "छूट",
     "total": "कुल",
     "alreadyPaid": "पहले से भुगतान",
+    "gst": "जीएसटी",
     "viewInvoice": "बिल देखें",
     "viewInvoiceAria": "बिल {{number}} देखें",
     "download": "डाउनलोड",

@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, CalendarClock, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -79,6 +79,7 @@ export const SECTIONS = [
       { id: "billing",       label: "Billing",       path: "/billing",       routeKey: "billing",       icon: Wallet,   description: "Fee plans, invoices, payments and who still owes what." },
       // desktopOnly: Control Center leaves it out on a phone-sized screen.
       { id: "expense_profit", label: "Expense & Profit", path: "/expense-profit", routeKey: "expense-profit", icon: PiggyBank, desktopOnly: true, description: "Record expenses with receipts, approve them, and see the month's profit." },
+      { id: "fee_adjustments", label: "Discounts & GST", path: "/fee-adjustments", routeKey: "fee-adjustments", icon: BadgePercent, desktopOnly: true, description: "Sibling discounts, concessions, late fees, refunds and GST on fees." },
     ],
   },
   {

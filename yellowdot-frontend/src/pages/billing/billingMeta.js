@@ -81,6 +81,8 @@ const LABELS = Object.fromEntries([
   ...FEE_TYPES.map(f => [f.value, f.label]),
   ...CADENCES.map(c => [c.value, c.label]),
   ...PAYMENT_MODES.map(p => [p.value, p.label]),
+  // Written by the late-fee rule (feePricing.LATE_FEE_TYPE), never by a plan.
+  ["late_fee", "Late fee"],
 ]);
 
 /** A stored enum value as the word a person reads. */

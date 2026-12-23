@@ -65,7 +65,9 @@ export default function InvoiceDocumentView({ invoiceId, onLoaded, load: fetchDo
       key: line.lineId, label: line.label,
       // A fee due before the rest of the bill says so on the printed copy —
       // the family reads this one, not the screen.
-      sub: line.dueDate ? `${line.feeType} · due ${prettyDate(line.dueDate)}` : line.feeType,
+      sub: line.kind === "discount" ? "Discount"
+        : line.kind === "late_fee" ? "Late fee"
+          : line.dueDate ? `${line.feeType} · due ${prettyDate(line.dueDate)}` : line.feeType,
       price: inr(line.amount), qty: 1, total: inr(line.amount),
     })),
     ...(invoice.adjustments || []).map(adj => ({
@@ -109,10 +111,17 @@ export default function InvoiceDocumentView({ invoiceId, onLoaded, load: fetchDo
           { label: "Invoice No", value: invoice.invoiceNumber },
           { label: "Date",       value: prettyDate(invoice.invoiceDate) },
           { label: "Due",        value: prettyDate(invoice.dueDate) },
+          ...(invoice.gstin ? [{ label: "GSTIN", value: invoice.gstin }] : []),
         ]}
         rows={rows}
         totals={[
           { label: "Subtotal", value: inr(invoice.subtotal ?? invoice.totalAmount) },
+          // GST per fee type, CGST and SGST half the rate each (feePricing.computeGst).
+          ...(invoice.taxRows || []).flatMap(t => [
+            { label: `CGST ${t.rate / 2}% (${t.feeType})`, value: inr(t.cgst) },
+            { label: `SGST ${t.rate / 2}% (${t.feeType})`, value: inr(t.sgst) },
+          ]),
+          ...((invoice.adjustments || []).length ? [{ label: "Credit notes", value: inr(invoice.adjustmentTotal) }] : []),
           { label: "Total",    value: inr(invoice.totalAmount) },
           { label: "Paid",     value: inr(invoice.paidAmount) },
           {

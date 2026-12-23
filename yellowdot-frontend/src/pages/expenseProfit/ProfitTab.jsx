@@ -56,7 +56,9 @@ export default function ProfitTab({ meta }) {
 
       <KpiRow maxWidth={1100}>
         <KpiCard label="Fee income" value={data ? inr(data.income) : "—"} loading={loading}
-          comparison={data ? `${num(data.paymentsCount)} payments in Billing` : undefined} />
+          comparison={data ? (data.refunds > 0
+            ? `${inr(data.feesCollected)} collected − ${inr(data.refunds)} refunded`
+            : `${num(data.paymentsCount)} payments in Billing`) : undefined} />
         <KpiCard label="Expenses" value={data ? inr(data.expenses) : "—"} loading={loading}
           comparison={data ? `${num(data.expensesCount)} approved` : undefined} />
         <KpiCard label="Payroll" value={data ? inr(data.payroll) : "—"} loading={loading}
