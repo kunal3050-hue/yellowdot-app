@@ -314,6 +314,11 @@ export async function getTimetable(studentId, week) {
 // ── Transport ───────────────────────────────────────────────────────
 /** { studentId, today, route: { name, vehicleNumber, driverName, driverPhone, attendantName, attendantPhone, stop } | null,
  *    trip: { id, direction, status, childStatus, childAt, lastLocation, stale, nearNotified, endedAt } | null } */
+export async function getExtraHours(studentId) {
+  const { data } = await api.get("/api/parent/extra-hours", { params: studentId ? { studentId } : {} });
+  return data;
+}
+
 export async function getTransport(studentId) {
   const { data } = await api.get("/api/parent/transport", { params: studentId ? { studentId } : {} });
   return data;

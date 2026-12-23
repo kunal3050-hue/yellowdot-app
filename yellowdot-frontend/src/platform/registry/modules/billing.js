@@ -153,4 +153,32 @@ export const feeAdjustmentsModule = defineModule({
   ],
 });
 
-export default [billingModule, expenseProfitModule, feeAdjustmentsModule];
+/**
+ * Daycare Extra Hours — time a daycare child spends outside their hours (from
+ * attendance check-in/out), priced by grace + per-started-block rule, reviewed
+ * by an admin and billed on the child's next invoice. Parents see the log and
+ * get a push (/parent-extra-hours). Desktop only.
+ */
+export const extraHoursModule = defineModule({
+  id: "extra_hours",
+  label: "Daycare Extra Hours",
+  icon: "Timer",
+  category: "billing",
+  capability: "extra_hours.view",
+  actions: ["view", "edit", "approve", "export"],
+  desktopOnly: true,
+  keywords: [
+    "extra hours", "extra time", "late pickup", "late pick-up", "overtime", "daycare hours",
+    "after hours", "early drop", "hourly charge", "late collection",
+  ],
+  routes: [
+    {
+      path: "/extra-hours", routeKey: "extra-hours", label: "Extra Hours", icon: "Timer",
+      nav: [{ category: "billing", order: 55 }],
+      grid: { section: "students", label: "Extra Hours", icon: "Timer",
+              description: "Daycare time outside each child's hours, reviewed and billed on the next invoice." },
+    },
+  ],
+});
+
+export default [billingModule, expenseProfitModule, feeAdjustmentsModule, extraHoursModule];

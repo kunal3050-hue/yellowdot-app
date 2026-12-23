@@ -191,6 +191,8 @@ async function seedRoles() {
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
         inventory:      { view: true, create: true, edit: true, delete: true, export: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
+        // Daycare extra hours: the rule, review/waive, billed on the next invoice.
+        extra_hours:       { view: true, edit: true, approve: true, export: true },
       },
     },
     center_owner: {
@@ -214,6 +216,8 @@ async function seedRoles() {
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
         inventory:      { view: true, create: true, edit: true, delete: true, export: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
+        // Daycare extra hours: the rule, review/waive, billed on the next invoice.
+        extra_hours:       { view: true, edit: true, approve: true, export: true },
       },
     },
     center_admin: {
@@ -235,6 +239,8 @@ async function seedRoles() {
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: false, export: true },
         inventory:      { view: true, create: true, edit: true, delete: false, export: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: false, export: true },
+        // Daycare extra hours: the rule, review/waive, billed on the next invoice.
+        extra_hours:       { view: true, edit: true, approve: true, export: true },
         documents: { view: true, create: true, delete: false },
       },
     },
@@ -664,6 +670,7 @@ async function main() {
     "lessonPlans", "curriculumActivities", "timetables", "timetableChanges", "transportRoutes", "transportTrips",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
     "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
+    "extraHoursCharges", "daycareHours",
   ]);
 
   const students = buildStudents();

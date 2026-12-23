@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, CalendarClock, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Boxes,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Boxes, Timer,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -80,6 +80,7 @@ export const SECTIONS = [
       // desktopOnly: Control Center leaves it out on a phone-sized screen.
       { id: "expense_profit", label: "Expense & Profit", path: "/expense-profit", routeKey: "expense-profit", icon: PiggyBank, desktopOnly: true, description: "Record expenses with receipts, approve them, and see the month's profit." },
       { id: "fee_adjustments", label: "Discounts & GST", path: "/fee-adjustments", routeKey: "fee-adjustments", icon: BadgePercent, desktopOnly: true, description: "Sibling discounts, concessions, late fees, refunds and GST on fees." },
+      { id: "extra_hours", label: "Extra Hours", path: "/extra-hours", routeKey: "extra-hours", icon: Timer, desktopOnly: true, description: "Daycare time outside each child's hours, reviewed and billed on the next invoice." },
     ],
   },
   {

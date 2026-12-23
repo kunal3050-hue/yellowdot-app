@@ -104,6 +104,8 @@ const TYPES = {
   TRANSPORT_BOARDED:  "transport_boarded",
   TRANSPORT_DROPPED:  "transport_dropped",
   TRANSPORT_NEAR_STOP: "transport_near_stop",
+  // Daycare extra hours
+  DAYCARE_EXTRA_HOURS: "daycare_extra_hours",
 };
 
 // ── Priority levels ───────────────────────────────────────────────
@@ -164,6 +166,7 @@ const TYPE_META = {
   [TYPES.TRANSPORT_BOARDED]:   { priority: PRIORITY.HIGH },
   [TYPES.TRANSPORT_DROPPED]:   { priority: PRIORITY.HIGH },
   [TYPES.TRANSPORT_NEAR_STOP]: { priority: PRIORITY.HIGH },
+  [TYPES.DAYCARE_EXTRA_HOURS]: { priority: PRIORITY.MEDIUM },
 };
 
 // Anti-spam: within this window, batch notifications with the same batchKey

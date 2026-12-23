@@ -128,6 +128,7 @@ const feeAdjustmentRoutes    = require("./routes/feeAdjustmentRoutes");
 const timetableRoutes        = require("./routes/timetableRoutes");
 const staffChecklistRoutes   = require("./routes/staffChecklistRoutes");
 const transportRoutes        = require("./routes/transportRoutes");
+const extraHoursRoutes       = require("./routes/extraHoursRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
@@ -154,6 +155,7 @@ const medicationReminders    = require("./services/medicationReminders");
 const enquiryFollowUps       = require("./services/enquiryFollowUps");
 const milestoneScheduler     = require("./services/milestoneScheduler");
 const staffChecklistScheduler = require("./services/staffChecklistScheduler");
+const extraHoursScheduler    = require("./services/extraHoursScheduler");
 const billingNotifications   = require("./services/billingNotifications");
 
 // ── Services (for inline routes below) ────────────────────────────
@@ -215,6 +217,7 @@ app.use(feeAdjustmentRoutes);  // /api/fee-adjustments/* (Discounts, Late Fees, 
 app.use(timetableRoutes);      // /api/timetable/*     (Timetable — admins edit, teachers view)
 app.use(staffChecklistRoutes); // /api/staff-checklists/* (Staff Checklists — staff tick, managers build)
 app.use(transportRoutes);      // /api/transport/*     (Transport — routes, trips, live van location)
+app.use(extraHoursRoutes);     // /api/extra-hours/*   (Daycare extra hours — rule, review, billing)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)
 app.use(staffRoutes);          // /api/staff/*       (Staff Management — Phase 1)
 app.use(departmentRoutes);     // /api/departments/* (Staff Management — Departments)
@@ -680,6 +683,7 @@ if (require.main === module) {
     milestoneScheduler.start();
     // Same guard: tests must never ring the staff bell about checklists.
     staffChecklistScheduler.start();
+    extraHoursScheduler.start();
     billingNotifications.start();
   });
 

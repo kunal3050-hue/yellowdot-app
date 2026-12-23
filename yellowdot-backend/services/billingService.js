@@ -671,7 +671,7 @@ async function _loadStudent(studentId, schoolId) {
  * A per-fee date can only pull the date EARLIER, never later: a plan cannot
  * push a fee past the school's own due day by setting a later one.
  */
-async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, notes, generatedBy, gstin = "", gstRates = {} }, ctx) {
+async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, notes, generatedBy, gstin = "", gstRates = {}, extraHoursChargeIds = [] }, ctx) {
   const { schoolId, centerId, actorUserId } = ctx;
   const ym     = period.replace("-", "");
   const ref    = invCol().doc();
@@ -716,6 +716,11 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
 
     tx.set(seq.ref, { seq: seq.next, schoolId, period: ym, updatedAt: nowISO() }, { merge: true });
     tx.set(ref, invoice);
+    // Daycare extra hours carried on this bill are marked billed in the same
+    // transaction, so a charge can never land on two invoices.
+    if (extraHoursChargeIds.length > 0) {
+      require("./extraHoursService").markBilledInTx(tx, extraHoursChargeIds, invoice);
+    }
     audit.logInTransaction(tx, {
       schoolId, centerId: invoice.centerId, actorUserId,
       action: generatedBy === "plan" ? audit.ACTIONS.INVOICE_GENERATE : audit.ACTIONS.INVOICE_CREATE,
@@ -940,6 +945,16 @@ async function generateForPeriod({
 
   const pctx = await _pricingContext(schoolId, { studentDocs: stuSnap.docs });
 
+  // Approved daycare extra hours not yet billed, per child. Added AFTER
+  // pricing so sibling discounts and concessions never reduce them; GST still
+  // applies at the daycare rate.
+  let extraHours = new Map();
+  try {
+    extraHours = await require("./extraHoursService").unbilledLines(schoolId, { before: today() });
+  } catch (err) {
+    console.warn(`[billing] extra hours unavailable for ${period}: ${err.message}`);
+  }
+
   // A void invoice does not count as already billed — voiding one is how a
   // staff member asks for that child's invoice to be raised again.
   const alreadyBilled = new Set(existing.filter(i => !i.voided).map(i => i.studentId));
@@ -981,7 +996,8 @@ async function generateForPeriod({
     const matching = duePlans
       .map(d => d.plan)
       .filter(p => planApplies(p, cls, studentId));
-    if (matching.length === 0) {
+    const xh = extraHours.get(studentId) || null;
+    if (matching.length === 0 && !xh) {
       unmatched.push({ studentId, studentName: name, class: cls });
       continue;
     }
@@ -994,6 +1010,7 @@ async function generateForPeriod({
       dueDate: p.dueDayOfMonth ? dueDateInPeriod(period, p.dueDayOfMonth) : "",
     }));
     const priced = _priceLines(feeLines, { studentId, period }, pctx);
+    if (xh) priced.lines.push({ ...xh.line });
 
     planned.push({
       student: {
@@ -1004,6 +1021,7 @@ async function generateForPeriod({
       gstin: priced.gstin,
       gstRates: priced.gstRates,
       preview: _previewTotals(priced.lines, priced.gstRates),
+      extraHoursChargeIds: xh ? xh.chargeIds : [],
     });
   }
 
@@ -1061,6 +1079,7 @@ async function generateForPeriod({
       lines: item.lines, student: item.student, period,
       invoiceDate: today(), dueDate: due, notes: "", generatedBy: "plan",
       gstin: item.gstin, gstRates: item.gstRates,
+      extraHoursChargeIds: item.extraHoursChargeIds,
     }, { schoolId, centerId, actorUserId });
     billingNotif.invoiceRaised(invoice, { schoolId });
 
@@ -1131,8 +1150,14 @@ async function voidInvoice(invoiceId, reason, ctx = {}) {
     updatedAt:  nowISO(),
   };
 
+  // Daycare extra hours on this bill go back to "approved" for the next one.
+  let xhRefs = [];
+  try { xhRefs = await require("./extraHoursService").billedRefsFor(schoolId, snap.id); }
+  catch (err) { console.warn(`[billing] could not read extra hours for ${snap.id}: ${err.message}`); }
+
   await db.runTransaction(async (tx) => {
     tx.update(invCol().doc(snap.id), updates);
+    if (xhRefs.length > 0) require("./extraHoursService").releaseInTx(tx, xhRefs);
     audit.logInTransaction(tx, {
       schoolId, centerId: before.centerId || centerId, actorUserId,
       action: audit.ACTIONS.INVOICE_VOID,

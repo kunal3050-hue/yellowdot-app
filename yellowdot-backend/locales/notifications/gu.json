@@ -348,6 +348,10 @@
       "title": "સ્ટોરનો નવો ઓર્ડર: {{child}}",
       "message_one": "{{parent|aParent}} એ 1 વસ્તુ ઓર્ડર કરી ({{items}}), {{total}}. પૈસા ઓફિસમાં ભરાશે.",
       "message_other": "{{parent|aParent}} એ {{count}} વસ્તુઓ ઓર્ડર કરી ({{items}}), {{total}}. પૈસા ઓફિસમાં ભરાશે."
+    },
+    "extraHours": {
+      "title": "⏰ ડેકેરમાં વધારાનો સમય",
+      "message": "{{name}} {{day}} ના રોજ ડેકેરના સમય કરતાં {{minutes}} મિનિટ વધુ રહ્યા. ₹{{amount}} શાળાની સમીક્ષા માટે બાકી છે."
     }
   },
   "values": {
