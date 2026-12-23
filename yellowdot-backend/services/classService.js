@@ -10,7 +10,7 @@
  * holidays and events match on `students.classId`. So a class keeps both in
  * step: creating or renaming one sets `class` and `classId` on its children,
  * and a rename carries the new name to batches, teacher and room
- * allocations, timetables and consent forms.
+ * allocations, timetables and their day changes, and consent forms.
  *
  * Collection
  *   classes/{id}
@@ -178,8 +178,10 @@ async function cascadeRename(schoolId, cls, oldKey) {
       if ((x.classKey || classKey(x.className)) === oldKey) updates.push([d.ref, { className: cls.name, classKey: cls.key }]);
     }
   }
-  for (const d of await docsOf("timetables", schoolId)) {
-    if (d.data().classId === cls.id) updates.push([d.ref, { className: cls.name }]);
+  for (const c of ["timetables", "timetableChanges"]) {
+    for (const d of await docsOf(c, schoolId)) {
+      if (d.data().classId === cls.id) updates.push([d.ref, { className: cls.name }]);
+    }
   }
   for (const d of await docsOf("consentForms", schoolId)) {
     const x = d.data();

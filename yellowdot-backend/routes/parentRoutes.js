@@ -44,6 +44,7 @@ const medicationSvc                  = require("../services/medicationService");
 const chatSvc                        = require("../services/chatService");
 const consentSvc                     = require("../services/consentFormService");
 const lessonSvc                      = require("../services/lessonPlanService");
+const timetableSvc                   = require("../services/timetableService");
 const assessSvc                      = require("../services/assessmentService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
@@ -814,6 +815,28 @@ router.get("/api/parent/progress-reports/:id/pdf", loadParent, async (req, res) 
     const report = await assessSvc.publishedReport(req.params.id, id, req.parent.schoolId);
     await require("./assessmentRoutes").sendPdf(res, report, req.parent.schoolId);
   } catch (e) { sendReportError(res, e, "GET /api/parent/progress-reports/:id/pdf"); }
+});
+
+// ── Timetable ──────────────────────────────────────────────────────
+// The week as it will run for the child's class: the weekly schedule, with
+// that date's change where there is one. Lesson plan activities only once
+// the week plan is shared. Only a linked child in the parent's school.
+
+// GET /api/parent/timetable?studentId=&week=YYYY-MM-DD
+router.get("/api/parent/timetable", loadParent, async (req, res) => {
+  try {
+    const studentId = req.query.studentId || req.parent.studentIds?.[0];
+    if (!studentId || !req.parent.studentIds?.includes(studentId)) return res.status(404).json(CHILD_NOT_FOUND);
+    const child = await lessonSvc.childById(studentId, req.parent.schoolId);
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const cls = await timetableSvc.classOfChild(child, req.parent.schoolId);
+    if (!cls) return res.json({ classId: "", className: child.className || "", week: "", days: [], hasTemplate: false });
+    res.json(await timetableSvc.weekView(req.parent.schoolId, cls, String(req.query.week || ""), { parent: true }));
+  } catch (e) {
+    if (e && e.name === "TimetableError") return res.status(e.status).json({ error: e.message, code: e.code });
+    console.error("[GET /api/parent/timetable]", e?.message);
+    res.status(500).json({ error: "Could not load the timetable." });
+  }
 });
 
 router.parentOnly = parentOnly;

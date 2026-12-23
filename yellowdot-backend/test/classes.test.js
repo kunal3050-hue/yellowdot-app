@@ -130,6 +130,7 @@ test("a rename reaches children, batches, allocations, timetables and consent fo
   fake.seed("teacherAllocations", "t1", { schoolId: "S1", className: "LKG", classKey: "lkg", userId: "u1" });
   fake.seed("classroomAllocations", "c1", { schoolId: "S1", className: "LKG", classKey: "lkg" });
   fake.seed("timetables", "S1__3", { schoolId: "S1", classId: "3", className: "LKG" });
+  fake.seed("timetableChanges", "S1__3__2027-01-05", { schoolId: "S1", classId: "3", className: "LKG", date: "2027-01-05" });
   fake.seed("consentForms", "f1", { schoolId: "S1", classIds: ["5", "3"], classNames: ["Daycare", "LKG"] });
   fake.seed("batches", "bx", { schoolId: "S2", className: "LKG", classKey: "lkg", name: "Theirs" });
 
@@ -140,6 +141,7 @@ test("a rename reaches children, batches, allocations, timetables and consent fo
   assert.equal(fake.peek("teacherAllocations", "t1").className, "Junior KG");
   assert.equal(fake.peek("classroomAllocations", "c1").classKey, "junior kg");
   assert.equal(fake.peek("timetables", "S1__3").className, "Junior KG");
+  assert.equal(fake.peek("timetableChanges", "S1__3__2027-01-05").className, "Junior KG");
   assert.deepEqual(fake.peek("consentForms", "f1").classNames, ["Daycare", "Junior KG"]);
   assert.equal(fake.peek("batches", "bx").className, "LKG", "another school's batch is untouched");
   assert.equal((await call("admin", "PUT", `${URL_}/3`, { name: "Daycare" })).body.code, "DUPLICATE_NAME");

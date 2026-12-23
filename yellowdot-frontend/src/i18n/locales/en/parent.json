@@ -50,6 +50,7 @@
     "medication": "Medication",
     "formsConsent": "Forms & Consent",
     "learning": "Learning",
+    "timetable": "Timetable",
     "progress": "Progress",
     "fees": "Fees"
   },
@@ -173,6 +174,14 @@
       "creative": "Art & craft",
       "music": "Music & movement",
       "sensory": "Sensory play"
+    },
+    "slotKind": {
+      "activity": "Activity",
+      "routine": "Routine",
+      "meal": "Meal",
+      "nap": "Nap",
+      "play": "Play",
+      "other": "Other"
     },
     "ageGroup": {
       "playgroup": "Playgroup (2–3)",
@@ -625,6 +634,19 @@
     "askAtHome": "Ask {{name}} about these at home: talking about the day helps the learning stick.",
     "progress": "{{className}} · {{done}} of {{total}} activities done so far",
     "done": "✓ Done"
+  },
+  "timetable": {
+    "title": "Timetable",
+    "subtitle": "{{name}}'s day at school",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "loadFailed": "Could not load the timetable.",
+    "empty": "The school hasn't added a timetable for this class yet.",
+    "closed": "School closed: {{reason}}",
+    "changed": "A different day: {{reason}}",
+    "nothing": "Nothing scheduled for {{day}}.",
+    "now": "Now",
+    "alsoLearning": "Also learning today"
   },
   "chat": {
     "centre": "Centre",

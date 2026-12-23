@@ -60,6 +60,7 @@ const FEATURES = [
   { key: "EVENTS",             label: "Events",              stage: "ga", defaultByEnv: ALL,      minPlan: "professional" },
   { key: "CONSENT_FORMS",      label: "Digital Forms & Consent", stage: "ga", defaultByEnv: ALL,  minPlan: "professional" },
   { key: "LESSON_PLANS",       label: "Lesson Plans & Curriculum", stage: "ga", defaultByEnv: ALL, minPlan: "professional" },
+  { key: "TIMETABLE",          label: "Timetable",           stage: "ga", defaultByEnv: ALL,      minPlan: null },
   { key: "ASSESSMENTS",        label: "Assessments & Progress Reports", stage: "ga", defaultByEnv: ALL, minPlan: "professional" },
   { key: "ADMISSIONS",         label: "Admissions & Enquiries", stage: "ga", defaultByEnv: ALL, minPlan: "professional" },
   { key: "PTM",                label: "Parent-Teacher Meetings", stage: "ga", defaultByEnv: ALL,  minPlan: "professional" },
@@ -74,7 +75,6 @@ const FEATURES = [
 
   // ── Not yet built ──────────────────────────────────────────────────────
   { key: "MESSAGING",          label: "Parent Messaging",    stage: "internal", defaultByEnv: OFF, minPlan: null },
-  { key: "TIMETABLE",          label: "Timetable",           stage: "internal", defaultByEnv: OFF, minPlan: null },
   { key: "PAYROLL",            label: "Payroll",             stage: "internal", defaultByEnv: OFF, minPlan: "enterprise" },
   { key: "AI_INSIGHTS",        label: "AI Insights",         stage: "internal", defaultByEnv: OFF, minPlan: null },
 ];

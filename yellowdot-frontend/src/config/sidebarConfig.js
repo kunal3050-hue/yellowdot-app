@@ -210,6 +210,13 @@ export const SIDEBAR_GROUPS = [
         icon:     "UserCheck",
       },
       {
+        id:       "timetable",
+        label:    "Timetable",
+        path:     "/timetable",
+        routeKey: ROUTES.TIMETABLE,
+        icon:     "CalendarClock",
+      },
+      {
         id:       "lesson-plans",
         label:    "Lesson Plans",
         path:     "/lesson-plans",

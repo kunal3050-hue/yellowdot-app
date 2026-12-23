@@ -206,6 +206,31 @@ export const lessonPlansModule = defineModule({
 });
 
 /**
+ * Timetable — each class's repeating Monday–Saturday schedule and day changes
+ * (holidays, special days), with the week's lesson plan activities by
+ * learning area. Admins build it on a computer; teachers and parents read it
+ * on their phones (parents through /parent-timetable).
+ */
+export const timetableModule = defineModule({
+  id: "timetable",
+  label: "Timetable",
+  icon: "CalendarClock",
+  category: "academics",
+  capability: "timetable.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["timetable", "time table", "schedule", "daily schedule", "routine", "class schedule", "periods", "day plan", "holiday"],
+  surfaces: { care: { order: 63, roles: { teacher: 19, admin: 63 } } },
+  routes: [
+    {
+      path: "/timetable", routeKey: "timetable", label: "Timetable", icon: "CalendarClock",
+      nav: [{ category: "academics", order: 59 }],
+      grid: { section: "academics", label: "Timetable", icon: "CalendarClock",
+              description: "Each class's daily schedule and day changes, for teachers and parents." },
+    },
+  ],
+});
+
+/**
  * Assessments & Progress Reports — a skills checklist by age group and
  * learning area, ratings and remarks by term with moments from Child Journey,
  * principal review, and a progress report PDF for parents.
@@ -232,5 +257,5 @@ export const assessmentsModule = defineModule({
 export default [
   academicsClassesModule, academicsBatchesModule, academicsTeacherAllocationModule,
   academicsClassroomAllocationModule, academicsStudentAllocationModule, myClassesModule, childJourneyModule,
-  certificatesModule, lessonPlansModule, assessmentsModule,
+  certificatesModule, lessonPlansModule, timetableModule, assessmentsModule,
 ];

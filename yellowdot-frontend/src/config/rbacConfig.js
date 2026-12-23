@@ -159,6 +159,8 @@ export const PERMISSION_CATEGORIES = [
       { id: "classes_batches",       label: "Classes & Batches",       actions: ["view"] },
       { id: "academic_allocation",   label: "Teacher & Classroom Allocation", actions: ["view"] },
       { id: "student_enrollment",    label: "Student Enrollment",       actions: ["view"] },
+      // Weekly schedule per class and day changes (routes/timetableRoutes.js).
+      { id: "timetable",             label: "Timetable",                actions: ["view", "create", "edit", "delete"] },
     ],
   },
   {
@@ -285,6 +287,7 @@ const MODULE_ROUTE_MAP = {
   ptm:           ["ptm"],
   consent_forms: ["consent-forms"],
   lesson_plans:  ["lesson-plans"],
+  timetable:     ["timetable"],
   assessments:   ["assessments"],
 };
 
@@ -521,6 +524,12 @@ export const PERMISSION_DESCRIPTIONS = {
     create: "Write consent forms from templates",
     edit:   "Send forms to parents, change due dates, close and reopen them",
     delete: "Delete draft forms",
+  },
+  timetable: {
+    view:   "See each class's timetable for the week, with day changes",
+    create: "Build a class's weekly timetable and add day changes",
+    edit:   "Change weekly timetables and day changes",
+    delete: "Remove day changes",
   },
   lesson_plans: {
     view:   "Read the class's week, month and year plans and the activity library",
