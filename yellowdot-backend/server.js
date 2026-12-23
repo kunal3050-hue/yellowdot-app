@@ -126,6 +126,7 @@ const expenseRoutes          = require("./routes/expenseRoutes");
 const inventoryRoutes        = require("./routes/inventoryRoutes");
 const feeAdjustmentRoutes    = require("./routes/feeAdjustmentRoutes");
 const timetableRoutes        = require("./routes/timetableRoutes");
+const staffChecklistRoutes   = require("./routes/staffChecklistRoutes");
 const transportRoutes        = require("./routes/transportRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
@@ -152,6 +153,7 @@ const billingScheduler       = require("./services/billingScheduler");
 const medicationReminders    = require("./services/medicationReminders");
 const enquiryFollowUps       = require("./services/enquiryFollowUps");
 const milestoneScheduler     = require("./services/milestoneScheduler");
+const staffChecklistScheduler = require("./services/staffChecklistScheduler");
 const billingNotifications   = require("./services/billingNotifications");
 
 // ── Services (for inline routes below) ────────────────────────────
@@ -211,6 +213,7 @@ app.use(inventoryRoutes);      // /api/inventory/* (Inventory & School Store —
 app.use(expenseRoutes);        // /api/expenses/*, /api/profit/* (Expense & Profit — owners/admins, desktop only)
 app.use(feeAdjustmentRoutes);  // /api/fee-adjustments/* (Discounts, Late Fees, Refunds & GST — owners/admins, desktop only)
 app.use(timetableRoutes);      // /api/timetable/*     (Timetable — admins edit, teachers view)
+app.use(staffChecklistRoutes); // /api/staff-checklists/* (Staff Checklists — staff tick, managers build)
 app.use(transportRoutes);      // /api/transport/*     (Transport — routes, trips, live van location)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)
 app.use(staffRoutes);          // /api/staff/*       (Staff Management — Phase 1)
@@ -675,6 +678,8 @@ if (require.main === module) {
     enquiryFollowUps.start();
     // Same guard: tests must never post birthdays to real Journeys.
     milestoneScheduler.start();
+    // Same guard: tests must never ring the staff bell about checklists.
+    staffChecklistScheduler.start();
     billingNotifications.start();
   });
 

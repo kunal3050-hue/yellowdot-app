@@ -147,6 +147,7 @@ export const SECTIONS = [
     items: [
       { id: "staff",             label: "Staff",             path: "/staff/dashboard",   routeKey: "staff-dashboard",   icon: Briefcase, description: "Team directory, roles and staff management." },
       { id: "staff_attendance",  label: "Staff Attendance",  path: "/staff/attendance",  routeKey: "staff-attendance",  icon: UserCheck, description: "Staff check-in, check-out and shift tracking." },
+      { id: "staff_checklists",  label: "Checklists",        path: "/staff/checklists",  routeKey: "staff-checklists",  icon: ListChecks, description: "Daily duties, safety audits and onboarding lists, ticked by staff with photos." },
       { id: "roles_permissions",label: "Roles & Permissions",path: "/roles-permissions",routeKey: "roles-permissions",icon: Shield,    description: "Control what each role can see and do." },
     ],
   },

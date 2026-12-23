@@ -98,6 +98,7 @@
     "notifications": "सूचनाएँ",
     "security": "सुरक्षा",
     "my_classes": "मेरी कक्षाएँ",
+    "staff_checklists": "चेकलिस्ट",
     "transport": "परिवहन"
   },
   "areas": {
@@ -1156,6 +1157,32 @@
     "inBatch_one": "इस बैच में {{count}} बच्चा",
     "inBatch_other": "इस बैच में {{count}} बच्चे",
     "noChildren": "यहाँ अभी कोई बच्चा नहीं है।"
+  },
+  "checklists": {
+    "loadFailed": "आपकी चेकलिस्ट लोड नहीं हो सकीं।",
+    "saveFailed": "सेव नहीं हो सका। फिर से कोशिश करें।",
+    "toDo": "करना है",
+    "done": "पूरी",
+    "overdue": "समय निकल गया",
+    "dueToday": "आज {{time}} तक",
+    "dueTodayNoTime": "आज तक",
+    "dueOn": "{{date}} तक",
+    "forPerson": "{{name}} के लिए",
+    "progress": "{{total}} में से {{done}} पूरे",
+    "nothing": "अभी कुछ करना नहीं है। आपको दी गई चेकलिस्ट उसी दिन यहाँ दिखेंगी जिस दिन वे करनी हैं।",
+    "allDone": "आज का सब काम पूरा। 🎉",
+    "noneDone": "आज अभी तक कुछ पूरा नहीं हुआ।",
+    "finished": "सब पूरा हो गया। धन्यवाद!",
+    "finishedLate": "पूरा हुआ, पर तय समय के बाद।",
+    "locked": "यह चेकलिस्ट छूट गई थी और अब बंद है।",
+    "photoNeeded": "फ़ोटो ज़रूरी है",
+    "photoAdded": "फ़ोटो जोड़ी गई",
+    "photoTooBig": "फ़ोटो बहुत बड़ी है। सीमा 5 MB है।",
+    "tickedBy": "{{name}} ने टिक किया",
+    "addPhoto": "फ़ोटो जोड़ें",
+    "addNote": "नोट जोड़ें",
+    "notePlaceholder": "नोट लिखें",
+    "save": "सेव करें"
   },
   "transport": {
     "running": "अभी चल रही ट्रिप",

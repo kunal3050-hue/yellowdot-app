@@ -314,6 +314,16 @@
       "title": "देरी: {{time}} की दवा दर्ज नहीं",
       "message": "{{doses}}। दें या न देने का कारण दर्ज करें।"
     },
+    "staffChecklistOverdue": {
+      "title": "चेकलिस्ट का समय निकल गया: {{title}}",
+      "message": "इसे {{time}} तक पूरा करना था। बाकी आइटम: {{left}}।",
+      "message_notime": "बाकी आइटम: {{left}}।"
+    },
+    "staffChecklistEscalated": {
+      "title_one": "1 चेकलिस्ट पूरी नहीं हुई",
+      "title_other": "{{count}} चेकलिस्ट पूरी नहीं हुईं",
+      "message": "{{lists}}।"
+    },
     "transportBoarded": {
       "title": "🚌 {{name}} वैन में बैठ गए",
       "message": "{{name}} {{time}} पर {{stop}} से वैन में बैठे।"

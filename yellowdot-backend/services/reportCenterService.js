@@ -10,6 +10,7 @@
  *   fees       — this month's billing, dues by child and class  (billingService)
  *   staff      — staff attendance for a month, leave for a year (staffAttendance/leaveService)
  *   admissions — enquiry funnel for a period, enrolment by class (enquiryService, students)
+ *   checklists — staff checklist completion by checklist and person (staffChecklistService)
  *
  * Who may see which section is decided in the route, not here.
  */
@@ -20,6 +21,7 @@ const billing = require("./billingService");
 const enquiries = require("./enquiryService");
 const staffAttendance = require("./staffAttendanceService");
 const leave = require("./leaveService");
+const checklistSvc = require("./staffChecklistService");
 
 class ReportError extends Error {
   constructor(message, status = 400, code = "BAD_REQUEST") {
@@ -309,6 +311,33 @@ async function admissions(schoolId, { from, to } = {}) {
   };
 }
 
+// ── Staff checklists ────────────────────────────────────────────────────────
+
+const STATE_LABEL = { done: "Done", late: "Done late", open: "Open", overdue: "Overdue", missed: "Missed" };
+
+/** Completion over a range; the same numbers as the Checklists page's History tab. */
+async function checklists(schoolId, { from, to } = {}) {
+  const { from: start, to: end } = resolveRange({ from, to });
+  let c;
+  try { c = await checklistSvc.compliance(schoolId, { from: start, to: end }); }
+  catch (e) {
+    if (e && e.name === "ChecklistError") throw new ReportError(e.message, e.status, e.code);
+    throw e;
+  }
+  const kindLabel = Object.fromEntries(checklistSvc.KINDS.map(k => [k.id, k.label]));
+  return {
+    from: c.from, to: c.to, totals: c.totals,
+    byChecklist: c.byChecklist.map(r => ({ ...r, kindLabel: kindLabel[r.kind] || r.kind })),
+    byPerson: c.byPerson,
+    runs: c.runs.map(r => ({
+      dueDate: r.dueDate, dueTime: r.dueTime, title: r.title, kindLabel: kindLabel[r.kind] || r.kind,
+      people: r.subject ? `${r.assigneeNames.join(", ")} (for ${r.subject.name})` : r.assigneeNames.join(", "),
+      className: r.className, done: r.doneCount, total: r.total, state: STATE_LABEL[r.state] || r.state,
+      completedAt: r.completedAt,
+    })),
+  };
+}
+
 // ── CSV ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -334,6 +363,11 @@ const TABLES = {
     enrolment: { pick: r => r.enrolment, cols: [["class", "Class"], ["enrolled", "Enrolled"], ["joined", "Joined in period"]] },
     sources:   { pick: r => r.bySource,  cols: [["label", "Source"], ["value", "Enquiries"]] },
   },
+  checklists: {
+    checklists: { pick: r => r.byChecklist, cols: [["title", "Checklist"], ["kindLabel", "Kind"], ["total", "Runs"], ["done", "On time"], ["late", "Late"], ["overdue", "Overdue"], ["missed", "Missed"], ["open", "Not due yet"], ["rate", "Completed %"], ["onTimeRate", "On time %"]] },
+    people:     { pick: r => r.byPerson,    cols: [["name", "Name"], ["total", "Runs"], ["done", "On time"], ["late", "Late"], ["overdue", "Overdue"], ["missed", "Missed"], ["open", "Not due yet"], ["rate", "Completed %"], ["onTimeRate", "On time %"]] },
+    runs:       { pick: r => r.runs,        cols: [["dueDate", "Due date"], ["dueTime", "Due by"], ["title", "Checklist"], ["kindLabel", "Kind"], ["people", "Assigned to"], ["className", "Class"], ["done", "Items done"], ["total", "Items"], ["state", "Status"], ["completedAt", "Completed at"]] },
+  },
 };
 
 /** A spreadsheet opening this file must never run a cell as a formula. */
@@ -355,5 +389,5 @@ function toCsv(rows, cols) {
 module.exports = {
   ReportError, MAX_DAYS, TABLES,
   resolveRange, toCsv,
-  studentAttendance, fees, staff, admissions,
+  studentAttendance, fees, staff, admissions, checklists,
 };

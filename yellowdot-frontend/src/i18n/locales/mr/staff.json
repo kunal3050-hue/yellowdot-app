@@ -98,6 +98,7 @@
     "notifications": "सूचना",
     "security": "सुरक्षा",
     "my_classes": "माझे वर्ग",
+    "staff_checklists": "चेकलिस्ट",
     "transport": "वाहतूक"
   },
   "areas": {
@@ -1156,6 +1157,32 @@
     "inBatch_one": "या बॅचमध्ये {{count}} मूल",
     "inBatch_other": "या बॅचमध्ये {{count}} मुले",
     "noChildren": "इथे अजून कोणतेही मूल नाही."
+  },
+  "checklists": {
+    "loadFailed": "तुमच्या चेकलिस्ट लोड झाल्या नाहीत.",
+    "saveFailed": "सेव्ह झाले नाही. पुन्हा प्रयत्न करा.",
+    "toDo": "करायचे",
+    "done": "पूर्ण",
+    "overdue": "वेळ उलटली",
+    "dueToday": "आज {{time}} पर्यंत",
+    "dueTodayNoTime": "आज पर्यंत",
+    "dueOn": "{{date}} पर्यंत",
+    "forPerson": "{{name}} साठी",
+    "progress": "{{total}} पैकी {{done}} पूर्ण",
+    "nothing": "सध्या काही करायचे नाही. तुम्हाला दिलेल्या चेकलिस्ट ज्या दिवशी करायच्या त्या दिवशी इथे दिसतील.",
+    "allDone": "आजचे सगळे पूर्ण. 🎉",
+    "noneDone": "आज अजून काही पूर्ण झाले नाही.",
+    "finished": "सगळे पूर्ण झाले. धन्यवाद!",
+    "finishedLate": "पूर्ण झाले, पण ठरलेल्या वेळेनंतर.",
+    "locked": "ही चेकलिस्ट राहून गेली आणि आता बंद आहे.",
+    "photoNeeded": "फोटो आवश्यक",
+    "photoAdded": "फोटो जोडला",
+    "photoTooBig": "फोटो खूप मोठा आहे. मर्यादा 5 MB आहे.",
+    "tickedBy": "{{name}} यांनी टिक केले",
+    "addPhoto": "फोटो जोडा",
+    "addNote": "नोंद जोडा",
+    "notePlaceholder": "नोंद लिहा",
+    "save": "सेव्ह करा"
   },
   "transport": {
     "running": "सध्या सुरू असलेल्या ट्रिप",

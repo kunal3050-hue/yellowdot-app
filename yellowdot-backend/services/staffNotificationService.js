@@ -47,6 +47,8 @@ const TYPES = {
   CHAT_MESSAGE:          "chat_message",
   VISITOR_ARRIVED:       "visitor_arrived",
   ENQUIRY_FOLLOW_UPS:    "enquiry_follow_ups",
+  CHECKLIST_OVERDUE:     "checklist_overdue",
+  CHECKLIST_ESCALATED:   "checklist_escalated",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -106,6 +108,7 @@ async function loginOfStaff(staffId, schoolId) {
 const PUSHED_TYPES = new Set([
   TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, TYPES.MEDICATION_DUE, TYPES.MEDICATION_OVERDUE,
   TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED,
+  TYPES.CHECKLIST_OVERDUE, TYPES.CHECKLIST_ESCALATED,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
 
@@ -371,6 +374,45 @@ const enquiryFollowUps = quietly(async ({ schoolId, userIds, due, overdue }) => 
   });
 });
 
+// ── Staff Checklists ─────────────────────────────────────────────────
+
+/**
+ * A checklist run is past its due time and not done: its assignees, who
+ * may still be active staff. Sent by staffChecklistScheduler.js.
+ */
+const checklistOverdue = quietly(async (run) => {
+  const to = (await Promise.all((run.assigneeIds || []).map(id => resolveStaff(id, run.schoolId)))).flat();
+  return send({
+    schoolId: run.schoolId, to,
+    type:     TYPES.CHECKLIST_OVERDUE,
+    ...text("staffChecklistOverdue", {
+      title: run.title, left: Math.max(0, (run.total || 0) - (run.doneCount || 0)), time: run.dueTime ? fmt12(run.dueTime) : "",
+      ...(run.dueTime ? {} : { _variant: "notime" }),
+    }),
+    deepLink: "/staff/checklists",
+    priority: "high",
+  });
+});
+
+/** Still not done an hour later: one alert to the managers listing them. */
+const checklistEscalated = quietly(async ({ schoolId, runs }) => {
+  const names = runs.slice(0, 6).map(r => {
+    const who = r.completion === "anyone" ? "" : (r.assigneeNames || [])[0];
+    return who ? `${r.title} (${who})` : r.title;
+  });
+  const more = runs.length - names.length;
+  return send({
+    schoolId,
+    to:       await staffWith({ schoolId, routeKey: "staff-checklists-manage" }),
+    type:     TYPES.CHECKLIST_ESCALATED,
+    ...text("staffChecklistEscalated", {
+      count: runs.length, lists: names.join("; ") + (more > 0 ? ` +${more}` : ""),
+    }),
+    deepLink: "/staff/checklists/today",
+    priority: "high",
+  });
+});
+
 // ── One person's list ────────────────────────────────────────────────
 
 /** Newest first, re-worded in the reader's language as it is now. */
@@ -410,6 +452,7 @@ module.exports = {
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
   medicationRequested, medicationStopped, medicationReminder,
   chatMessageReceived, visitorArrived, enquiryFollowUps,
+  checklistOverdue, checklistEscalated,
   staffWith,
   list, unreadCount, markRead, markAllRead,
   shouldPush,

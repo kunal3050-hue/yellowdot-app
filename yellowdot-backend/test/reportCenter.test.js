@@ -26,7 +26,7 @@ function stub(rel, exports) {
   require.cache[file] = { id: file, filename: file, loaded: true, exports };
 }
 
-const ALL_PAGES = ["report-center", "attendance", "billing", "staff-attendance-manage", "staff-leave-approve", "admissions"];
+const ALL_PAGES = ["report-center", "attendance", "billing", "staff-attendance-manage", "staff-leave-approve", "admissions", "staff-checklists-manage"];
 const FULL = { report_center: { view: true, export: true } };
 const VIEW = { report_center: { view: true } };
 const pro = { tenantId: "S1", subscriptionPlan: "professional", planVersion: 1, status: "active" };
@@ -134,11 +134,11 @@ test("sections: what this person can open, and why not", async () => {
   const owner = await get("owner", "/api/report-center/sections");
   assert.equal(owner.status, 200);
   assert.deepEqual(owner.body.sections.map(s => [s.id, s.available]),
-    [["attendance", true], ["fees", true], ["staff", true], ["admissions", true]]);
+    [["attendance", true], ["fees", true], ["staff", true], ["admissions", true], ["checklists", true]]);
   assert.deepEqual(owner.body.can, { export: true });
 
   const noFees = await get("noFees", "/api/report-center/sections");
-  assert.deepEqual(noFees.body.sections.filter(s => !s.available).map(s => [s.id, s.reason]), [["fees", "role"], ["admissions", "role"]]);
+  assert.deepEqual(noFees.body.sections.filter(s => !s.available).map(s => [s.id, s.reason]), [["fees", "role"], ["admissions", "role"], ["checklists", "role"]]);
 
   // A starter school has bought neither Billing, Staff time nor Admissions.
   const st = await get("starter", "/api/report-center/sections");
@@ -224,4 +224,37 @@ test("CSV: needs export, names the file, and defuses formulas", async () => {
   const att = await get("owner", "/api/report-center/attendance/export?table=students&from=2026-12-01&to=2026-12-02");
   assert.match(att.disposition, /attendance-students-2026-12-01_to_2026-12-02\.csv/);
   assert.equal(att.body.replace(/^\uFEFF/, "").trim().split("\r\n").length, 4);
+});
+
+test("staff checklists: completion by checklist and person, CSV of every run", async () => {
+  const cid = "chk1";
+  fake.seed("staffChecklistRuns", `${cid}__2026-12-01__t1`, {
+    schoolId: "S1", checklistId: cid, title: "Opening checks", kind: "daily", period: "2026-12-01",
+    dueDate: "2026-12-01", dueMonth: "2026-12", dueTime: "09:00", dueAt: "2026-12-01T03:30:00.000Z",
+    assigneeIds: ["t1"], assigneeNames: ["Tara"], completion: "each", items: [{ id: "i1", text: "Gate", done: true, doneBy: "t1", doneByName: "Tara" }],
+    doneCount: 1, total: 1, status: "done", completedAt: "2026-12-01T03:00:00.000Z", late: false,
+  });
+  fake.seed("staffChecklistRuns", `${cid}__2026-12-02__t1`, {
+    schoolId: "S1", checklistId: cid, title: "Opening checks", kind: "daily", period: "2026-12-02",
+    dueDate: "2026-12-02", dueMonth: "2026-12", dueTime: "09:00", dueAt: "2026-12-02T03:30:00.000Z",
+    assigneeIds: ["t1"], assigneeNames: ["Tara"], completion: "each", items: [{ id: "i1", text: "Gate", done: false }],
+    doneCount: 0, total: 1, status: "open", completedAt: "", late: false,
+  });
+  const r = await get("owner", "/api/report-center/checklists?from=2026-12-01&to=2026-12-02");
+  assert.equal(r.status, 200);
+  const row = r.body.report.byChecklist[0];
+  assert.equal(row.title, "Opening checks");
+  assert.equal(row.kindLabel, "Daily duty");
+  assert.equal(row.total, 2);
+  assert.equal(row.done, 1);
+  assert.equal(row.missed, 1, "long past and never done");
+  assert.equal(row.rate, 50);
+  assert.equal(r.body.report.byPerson[0].name, "Tara");
+  assert.equal((await get("noFees", "/api/report-center/checklists")).status, 403);
+  const csv = await get("owner", "/api/report-center/checklists/export?table=runs&from=2026-12-01&to=2026-12-02");
+  assert.equal(csv.status, 200);
+  const lines = csv.body.replace(/^\uFEFF/, "").trim().split("\r\n");
+  assert.equal(lines[0], "Due date,Due by,Checklist,Kind,Assigned to,Class,Items done,Items,Status,Completed at");
+  assert.equal(lines.length, 3);
+  assert.ok(lines.some(l => l.includes("Missed")));
 });

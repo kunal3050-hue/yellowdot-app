@@ -129,6 +129,7 @@ const LeaveApply          = lazy(() => import("./pages/staff/leave/LeaveApply"))
 const LeaveApprovals      = lazy(() => import("./pages/staff/leave/LeaveApprovals"));
 const LeaveCalendarPage   = lazy(() => import("./pages/staff/leave/LeaveCalendar"));
 const LeaveReports        = lazy(() => import("./pages/staff/leave/LeaveReports"));
+const StaffChecklists     = lazy(() => import("./pages/staffChecklists/StaffChecklists"));
 // Phase 4 — Payroll
 const PayrollDashboard    = lazy(() => import("./pages/staff/payroll/PayrollDashboard"));
 const SalaryComponents    = lazy(() => import("./pages/staff/payroll/SalaryComponents"));
@@ -928,6 +929,11 @@ function App() {
             <Route path="/staff/leave/approvals"   element={<ProtectedRoute routeKey="staff-leave"><MainLayout><StaffSection><LeaveApprovals /></StaffSection></MainLayout></ProtectedRoute>} />
             <Route path="/staff/leave/calendar"    element={<ProtectedRoute routeKey="staff-leave-approve"><MainLayout><StaffSection><LeaveCalendarPage /></StaffSection></MainLayout></ProtectedRoute>} />
             <Route path="/staff/leave/reports"     element={<ProtectedRoute routeKey="staff-leave-approve"><MainLayout><StaffSection><LeaveReports /></StaffSection></MainLayout></ProtectedRoute>} />
+
+            {/* ── Staff Checklists — everyone ticks their lists; managers build them (desktop). ── */}
+            <Route path="/staff/checklists"        element={<ProtectedRoute routeKey="staff-checklists"><MainLayout><StaffChecklists /></MainLayout></ProtectedRoute>} />
+            {/* Managers' view of everyone's lists today (the overdue alert opens it). */}
+            <Route path="/staff/checklists/today"  element={<ProtectedRoute routeKey="staff-checklists-manage"><Navigate to="/staff/checklists?tab=today" replace /></ProtectedRoute>} />
 
             {/* ── Payroll (Phase 4) ─────────────────────────────────────── */}
             <Route path="/staff/payroll"            element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><StaffSection><PayrollDashboard /></StaffSection></MainLayout></ProtectedRoute>} />

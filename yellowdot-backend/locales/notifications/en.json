@@ -314,6 +314,16 @@
       "title": "Overdue: {{time}} medicine not recorded",
       "message": "{{doses}}. Give it or record why not."
     },
+    "staffChecklistOverdue": {
+      "title": "Checklist overdue: {{title}}",
+      "message": "It was due by {{time}}. Items still to tick: {{left}}.",
+      "message_notime": "Items still to tick: {{left}}."
+    },
+    "staffChecklistEscalated": {
+      "title_one": "1 checklist is not done",
+      "title_other": "{{count}} checklists are not done",
+      "message": "{{lists}}."
+    },
     "transportBoarded": {
       "title": "🚌 {{name}} is on the van",
       "message": "{{name}} got on the van at {{stop}} at {{time}}."
