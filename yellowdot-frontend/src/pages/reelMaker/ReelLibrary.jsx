@@ -6,9 +6,9 @@
  * are fetched with the signed-in token and shown from object URLs.
  */
 import { useEffect, useRef, useState } from "react";
-import { Film, Play, Download, Pencil, Trash2, Clapperboard, Loader2 } from "lucide-react";
+import { Film, Play, Download, Pencil, Trash2, Clapperboard, Loader2, Share2 } from "lucide-react";
 import { Button, Input, Modal, EmptyState, useToast } from "../../components/ui";
-import reelService, { saveBlob, reelFileName } from "../../services/reelService";
+import reelService, { saveBlob, reelFileName, canShareReel, shareReel } from "../../services/reelService";
 import { reportError } from "../../services/reportCenterService";
 import { templateById } from "./templates";
 
@@ -169,7 +169,15 @@ function ReelDialog({ reel, can, limits, onClose, onChanged }) {
     <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
       {can.delete && <Button variant="ghost" leftIcon={<Trash2 size={15} />} onClick={() => setMode("delete")}>Delete</Button>}
       {can.edit && <Button variant="outline" leftIcon={<Pencil size={15} />} onClick={() => setMode("edit")}>Edit details</Button>}
-      <Button variant="primary" leftIcon={<Download size={15} />} disabled={!video}
+      {video && canShareReel(video.blob, reel.title, reel.video?.contentType) && (
+        <Button variant="primary" leftIcon={<Share2 size={15} />} onClick={async () => {
+          try { await shareReel(video.blob, reel.title, reel.description, reel.video?.contentType); }
+          catch { show("Sharing did not work on this device. Download the reel and share it from your gallery.", "error"); }
+        }}>
+          Share
+        </Button>
+      )}
+      <Button variant={video && canShareReel(video.blob, reel.title, reel.video?.contentType) ? "secondary" : "primary"} leftIcon={<Download size={15} />} disabled={!video}
         onClick={() => saveBlob(video.blob, reelFileName(reel.title, reel.video?.contentType))}>
         Download{reel.video?.size ? ` (${fmtMB(reel.video.size)})` : ""}
       </Button>
