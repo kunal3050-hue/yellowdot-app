@@ -299,6 +299,7 @@ export default function ChildJourney() {
           ]}
           addLabel={t("journey.add")}
           addChoices={[
+            { label: t("journey.media"), onClick: () => navigate("/child-journey/media") },
             { label: t("journey.observation"), onClick: () => navigate("/child-journey/observe") },
             { label: t("journey.artwork"), onClick: () => navigate("/child-journey/artwork") },
             { label: t("journey.milestone"), onClick: () => navigate("/child-journey/milestone") },
@@ -341,6 +342,10 @@ export default function ChildJourney() {
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="cj-action" onClick={() => navigate("/child-journey/media")}
+              style={{ padding: "9px 16px", borderRadius: 12, fontSize: 13, display: "flex", alignItems: "center", gap: 5 }}>
+              📸 Photos &amp; Videos
+            </button>
             <button className="cj-action" onClick={() => navigate("/child-journey/observe")}
               style={{ padding: "9px 16px", borderRadius: 12, fontSize: 13, display: "flex", alignItems: "center", gap: 5 }}>
               📝 Observation
@@ -437,11 +442,12 @@ export default function ChildJourney() {
             </div>
             <div style={{ fontSize: 14, color: W.muted1, marginBottom: 20 }}>
               {category === "all"
-                ? "Start building each child's story with observations, artwork, and milestones."
+                ? "Start building each child's story with photos, observations, artwork, and milestones."
                 : "Entries will appear here once you add them."}
             </div>
             {category === "all" && (
               <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+                <button className="cj-action cj-action--primary" onClick={() => navigate("/child-journey/media")} style={{ padding: "9px 18px", borderRadius: 12, fontSize: 13 }}>📸 Photos &amp; Videos</button>
                 <button className="cj-action cj-action--primary" onClick={() => navigate("/child-journey/observe")} style={{ padding: "9px 18px", borderRadius: 12, fontSize: 13 }}>📝 Observation</button>
                 <button className="cj-action cj-action--primary" onClick={() => navigate("/child-journey/artwork")} style={{ padding: "9px 18px", borderRadius: 12, fontSize: 13 }}>🎨 Artwork</button>
                 <button className="cj-action cj-action--primary" onClick={() => navigate("/child-journey/milestone")} style={{ padding: "9px 18px", borderRadius: 12, fontSize: 13 }}>⭐ Milestone</button>

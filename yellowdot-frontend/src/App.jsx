@@ -90,6 +90,7 @@ const BillingFeePlanForm   = lazy(() => import("./pages/billing/FeePlanForm"));
 const BillingInvoiceForm   = lazy(() => import("./pages/billing/InvoiceForm"));
 const NewObservation      = lazy(() => import("./pages/NewObservation"));
 const NewArtwork          = lazy(() => import("./pages/NewArtwork"));
+const NewMedia            = lazy(() => import("./pages/NewMedia"));
 const NewMilestone        = lazy(() => import("./pages/NewMilestone"));
 
 const Holidays            = lazy(() => import("./pages/Holidays"));
@@ -382,6 +383,14 @@ function App() {
               element={
                 <ProtectedRoute routeKey="child-journey">
                   <MainLayout><NewArtwork /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/child-journey/media"
+              element={
+                <ProtectedRoute routeKey="child-journey">
+                  <MainLayout><NewMedia /></MainLayout>
                 </ProtectedRoute>
               }
             />
