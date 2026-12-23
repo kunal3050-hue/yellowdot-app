@@ -48,6 +48,17 @@ const ACTIONS = Object.freeze({
   PAYMENT_RECORD:     "payment.record",
   PAYMENT_REVERSE:    "payment.reverse",
   SETTINGS_UPDATE:    "settings.update",
+  // Discounts, late fees, refunds & GST (feeAdjustmentRoutes.js)
+  INVOICE_DISCOUNT:   "invoice.discount",
+  INVOICE_LATE_FEE:   "invoice.lateFee",
+  LATE_FEE_WAIVE:     "invoice.lateFeeWaive",
+  REFUND_REQUEST:     "refund.request",
+  REFUND_APPROVE:     "refund.approve",
+  REFUND_REJECT:      "refund.reject",
+  REFUND_PAY:         "refund.pay",
+  FEE_RULES_UPDATE:   "feeRules.update",
+  CONCESSION_CREATE:  "concession.create",
+  CONCESSION_UPDATE:  "concession.update",
 });
 
 const VALID_ACTIONS = new Set(Object.values(ACTIONS));

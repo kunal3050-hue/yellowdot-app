@@ -186,6 +186,7 @@ async function seedRoles() {
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+        fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
       },
     },
     center_owner: {
@@ -204,6 +205,7 @@ async function seedRoles() {
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+        fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
       },
     },
     center_admin: {
@@ -220,6 +222,7 @@ async function seedRoles() {
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: false, export: true },
+        fee_adjustments: { view: true, create: true, edit: true, approve: false, export: true },
         documents: { view: true, create: true, delete: false },
       },
     },

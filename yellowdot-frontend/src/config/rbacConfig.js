@@ -218,6 +218,9 @@ export const PERMISSION_CATEGORIES = [
       // Expenses wait for approval; only approved ones count. Profit reads
       // Billing and Payroll and never writes to them (routes/expenseRoutes.js).
       { id: "expense_profit",  label: "Expense & Profit",   actions: ["view", "create", "edit", "delete", "approve", "export"] },
+      // Sibling discounts, concessions, late fees, refunds and GST. Changes
+      // Billing's invoices (routes/feeAdjustmentRoutes.js).
+      { id: "fee_adjustments", label: "Discounts, Late Fees, Refunds & GST", actions: ["view", "create", "edit", "approve", "export"] },
     ],
   },
   ];
@@ -230,6 +233,7 @@ const MODULE_ROUTE_MAP = {
   admissions:        ["admissions", "students"],
   report_center:     ["report-center"],
   expense_profit:    ["expense-profit"],
+  fee_adjustments:   ["fee-adjustments"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
   pickup_auth:       ["pickup-authorization", "pickup-history"],
@@ -427,6 +431,13 @@ export const PERMISSION_DESCRIPTIONS = {
     view:   "Open Report Center on a computer: attendance, fees, staff and admissions reports (each also needs that module)",
     export: "Download Report Center tables as spreadsheets (CSV)",
   },
+  fee_adjustments: {
+    view:    "Open Discounts, Late Fees, Refunds & GST on a computer",
+    create:  "Raise a refund against a payment (waits for approval unless the role can approve)",
+    edit:    "Change sibling discounts, concessions, the late-fee rule and GST; add a discount or waive a late fee on a bill",
+    approve: "Approve, reject and record the payout of refunds; their own refunds are approved on save",
+    export:  "Download the GST report (CSV)",
+  },
   expense_profit: {
     view:    "Open Expense & Profit on a computer: the school's expenses and the month's profit",
     create:  "Add an expense with its receipt (waits for approval unless the role can approve)",
@@ -573,6 +584,9 @@ export const RISK_LEVELS = {
   "expense_profit.approve":   "sensitive",
   "expense_profit.delete":    "sensitive",
   "expense_profit.export":    "sensitive",
+  "fee_adjustments.edit":     "sensitive",
+  "fee_adjustments.approve":  "sensitive",
+  "fee_adjustments.export":   "sensitive",
   "settings.edit":            "sensitive",
   "staff.create":             "sensitive",
   "staff.edit":               "sensitive",

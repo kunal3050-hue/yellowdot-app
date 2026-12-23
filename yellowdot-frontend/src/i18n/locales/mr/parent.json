@@ -565,6 +565,7 @@
     "discount": "सवलत",
     "total": "एकूण",
     "alreadyPaid": "आधीच भरले",
+    "gst": "जीएसटी",
     "viewInvoice": "बिल पाहा",
     "viewInvoiceAria": "बिल {{number}} पाहा",
     "download": "डाउनलोड",

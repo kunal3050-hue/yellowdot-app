@@ -125,4 +125,32 @@ export const expenseProfitModule = defineModule({
   ],
 });
 
-export default [billingModule, expenseProfitModule];
+/**
+ * Discounts, Late Fees, Refunds & GST — rules Billing applies when it raises a
+ * bill (sibling discount, concessions, GST per fee type), the late fee it adds
+ * to overdue bills, and refunds against payments with approval. Desktop only.
+ */
+export const feeAdjustmentsModule = defineModule({
+  id: "fee_adjustments",
+  label: "Discounts, Late Fees, Refunds & GST",
+  icon: "BadgePercent",
+  category: "billing",
+  capability: "fee_adjustments.view",
+  actions: ["view", "create", "edit", "approve", "export"],
+  desktopOnly: true,
+  keywords: [
+    "discount", "discounts", "sibling discount", "concession", "scholarship", "staff child",
+    "late fee", "late fees", "fine", "penalty", "overdue", "waive", "refund", "refunds",
+    "gst", "tax", "cgst", "sgst", "gstin", "sac",
+  ],
+  routes: [
+    {
+      path: "/fee-adjustments", routeKey: "fee-adjustments", label: "Discounts & GST", icon: "BadgePercent",
+      nav: [{ category: "billing", order: 50 }],
+      grid: { section: "students", label: "Discounts & GST", icon: "BadgePercent",
+              description: "Sibling discounts, concessions, late fees, refunds and GST on fees." },
+    },
+  ],
+});
+
+export default [billingModule, expenseProfitModule, feeAdjustmentsModule];

@@ -565,6 +565,7 @@
     "discount": "Discount",
     "total": "Total",
     "alreadyPaid": "Already paid",
+    "gst": "GST",
     "viewInvoice": "View invoice",
     "viewInvoiceAria": "View invoice {{number}}",
     "download": "Download",

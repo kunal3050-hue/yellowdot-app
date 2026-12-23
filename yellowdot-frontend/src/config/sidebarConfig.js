@@ -414,6 +414,15 @@ export const SIDEBAR_GROUPS = [
         icon:        "PiggyBank",
         desktopOnly: true,
       },
+      {
+        // Desktop only, like Expense & Profit.
+        id:          "fee_adjustments",
+        label:       "Discounts & GST",
+        path:        "/fee-adjustments",
+        routeKey:    ROUTES.FEE_ADJUSTMENTS,
+        icon:        "BadgePercent",
+        desktopOnly: true,
+      },
     ],
   },
 

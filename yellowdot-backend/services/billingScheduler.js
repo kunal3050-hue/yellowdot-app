@@ -133,15 +133,27 @@ async function runIfDue({ schoolId = SCHOOL_ID, asOf = today(), force = false } 
 
 /** One tick. Separated so a failure is logged and never kills the timer. */
 async function tick() {
+  let outcome = null;
   try {
-    const outcome = await runIfDue();
-    if (outcome.ran) return outcome;
+    const run = await runIfDue();
+    if (run.ran) outcome = run;
   } catch (err) {
     // A billing run that throws must not take the interval with it, or the
     // scheduler dies silently and nobody is billed again until a restart.
     console.error("[billing-scheduler] run failed:", err.message);
   }
-  return null;
+  // Late fees ride the same hourly timer. Off until the school turns them on
+  // (settings/feeRules_{schoolId}.lateFee.enabled); idempotent, so the second
+  // tick of a day charges nothing new.
+  try {
+    const late = await billing.applyLateFees({ schoolId: SCHOOL_ID });
+    if (late.enabled && late.charged.length > 0) {
+      console.log(`[billing-scheduler] ${SCHOOL_ID}: late fee charged or raised on ${late.charged.length} invoice(s)`);
+    }
+  } catch (err) {
+    console.error("[billing-scheduler] late fees failed:", err.message);
+  }
+  return outcome;
 }
 
 /**

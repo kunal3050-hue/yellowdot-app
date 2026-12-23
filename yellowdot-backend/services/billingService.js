@@ -65,6 +65,8 @@ const tenantSvc = require("./tenantService");
 const settingsSvc = require("./settingsService");
 const { directImageUrl } = require("../utils/directImageUrl");
 const billingNotif = require("./billingNotifications");
+const pricing = require("./feePricing");
+const feeRules = require("./feeRulesStore");
 
 const {
   money, sumMoney, addMoney, subtractMoney,
@@ -79,6 +81,8 @@ const planCol = () => db.collection("feePlans");
 const invCol  = () => db.collection("feeInvoices");
 const payCol  = () => db.collection("feePayments");
 const cntCol  = () => db.collection("counters");
+
+const refundCol = () => db.collection("feeRefunds");
 
 const nowISO = () => new Date().toISOString();
 
@@ -187,6 +191,12 @@ function toInvoice(snap) {
       // it follows the invoice's own due date, which is what every line
       // written before per-fee due dates existed does.
       dueDate: l.dueDate || "",
+      // fee | discount | late_fee — see feePricing.js. Lines written before
+      // discounts existed have no kind and are fees.
+      kind:      pricing.kindOf(l),
+      appliesTo: l.appliesTo || "",
+      source:    l.source    || "",
+      sourceId:  l.sourceId  || "",
     })),
     adjustments: (Array.isArray(d.adjustments) ? d.adjustments : []).map(a => ({
       adjustmentId: a.adjustmentId || "",
@@ -196,6 +206,16 @@ function toInvoice(snap) {
       createdBy:    a.createdBy    || "",
     })),
     subtotal:        money(d.subtotal),
+    // GST, snapshotted when the invoice was raised. Empty on every invoice
+    // raised before GST existed, or while the school has it off.
+    gstin:           d.gstin || "",
+    gstRates:        (d.gstRates && typeof d.gstRates === "object") ? d.gstRates : {},
+    taxRows:         Array.isArray(d.taxRows) ? d.taxRows : [],
+    taxTotal:        money(d.taxTotal),
+    discountTotal:   pricing.sumKind(d.lines, "discount"),
+    lateFee:         pricing.sumKind(d.lines, "late_fee"),
+    lateFeeWaived:      d.lateFeeWaived === true,
+    lateFeeWaiveReason: d.lateFeeWaiveReason || "",
     adjustmentTotal: money(d.adjustmentTotal),
     totalAmount:     money(d.totalAmount),
     paidAmount:      money(d.paidAmount),
@@ -548,13 +568,16 @@ async function _normaliseLines(rawLines, { schoolId, plans = null, period = null
 }
 
 /** Recompute the three money layers and the status from lines + adjustments. */
-function _recompute({ lines, adjustments, paidAmount, dueDate, voided }) {
+function _recompute({ lines, adjustments, paidAmount, dueDate, voided, gstRates }) {
   const subtotal        = sumMoney(lines, "amount");
+  const { taxRows, taxTotal } = pricing.computeGst(lines, gstRates);
   const adjustmentTotal = sumMoney(adjustments || [], "amount");
-  const totalAmount     = addMoney(subtotal, adjustmentTotal);
+  const totalAmount     = addMoney(addMoney(subtotal, taxTotal), adjustmentTotal);
   const paid            = money(paidAmount);
   return {
     subtotal,
+    taxRows,
+    taxTotal,
     adjustmentTotal,
     totalAmount,
     paidAmount: paid,
@@ -648,7 +671,7 @@ async function _loadStudent(studentId, schoolId) {
  * A per-fee date can only pull the date EARLIER, never later: a plan cannot
  * push a fee past the school's own due day by setting a later one.
  */
-async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, notes, generatedBy }, ctx) {
+async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, notes, generatedBy, gstin = "", gstRates = {} }, ctx) {
   const { schoolId, centerId, actorUserId } = ctx;
   const ym     = period.replace("-", "");
   const ref    = invCol().doc();
@@ -660,7 +683,7 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
     const seq = await _nextSeq(tx, seqKey, 4);
 
     const computed = _recompute({
-      lines, adjustments: [], paidAmount: 0, dueDate: effectiveDue, voided: false,
+      lines, adjustments: [], paidAmount: 0, dueDate: effectiveDue, voided: false, gstRates,
     });
 
     const invoice = {
@@ -675,6 +698,8 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
       dueDate:       effectiveDue,
       lines,
       adjustments: [],
+      gstin,
+      gstRates,
       ...computed,
       voided:      false,
       voidReason:  "",
@@ -700,6 +725,7 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
         invoiceNumber: invoice.invoiceNumber, studentId: invoice.studentId,
         period, totalAmount: invoice.totalAmount, status: invoice.status,
         lines: invoice.lines.map(l => ({ label: l.label, amount: l.amount })),
+        taxTotal: invoice.taxTotal,
       },
     });
 
@@ -725,6 +751,96 @@ async function _defaultDueDate(period, schoolId) {
   return dueDateInPeriod(period, settings.dueDayOfMonth);
 }
 
+// ── Discounts & GST on a new invoice ────────────────────────────────────────
+
+/**
+ * Each active child's position among their family's ACTIVE children, by
+ * siblingOrder. Computed at billing time rather than read from the student's
+ * stored siblingOrder, so when an elder sibling leaves the next child becomes
+ * the first and stops getting a sibling discount.
+ */
+function _siblingPositions(studentDocs) {
+  const byFamily = new Map();
+  for (const doc of studentDocs) {
+    const d = doc.data ? doc.data() : doc;
+    if (!d.familyId) continue;
+    if (String(d.status || "Active").toLowerCase() !== "active") continue;
+    const id = d.studentId || doc.id;
+    if (!byFamily.has(d.familyId)) byFamily.set(d.familyId, []);
+    byFamily.get(d.familyId).push({ id, order: Number(d.siblingOrder) || 99 });
+  }
+  const pos = new Map();
+  for (const kids of byFamily.values()) {
+    kids.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+    kids.forEach((k, i) => pos.set(k.id, i + 1));
+  }
+  return pos;
+}
+
+/** Everything pricing needs, read once per run. */
+async function _pricingContext(schoolId, { studentDocs = null, familyId = "" } = {}) {
+  const [settings, siblingRules, concessions] = await Promise.all([
+    feeRules.getSettings({ schoolId }),
+    feeRules.getSiblingRules(schoolId),
+    feeRules.listConcessions({ schoolId, activeOnly: true }),
+  ]);
+  let positions = new Map();
+  if (settings.siblingDiscount.enabled) {
+    let docs = studentDocs;
+    if (!docs && familyId) {
+      const snap = await db.collection("students").where("familyId", "==", familyId).get();
+      docs = snap.docs.filter(d => d.data().schoolId === schoolId);
+    }
+    positions = _siblingPositions(docs || []);
+  }
+  return { settings, siblingRules, concessions, positions };
+}
+
+/**
+ * Fee lines in, fee lines + discount lines + the GST snapshot out.
+ * `applyDiscounts: false` skips sibling and concession discounts (GST still
+ * applies — tax is not optional per bill).
+ */
+function _priceLines(feeLines, { studentId, period }, pctx, { applyDiscounts = true } = {}) {
+  const sources = [];
+  if (applyDiscounts) {
+    const { settings, siblingRules, concessions, positions } = pctx;
+    if (settings.siblingDiscount.enabled) {
+      const rule = pricing.siblingRuleFor(siblingRules, positions.get(studentId));
+      if (rule) {
+        sources.push({
+          source: "sibling", sourceId: String(rule.siblingOrder),
+          label: `Sibling discount (${rule.label || `child ${rule.siblingOrder}`})`,
+          kind: "percent", value: Number(rule.discountPercent),
+          feeTypes: settings.siblingDiscount.feeTypes,
+        });
+      }
+    }
+    for (const c of concessions) {
+      if (c.studentId !== studentId || !pricing.concessionCovers(c, period)) continue;
+      sources.push({
+        source: "concession", sourceId: c.concessionId, label: c.label,
+        kind: c.kind, value: c.value, feeTypes: c.feeTypes,
+      });
+    }
+  }
+  const fees = feeLines.map(l => ({ ...l, kind: "fee" }));
+  const discounts = pricing.discountLines(fees, sources);
+  const { gstin, gstRates } = pricing.gstSnapshot(pctx.settings.gst);
+  return { lines: [...fees, ...discounts], gstin, gstRates };
+}
+
+/** What a priced bill will come to, for the dry run. */
+function _previewTotals(lines, gstRates) {
+  const subtotal = sumMoney(lines, "amount");
+  const { taxTotal } = pricing.computeGst(lines, gstRates);
+  return {
+    discount: pricing.sumKind(lines, "discount"),
+    taxTotal,
+    total: addMoney(subtotal, taxTotal),
+  };
+}
+
 async function createInvoice(data = {}, ctx = {}) {
   const { schoolId = SCHOOL_ID, centerId = "", actorUserId = "system" } = ctx;
 
@@ -744,9 +860,14 @@ async function createInvoice(data = {}, ctx = {}) {
   if (!isISODate(dueDate)) throw invalid("dueDate must be a YYYY-MM-DD date.");
   if (dueDate < invoiceDate) throw invalid("dueDate cannot be before invoiceDate.");
 
+  const pctx = await _pricingContext(schoolId, { familyId: student.familyId });
+  const priced = _priceLines(lines, { studentId: student.studentId, period }, pctx,
+    { applyDiscounts: data.applyDiscounts !== false });
+
   const invoice = await _buildInvoice({
-    lines, student, period, invoiceDate, dueDate,
+    lines: priced.lines, student, period, invoiceDate, dueDate,
     notes: data.notes, generatedBy: "manual",
+    gstin: priced.gstin, gstRates: priced.gstRates,
   }, { schoolId, centerId, actorUserId });
 
   // Tell the family, if this school has asked us to. Deliberately not awaited
@@ -817,6 +938,8 @@ async function generateForPeriod({
     (verdict.due ? duePlans : notDue).push({ plan, reason: verdict.reason });
   }
 
+  const pctx = await _pricingContext(schoolId, { studentDocs: stuSnap.docs });
+
   // A void invoice does not count as already billed — voiding one is how a
   // staff member asks for that child's invoice to be raised again.
   const alreadyBilled = new Set(existing.filter(i => !i.voided).map(i => i.studentId));
@@ -863,18 +986,24 @@ async function generateForPeriod({
       continue;
     }
 
+    const feeLines = matching.map((p, i) => ({
+      lineId: `L${i + 1}`, planId: p.planId, label: p.name,
+      feeType: p.feeType, amount: p.amount,
+      // A fee with its own due day carries that date; the rest follow the
+      // invoice. _buildInvoice takes the earliest of them as the invoice's.
+      dueDate: p.dueDayOfMonth ? dueDateInPeriod(period, p.dueDayOfMonth) : "",
+    }));
+    const priced = _priceLines(feeLines, { studentId, period }, pctx);
+
     planned.push({
       student: {
         studentId, studentName: name, familyId: d.familyId || "",
         class: cls, centerId: d.centerId || "",
       },
-      lines: matching.map((p, i) => ({
-        lineId: `L${i + 1}`, planId: p.planId, label: p.name,
-        feeType: p.feeType, amount: p.amount,
-        // A fee with its own due day carries that date; the rest follow the
-        // invoice. _buildInvoice takes the earliest of them as the invoice's.
-        dueDate: p.dueDayOfMonth ? dueDateInPeriod(period, p.dueDayOfMonth) : "",
-      })),
+      lines: priced.lines,
+      gstin: priced.gstin,
+      gstRates: priced.gstRates,
+      preview: _previewTotals(priced.lines, priced.gstRates),
     });
   }
 
@@ -899,7 +1028,9 @@ async function generateForPeriod({
       cadence: plan.cadence,
       reason,
     })),
-    totalAmount:    sumMoney(planned.map(p => sumMoney(p.lines, "amount"))),
+    totalAmount:    sumMoney(planned.map(p => p.preview.total)),
+    discountTotal:  sumMoney(planned.map(p => p.preview.discount)),
+    taxTotal:       sumMoney(planned.map(p => p.preview.taxTotal)),
     skipped, unmatched,
   };
 
@@ -910,8 +1041,10 @@ async function generateForPeriod({
         studentId:   p.student.studentId,
         studentName: p.student.studentName,
         class:       p.student.class,
-        lines:       p.lines.map(l => ({ label: l.label, amount: l.amount, dueDate: l.dueDate })),
-        amount:      sumMoney(p.lines, "amount"),
+        lines:       p.lines.map(l => ({ label: l.label, amount: l.amount, dueDate: l.dueDate, kind: l.kind })),
+        amount:      p.preview.total,
+        discount:    p.preview.discount,
+        taxTotal:    p.preview.taxTotal,
         // What this child's bill will actually be due on, which is earlier
         // than the run's date when one of their fees sets its own day. Shown
         // in the dry run so the date is visible before anything is raised.
@@ -927,6 +1060,7 @@ async function generateForPeriod({
     const invoice = await _buildInvoice({
       lines: item.lines, student: item.student, period,
       invoiceDate: today(), dueDate: due, notes: "", generatedBy: "plan",
+      gstin: item.gstin, gstRates: item.gstRates,
     }, { schoolId, centerId, actorUserId });
     billingNotif.invoiceRaised(invoice, { schoolId });
 
@@ -1066,6 +1200,7 @@ async function addCreditNote(invoiceId, { amount, reason } = {}, ctx = {}) {
     const computed = _recompute({
       lines: before.lines, adjustments,
       paidAmount: before.paidAmount, dueDate: before.dueDate, voided: false,
+      gstRates: before.gstRates,
     });
 
     const updates = { adjustments, ...computed, updatedAt: nowISO() };
@@ -1082,6 +1217,198 @@ async function addCreditNote(invoiceId, { amount, reason } = {}, ctx = {}) {
 
     return toInvoice({ ...snap.data(), ...updates, invoiceId: snap.id });
   });
+}
+
+// ── Discounts and late fees on an existing invoice ──────────────────────────
+
+/**
+ * Re-read an invoice inside a transaction, change its lines, recompute every
+ * number, write it and its audit row together. The three changes below all go
+ * through here so none of them can leave subtotal, GST, total and status out
+ * of step.
+ *
+ * `change(inv)` returns { lines, extra, audit } or null for "nothing to do".
+ * A change that would take the bill below what the family has already paid is
+ * refused: that money would have to be refunded, which is a refund, not an
+ * edit.
+ */
+async function _changeLines(invoiceId, ctx, change) {
+  const { schoolId = SCHOOL_ID, centerId = "", actorUserId = "system" } = ctx;
+  const invRef = invCol().doc(String(invoiceId || "x"));
+
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(invRef);
+    if (!snap.exists) throw notFound("Invoice not found.");
+    const before = toInvoice({ ...snap.data(), invoiceId: snap.id });
+    if (before.schoolId !== schoolId) throw notFound("Invoice not found.");
+    if (before.voided) throw invalid("A void invoice cannot be changed.");
+
+    const res = change(before);
+    if (!res) return { invoice: before, changed: false };
+
+    const computed = _recompute({
+      lines: res.lines, adjustments: before.adjustments,
+      paidAmount: before.paidAmount, dueDate: before.dueDate, voided: false,
+      gstRates: res.extra?.gstRates || before.gstRates,
+    });
+    if (computed.totalAmount < before.paidAmount) {
+      throw invalid(
+        `That would bring the bill to ${computed.totalAmount}, below the ${before.paidAmount} already paid. ` +
+        "Raise a refund for money to be returned.",
+      );
+    }
+
+    const updates = { lines: res.lines, ...computed, ...(res.extra || {}), updatedAt: nowISO() };
+    tx.update(invRef, updates);
+    audit.logInTransaction(tx, {
+      schoolId, centerId: before.centerId || centerId, actorUserId,
+      entityType: "feeInvoice", entityId: snap.id,
+      ...res.audit,
+      before: { totalAmount: before.totalAmount,   balance: before.balance,   status: before.status },
+      after:  { totalAmount: computed.totalAmount, balance: computed.balance, status: computed.status },
+    });
+    return { invoice: toInvoice({ ...snap.data(), ...updates, invoiceId: snap.id }), changed: true };
+  });
+}
+
+/**
+ * A one-off discount on one bill: percent or rupees, on one fee type or every
+ * fee on it, with a reason. Unlike a credit note it comes off BEFORE GST, so the
+ * tax shrinks with it.
+ */
+async function addInvoiceDiscount(invoiceId, { kind, value, feeType = "", reason } = {}, ctx = {}) {
+  const why = String(reason || "").trim();
+  if (!why) throw invalid("A discount needs a reason.");
+  if (why.length > 60) throw invalid("Keep the discount reason under 60 characters; it prints on the bill.");
+  if (!["percent", "fixed"].includes(kind)) throw invalid("Discount type must be percent or fixed.");
+  const v = money(value);
+  if (v <= 0) throw invalid("Discount must be above zero.");
+  if (kind === "percent" && v > 100) throw invalid("A percent discount cannot exceed 100%.");
+  if (feeType && !FEE_TYPES.includes(feeType)) throw invalid("Unknown fee type.");
+
+  const { invoice } = await _changeLines(invoiceId, ctx, (inv) => {
+    const fees = inv.lines.filter(l => l.kind === "fee");
+    if (feeType && !fees.some(l => l.feeType === feeType)) {
+      throw invalid("This bill has no fee of that type.");
+    }
+    // A fee line's remaining value is what earlier discounts left of it.
+    const used = new Map();
+    for (const l of inv.lines.filter(x => x.kind === "discount")) {
+      used.set(l.appliesTo, addMoney(used.get(l.appliesTo) || 0, -l.amount));
+    }
+    const netFees = fees.map(l => ({ ...l, amount: subtractMoney(l.amount, used.get(l.lineId) || 0) }))
+      .filter(l => l.amount > 0);
+    const maxD = inv.lines.filter(l => /^D\d+$/.test(l.lineId))
+      .reduce((m, l) => Math.max(m, Number(l.lineId.slice(1))), 0);
+    const add = pricing.discountLines(netFees, [{
+      source: "manual", sourceId: ctx.actorUserId || "", label: why,
+      kind, value: v, feeTypes: feeType ? [feeType] : [],
+    }], { startIndex: maxD + 1 });
+    if (add.length === 0) throw invalid("Nothing left to discount on this bill.");
+    if (inv.lines.length + add.length > MAX_LINES + 20) throw invalid("This bill has too many lines for another discount.");
+    const amount = sumMoney(add, "amount");
+    return {
+      lines: [...inv.lines, ...add],
+      audit: { action: audit.ACTIONS.INVOICE_DISCOUNT, amount, reason: why, meta: { kind, value: v, feeType } },
+    };
+  });
+  return invoice;
+}
+
+/**
+ * Bring one invoice's late fee up to what the school's rule says it should be
+ * on `asOf`. Only ever raises it: a fee charged yesterday is not quietly taken
+ * back today (waiving is a deliberate act with a reason). Stops once nothing
+ * but the late fee itself is unpaid, so a per-day fee never accrues on itself.
+ */
+function _lateFeeChange(inv, lateSettings, asOf) {
+  if (inv.voided || inv.lateFeeWaived) return null;
+  const current = inv.lateFee;
+  const unpaidBeforeLate = subtractMoney(inv.balance, current);
+  if (unpaidBeforeLate <= 0) return null;
+  const target = pricing.lateFeeFor({ dueDate: inv.dueDate, asOf, settings: lateSettings });
+  if (target <= current) return null;
+  const others = inv.lines.filter(l => l.kind !== "late_fee");
+  const late = {
+    lineId: pricing.LATE_LINE_ID, kind: "late_fee", planId: "",
+    label: lateSettings.mode === "per_day" ? "Late fee" : "Late payment fee",
+    feeType: pricing.LATE_FEE_TYPE, amount: target, dueDate: "",
+    appliesTo: "", source: "rule", sourceId: "",
+  };
+  // GST on the late fee follows the school's late-fee rate, snapshotted on
+  // first charge so a later rate change does not reprice this bill.
+  return {
+    lines: [...others, late],
+    target, current,
+  };
+}
+
+async function applyLateFee(invoiceId, { asOf = today(), settings = null } = {}, ctx = {}) {
+  const rules = settings || await feeRules.getSettings({ schoolId: ctx.schoolId || SCHOOL_ID });
+  const gstLateRate = rules.gst.enabled ? (Number(rules.gst.rates?.[pricing.LATE_FEE_TYPE]) || 0) : 0;
+  return _changeLines(invoiceId, ctx, (inv) => {
+    const ch = _lateFeeChange(inv, rules.lateFee, asOf);
+    if (!ch) return null;
+    const extra = {};
+    if (gstLateRate > 0 && inv.gstRates[pricing.LATE_FEE_TYPE] === undefined && inv.gstin) {
+      extra.gstRates = { ...inv.gstRates, [pricing.LATE_FEE_TYPE]: gstLateRate };
+    }
+    return {
+      lines: ch.lines,
+      extra,
+      audit: {
+        action: audit.ACTIONS.INVOICE_LATE_FEE,
+        amount: subtractMoney(ch.target, ch.current),
+        meta: { lateFee: ch.target, asOf, mode: rules.lateFee.mode },
+      },
+    };
+  });
+}
+
+/**
+ * Every overdue invoice in the school, brought up to date. Run hourly by
+ * billingScheduler; idempotent, so running it twice in a day changes nothing
+ * the second time. Returns what it charged.
+ */
+async function applyLateFees({ schoolId = SCHOOL_ID, asOf = today(), dryRun = false } = {}) {
+  const rules = await feeRules.getSettings({ schoolId });
+  if (!rules.lateFee.enabled) return { enabled: false, charged: [] };
+  const invoices = (await listInvoices({ schoolId })).filter(i => !i.voided && i.balance > 0 && i.dueDate < asOf);
+  const charged = [];
+  for (const inv of invoices) {
+    const ch = _lateFeeChange(inv, rules.lateFee, asOf);
+    if (!ch) continue;
+    if (dryRun) {
+      charged.push({ invoiceId: inv.invoiceId, invoiceNumber: inv.invoiceNumber, studentName: inv.studentName, lateFee: ch.target });
+      continue;
+    }
+    try {
+      const { changed, invoice } = await applyLateFee(inv.invoiceId, { asOf, settings: rules },
+        { schoolId, actorUserId: "late-fee-scheduler" });
+      if (changed) charged.push({ invoiceId: invoice.invoiceId, invoiceNumber: invoice.invoiceNumber, studentName: invoice.studentName, lateFee: invoice.lateFee });
+    } catch (err) {
+      // One bill that cannot take a fee must not stop the rest.
+      console.warn(`[late-fee] ${inv.invoiceId}: ${err.message}`);
+    }
+  }
+  return { enabled: true, asOf, charged };
+}
+
+/** Take the late fee off one bill, with a reason; it is not charged again. */
+async function waiveLateFee(invoiceId, reason, ctx = {}) {
+  const why = String(reason || "").trim();
+  if (!why) throw invalid("Waiving a late fee needs a reason.");
+  if (why.length > 300) throw invalid("Reason cannot exceed 300 characters.");
+  const { invoice } = await _changeLines(invoiceId, ctx, (inv) => {
+    if (inv.lateFeeWaived) throw invalid("The late fee on this bill is already waived.");
+    const removed = inv.lateFee;
+    return {
+      lines: inv.lines.filter(l => l.kind !== "late_fee"),
+      extra: { lateFeeWaived: true, lateFeeWaiveReason: why, lateFeeWaivedBy: ctx.actorUserId || "system", lateFeeWaivedAt: nowISO() },
+      audit: { action: audit.ACTIONS.LATE_FEE_WAIVE, amount: -removed, reason: why },
+    };
+  });
+  return invoice;
 }
 
 // ── Payments ─────────────────────────────────────────────────────────────────
@@ -1179,6 +1506,7 @@ async function recordPayment(data = {}, ctx = {}) {
     const computed = _recompute({
       lines: inv.lines, adjustments: inv.adjustments,
       paidAmount: newPaid, dueDate: inv.dueDate, voided: false,
+      gstRates: inv.gstRates,
     });
 
     const payment = {
@@ -1271,6 +1599,16 @@ async function reversePayment(paymentId, reason, ctx = {}) {
     if (payment.schoolId !== schoolId) throw notFound("Payment not found.");
     if (payment.reversed) throw invalid("This payment has already been reversed.");
 
+    // Money already handed back (or on its way) belongs to a refund that names
+    // this payment. Reversing under it would leave a refund for a payment that
+    // no longer exists.
+    const refundSnap = await tx.get(refundCol().where("paymentId", "==", paySnap.id));
+    const liveRefunds = refundSnap.docs.filter(r =>
+      r.data().schoolId === schoolId && ["requested", "approved", "paid"].includes(r.data().status));
+    if (liveRefunds.length > 0) {
+      throw invalid("This payment has a refund against it. Reject the refund before reversing the payment.");
+    }
+
     const invRef  = invCol().doc(payment.invoiceId);
     const invSnap = await tx.get(invRef);
     if (!invSnap.exists) throw notFound("The invoice this payment settles no longer exists.");
@@ -1289,6 +1627,7 @@ async function reversePayment(paymentId, reason, ctx = {}) {
     const computed = _recompute({
       lines: inv.lines, adjustments: inv.adjustments,
       paidAmount: newPaid, dueDate: inv.dueDate, voided: inv.voided,
+      gstRates: inv.gstRates,
     });
 
     const payUpdates = {
@@ -1736,6 +2075,8 @@ module.exports = {
   // invoices
   listInvoices, getInvoice, getInvoiceWithPayments, createInvoice,
   generateForPeriod, voidInvoice, addCreditNote,
+  // discounts & late fees (feeAdjustmentRoutes.js)
+  addInvoiceDiscount, applyLateFee, applyLateFees, waiveLateFee,
   // payments
   listPayments, getPayment, recordPayment, reversePayment, getReceipt,
   getInvoiceDocument,
@@ -1748,5 +2089,5 @@ module.exports = {
   // settings
   getSettings, updateSettings, isUpiId,
   // internals, exported for tests
-  _normaliseLines, _recompute, _loadStudent,
+  _normaliseLines, _recompute, _loadStudent, _siblingPositions, _priceLines, _lateFeeChange,
 };

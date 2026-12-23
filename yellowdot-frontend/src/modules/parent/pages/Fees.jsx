@@ -173,7 +173,8 @@ function Bill({ invoice, receipts = [] }) {
           {invoice.lines.map(line => (
             <div key={line.lineId} style={{
               display: "flex", justifyContent: "space-between", gap: spacing.md,
-              fontSize: typography.size.sm, color: colors.text.secondary,
+              fontSize: typography.size.sm,
+              color: line.kind === "discount" ? colors.successStrong : colors.text.secondary,
               padding: "5px 0",
             }}>
               {/* A fee can be due before the rest of the bill, so the family
@@ -188,6 +189,16 @@ function Bill({ invoice, receipts = [] }) {
                 )}
               </span>
               <span style={{ fontVariantNumeric: "tabular-nums" }}>{inr(line.amount)}</span>
+            </div>
+          ))}
+
+          {(invoice.taxRows || []).map(tr => (
+            <div key={`gst${tr.feeType}`} style={{
+              display: "flex", justifyContent: "space-between", gap: spacing.md,
+              fontSize: typography.size.sm, color: colors.text.secondary, padding: "5px 0",
+            }}>
+              <span>{t("fees.gst")} {tr.rate}%</span>
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>{inr(tr.cgst + tr.sgst)}</span>
             </div>
           ))}
 
