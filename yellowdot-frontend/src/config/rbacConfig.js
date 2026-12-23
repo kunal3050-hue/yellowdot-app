@@ -96,6 +96,8 @@ export const PERMISSION_CATEGORIES = [
       { id: "food_menu",    label: "Food & Menu",      actions: ["view", "create", "edit", "delete"] },
       { id: "care_hygiene", label: "Care & Hygiene",   actions: ["view", "mark", "edit"] },
       { id: "medication",   label: "Medication Log",   actions: ["view", "mark", "edit"] },
+      // Van routes and trips with live location (routes/transportRoutes.js). `mark` is the attendant running a trip on the phone.
+      { id: "transport",    label: "Transport",        actions: ["view", "create", "edit", "delete", "mark"] },
     ],
   },
 {
@@ -296,6 +298,7 @@ const MODULE_ROUTE_MAP = {
   consent_forms: ["consent-forms"],
   lesson_plans:  ["lesson-plans"],
   timetable:     ["timetable"],
+  transport:     ["transport"],
   assessments:   ["assessments"],
 };
 
@@ -547,6 +550,13 @@ export const PERMISSION_DESCRIPTIONS = {
     edit:   "Send forms to parents, change due dates, close and reopen them",
     delete: "Delete draft forms",
   },
+  transport: {
+    view:   "See van routes, stops, riders and today's trips on the map",
+    create: "Add van routes with their stops and children",
+    edit:   "Change routes, stops, drivers and which child rides where",
+    delete: "Remove van routes",
+    mark:   "Run a trip on the phone: share the van's location and mark children on and off",
+  },
   timetable: {
     view:   "See each class's timetable for the week, with day changes",
     create: "Build a class's weekly timetable and add day changes",
@@ -749,6 +759,7 @@ export const ROLE_TEMPLATES = [
       dashboard:   { view: true },
       students:    { view: true, create: false, edit: false, delete: false, export: false },
       pickup_auth: { view: true, create: true,  edit: true,  approve: true },
+      transport:   { view: true, create: false, edit: false, delete: false, mark: true },
     },
   },
 ];

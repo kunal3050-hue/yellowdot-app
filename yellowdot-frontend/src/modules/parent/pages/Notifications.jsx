@@ -31,6 +31,7 @@ const FILTER_TABS = [
   { key: "communication", label: "Communication",  types: ["holiday_announced","circular_published","announcement","emergency_closure","chat_message","consent_requested","consent_reminder","consent_recorded","lesson_plan_shared","progress_report_published"] },
   { key: "billing",       label: "Billing",        types: ["fee_invoice","fee_invoice_void","fee_reminder","fee_due_today","fee_overdue","payment_received","payment_reversed"] },
   { key: "security",     label: "Security",       types: ["pickup_request"] },
+  { key: "transport",    label: "Transport",      types: ["transport_boarded","transport_dropped","transport_near_stop"] },
 ];
 
 // ── Priority colours ──────────────────────────────────────────────
@@ -72,6 +73,9 @@ const TYPE_ICON = {
   consent_recorded:    "📝",
   lesson_plan_shared:  "📚",
   progress_report_published: "📊",
+  transport_boarded:   "🚌",
+  transport_dropped:   "🏠",
+  transport_near_stop: "📍",
 };
 
 // ── Date grouping helpers ─────────────────────────────────────────

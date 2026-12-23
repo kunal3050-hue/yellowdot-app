@@ -25,8 +25,8 @@
     "dashboard",
     "events",
     "expense-profit",
-    "fee-adjustments",
     "families",
+    "fee-adjustments",
     "food-consumption",
     "food-menu",
     "holidays",
@@ -49,6 +49,7 @@
     "staff-checkout",
     "students",
     "timetable",
+    "transport",
     "user-management",
     "visitors"
   ],
@@ -72,8 +73,8 @@
     "dashboard",
     "events",
     "expense-profit",
-    "fee-adjustments",
     "families",
+    "fee-adjustments",
     "food-consumption",
     "food-menu",
     "holidays",
@@ -96,6 +97,7 @@
     "staff-checkout",
     "students",
     "timetable",
+    "transport",
     "user-management",
     "visitors"
   ],
@@ -119,8 +121,8 @@
     "dashboard",
     "events",
     "expense-profit",
-    "fee-adjustments",
     "families",
+    "fee-adjustments",
     "food-consumption",
     "food-menu",
     "holidays",
@@ -143,6 +145,7 @@
     "staff-checkout",
     "students",
     "timetable",
+    "transport",
     "user-management",
     "visitors"
   ],
@@ -176,7 +179,8 @@
     "ptm",
     "staff-checkout",
     "students",
-    "timetable"
+    "timetable",
+    "transport"
   ],
   "accountant": [
     "analytics",
@@ -195,6 +199,7 @@
     "profile",
     "staff-checkout",
     "students",
+    "transport",
     "visitors"
   ],
   "parent": [

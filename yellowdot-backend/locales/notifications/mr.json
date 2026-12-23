@@ -313,6 +313,26 @@
     "staffMedicationOverdue": {
       "title": "उशीर: {{time}} चे औषध नोंदलेले नाही",
       "message": "{{doses}}. द्या किंवा का दिले नाही ते नोंदवा."
+    },
+    "transportBoarded": {
+      "title": "🚌 {{name}} व्हॅनमध्ये बसले",
+      "message": "{{name}} {{time}} वाजता {{stop}} येथे व्हॅनमध्ये बसले."
+    },
+    "transportReachedSchool": {
+      "title": "🏫 {{name}} शाळेत पोहोचले",
+      "message": "{{name}} {{time}} वाजता व्हॅनने शाळेत पोहोचले."
+    },
+    "transportLeftSchool": {
+      "title": "🚌 {{name}} घरी येत आहेत",
+      "message": "{{name}} {{time}} वाजता व्हॅनने शाळेतून निघाले."
+    },
+    "transportDropped": {
+      "title": "🏠 {{name}} व्हॅनमधून उतरले",
+      "message": "{{name}} यांना {{time}} वाजता {{stop}} येथे सोडले."
+    },
+    "transportNear": {
+      "title": "🚌 व्हॅन {{stop}} जवळ आली आहे",
+      "message": "{{name}} यांची व्हॅन {{stop}} पासून सुमारे 5 मिनिटांवर आहे."
     }
   },
   "values": {

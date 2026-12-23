@@ -279,6 +279,13 @@ export const SIDEBAR_GROUPS = [
         icon:     "Pill",
       },
       {
+        id:       "transport",
+        label:    "Transport",
+        path:     "/transport",
+        routeKey: ROUTES.TRANSPORT,
+        icon:     "Bus",
+      },
+      {
         // Desktop only, like Expense & Profit. Parents order from the store
         // in their own app (Daily Care → School Store).
         id:          "inventory",

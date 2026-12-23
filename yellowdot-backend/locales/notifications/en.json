@@ -313,6 +313,26 @@
     "staffMedicationOverdue": {
       "title": "Overdue: {{time}} medicine not recorded",
       "message": "{{doses}}. Give it or record why not."
+    },
+    "transportBoarded": {
+      "title": "🚌 {{name}} is on the van",
+      "message": "{{name}} got on the van at {{stop}} at {{time}}."
+    },
+    "transportReachedSchool": {
+      "title": "🏫 {{name}} reached school",
+      "message": "{{name}} arrived at school on the van at {{time}}."
+    },
+    "transportLeftSchool": {
+      "title": "🚌 {{name}} is on the way home",
+      "message": "{{name}} left school on the van at {{time}}."
+    },
+    "transportDropped": {
+      "title": "🏠 {{name}} got off the van",
+      "message": "{{name}} was dropped at {{stop}} at {{time}}."
+    },
+    "transportNear": {
+      "title": "🚌 The van is nearly at {{stop}}",
+      "message": "The van for {{name}} is about 5 minutes from {{stop}}."
     }
   },
   "values": {

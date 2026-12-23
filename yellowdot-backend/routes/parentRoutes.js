@@ -45,6 +45,7 @@ const chatSvc                        = require("../services/chatService");
 const consentSvc                     = require("../services/consentFormService");
 const lessonSvc                      = require("../services/lessonPlanService");
 const timetableSvc                   = require("../services/timetableService");
+const transportSvc                   = require("../services/transportService");
 const inventorySvc                   = require("../services/inventoryService");
 const assessSvc                      = require("../services/assessmentService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
@@ -816,6 +817,26 @@ router.get("/api/parent/progress-reports/:id/pdf", loadParent, async (req, res) 
     const report = await assessSvc.publishedReport(req.params.id, id, req.parent.schoolId);
     await require("./assessmentRoutes").sendPdf(res, report, req.parent.schoolId);
   } catch (e) { sendReportError(res, e, "GET /api/parent/progress-reports/:id/pdf"); }
+});
+
+// ── Transport ──────────────────────────────────────────────────────
+// The child's van: route, driver and attendant, the child's own stop, and
+// today's trip (the van's position only while it runs). Only a linked child
+// in the parent's school; never another child's name or stop.
+
+// GET /api/parent/transport?studentId=
+router.get("/api/parent/transport", loadParent, async (req, res) => {
+  try {
+    const studentId = req.query.studentId || req.parent.studentIds?.[0];
+    if (!studentId || !req.parent.studentIds?.includes(studentId)) return res.status(404).json(CHILD_NOT_FOUND);
+    const child = await lessonSvc.childById(studentId, req.parent.schoolId);
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    res.json(await transportSvc.parentView(req.parent.schoolId, child.studentId));
+  } catch (e) {
+    if (e && e.name === "TransportError") return res.status(e.status).json({ error: e.message, code: e.code });
+    console.error("[GET /api/parent/transport]", e?.message);
+    res.status(500).json({ error: "Could not load the van." });
+  }
 });
 
 // ── Timetable ──────────────────────────────────────────────────────

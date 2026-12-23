@@ -311,6 +311,14 @@ export async function getTimetable(studentId, week) {
   return data;
 }
 
+// ── Transport ───────────────────────────────────────────────────────
+/** { studentId, today, route: { name, vehicleNumber, driverName, driverPhone, attendantName, attendantPhone, stop } | null,
+ *    trip: { id, direction, status, childStatus, childAt, lastLocation, stale, nearNotified, endedAt } | null } */
+export async function getTransport(studentId) {
+  const { data } = await api.get("/api/parent/transport", { params: studentId ? { studentId } : {} });
+  return data;
+}
+
 // ── School store ────────────────────────────────────────────────────
 // Parents order; they pay and collect at the school office.
 /** [{ name, category, categoryLabel, note, variants: [{ itemId, label, price, unit, available }] }] */

@@ -313,6 +313,26 @@
     "staffMedicationOverdue": {
       "title": "देरी: {{time}} की दवा दर्ज नहीं",
       "message": "{{doses}}। दें या न देने का कारण दर्ज करें।"
+    },
+    "transportBoarded": {
+      "title": "🚌 {{name}} वैन में बैठ गए",
+      "message": "{{name}} {{time}} पर {{stop}} से वैन में बैठे।"
+    },
+    "transportReachedSchool": {
+      "title": "🏫 {{name}} स्कूल पहुँच गए",
+      "message": "{{name}} {{time}} पर वैन से स्कूल पहुँचे।"
+    },
+    "transportLeftSchool": {
+      "title": "🚌 {{name}} घर के रास्ते पर हैं",
+      "message": "{{name}} {{time}} पर वैन से स्कूल से निकले।"
+    },
+    "transportDropped": {
+      "title": "🏠 {{name}} वैन से उतर गए",
+      "message": "{{name}} को {{time}} पर {{stop}} पर उतारा गया।"
+    },
+    "transportNear": {
+      "title": "🚌 वैन {{stop}} के पास है",
+      "message": "{{name}} की वैन {{stop}} से लगभग 5 मिनट दूर है।"
     }
   },
   "values": {
