@@ -2,9 +2,8 @@
  * Batch Management — named sessions of a class (e.g. Playgroup morning batch).
  *
  * Saved on the server (/api/academics/batches). A batch belongs to a class
- * name the school's students carry. Children are not linked to batches yet
- * (Student Enrollment is still sample data), so occupancy compares a batch's
- * capacity with its whole class's size, labelled as such. Its room is picked
+ * name the school's students carry. Occupancy counts the children put in the
+ * batch on Student Enrollment (the server sends `children`). Its room is picked
  * from Classroom Allocation's rooms and is information only; room bookings
  * stay there. Everyone with the page can see batches; only the centre's
  * leaders can change them (the server says which, as canEdit).
@@ -103,10 +102,9 @@ function SortIcon({ active, dir }) {
 }
 
 
-// ── Class size vs capacity ────────────────────────────────────────────────────
-// `classSize` is the whole class's size: children are not linked to batches yet.
-function CapacityBar({ classSize, capacity, showLabel = false }) {
-  const pct = capacity > 0 ? Math.round((classSize / capacity) * 100) : 0;
+// ── Children in the batch vs capacity ─────────────────────────────────────────
+function CapacityBar({ enrolled, capacity, showLabel = false }) {
+  const pct = capacity > 0 ? Math.round((enrolled / capacity) * 100) : 0;
   const color = occupancyColor(pct);
   return (
     <div>
@@ -118,7 +116,7 @@ function CapacityBar({ classSize, capacity, showLabel = false }) {
       </div>
       {showLabel && (
         <div style={{ fontSize: 11, color: "#A8A29E" }}>
-          {classSize} children in the class · {capacity} places in this batch
+          {enrolled} {enrolled === 1 ? "child" : "children"} in this batch · {capacity} places
         </div>
       )}
     </div>
@@ -307,7 +305,7 @@ function BatchDrawer({ batch, mode, batches, rooms, classes, canEdit, maxCapacit
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 14 }}>
                   {[
                     { label: "Places in batch",   value: batch.capacity, color: "#1C1917" },
-                    { label: "Children in class", value: classSize,      color: "#3B82F6" },
+                    { label: "Children in batch", value: batch.children || 0, color: "#3B82F6" },
                   ].map(s => (
                     <div key={s.label} style={{ textAlign: "center" }}>
                       <div style={{ fontSize: 24, fontWeight: 800, color: s.color, lineHeight: 1 }}>{s.value}</div>
@@ -315,9 +313,10 @@ function BatchDrawer({ batch, mode, batches, rooms, classes, canEdit, maxCapacit
                     </div>
                   ))}
                 </div>
-                <CapacityBar classSize={classSize} capacity={batch.capacity} showLabel />
+                <CapacityBar enrolled={batch.children || 0} capacity={batch.capacity} showLabel />
                 <p style={{ fontSize: 11, color: "#A8A29E", margin: "8px 0 0" }}>
-                  Children aren’t enrolled into batches yet, so this compares the whole class with this batch.
+                  {classSize} children in {batch.className} altogether. Put children in this batch on{" "}
+                  <Link to="/academics/student-allocation">Student Enrollment</Link>.
                 </p>
               </div>
             </div>
@@ -544,7 +543,7 @@ const COLS = [
   { key: "startTime", label: "Start Time",        width: 100 },
   { key: "endTime",   label: "End Time",          width: 100 },
   { key: "capacity",  label: "Capacity",          width: 90, align: "center" },
-  { key: null,        label: "Children in Class", width: 150, nosort: true },
+  { key: null,        label: "Children", width: 150, nosort: true },
   { key: "roomName",  label: "Room",              width: 110 },
   { key: "status",    label: "Status",            width: 90 },
 ];
@@ -651,8 +650,8 @@ export default function AcademicsBatches() {
   }
 
   function handleExport() {
-    const headers = ["Code","Name","Class","Start Time","End Time","Capacity","Children in Class","Room","Status"];
-    const rows = filtered.map(b => [b.code, b.name, b.className, fmt12(b.startTime), fmt12(b.endTime), b.capacity, studentsIn(classes, b.className), b.roomName, b.status]);
+    const headers = ["Code","Name","Class","Start Time","End Time","Capacity","Children in Batch","Room","Status"];
+    const rows = filtered.map(b => [b.code, b.name, b.className, fmt12(b.startTime), fmt12(b.endTime), b.capacity, b.children || 0, b.roomName, b.status]);
     const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -796,7 +795,7 @@ export default function AcademicsBatches() {
                   {paginated.length === 0
                     ? <EmptyState isFiltered={hasFilters} onAdd={openAdd} canEdit={canEdit} />
                     : paginated.map(batch => {
-                        const size = studentsIn(classes, batch.className);
+                        const size = batch.children || 0;
                         return (
                           <tr key={batch.id} onClick={() => openView(batch)} style={{ cursor: "pointer" }}>
                             <td>
@@ -825,7 +824,7 @@ export default function AcademicsBatches() {
                             <td>
                               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                                 <div style={{ flex: 1, minWidth: 60 }}>
-                                  <CapacityBar classSize={size} capacity={batch.capacity} />
+                                  <CapacityBar enrolled={size} capacity={batch.capacity} />
                                 </div>
                                 <span style={{ fontSize: 11, fontWeight: 700, color: "#57534E", flexShrink: 0 }}>{size}</span>
                               </div>

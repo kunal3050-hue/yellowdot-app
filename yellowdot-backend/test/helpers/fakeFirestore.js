@@ -102,7 +102,8 @@ function createFakeFirestore() {
         return direction === "desc" ? -cmp : cmp;
       });
     }
-    let docs = entries.map(([id, data]) => ({ id, data: () => ({ ...data }) }));
+    // `ref` as on real query snapshots, so a service can write back through d.ref.
+    let docs = entries.map(([id, data]) => ({ id, ref: makeDocRef(name, id), data: () => ({ ...data }) }));
     if (limitN != null) docs = docs.slice(0, limitN);
     return { empty: docs.length === 0, docs };
   }

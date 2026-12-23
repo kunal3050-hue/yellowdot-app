@@ -101,6 +101,7 @@ const Incidents           = lazy(() => import("./pages/Incidents"));
 const Visitors            = lazy(() => import("./pages/visitors/Visitors"));
 const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms"));
 const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans"));
+const MyClasses           = lazy(() => import("./pages/academics/MyClasses"));
 const Timetable           = lazy(() => import("./pages/timetable/Timetable"));
 const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
@@ -737,6 +738,14 @@ function App() {
               element={
                 <ProtectedRoute routeKey="consent-forms">
                   <MainLayout><ConsentForms /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/my-classes"
+              element={
+                <ProtectedRoute routeKey="academics-classes">
+                  <MainLayout><MyClasses /></MainLayout>
                 </ProtectedRoute>
               }
             />

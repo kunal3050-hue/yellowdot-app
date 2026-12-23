@@ -96,7 +96,8 @@
     "apply_leave": "छुट्टी के लिए आवेदन",
     "my_profile": "मेरी प्रोफ़ाइल",
     "notifications": "सूचनाएँ",
-    "security": "सुरक्षा"
+    "security": "सुरक्षा",
+    "my_classes": "मेरी कक्षाएँ"
   },
   "areas": {
     "overview": "अवलोकन",
@@ -1142,5 +1143,17 @@
     "unread": "अपठित",
     "markAll": "सभी को पढ़ा हुआ चिह्नित करें",
     "title": "सूचनाएँ"
+  },
+  "myClasses": {
+    "none": "आपको अभी किसी कक्षा में नहीं जोड़ा गया है।",
+    "askAdmin": "सेंटर एडमिन से कहें कि Teacher Allocation पर आपको जोड़ें।",
+    "lead": "मुख्य शिक्षक",
+    "assistant": "सहायक शिक्षक",
+    "room": "कमरा: {{room}}",
+    "inClass_one": "इस कक्षा में {{count}} बच्चा",
+    "inClass_other": "इस कक्षा में {{count}} बच्चे",
+    "inBatch_one": "इस बैच में {{count}} बच्चा",
+    "inBatch_other": "इस बैच में {{count}} बच्चे",
+    "noChildren": "यहाँ अभी कोई बच्चा नहीं है।"
   }
 }

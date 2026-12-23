@@ -8,9 +8,9 @@ const BASE = "/api/academics/teacher-allocations";
 const enc  = encodeURIComponent;
 
 const teacherAllocationService = {
-  /** { allocations, teachers: [{userId,name,role}], classes: [{name,students}] } */
+  /** { allocations, teachers: [{userId,name,role}], classes: [{id,name,students,status}], batches: [{id,name,classId,startTime,endTime,status}] } */
   load:   ()             => api.get(BASE).then(r => r.data),
-  /** { userId, className, startTime?, endTime?, effectiveDate?, notes?, status? } → { allocation } */
+  /** { userId, classId, batchId?, classRole? ("lead"|"assistant"), startTime?, endTime?, effectiveDate?, notes?, status? } → { allocation } */
   create: (data)         => api.post(BASE, data).then(r => r.data),
   update: (id, data)     => api.put(`${BASE}/${enc(id)}`, data).then(r => r.data),
   remove: (id)           => api.delete(`${BASE}/${enc(id)}`).then(r => r.data),

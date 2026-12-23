@@ -107,13 +107,37 @@ async function update(id, input, { schoolId, actorId }) {
   const before = { ...snap.data() };
   const doc = await clean({ ...before, ...input }, schoolId, before.classroomId || "");
   await checkCode(schoolId, doc.codeKey, id);
+  await checkChildren(id, schoolId, before, doc);
   const patch = { ...doc, updatedAt: nowISO(), updatedBy: actorId };
   await col().doc(id).update(patch);
   return shape(id, { ...before, ...patch });
 }
 
+/**
+ * Children in a batch (Student Enrollment) pin it: it cannot move to another
+ * class or hold fewer than it has. Required lazily: studentAllocationService
+ * reads batches too.
+ */
+async function checkChildren(id, schoolId, before, doc) {
+  const classChanged = doc.classKey !== (before.classKey || classKey(before.className || ""));
+  if (!classChanged && doc.capacity >= (before.capacity || 0)) return;
+  // Children pin capacity and class; teacher allocations pin class only.
+  const n = await require("./studentAllocationService").countInBatch(schoolId, id);
+  if (classChanged) {
+    const t = await require("./teacherAllocationService").countInBatch(schoolId, id);
+    if (t) throw new AllocationError(`${t} teacher ${t === 1 ? "allocation names" : "allocations name"} this batch. Change ${t === 1 ? "it" : "them"} first to change its class.`, 409, "HAS_TEACHERS");
+  }
+  if (!n) return;
+  if (classChanged) throw new AllocationError(`${n} ${n === 1 ? "child is" : "children are"} in this batch. Move them first to change its class.`, 409, "HAS_CHILDREN");
+  if (doc.capacity < n) throw new AllocationError(`${n} children are in this batch, so its capacity cannot go below ${n}.`, 409, "BELOW_ENROLLED");
+}
+
 async function remove(id, { schoolId }) {
   if (!(await owned(id, schoolId))) throw new AllocationError("Batch not found.", 404, "NOT_FOUND");
+  const n = await require("./studentAllocationService").countInBatch(schoolId, id);
+  if (n) throw new AllocationError(`${n} ${n === 1 ? "child is" : "children are"} in this batch. Move them first, or make it Inactive.`, 409, "HAS_CHILDREN");
+  const t = await require("./teacherAllocationService").countInBatch(schoolId, id);
+  if (t) throw new AllocationError(`${t} teacher ${t === 1 ? "allocation names" : "allocations name"} this batch. Remove ${t === 1 ? "it" : "them"} first, or make the batch Inactive.`, 409, "HAS_TEACHERS");
   await col().doc(id).delete();
   return true;
 }

@@ -1,50 +1,15 @@
-import { useState, useMemo, useCallback, useRef } from "react";
-
-// ── Seed data ─────────────────────────────────────────────────────────────────
-const SEED_CLASSES = [
-  {
-    id: "1", code: "PG001", name: "Playgroup",
-    ageGroup: "2–3 years",
-    description: "Early childhood program for toddlers aged 2–3 years, focusing on sensory play and socialisation.",
-    students: 18, batches: 2, status: "Active",
-  },
-  {
-    id: "2", code: "NR001", name: "Nursery",
-    ageGroup: "3–4 years",
-    description: "Foundation program preparing children for kindergarten through structured play and early literacy.",
-    students: 22, batches: 3, status: "Active",
-  },
-  {
-    id: "3", code: "JKG01", name: "Junior KG",
-    ageGroup: "4–5 years",
-    description: "Junior Kindergarten focusing on cognitive, social, and creative development.",
-    students: 25, batches: 3, status: "Active",
-  },
-  {
-    id: "4", code: "SKG01", name: "Senior KG",
-    ageGroup: "5–6 years",
-    description: "Senior Kindergarten preparing children for primary school with foundational academics.",
-    students: 20, batches: 2, status: "Active",
-  },
-  {
-    id: "5", code: "DC001", name: "Daycare",
-    ageGroup: "1–5 years",
-    description: "Full-day childcare program for working parents with structured activities and rest.",
-    students: 30, batches: 4, status: "Active",
-  },
-  {
-    id: "6", code: "AB001", name: "Abacus",
-    ageGroup: "5–10 years",
-    description: "Mental arithmetic program using abacus techniques to develop concentration and calculation speed.",
-    students: 15, batches: 2, status: "Active",
-  },
-  {
-    id: "7", code: "HW001", name: "Handwriting",
-    ageGroup: "4–8 years",
-    description: "Handwriting improvement program for fine motor skill development and letter formation.",
-    students: 0, batches: 0, status: "Inactive",
-  },
-];
+/**
+ * Classes — the school's classes (Playgroup, Nursery, Daycare…).
+ *
+ * Saved on the server (/api/academics/classes). This is the list every class
+ * picker reads (Lesson Plans, Timetable, Notices, Holidays…). Children carry a
+ * class name; creating a class links the children carrying its name, and a
+ * rename reaches those children and the class's batches and allocations.
+ * Names children carry with no class yet are offered under "Not set up yet".
+ * Only the centre's leaders may change classes (the server says so: canEdit).
+ */
+import { useState, useMemo, useCallback, useRef, useEffect } from "react";
+import classService, { classError } from "../../services/classService";
 
 const AGE_GROUPS = [
   "1–2 years", "1–3 years", "1–5 years", "2–3 years", "2–4 years",
@@ -176,11 +141,9 @@ function ClassDrawer({ cls, existingCodes, onSave, onClose }) {
   function validate() {
     const e = {};
     const code = form.code.trim().toUpperCase();
-    if (!code)                                     e.code     = "Class code is required.";
-    else if (!/^[A-Z0-9]{3,8}$/.test(code))        e.code     = "3–8 uppercase letters or digits.";
-    else if (!isEdit && existingCodes.includes(code)) e.code  = "This code already exists.";
-    if (!form.name.trim())                         e.name     = "Class name is required.";
-    if (!form.ageGroup)                            e.ageGroup = "Age group is required.";
+    if (code && !/^[A-Z0-9][A-Z0-9-]{0,11}$/.test(code)) e.code = "Letters, numbers and dashes, up to 12.";
+    else if (code && existingCodes.includes(code))      e.code = "Another class uses this code.";
+    if (!form.name.trim())                              e.name = "Class name is required.";
     setErrors(e);
     return !Object.keys(e).length;
   }
@@ -189,9 +152,11 @@ function ClassDrawer({ cls, existingCodes, onSave, onClose }) {
     ev.preventDefault();
     if (!validate()) return;
     setSaving(true);
-    await new Promise(r => setTimeout(r, 280));
-    onSave({ ...cls, ...form, code: form.code.trim().toUpperCase(), name: form.name.trim() });
+    const err = await onSave({ ...form, id: cls?.id, code: form.code.trim().toUpperCase(), name: form.name.trim() });
+    if (err) { setErrors(e => ({ ...e, form: err })); setSaving(false); }
   }
+
+  const renaming = isEdit && form.name.trim() && form.name.trim() !== cls.name;
 
   return (
     <>
@@ -201,7 +166,7 @@ function ClassDrawer({ cls, existingCodes, onSave, onClose }) {
           <div>
             <h2>{isEdit ? "Edit Class" : "Add Class"}</h2>
             <p style={{ fontSize: 11, color: "#A8A29E", marginTop: 2 }}>
-              {isEdit ? `${cls.code} — ${cls.name}` : "Create a new academic class"}
+              {isEdit ? [cls.code, cls.name].filter(Boolean).join(" — ") : "Create a new class"}
             </p>
           </div>
           <button onClick={onClose} className="btn btn-ghost btn-icon" style={{ width: 30, height: 30 }}>✕</button>
@@ -211,15 +176,13 @@ function ClassDrawer({ cls, existingCodes, onSave, onClose }) {
           <form id="class-form" onSubmit={handleSubmit}>
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div style={{ display: "grid", gridTemplateColumns: "120px 1fr", gap: 12 }}>
-                <FormField label="Class Code *" error={errors.code}>
+                <FormField label="Code" error={errors.code}>
                   <input
                     className={`yd-input${errors.code ? " error" : ""}`}
                     value={form.code}
                     onChange={e => set("code", e.target.value.toUpperCase())}
-                    placeholder="PG001"
-                    maxLength={8}
-                    disabled={isEdit}
-                    style={isEdit ? { opacity: 0.6, cursor: "not-allowed" } : {}}
+                    placeholder="PG"
+                    maxLength={12}
                   />
                 </FormField>
                 <FormField label="Class Name *" error={errors.name}>
@@ -232,14 +195,21 @@ function ClassDrawer({ cls, existingCodes, onSave, onClose }) {
                 </FormField>
               </div>
 
-              <FormField label="Age Group *" error={errors.ageGroup}>
+              {renaming && (
+                <div style={{ fontSize: 12, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "8px 10px", lineHeight: 1.5 }}>
+                  Renaming also renames this class for its {cls.students} {cls.students === 1 ? "child" : "children"} and
+                  on its batches, teacher and room allocations and timetable.
+                </div>
+              )}
+
+              <FormField label="Age Group" error={errors.ageGroup}>
                 <select
                   className={`yd-input${errors.ageGroup ? " error" : ""}`}
                   value={form.ageGroup}
                   onChange={e => set("ageGroup", e.target.value)}
                 >
                   <option value="">Select age group…</option>
-                  {AGE_GROUPS.map(ag => <option key={ag} value={ag}>{ag}</option>)}
+                  {[...new Set([...AGE_GROUPS, form.ageGroup].filter(Boolean))].map(ag => <option key={ag} value={ag}>{ag}</option>)}
                 </select>
               </FormField>
 
@@ -270,6 +240,11 @@ function ClassDrawer({ cls, existingCodes, onSave, onClose }) {
                 </div>
               </FormField>
             </div>
+            {errors.form && (
+              <p role="alert" style={{ fontSize: 12, color: "#B91C1C", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, padding: "8px 10px", marginTop: 16 }}>
+                {errors.form}
+              </p>
+            )}
           </form>
         </div>
 
@@ -287,7 +262,7 @@ function ClassDrawer({ cls, existingCodes, onSave, onClose }) {
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyState({ isFiltered, onAdd }) {
+function EmptyState({ isFiltered, onAdd, canEdit }) {
   return (
     <tr>
       <td colSpan={7}>
@@ -310,9 +285,9 @@ function EmptyState({ isFiltered, onAdd }) {
           <div style={{ fontSize: 13, color: "#A8A29E", maxWidth: 300, lineHeight: 1.6, marginBottom: 20 }}>
             {isFiltered
               ? "No classes match your search or filter. Try adjusting your criteria."
-              : "Start by creating your first academic class."}
+              : canEdit ? "Add your first class, or set up the classes children already carry above." : "No classes have been set up yet."}
           </div>
-          {!isFiltered && (
+          {!isFiltered && canEdit && (
             <button onClick={onAdd} className="btn btn-primary btn-sm">+ Add Class</button>
           )}
         </div>
@@ -396,11 +371,6 @@ const ExportIcon = () => (
     <path d="M10 13V3M6 9l4 4 4-4M4 16h12"/>
   </svg>
 );
-const ImportIcon = () => (
-  <svg viewBox="0 0 20 20" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-    <path d="M10 7v10M6 11l4-4 4 4M4 16h12"/>
-  </svg>
-);
 
 // ── Filter dropdown field ─────────────────────────────────────────────────────
 function FilterField({ label, children }) {
@@ -428,7 +398,12 @@ const COLS = [
 ];
 
 export default function AcademicsClasses() {
-  const [classes,       setClasses]       = useState(SEED_CLASSES);
+  const [classes,       setClasses]       = useState([]);
+  const [notSetUp,      setNotSetUp]      = useState([]);
+  const [canEdit,       setCanEdit]       = useState(false);
+  const [loading,       setLoading]       = useState(true);
+  const [loadError,     setLoadError]     = useState("");
+  const [creating,      setCreating]      = useState("");
   const [search,        setSearch]        = useState("");
   const [filterStatus,  setFilterStatus]  = useState("All");
   const [filterAge,     setFilterAge]     = useState("All");
@@ -443,6 +418,24 @@ export default function AcademicsClasses() {
   const filterAnchorRef = useRef(null);
   const toast = useToast();
 
+  const load = useCallback(async () => {
+    try {
+      const data = await classService.load();
+      setClasses(data.classes || []);
+      setNotSetUp(data.notSetUp || []);
+      setCanEdit(!!data.canEdit);
+      setLoadError("");
+    } catch (e) {
+      setLoadError(classError(e, "Could not load classes."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
+    load();
+  }, [load]);
+
   // ── Derived stats ───────────────────────────────────────────────────────────
   const totalClasses     = classes.length;
   const activeClasses    = classes.filter(c => c.status === "Active").length;
@@ -450,7 +443,7 @@ export default function AcademicsClasses() {
   const totalBatches     = classes.reduce((s, c) => s + (c.batches  || 0), 0);
 
   const ageGroupOptions = useMemo(() => {
-    const s = new Set(classes.map(c => c.ageGroup));
+    const s = new Set(classes.map(c => c.ageGroup).filter(Boolean));
     return ["All", ...Array.from(s).sort()];
   }, [classes]);
 
@@ -458,7 +451,7 @@ export default function AcademicsClasses() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     let list = classes.filter(c => {
-      if (q && !(c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q) || c.ageGroup.toLowerCase().includes(q))) return false;
+      if (q && ![c.name, c.code, c.ageGroup].some(v => (v || "").toLowerCase().includes(q))) return false;
       if (filterStatus !== "All" && c.status !== filterStatus) return false;
       if (filterAge    !== "All" && c.ageGroup !== filterAge)   return false;
       return true;
@@ -483,25 +476,53 @@ export default function AcademicsClasses() {
     setPage(1);
   }
 
-  function openAdd()     { setEditTarget(null); setDrawerOpen(true); }
-  function openEdit(cls) { setEditTarget(cls);  setDrawerOpen(true); }
+  function openAdd()     { if (canEdit) { setEditTarget(null); setDrawerOpen(true); } }
+  function openEdit(cls) { if (canEdit) { setEditTarget(cls);  setDrawerOpen(true); } }
   function closeDrawer() { setDrawerOpen(false); setEditTarget(null); }
 
-  function handleSave(data) {
-    if (data.id) {
-      setClasses(prev => prev.map(c => c.id === data.id ? { ...c, ...data } : c));
-      toast.success(`"${data.name}" updated.`);
-    } else {
-      setClasses(prev => [...prev, { ...data, id: String(Date.now()), students: 0, batches: 0 }]);
-      toast.success(`"${data.name}" created.`);
+  const linkedNote = n => (n ? ` ${n} ${n === 1 ? "child" : "children"} linked.` : "");
+
+  /** Save from the drawer; returns the server's reason when refused, so the drawer can show it. */
+  async function handleSave({ id, ...data }) {
+    try {
+      if (id) {
+        await classService.update(id, data);
+        toast.success(`"${data.name}" saved.`);
+      } else {
+        const r = await classService.create(data);
+        toast.success(`"${data.name}" created.${linkedNote(r.linked)}`);
+      }
+      closeDrawer();
+      await load();
+      return "";
+    } catch (e) {
+      return classError(e, "Could not save the class.");
     }
-    closeDrawer();
   }
 
-  function handleDelete(cls) {
-    setClasses(prev => prev.filter(c => c.id !== cls.id));
-    toast.success(`"${cls.name}" deleted.`);
+  /** One click from "Not set up yet": create the class children already carry. */
+  async function handleCreateFromChildren(name) {
+    setCreating(name);
+    try {
+      const r = await classService.create({ name });
+      toast.success(`"${name}" created.${linkedNote(r.linked)}`);
+      await load();
+    } catch (e) {
+      toast.error(classError(e, `Could not create "${name}".`));
+    } finally {
+      setCreating("");
+    }
+  }
+
+  async function handleDelete(cls) {
     setConfirmDelete(null);
+    try {
+      await classService.remove(cls.id);
+      toast.success(`"${cls.name}" deleted.`);
+      await load();
+    } catch (e) {
+      toast.error(classError(e, "Could not delete the class."));
+    }
   }
 
   function handleExport() {
@@ -519,7 +540,7 @@ export default function AcademicsClasses() {
 
   const hasFilters   = !!search || filterStatus !== "All" || filterAge !== "All";
   const activeFilterCount = [filterStatus !== "All", filterAge !== "All"].filter(Boolean).length;
-  const existingCodes = classes.map(c => c.code);
+  const existingCodes = classes.filter(c => c.code && c.id !== editTarget?.id).map(c => c.code);
 
   return (
     <div style={{ padding: "24px", maxWidth: 1100, margin: "0 auto" }}>
@@ -532,29 +553,59 @@ export default function AcademicsClasses() {
               Class Management
             </h1>
             <p style={{ fontSize: 13, color: "#A8A29E", margin: "5px 0 0" }}>
-              Manage academic programs, age groups and class structure.
+              The classes children belong to. Every class picker in the app uses this list.
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
             <button onClick={handleExport} className="btn btn-ghost btn-sm" style={{ gap: 5 }}>
               <ExportIcon /> Export
             </button>
-            <button onClick={() => toast.success("Import feature coming soon.")} className="btn btn-ghost btn-sm" style={{ gap: 5 }}>
-              <ImportIcon /> Import Classes
-            </button>
-            <button onClick={openAdd} className="btn btn-primary btn-sm">
-              + Add Class
-            </button>
+            {canEdit && (
+              <button onClick={openAdd} className="btn btn-primary btn-sm">
+                + Add Class
+              </button>
+            )}
           </div>
         </div>
       </div>
 
+      {loadError && (
+        <div role="alert" className="yd-card" style={{ padding: "12px 16px", marginBottom: 16, borderLeft: "4px solid #EF4444", display: "flex", alignItems: "center", gap: 12 }}>
+          <span style={{ flex: 1, fontSize: 13, color: "#B91C1C" }}>{loadError}</span>
+          <button className="btn btn-ghost btn-xs" onClick={() => { setLoading(true); load(); }}>Try again</button>
+        </div>
+      )}
+
+      {notSetUp.length > 0 && (
+        <div className="yd-card" style={{ padding: "14px 18px", marginBottom: 16, borderLeft: "4px solid #F5C518" }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#1C1917" }}>Not set up yet</div>
+          <p style={{ fontSize: 12, color: "#78716C", margin: "3px 0 10px", lineHeight: 1.5 }}>
+            Children carry these class names, but no class exists for them. Until one does, class-wide notices,
+            lesson plans and timetables cannot reach these children.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {notSetUp.map(n => (
+              <div key={n.name} style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid #E7E3DC", borderRadius: 8, padding: "5px 6px 5px 10px", background: "#FAFAF8" }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "#1C1917" }}>{n.name}</span>
+                <span style={{ fontSize: 11, color: "#A8A29E" }}>{n.students} {n.students === 1 ? "child" : "children"}</span>
+                {canEdit && (
+                  <button className="btn btn-primary btn-xs" disabled={!!creating}
+                    onClick={() => handleCreateFromChildren(n.name)}>
+                    {creating === n.name ? "Creating…" : "Create"}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ── Stat Tiles ──────────────────────────────────────────────── */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 24 }}>
-        <StatTile label="Total Classes"      value={totalClasses}     desc="Total academic classes created"    accent="#F5C518" icon="🏫" />
+        <StatTile label="Total Classes"      value={totalClasses}     desc="Classes set up"                    accent="#F5C518" icon="🏫" />
         <StatTile label="Active Classes"     value={activeClasses}    desc="Classes currently running"         accent="#10B981" icon="✅" />
-        <StatTile label="Enrolled Students"  value={enrolledStudents} desc="Students assigned to classes"      accent="#3B82F6" icon="👥" />
-        <StatTile label="Associated Batches" value={totalBatches}     desc="Total batches linked to classes"   accent="#8B5CF6" icon="📚" />
+        <StatTile label="Children in Classes" value={enrolledStudents} desc="Active children in a class above"  accent="#3B82F6" icon="👥" />
+        <StatTile label="Batches"            value={totalBatches}     desc="Batches of these classes"          accent="#8B5CF6" icon="📚" />
       </div>
 
       {/* ── Table Card ──────────────────────────────────────────────── */}
@@ -673,18 +724,22 @@ export default function AcademicsClasses() {
               </tr>
             </thead>
             <tbody>
-              {paginated.length === 0
-                ? <EmptyState isFiltered={hasFilters} onAdd={openAdd} />
+              {loading
+                ? <tr><td colSpan={COLS.length} style={{ textAlign: "center", padding: 48, color: "#A8A29E", fontSize: 13 }}>Loading classes…</td></tr>
+                : paginated.length === 0
+                ? <EmptyState isFiltered={hasFilters} onAdd={openAdd} canEdit={canEdit} />
                 : paginated.map(cls => (
-                    <tr key={cls.id} onClick={() => openEdit(cls)}>
+                    <tr key={cls.id} onClick={() => openEdit(cls)} style={canEdit ? undefined : { cursor: "default" }}>
                       <td>
-                        <span style={{
-                          fontFamily: "monospace", fontSize: 11.5, fontWeight: 700,
-                          background: "#FEF9C3", color: "#92400E", borderRadius: 5,
-                          padding: "2px 7px", letterSpacing: "0.04em",
-                        }}>
-                          {cls.code}
-                        </span>
+                        {cls.code ? (
+                          <span style={{
+                            fontFamily: "monospace", fontSize: 11.5, fontWeight: 700,
+                            background: "#FEF9C3", color: "#92400E", borderRadius: 5,
+                            padding: "2px 7px", letterSpacing: "0.04em",
+                          }}>
+                            {cls.code}
+                          </span>
+                        ) : <span style={{ color: "#D1C9BF" }}>—</span>}
                       </td>
                       <td>
                         <div style={{ fontWeight: 600, color: "#1C1917", fontSize: 13, lineHeight: 1.3 }}>{cls.name}</div>
@@ -702,7 +757,7 @@ export default function AcademicsClasses() {
                           fontSize: 12, color: "#57534E", background: "#F5F3EF",
                           borderRadius: 6, padding: "3px 8px", fontWeight: 500, whiteSpace: "nowrap",
                         }}>
-                          {cls.ageGroup}
+                          {cls.ageGroup || "—"}
                         </span>
                       </td>
                       <td style={{ textAlign: "center" }}>
@@ -717,7 +772,7 @@ export default function AcademicsClasses() {
                       </td>
                       <td><StatusBadge status={cls.status} /></td>
                       <td onClick={e => e.stopPropagation()}>
-                        <div style={{ display: "flex", gap: 5 }}>
+                        {canEdit && <div style={{ display: "flex", gap: 5 }}>
                           <button
                             className="btn btn-ghost btn-xs"
                             onClick={() => openEdit(cls)}
@@ -734,7 +789,7 @@ export default function AcademicsClasses() {
                           >
                             🗑
                           </button>
-                        </div>
+                        </div>}
                       </td>
                     </tr>
                   ))
@@ -767,7 +822,7 @@ export default function AcademicsClasses() {
       {confirmDelete && (
         <ConfirmDialog
           title="Delete Class"
-          message={`Are you sure you want to delete "${confirmDelete.name}" (${confirmDelete.code})? This action cannot be undone.`}
+          message={`Delete "${confirmDelete.name}"? A class with children, batches, allocations or a timetable cannot be deleted: make it Inactive instead. This cannot be undone.`}
           onConfirm={() => handleDelete(confirmDelete)}
           onCancel={() => setConfirmDelete(null)}
         />

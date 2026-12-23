@@ -1,11 +1,11 @@
 /**
- * Teacher Allocation — which staff member teaches each class.
+ * Teacher Allocation — which staff member teaches each class or batch.
  *
- * Saved on the server (/api/academics/teacher-allocations). A class is the
- * class name the school's students carry ("Daycare", "Playgroup", "LKG"…),
- * so an allocation links a teacher to real children: Parent Chat alerts the
- * teachers of a child's class. The server is the authority on conflicts; the
- * checks here only warn early.
+ * Saved on the server (/api/academics/teacher-allocations). A class is one
+ * set up on Classes; a teacher takes the whole class or one of its batches,
+ * as its Lead or an Assistant. Parent Chat alerts the teachers of a child's
+ * class. The server is the authority on conflicts; the checks here only warn
+ * early.
  */
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { Navigate, useSearchParams, Link } from "react-router-dom";
@@ -17,32 +17,37 @@ import {
   ConfirmDialog, EmptyState, Pagination,
 } from "./AllocationUi";
 
-const sameClass = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const hours = a => (a.startTime && a.endTime ? `${fmt12(a.startTime)} – ${fmt12(a.endTime)}` : "Not set");
+const ROLE_LABEL = { lead: "Lead", assistant: "Assistant" };
+const placeOf = a => (a.batchName ? `${a.className} · ${a.batchName}` : a.className);
+/** Older allocations may lack classId; they still match their class by name. */
+const inClass = (a, c) => (a.classId ? a.classId === c.id : a.className.trim().toLowerCase() === c.name.trim().toLowerCase());
 
 /** Why this teacher+class would be refused, judged from what the page has loaded. */
 function conflictFor(form, allocs, selfId, teachers) {
-  if (!form.userId || !form.className.trim()) return null;
+  if (!form.userId || !form.classId) return null;
   const name = teachers.find(t => t.userId === form.userId)?.name || "This teacher";
   const mine = allocs.filter(a => a.userId === form.userId && a.id !== selfId);
-  const dup = mine.find(a => sameClass(a.className, form.className));
-  if (dup) return `${name} is already allocated to ${dup.className}. Edit that allocation instead.`;
+  const dup = mine.find(a => a.classId === form.classId && (a.batchId || "") === form.batchId);
+  if (dup) return `${name} is already allocated to ${placeOf(dup)}. Edit that allocation instead.`;
   if (form.status === "Active" && form.startTime && form.endTime) {
     const clash = mine.find(a => a.status === "Active" && a.startTime && a.endTime &&
       timesOverlap(form.startTime, form.endTime, a.startTime, a.endTime));
-    if (clash) return `${name} already teaches ${clash.className} from ${fmt12(clash.startTime)} to ${fmt12(clash.endTime)}.`;
+    if (clash) return `${name} already teaches ${placeOf(clash)} from ${fmt12(clash.startTime)} to ${fmt12(clash.endTime)}.`;
   }
   return null;
 }
 
 // ── Drawer: view, edit or add one allocation ───────────────────────────────────
-function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, onRemove }) {
+function TeacherDrawer({ drawer, allocs, teachers, classes, batches, onClose, onSaved, onRemove }) {
   const { alloc, mode: initMode } = drawer;
   const [mode, setMode] = useState(initMode);
   const [form, setForm] = useState(alloc
-    ? { userId: alloc.userId, className: alloc.className, startTime: alloc.startTime, endTime: alloc.endTime,
+    ? { userId: alloc.userId, classId: alloc.classId || classes.find(c => inClass(alloc, c))?.id || "",
+        batchId: alloc.batchId || "", classRole: alloc.classRole || "lead",
+        startTime: alloc.startTime, endTime: alloc.endTime,
         effectiveDate: alloc.effectiveDate, notes: alloc.notes, status: alloc.status }
-    : { userId: "", className: "", startTime: "", endTime: "",
+    : { userId: "", classId: "", batchId: "", classRole: "lead", startTime: "", endTime: "",
         effectiveDate: todayLocal(), notes: "", status: "Active" });
   const [errors, setErrors]   = useState({});
   const [refused, setRefused] = useState(null);
@@ -55,7 +60,19 @@ function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, on
   const teacherChoices = alloc && !teachers.some(t => t.userId === alloc.userId)
     ? [...teachers, { userId: alloc.userId, name: `${alloc.teacherName} (no longer active)`, role: alloc.teacherRole }]
     : teachers;
-  const studentsIn = name => classes.find(c => sameClass(c.name, name))?.students ?? 0;
+  const studentsIn = a => classes.find(c => inClass(a, c))?.students ?? 0;
+  // Active classes and batches, plus the allocation's own if they have gone inactive since.
+  const classChoices = classes.filter(c => c.status === "Active" || c.id === alloc?.classId);
+  const batchChoices = batches.filter(b => b.classId === form.classId && (b.status === "Active" || b.id === alloc?.batchId));
+
+  /** Choosing a batch fills in its hours unless other hours were typed. */
+  function chooseBatch(batchId) {
+    const prev = batches.find(b => b.id === form.batchId);
+    const next = batches.find(b => b.id === batchId);
+    const untouched = (!form.startTime && !form.endTime) || (prev && form.startTime === prev.startTime && form.endTime === prev.endTime);
+    setForm(f => ({ ...f, batchId, ...(next && untouched ? { startTime: next.startTime, endTime: next.endTime } : {}) }));
+    setRefused(null);
+  }
 
   function set(key, val) {
     setForm(f => ({ ...f, [key]: val }));
@@ -66,7 +83,7 @@ function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, on
   function validate() {
     const e = {};
     if (!form.userId) e.userId = "Required";
-    if (!form.className.trim()) e.className = "Required";
+    if (!form.classId) e.classId = "Required";
     if (!!form.startTime !== !!form.endTime) e.endTime = "Give both times, or neither";
     else if (form.startTime && form.endTime <= form.startTime) e.endTime = "Must be after the start time";
     setErrors(e);
@@ -77,7 +94,7 @@ function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, on
     if (!validate() || conflict || saving) return;
     setSaving(true);
     try {
-      const payload = { ...form, className: form.className.trim() };
+      const payload = { ...form };
       const { allocation } = alloc
         ? await teacherAllocationService.update(alloc.id, payload)
         : await teacherAllocationService.create(payload);
@@ -99,7 +116,7 @@ function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, on
             <div style={{ fontWeight: 700, fontSize: 16, color: "#1C1917" }}>
               {isView ? alloc.teacherName : isEdit ? "Edit Allocation" : "Assign Teacher"}
             </div>
-            {isView && <div style={{ fontSize: 12, color: "#A8A29E", marginTop: 2 }}>{staffRoleLabel(alloc.teacherRole)} · {alloc.className}</div>}
+            {isView && <div style={{ fontSize: 12, color: "#A8A29E", marginTop: 2 }}>{ROLE_LABEL[alloc.classRole] || "Lead"} · {placeOf(alloc)}</div>}
           </div>
           <button type="button" className="btn btn-ghost btn-xs" onClick={onClose} aria-label="Close">
             <svg viewBox="0 0 20 20" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8}>
@@ -115,13 +132,15 @@ function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, on
                 <StatusBadge status={alloc.status} />
                 <span style={{ display: "inline-flex", alignItems: "center", padding: "2px 10px",
                   borderRadius: 99, fontSize: 11, fontWeight: 600, background: "#EEF2FF", color: "#3730A3" }}>
-                  {alloc.className}
+                  {placeOf(alloc)}
                 </span>
               </div>
               <div className="yd-card" style={{ padding: "16px 18px" }}>
                 <InfoRow label="Teacher"        value={alloc.teacherName} />
-                <InfoRow label="Role"           value={staffRoleLabel(alloc.teacherRole)} />
-                <InfoRow label="Class"          value={`${alloc.className} (${studentsIn(alloc.className)} children)`} />
+                <InfoRow label="Staff role"     value={staffRoleLabel(alloc.teacherRole)} />
+                <InfoRow label="Class"          value={`${alloc.className} (${studentsIn(alloc)} children)`} />
+                <InfoRow label="Batch"          value={alloc.batchName || "Whole class"} />
+                <InfoRow label="Role in class"  value={ROLE_LABEL[alloc.classRole] || "Lead"} />
                 <InfoRow label="Hours"          value={hours(alloc)} />
                 <InfoRow label="Effective from" value={fmtDate(alloc.effectiveDate)} />
                 {alloc.notes && <InfoRow label="Notes" value={alloc.notes} />}
@@ -135,7 +154,7 @@ function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, on
                   {theirClasses.map(b => (
                     <div key={b.id} style={{ display: "flex", justifyContent: "space-between",
                       padding: "6px 0", borderBottom: "1px solid #F5F3EF", fontSize: 12 }}>
-                      <span style={{ color: "#57534E", fontWeight: 500 }}>{b.className}{b.status !== "Active" ? " (inactive)" : ""}</span>
+                      <span style={{ color: "#57534E", fontWeight: 500 }}>{placeOf(b)}{b.status !== "Active" ? " (inactive)" : ""}</span>
                       <span style={{ color: "#A8A29E" }}>{hours(b)}</span>
                     </div>
                   ))}
@@ -151,18 +170,35 @@ function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, on
                   {teacherChoices.map(t => <option key={t.userId} value={t.userId}>{t.name} · {staffRoleLabel(t.role)}</option>)}
                 </select>
               </FormField>
-              <FormField label="Class" required error={errors.className}>
-                <input className="yd-input" list="ta-classes" value={form.className} maxLength={60}
-                  onChange={e => set("className", e.target.value)} placeholder="Choose or type a class" />
-                <datalist id="ta-classes">
-                  {classes.map(c => <option key={c.name} value={c.name}>{c.students} children</option>)}
-                </datalist>
-                {form.className.trim() && !classes.some(c => sameClass(c.name, form.className)) && (
-                  <span style={{ fontSize: 11, color: "#A8A29E" }}>
-                    No child is in “{form.className.trim()}” yet. It must match the class on the children’s profiles.
-                  </span>
+              <FormField label="Class" required error={errors.classId}>
+                <select className="yd-input" value={form.classId} aria-label="Class"
+                  onChange={e => { setForm(f => ({ ...f, classId: e.target.value, batchId: "" })); setRefused(null); setErrors(x => ({ ...x, classId: null })); }}>
+                  <option value="">{classChoices.length ? "Select a class" : "No classes set up yet"}</option>
+                  {classChoices.map(c => <option key={c.id} value={c.id}>{c.name} · {c.students} children</option>)}
+                </select>
+                {!classChoices.length && (
+                  <span style={{ fontSize: 11, color: "#A8A29E" }}>Set up classes on <Link to="/academics/classes">Classes</Link> first.</span>
                 )}
               </FormField>
+              <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ flex: 3 }}>
+                  <FormField label="Batch">
+                    <select className="yd-input" value={form.batchId} aria-label="Batch" disabled={!form.classId}
+                      onChange={e => chooseBatch(e.target.value)}>
+                      <option value="">Whole class</option>
+                      {batchChoices.map(b => <option key={b.id} value={b.id}>{b.name} · {hours(b)}</option>)}
+                    </select>
+                  </FormField>
+                </div>
+                <div style={{ flex: 2 }}>
+                  <FormField label="Role">
+                    <select className="yd-input" value={form.classRole} aria-label="Role in class" onChange={e => set("classRole", e.target.value)}>
+                      <option value="lead">Lead</option>
+                      <option value="assistant">Assistant</option>
+                    </select>
+                  </FormField>
+                </div>
+              </div>
               <div style={{ display: "flex", gap: 12 }}>
                 <div style={{ flex: 1 }}>
                   <FormField label="Start time">
@@ -219,7 +255,7 @@ function TeacherDrawer({ drawer, allocs, teachers, classes, onClose, onSaved, on
       {confirmRemove && (
         <ConfirmDialog
           title="Remove Allocation"
-          message={`Remove ${alloc?.teacherName} from ${alloc?.className}?`}
+          message={`Remove ${alloc?.teacherName} from ${alloc ? placeOf(alloc) : ""}?`}
           onConfirm={() => { setConfirmRemove(false); onRemove(alloc); }}
           onCancel={() => setConfirmRemove(false)}
         />
@@ -256,9 +292,11 @@ export default function AcademicsTeacherAllocation() {
   const allocs   = useMemo(() => data?.allocations || [], [data]);
   const teachers = useMemo(() => data?.teachers || [], [data]);
   const classes  = useMemo(() => data?.classes || [], [data]);
+  const batches  = useMemo(() => data?.batches || [], [data]);
 
   const active = allocs.filter(a => a.status === "Active");
-  const coverage = classes.map(c => ({ ...c, teachers: active.filter(a => sameClass(a.className, c.name)) }));
+  const coverage = classes.filter(c => c.status === "Active")
+    .map(c => ({ ...c, teachers: active.filter(a => inClass(a, c)) }));
   const uncovered = coverage.filter(c => c.students > 0 && c.teachers.length === 0);
   const allocatedTeachers = new Set(active.map(a => a.userId)).size;
 
@@ -266,15 +304,15 @@ export default function AcademicsTeacherAllocation() {
     let r = allocs;
     if (search) {
       const q = search.toLowerCase();
-      r = r.filter(a => a.teacherName.toLowerCase().includes(q) || a.className.toLowerCase().includes(q));
+      r = r.filter(a => a.teacherName.toLowerCase().includes(q) || placeOf(a).toLowerCase().includes(q));
     }
-    if (filterClass)  r = r.filter(a => sameClass(a.className, filterClass));
+    if (filterClass) { const c = classes.find(x => x.id === filterClass); r = c ? r.filter(a => inClass(a, c)) : r; }
     if (filterStatus) r = r.filter(a => a.status === filterStatus);
     return [...r].sort((a, b) => {
       const v1 = String(a[sort.col] || ""), v2 = String(b[sort.col] || "");
       return sort.dir === "asc" ? v1.localeCompare(v2) : v2.localeCompare(v1);
     });
-  }, [allocs, search, filterClass, filterStatus, sort]);
+  }, [allocs, classes, search, filterClass, filterStatus, sort]);
   const slice = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const handleSort = col => { setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" })); setPage(1); };
@@ -284,7 +322,7 @@ export default function AcademicsTeacherAllocation() {
       ? d.allocations.map(a => (a.id === saved.id ? saved : a))
       : [...d.allocations, saved] }));
     setDrawer(null);
-    load(); // class list can change when a new class name is first allocated
+    load(); // children counts and coverage are worked out on the server
   };
 
   const handleRemove = async alloc => {
@@ -310,7 +348,7 @@ export default function AcademicsTeacherAllocation() {
           Teacher Allocation
         </h1>
         <p style={{ fontSize: 13, color: "#A8A29E", margin: "4px 0 0" }}>
-          Choose who teaches each class. A parent’s chat message alerts their child’s class teachers.
+          Choose who teaches each class or batch, as its Lead or an Assistant. A parent’s chat message alerts their child’s class teachers.
           Rooms are on <Link to="/academics/classroom-allocation">Classroom Allocation</Link>.
         </p>
       </div>
@@ -352,7 +390,7 @@ export default function AcademicsTeacherAllocation() {
             <select className="yd-input" style={{ flex: "0 1 160px" }} value={filterClass} aria-label="Filter by class"
               onChange={e => { setFilterClass(e.target.value); setPage(1); }}>
               <option value="">All Classes</option>
-              {classes.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+              {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             <select className="yd-input" style={{ flex: "0 1 130px" }} value={filterStatus} aria-label="Filter by status"
               onChange={e => { setFilterStatus(e.target.value); setPage(1); }}>
@@ -393,11 +431,14 @@ export default function AcademicsTeacherAllocation() {
                       <tr key={a.id} style={{ cursor: "pointer" }} onClick={() => setDrawer({ alloc: a, mode: "view" })}>
                         <td>
                           <div style={{ fontWeight: 600 }}>{a.teacherName}</div>
-                          <div style={{ fontSize: 11, color: "#A8A29E" }}>{staffRoleLabel(a.teacherRole)}</div>
+                          <div style={{ fontSize: 11, color: "#A8A29E" }}>
+                            {ROLE_LABEL[a.classRole] || "Lead"} · {staffRoleLabel(a.teacherRole)}
+                          </div>
                         </td>
                         <td>
                           <span style={{ fontSize: 11, fontWeight: 600, background: "#EEF2FF",
                             color: "#3730A3", padding: "2px 8px", borderRadius: 6 }}>{a.className}</span>
+                          <div style={{ fontSize: 11, color: "#78716C", marginTop: 3 }}>{a.batchName || "Whole class"}</div>
                         </td>
                         <td style={{ fontSize: 12, color: "#57534E", whiteSpace: "nowrap" }}>{hours(a)}</td>
                         <td style={{ fontSize: 12, color: "#78716C", whiteSpace: "nowrap" }}>{fmtDate(a.effectiveDate)}</td>
@@ -419,15 +460,17 @@ export default function AcademicsTeacherAllocation() {
           <div style={{ display: "flex", gap: 16, marginTop: 24, flexWrap: "wrap" }}>
             <div className="yd-card" style={{ flex: 1, minWidth: 260, padding: "20px 22px" }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#1C1917", marginBottom: 14 }}>Class Coverage</div>
-              {coverage.length === 0 && <div style={{ fontSize: 12, color: "#A8A29E" }}>No classes yet: none of the children has a class on their profile.</div>}
+              {coverage.length === 0 && <div style={{ fontSize: 12, color: "#A8A29E" }}>No classes yet. Set them up on <Link to="/academics/classes">Classes</Link>.</div>}
               {coverage.map(c => (
-                <div key={c.name} style={{ display: "flex", justifyContent: "space-between", gap: 12,
+                <div key={c.id} style={{ display: "flex", justifyContent: "space-between", gap: 12,
                   padding: "8px 0", borderBottom: "1px solid #F5F3EF", fontSize: 12 }}>
                   <span style={{ color: "#1C1917", fontWeight: 600 }}>
                     {c.name} <span style={{ color: "#A8A29E", fontWeight: 400 }}>· {c.students} children</span>
                   </span>
                   <span style={{ color: c.teachers.length ? "#57534E" : "#D97706", textAlign: "right" }}>
-                    {c.teachers.length ? c.teachers.map(t => t.teacherName).join(", ") : "No teacher: chat alerts go to all staff"}
+                    {c.teachers.length
+                      ? c.teachers.map(t => `${t.teacherName}${t.classRole === "assistant" ? " (asst.)" : ""}${t.batchName ? ` · ${t.batchName}` : ""}`).join(", ")
+                      : "No teacher: chat alerts go to all staff"}
                   </span>
                 </div>
               ))}
@@ -455,7 +498,7 @@ export default function AcademicsTeacherAllocation() {
       {drawer && (
         <TeacherDrawer
           key={drawer.alloc?.id || "new"}
-          drawer={drawer} allocs={allocs} teachers={teachers} classes={classes}
+          drawer={drawer} allocs={allocs} teachers={teachers} classes={classes} batches={batches}
           onClose={() => setDrawer(null)}
           onSaved={handleSaved}
           onRemove={handleRemove}
@@ -464,7 +507,7 @@ export default function AcademicsTeacherAllocation() {
       {confirm && (
         <ConfirmDialog
           title="Remove Allocation"
-          message={`Remove ${confirm.teacherName} from ${confirm.className}?`}
+          message={`Remove ${confirm.teacherName} from ${placeOf(confirm)}?`}
           onConfirm={() => { handleRemove(confirm); setConfirm(null); }}
           onCancel={() => setConfirm(null)}
         />

@@ -105,6 +105,27 @@ export const academicsStudentAllocationModule = defineModule({
 });
 
 /**
+ * My Classes — a teacher's own classes and batches with hours, room and the
+ * children in each, from Teacher Allocation. A staff-phone destination (Care
+ * card); it also opens on a computer. Rides the "academics-classes" page key
+ * and classes_batches.view, which teachers already hold, so it needs no new
+ * grant; it is not in the sidebar.
+ */
+export const myClassesModule = defineModule({
+  id: "my_classes",
+  label: "My Classes",
+  icon: "Users",
+  category: "academics",
+  capability: "classes_batches.view",
+  actions: ["view"],
+  keywords: ["my classes", "my class", "my batch", "my children", "class list", "roster"],
+  surfaces: { care: { order: 200, roles: { teacher: 10 } } },
+  routes: [
+    { path: "/my-classes", routeKey: "academics-classes", label: "My Classes", icon: "Users" },
+  ],
+});
+
+/**
  * Child Journey. Three rbacConfig permission modules (observations,
  * journey_media, artwork) all map to the single "child-journey" routeKey;
  * `observations.view` is the baseline gate for reaching the module at all.
@@ -235,6 +256,6 @@ export const assessmentsModule = defineModule({
 
 export default [
   academicsClassesModule, academicsBatchesModule, academicsTeacherAllocationModule,
-  academicsClassroomAllocationModule, academicsStudentAllocationModule, childJourneyModule,
+  academicsClassroomAllocationModule, academicsStudentAllocationModule, myClassesModule, childJourneyModule,
   certificatesModule, lessonPlansModule, timetableModule, assessmentsModule,
 ];
