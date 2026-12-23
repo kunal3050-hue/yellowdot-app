@@ -54,6 +54,7 @@
     "timetable",
     "transport",
     "user-management",
+    "vaccination-growth",
     "visitors"
   ],
   "center_admin": [
@@ -105,6 +106,7 @@
     "timetable",
     "transport",
     "user-management",
+    "vaccination-growth",
     "visitors"
   ],
   "center_owner": [
@@ -157,6 +159,7 @@
     "timetable",
     "transport",
     "user-management",
+    "vaccination-growth",
     "visitors"
   ],
   "teacher": [
@@ -191,7 +194,8 @@
     "staff-checkout",
     "students",
     "timetable",
-    "transport"
+    "transport",
+    "vaccination-growth"
   ],
   "accountant": [
     "analytics",
@@ -213,6 +217,7 @@
     "staff-checkout",
     "students",
     "transport",
+    "vaccination-growth",
     "visitors"
   ],
   "parent": [

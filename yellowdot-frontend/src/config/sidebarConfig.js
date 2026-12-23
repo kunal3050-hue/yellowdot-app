@@ -306,6 +306,14 @@ export const SIDEBAR_GROUPS = [
         icon:     "Bus",
       },
       {
+        // Teachers measure on the phone; parents see vaccines and growth in their app.
+        id:       "vaccination-growth",
+        label:    "Vaccination & Growth",
+        path:     "/vaccination-growth",
+        routeKey: ROUTES.VACCINATION_GROWTH,
+        icon:     "Syringe",
+      },
+      {
         // Desktop only, like Expense & Profit. Parents order from the store
         // in their own app (Daily Care → School Store).
         id:          "inventory",

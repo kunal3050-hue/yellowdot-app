@@ -11,6 +11,7 @@
  *   staff      — staff attendance for a month, leave for a year (staffAttendance/leaveService)
  *   admissions — enquiry funnel for a period, enrolment by class (enquiryService, students)
  *   checklists — staff checklist completion by checklist and person (staffChecklistService)
+ *   vaccination — overdue doses, parent reports to verify, growth flags (vaccinationService)
  *
  * Who may see which section is decided in the route, not here.
  */
@@ -22,6 +23,7 @@ const enquiries = require("./enquiryService");
 const staffAttendance = require("./staffAttendanceService");
 const leave = require("./leaveService");
 const checklistSvc = require("./staffChecklistService");
+const vaccinationSvc = require("./vaccinationService");
 
 class ReportError extends Error {
   constructor(message, status = 400, code = "BAD_REQUEST") {
@@ -338,6 +340,37 @@ async function checklists(schoolId, { from, to } = {}) {
   };
 }
 
+// ── Vaccination & growth ────────────────────────────────────────────────────
+
+/** As of today: every overdue dose, parent reports to check, and children outside the WHO 3rd–97th weight. */
+async function vaccination(schoolId) {
+  const [kids, pending] = await Promise.all([vaccinationSvc.overview(schoolId), vaccinationSvc.pendingReports(schoolId)]);
+  const classOf = Object.fromEntries(kids.map(k => [k.studentId, k.className]));
+  const overdue = [];
+  for (const k of kids) for (const d of k.overdue) {
+    overdue.push({ child: k.studentName, className: k.className, vaccine: d.name, dueDate: d.dueDate });
+  }
+  overdue.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.child.localeCompare(b.child));
+  const flags = kids.filter(k => k.lastGrowth && k.lastGrowth.flag).map(k => ({
+    child: k.studentName, className: k.className, date: k.lastGrowth.date,
+    heightCm: k.lastGrowth.heightCm ?? "", weightKg: k.lastGrowth.weightKg ?? "",
+    weightPercentile: k.lastGrowth.weightPercentile, flag: k.lastGrowth.flag === "low" ? "Below 3rd" : "Above 97th",
+  }));
+  const measured = kids.filter(k => k.lastGrowth).length;
+  return {
+    totals: {
+      children: kids.length,
+      childrenOverdue: kids.filter(k => k.overdue.length).length,
+      overdueDoses: overdue.length,
+      toVerify: pending.length,
+      measured, flagged: flags.length,
+    },
+    overdue,
+    toVerify: pending.map(r => ({ child: r.studentName, className: classOf[r.studentId] || "", vaccine: r.name, givenOn: r.givenOn, reportedAt: r.reportedAt, reportedBy: r.reportedByName, photo: r.hasPhoto ? "Yes" : "No" })),
+    flags,
+  };
+}
+
 // ── CSV ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -362,6 +395,11 @@ const TABLES = {
   admissions: {
     enrolment: { pick: r => r.enrolment, cols: [["class", "Class"], ["enrolled", "Enrolled"], ["joined", "Joined in period"]] },
     sources:   { pick: r => r.bySource,  cols: [["label", "Source"], ["value", "Enquiries"]] },
+  },
+  vaccination: {
+    overdue:  { pick: r => r.overdue,  cols: [["child", "Child"], ["className", "Class"], ["vaccine", "Vaccine"], ["dueDate", "Due date"]] },
+    toVerify: { pick: r => r.toVerify, cols: [["child", "Child"], ["className", "Class"], ["vaccine", "Vaccine"], ["givenOn", "Given on"], ["reportedBy", "Reported by"], ["reportedAt", "Reported at"], ["photo", "Card photo"]] },
+    flags:    { pick: r => r.flags,    cols: [["child", "Child"], ["className", "Class"], ["date", "Measured on"], ["heightCm", "Height (cm)"], ["weightKg", "Weight (kg)"], ["weightPercentile", "Weight percentile (WHO)"], ["flag", "Flag"]] },
   },
   checklists: {
     checklists: { pick: r => r.byChecklist, cols: [["title", "Checklist"], ["kindLabel", "Kind"], ["total", "Runs"], ["done", "On time"], ["late", "Late"], ["overdue", "Overdue"], ["missed", "Missed"], ["open", "Not due yet"], ["rate", "Completed %"], ["onTimeRate", "On time %"]] },
@@ -394,5 +432,5 @@ function toCsv(rows, cols) {
 module.exports = {
   ReportError, MAX_DAYS, TABLES,
   resolveRange, toCsv,
-  studentAttendance, fees, staff, admissions, checklists,
+  studentAttendance, fees, staff, admissions, checklists, vaccination,
 };

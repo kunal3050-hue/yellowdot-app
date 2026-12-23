@@ -190,6 +190,35 @@ export const medicationModule = defineModule({
 });
 
 /**
+ * Vaccination & growth — each child's vaccines by the IAP schedule (due dates
+ * from date of birth; parents mark doses given with a card photo, staff
+ * verify) and height/weight against the WHO standards, with a staff-only flag
+ * outside the 3rd–97th weight percentile. Teachers measure the class on the
+ * phone; parents see vaccines and the growth chart at /parent-health.
+ */
+export const vaccinationGrowthModule = defineModule({
+  id: "vaccination_growth",
+  label: "Vaccination & Growth",
+  icon: "Syringe",
+  category: "daily_ops",
+  capability: "vaccination_growth.view",
+  actions: ["view", "create", "edit", "delete", "mark", "approve", "export"],
+  keywords: [
+    "vaccination", "vaccine", "vaccines", "immunisation", "immunization", "iap", "shots", "injection",
+    "growth", "height", "weight", "bmi", "who", "percentile", "growth chart", "health",
+  ],
+  surfaces: { care: { order: 26, roles: { teacher: 26, reception: 36, admin: 66 } } },
+  routes: [
+    {
+      path: "/vaccination-growth", routeKey: "vaccination-growth", label: "Vaccination & Growth", icon: "Syringe",
+      nav: [{ category: "daily_ops", order: 48 }],
+      grid: { section: "daily_care", label: "Vaccination & Growth", icon: "Syringe",
+              description: "Vaccines due by the IAP schedule, parent reports to verify, and height and weight against WHO." },
+    },
+  ],
+});
+
+/**
  * Inventory & School Store — consumable stock with stock in/out and low-stock
  * alerts, the fixed-asset register, and the orders parents place in the
  * school store (they pay at the office; handing over takes stock off the
@@ -219,5 +248,5 @@ export const inventoryModule = defineModule({
 
 export default [
   attendanceModule, napTrackerModule, foodMenuModule,
-  foodConsumptionModule, careHygieneModule, medicationModule, transportModule, inventoryModule,
+  foodConsumptionModule, careHygieneModule, medicationModule, transportModule, vaccinationGrowthModule, inventoryModule,
 ];

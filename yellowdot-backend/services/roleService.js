@@ -231,6 +231,7 @@ const MODULE_ROUTE_MAP = {
   staff_checklists:        ["staff-checklists"],
   staff_checklists_manage: ["staff-checklists-manage"],
   transport:          ["transport"],
+  vaccination_growth: ["vaccination-growth"],
   assessments:        ["assessments"],
   // Staff Management module — view grants dashboard + directory + dept/desig.
   // Sub-actions (create/edit/delete) are governed by manage flag in matrix.
@@ -432,6 +433,8 @@ const SYSTEM_ROLES = [
       staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
       // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
       transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+      // Vaccination & growth: IAP schedule, dose records and verification, height/weight vs WHO (routes/vaccinationRoutes.js).
+      vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
       // Assessments: reviewing, publishing, the checklist and terms are this
       // tier (routes/assessmentRoutes.js); teachers rate and submit.
       assessments:   { view: true, create: true, edit: true, delete: true },
@@ -510,6 +513,8 @@ const SYSTEM_ROLES = [
       staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
       // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
       transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+      // Vaccination & growth: IAP schedule, dose records and verification, height/weight vs WHO (routes/vaccinationRoutes.js).
+      vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
       // Assessments: reviewing, publishing, the checklist and terms are this
       // tier (routes/assessmentRoutes.js); teachers rate and submit.
       assessments:   { view: true, create: true, edit: true, delete: true },
@@ -580,6 +585,8 @@ const SYSTEM_ROLES = [
       staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
       // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
       transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+      // Vaccination & growth: IAP schedule, dose records and verification, height/weight vs WHO (routes/vaccinationRoutes.js).
+      vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
       // Assessments: reviewing, publishing, the checklist and terms are this
       // tier (routes/assessmentRoutes.js); teachers rate and submit.
       assessments:   { view: true, create: true, edit: true, delete: true },
@@ -619,6 +626,8 @@ const SYSTEM_ROLES = [
       staff_checklists:  { view: true },
       // Teachers can run a van trip (attendant on the phone) and see the routes.
       transport:         { view: true, mark: true },
+      // Teachers record doses from the card and measure height and weight.
+      vaccination_growth: { view: true, mark: true },
       // Teachers rate their class, write remarks and submit for review.
       assessments:       { view: true, create: true, edit: true },
       // Conversations belong to the centre: teachers read and reply too.
@@ -677,6 +686,8 @@ const SYSTEM_ROLES = [
       staff_checklists: { view: true },
       // Transport: the front desk can run a van trip and see the routes.
       transport:     { view: true, mark: true },
+      // The front desk collects vaccination cards: records and verifies doses.
+      vaccination_growth: { view: true, mark: true, approve: true },
     },
   },
 ];

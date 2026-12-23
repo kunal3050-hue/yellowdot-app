@@ -104,6 +104,10 @@ const TYPES = {
   TRANSPORT_BOARDED:  "transport_boarded",
   TRANSPORT_DROPPED:  "transport_dropped",
   TRANSPORT_NEAR_STOP: "transport_near_stop",
+  // Vaccination & growth
+  VACCINE_DUE:             "vaccine_due",
+  VACCINE_OVERDUE:         "vaccine_overdue",
+  VACCINE_RECORD_RETURNED: "vaccine_record_returned",
 };
 
 // ── Priority levels ───────────────────────────────────────────────
@@ -164,6 +168,9 @@ const TYPE_META = {
   [TYPES.TRANSPORT_BOARDED]:   { priority: PRIORITY.HIGH },
   [TYPES.TRANSPORT_DROPPED]:   { priority: PRIORITY.HIGH },
   [TYPES.TRANSPORT_NEAR_STOP]: { priority: PRIORITY.HIGH },
+  [TYPES.VACCINE_DUE]:             { priority: PRIORITY.HIGH },
+  [TYPES.VACCINE_OVERDUE]:         { priority: PRIORITY.HIGH },
+  [TYPES.VACCINE_RECORD_RETURNED]: { priority: PRIORITY.MEDIUM },
 };
 
 // Anti-spam: within this window, batch notifications with the same batchKey
