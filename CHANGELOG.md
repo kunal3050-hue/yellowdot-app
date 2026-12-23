@@ -8,6 +8,9 @@ Format is loosely [Keep a Changelog](https://keepachangelog.com/); dates are `YY
 
 ## [Unreleased]
 
+### Added
+- **Classes saved for real (Academics, 2026-12-23).** The Classes page was sample data; it now reads and writes `classes/{id}`, the list Lesson Plans, Assessments, Consent Forms, Timetable and every class picker already read (only the emulator seed wrote it before, so production had none). Creating a class links the children carrying its name (`students.classId`, which parent-side notices, holidays and events match on); a rename reaches children, batches, teacher and room allocations, timetables and consent forms; a class anything points at cannot be deleted. Class names children carry with no class are offered under "Not set up yet". A class named like one of the old picker fallbacks (Playgroup "1" … Handwriting "7", LKG/UKG as Junior/Senior KG) takes that id when free, because production announcements and holidays were saved against them. The seed fallbacks in `academicsService` (backend, removed) and the frontend picker client are gone. Plan: `docs/academics/CLASSES_BATCHES_PLAN.md`.
+
 ### Changed
 - **Roles & Permissions — access switch and pending-change treatment.** Each module row now leads with a switch bound to its `view` permission, the control the dependency rules already treat as the module's master; the remaining verbs stay checkbox-style chips, now ticked when granted and tinted by their own risk. Unsaved edits are named rather than merely announced: a changed row carries an accent and a `CHANGED` pill, each category header counts its changed modules, the save bar counts the changed permissions, and the role rail marks the role being edited `Unsaved`.
 - **`components/ui/Switch.jsx`** — the switch that lived as CSS-only markup behind a local `Toggle` in `Settings.jsx` is now a shared component, with a focus ring and a reduced-motion rule. `Settings.jsx` keeps its call sites unchanged.

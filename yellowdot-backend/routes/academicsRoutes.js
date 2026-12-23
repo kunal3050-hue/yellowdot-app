@@ -1,6 +1,13 @@
 /**
  * academicsRoutes.js — Academics module REST endpoints
- * GET /api/academics/classes  — list active classes (staff-scoped)
+ * GET /api/academics/classes  — active classes, for every class picker (any signed-in user)
+ *
+ * Classes, staff holding the "academics-classes" page; only the centre's
+ * leaders may change them:
+ *   GET    /api/academics/classes/manage — every class with counts, names not set up yet, canEdit
+ *   POST   /api/academics/classes        — add a class (links children carrying its name)
+ *   PUT    /api/academics/classes/:id    — change one; a rename reaches children and allocations
+ *   DELETE /api/academics/classes/:id    — delete one nothing points at
  *
  * Teacher Allocation (who teaches which class), staff holding the
  * "academics-teacher-allocation" page:
@@ -31,21 +38,18 @@ const express = require("express");
 const router  = express.Router();
 const { authenticate, authorize, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const { isBypassRole } = require("../config/permissionsBackend");
-const svc = require("../services/academicsService");
+const classSvc = require("../services/classService");
 const allocSvc = require("../services/teacherAllocationService");
 const roomSvc  = require("../services/classroomAllocationService");
 const batchSvc = require("../services/batchService");
 
-const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
-
 router.get("/api/academics/classes", authenticate, blockUnknown, async (req, res) => {
   try {
-    const schoolId = req.user?.schoolId || SCHOOL_ID;
-    const classes  = await svc.getActiveClasses({ schoolId });
+    const classes = req.user?.schoolId ? await classSvc.listActive(req.user.schoolId) : [];
     res.json({ success: true, classes });
   } catch (e) {
     console.error("[GET /api/academics/classes]", e.message);
-    res.status(500).json({ success: false, error: e.message });
+    res.status(500).json({ success: false, error: "Could not load classes." });
   }
 });
 
@@ -141,7 +145,7 @@ router.delete("/api/academics/classrooms/:id", handle("DELETE classrooms", 200,
 router.use("/api/academics/batches", authenticate, blockUnknown, staffOnly, authorizeRoute("academics-batches"));
 
 // The module's only permission is "view" (teachers hold it), so changing
-// batches is kept to the centre's leaders; bypass roles pass authorize().
+// batches (and classes, below) is kept to the centre's leaders; bypass roles pass authorize().
 const BATCH_EDITORS = ["admin", "center_owner", "center_admin"];
 const editBatches = authorize(...BATCH_EDITORS);
 const canEditBatches = role => isBypassRole(role) || BATCH_EDITORS.includes(role);
@@ -162,5 +166,21 @@ router.put("/api/academics/batches/:id", editBatches, handle("PUT batches", 200,
   async req => ({ batch: await batchSvc.update(req.params.id, req.body || {}, ctx(req)) })));
 router.delete("/api/academics/batches/:id", editBatches, handle("DELETE batches", 200,
   async req => ({ ok: await batchSvc.remove(req.params.id, ctx(req)) })));
+
+// ── Classes ─────────────────────────────────────────────────────────
+
+// Guards per route, not router.use: GET /api/academics/classes above stays
+// open to every signed-in user (the pickers on Notices, Holidays, PTM…).
+const classPage = [authenticate, blockUnknown, staffOnly, authorizeRoute("academics-classes")];
+
+router.get("/api/academics/classes/manage", ...classPage, handle("GET classes/manage", 200, async req => ({
+  ...(await classSvc.listForManage(req.user.schoolId)), canEdit: canEditBatches(req.user.role),
+})));
+router.post("/api/academics/classes", ...classPage, editBatches, handle("POST classes", 201,
+  async req => classSvc.create(req.body || {}, ctx(req))));
+router.put("/api/academics/classes/:id", ...classPage, editBatches, handle("PUT classes", 200,
+  async req => classSvc.update(req.params.id, req.body || {}, ctx(req))));
+router.delete("/api/academics/classes/:id", ...classPage, editBatches, handle("DELETE classes", 200,
+  async req => ({ ok: await classSvc.remove(req.params.id, ctx(req)) })));
 
 module.exports = router;
