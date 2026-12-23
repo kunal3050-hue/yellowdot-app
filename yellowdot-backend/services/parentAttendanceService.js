@@ -12,6 +12,7 @@ const { db } = require("../firebaseAdmin");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const attendanceService = require("./attendanceService");
+const milestones        = require("./milestoneService");
 const { schoolToday }   = require("../utils/schoolDate");
 
 const col = () => db.collection("parentAttendance");
@@ -156,6 +157,8 @@ async function syncRegister(doc, { schoolId, actorUserId }) {
         schoolId,
       });
       undo = { registerUndo: { before, stamp: marked.updatedAt } };
+      // A gate check-in counts toward First Day / 30 / 100 Days like a teacher's mark.
+      milestones.onAttendanceMarked({ studentId: doc.studentId, schoolId, status: "Present", date: marked.date });
     } else {
       await attendanceService.checkOut(
         attendanceService.buildEntryId(doc.date, doc.studentId),

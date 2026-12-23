@@ -12,6 +12,7 @@
  */
 
 const svc        = require("../services/attendanceService");
+const milestones = require("../services/milestoneService");
 const gateSvc    = require("../services/parentAttendanceService");
 const { schoolToday } = require("../utils/schoolDate");
 const studentSvc = require("../services/studentService");
@@ -103,6 +104,9 @@ async function markAttendance(req, res) {
         : text("attendanceOther", { name: studentName || studentId, status })),
       deepLink: "/parent-attendance",
     }));
+
+    // First Day / 30 / 100 Days. Fire-and-forget: never fails or slows the mark.
+    milestones.onAttendanceMarked({ studentId, schoolId, status, date: entry.date });
 
     res.json({ success: true, message: "Attendance saved.", entry });
   } catch (e) {
