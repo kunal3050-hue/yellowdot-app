@@ -101,6 +101,8 @@ export const PERMISSION_CATEGORIES = [
       { id: "medication",   label: "Medication Log",   actions: ["view", "mark", "edit"] },
       // Van routes and trips with live location (routes/transportRoutes.js). `mark` is the attendant running a trip on the phone.
       { id: "transport",    label: "Transport",        actions: ["view", "create", "edit", "delete", "mark"] },
+      // IAP vaccine schedule, dose records (parents report, staff verify) and height/weight vs WHO (routes/vaccinationRoutes.js).
+      { id: "vaccination_growth", label: "Vaccination & growth", actions: ["view", "create", "edit", "delete", "mark", "approve", "export"] },
     ],
   },
 {
@@ -312,6 +314,7 @@ const MODULE_ROUTE_MAP = {
   lesson_plans:  ["lesson-plans"],
   timetable:     ["timetable"],
   transport:     ["transport"],
+  vaccination_growth: ["vaccination-growth"],
   assessments:   ["assessments"],
 };
 
@@ -573,6 +576,15 @@ export const PERMISSION_DESCRIPTIONS = {
     edit:   "Send forms to parents, change due dates, close and reopen them",
     delete: "Delete draft forms",
   },
+  vaccination_growth: {
+    view:    "See each child's vaccines, due and overdue doses, and height and weight against the WHO standards",
+    create:  "Add the school's own vaccines to the schedule",
+    edit:    "Change the vaccine schedule: switch IAP doses off, add or remove the school's own",
+    delete:  "Remove dose records and height/weight measurements",
+    mark:    "Record a dose from the vaccination card and enter height and weight",
+    approve: "Verify a dose a parent reported, or send it back with a reason",
+    export:  "Download overdue vaccines and growth flags from Report Center",
+  },
   transport: {
     view:   "See van routes, stops, riders and today's trips on the map",
     create: "Add van routes with their stops and children",
@@ -621,6 +633,7 @@ export const PERMISSION_DESCRIPTIONS = {
 // "sensitive" — amber dot: affects privacy or data visibility
 // "critical"  — red dot: irreversible or high-impact action
 export const RISK_LEVELS = {
+  "vaccination_growth.delete": "sensitive",
   "students.delete":          "critical",
   "staff.delete":             "critical",
   "roles_permissions.manage": "critical",

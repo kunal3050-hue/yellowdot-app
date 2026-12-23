@@ -348,6 +348,25 @@
       "title": "સ્ટોરનો નવો ઓર્ડર: {{child}}",
       "message_one": "{{parent|aParent}} એ 1 વસ્તુ ઓર્ડર કરી ({{items}}), {{total}}. પૈસા ઓફિસમાં ભરાશે.",
       "message_other": "{{parent|aParent}} એ {{count}} વસ્તુઓ ઓર્ડર કરી ({{items}}), {{total}}. પૈસા ઓફિસમાં ભરાશે."
+    },
+    "vaccineSoon": {
+      "title_one": "💉 {{name}} ની {{vaccines}} રસી જલ્દી",
+      "title_other": "💉 {{name}} ની {{count}} રસીઓ જલ્દી",
+      "message": "{{dueDate}} ના રોજ: {{vaccines}}. રસી અપાયા પછી તેની નોંધ કરો."
+    },
+    "vaccineDue": {
+      "title_one": "💉 {{name}} ની {{vaccines}} રસી હવે આપવાની છે",
+      "title_other": "💉 {{name}} ની {{count}} રસીઓ હવે આપવાની છે",
+      "message": "{{vaccines}}. રસી અપાય ત્યારે નોંધ કરો અને કાર્ડનો ફોટો ઉમેરો."
+    },
+    "vaccineOverdue": {
+      "title_one": "💉 {{name}} ની {{vaccines}} રસી બાકી છે",
+      "title_other": "💉 {{name}} ની {{count}} રસીઓ બાકી છે",
+      "message": "{{vaccines}}. જો અપાઈ ગઈ હોય તો નોંધ કરો, જેથી શાળા રેકોર્ડ અપડેટ કરી શકે."
+    },
+    "vaccineReturned": {
+      "title": "💉 કૃપા કરી {{name}} ની {{vaccine}} તપાસો",
+      "message": "શાળા તેની પુષ્ટિ કરી શકી નથી: {{reason}}"
     }
   },
   "values": {

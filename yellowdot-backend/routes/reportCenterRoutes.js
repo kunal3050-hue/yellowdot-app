@@ -7,6 +7,7 @@
  *   GET /api/report-center/staff                  — staff attendance and leave (?month=YYYY-MM)
  *   GET /api/report-center/admissions             — enquiry funnel and enrolment (?from, to)
  *   GET /api/report-center/checklists             — staff checklist completion (?from, to)
+ *   GET /api/report-center/vaccination            — overdue vaccines, reports to verify, growth flags
  *   GET /api/report-center/tally                  — accounting vouchers for Tally (?from, to, kinds)
  *   GET /api/report-center/tally/xml              — the same vouchers as a Tally import file
  *   GET /api/report-center/tally/masters          — the ledgers those vouchers name, as a Tally masters file
@@ -51,6 +52,7 @@ const SECTIONS = [
     parts: { attendance: "staff-attendance-manage", leave: "staff-leave-approve" } },
   { id: "admissions", label: "Admissions & enrolment", routeKeys: ["admissions"], feature: "ADMISSIONS" },
   { id: "checklists", label: "Staff checklists",      routeKeys: ["staff-checklists-manage"] },
+  { id: "vaccination", label: "Vaccination & growth", routeKeys: ["vaccination-growth"] },
   { id: "tally",      label: "Tally export",          routeKeys: ["expense-profit"], feature: "BILLING", needsExport: true },
 ];
 const BY_ID = Object.fromEntries(SECTIONS.map(s => [s.id, s]));
@@ -92,6 +94,7 @@ function runSection(req, id) {
     }
     case "admissions": return svc.admissions(schoolId, { from: str(q.from), to: str(q.to) });
     case "checklists": return svc.checklists(schoolId, { from: str(q.from), to: str(q.to) });
+    case "vaccination": return svc.vaccination(schoolId);
     case "tally":      return tally.report(schoolId, { from: str(q.from), to: str(q.to), kinds: str(q.kinds) });
     default:           return null;
   }

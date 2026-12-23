@@ -16,7 +16,7 @@
  * module it reports on and the school's plan includes it. Locked ones are
  * listed with the reason, so nobody wonders where Fees went.
  *
- * URL: ?tab=attendance|fees|staff|admissions|checklists|tally
+ * URL: ?tab=attendance|fees|staff|admissions|checklists|vaccination|tally
  */
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -31,9 +31,10 @@ import FeesReport from "./FeesReport";
 import StaffReport from "./StaffReport";
 import AdmissionsReport from "./AdmissionsReport";
 import ChecklistsReport from "./ChecklistsReport";
+import VaccinationReport from "./VaccinationReport";
 import TallyReport from "./TallyReport";
 
-const VIEWS = { attendance: AttendanceReport, fees: FeesReport, staff: StaffReport, admissions: AdmissionsReport, checklists: ChecklistsReport, tally: TallyReport };
+const VIEWS = { attendance: AttendanceReport, fees: FeesReport, staff: StaffReport, admissions: AdmissionsReport, checklists: ChecklistsReport, vaccination: VaccinationReport, tally: TallyReport };
 const LOCK_TEXT = {
   plan: "Not included in your school's plan.",
   role: "Your role cannot open this module.",
@@ -80,7 +81,7 @@ function ReportCenterDesktop() {
   const header = (
     <PageHeader
       title="Report Center"
-      subtitle="Attendance, fees, staff, admissions and checklists, with downloads for each table, and the Tally export"
+      subtitle="Attendance, fees, staff, admissions, checklists and vaccinations, with downloads for each table, and the Tally export"
       onRefresh={load}
     />
   );

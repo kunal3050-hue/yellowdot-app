@@ -47,6 +47,7 @@ const lessonSvc                      = require("../services/lessonPlanService");
 const timetableSvc                   = require("../services/timetableService");
 const transportSvc                   = require("../services/transportService");
 const inventorySvc                   = require("../services/inventoryService");
+const vaccinationSvc                 = require("../services/vaccinationService");
 const assessSvc                      = require("../services/assessmentService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
@@ -904,6 +905,81 @@ router.post("/api/parent/store/orders", loadParent, async (req, res) => {
 router.post("/api/parent/store/orders/:id/cancel", loadParent, async (req, res) => {
   try { res.json({ order: await inventorySvc.parentCancel(req.parent.schoolId, req.parent.uid, req.params.id) }); }
   catch (e) { sendStoreError(res, e, "POST /api/parent/store/orders/:id/cancel"); }
+});
+
+// ── Vaccination & growth ───────────────────────────────────────────
+// A linked child's vaccines (due dates from the school's schedule) and
+// height/weight chart against the WHO lines. A parent marks a dose given,
+// with an optional card photo, and the school verifies it; optional doses
+// may be skipped. The staff-only growth flag and percentiles are never sent.
+
+function sendHealthError(res, e, where) {
+  if (e && e.name === "VaccinationError") return res.status(e.status).json({ error: e.message, code: e.code });
+  console.error(`[${where}]`, e?.message);
+  res.status(500).json({ error: "Could not load vaccination and growth. Please try again." });
+}
+
+async function healthChild(req, studentId) {
+  if (!studentId || !req.parent.studentIds?.includes(studentId)) return null;
+  return vaccinationSvc.getStudent(studentId, req.parent.schoolId);
+}
+
+const parentActor = req => ({ userId: req.parent.uid || req.user.userId, name: req.parent.name || req.user.name || "" });
+
+// GET /api/parent/health?studentId=
+router.get("/api/parent/health", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.query.studentId || req.parent.studentIds?.[0] || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    res.json(await vaccinationSvc.childHealth(child, req.parent.schoolId, { staff: false }));
+  } catch (e) { sendHealthError(res, e, "GET /api/parent/health"); }
+});
+
+// POST /api/parent/health/doses { studentId, code, givenOn, note, photo }
+router.post("/api/parent/health/doses", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.body?.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const { code, givenOn, note, photo } = req.body || {};
+    const record = await vaccinationSvc.reportDose(
+      { student: child, code: String(code || ""), givenOn: String(givenOn || ""), note, photo },
+      { schoolId: req.parent.schoolId, parent: parentActor(req) },
+    );
+    res.status(201).json({ record });
+  } catch (e) { sendHealthError(res, e, "POST /api/parent/health/doses"); }
+});
+
+// POST /api/parent/health/doses/:code/skip { studentId, reason } — optional doses only.
+router.post("/api/parent/health/doses/:code/skip", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.body?.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const record = await vaccinationSvc.declineDose(
+      { student: child, code: req.params.code, reason: req.body?.reason },
+      { schoolId: req.parent.schoolId, parent: parentActor(req) },
+    );
+    res.json({ record });
+  } catch (e) { sendHealthError(res, e, "POST /api/parent/health/doses/:code/skip"); }
+});
+
+// DELETE /api/parent/health/doses/:code?studentId= — take back their own report or skip.
+router.delete("/api/parent/health/doses/:code", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.query.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    res.json(await vaccinationSvc.withdrawByParent({ student: child, code: req.params.code }, { schoolId: req.parent.schoolId }));
+  } catch (e) { sendHealthError(res, e, "DELETE /api/parent/health/doses/:code"); }
+});
+
+// GET /api/parent/health/doses/:code/photo?studentId= — the card photo they sent.
+router.get("/api/parent/health/doses/:code/photo", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.query.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const record = await vaccinationSvc.getRecord(`${child.studentId}__${req.params.code}`, req.parent.schoolId);
+    if (!record) return res.status(404).json({ error: "Nothing recorded for this dose." });
+    res.json({ photo: record.hasPhoto ? await vaccinationSvc.getPhoto(record.id) : "" });
+  } catch (e) { sendHealthError(res, e, "GET /api/parent/health/doses/:code/photo"); }
 });
 
 router.parentOnly = parentOnly;

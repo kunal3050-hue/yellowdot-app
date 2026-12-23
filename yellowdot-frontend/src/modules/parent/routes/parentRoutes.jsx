@@ -37,6 +37,7 @@ const ParentLessons    = lazy(() => import("../pages/LessonPlans"));
 const ParentTimetable  = lazy(() => import("../pages/Timetable"));
 const ParentTransport  = lazy(() => import("../pages/Transport"));
 const ParentStore      = lazy(() => import("../pages/Store"));
+const ParentHealth     = lazy(() => import("../pages/Health"));
 const ParentReports    = lazy(() => import("../pages/ProgressReports"));
 
 // Wrap with ParentLayout; guard with ProtectedRoute unless in DEV.
@@ -69,6 +70,7 @@ export const parentRoutes = [
   <Route key="parent-ptm"             path="/parent-ptm"               element={wrap(<ParentPTM />, "dashboard", "PTM")} />,
   <Route key="parent-forms"           path="/parent-forms"             element={wrap(<ParentConsent />, "dashboard", "CONSENT_FORMS")} />,
   <Route key="parent-store"           path="/parent-store"             element={wrap(<ParentStore />, "dashboard")} />,
+  <Route key="parent-health"          path="/parent-health"            element={wrap(<ParentHealth />, "dashboard")} />,
   <Route key="parent-timetable"       path="/parent-timetable"         element={wrap(<ParentTimetable />, "dashboard")} />,
   <Route key="parent-transport"       path="/parent-transport"         element={wrap(<ParentTransport />, "dashboard")} />,
   <Route key="parent-lessons"         path="/parent-lessons"           element={wrap(<ParentLessons />, "dashboard", "LESSON_PLANS")} />,
