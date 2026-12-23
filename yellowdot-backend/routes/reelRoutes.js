@@ -3,6 +3,9 @@
  * ─────────────────────────────────────────────────────────────────────
  *   GET    /api/reels                 — the school's finished reels, newest first
  *   GET    /api/reels/logo            — the school logo as an image, for drawing on a reel
+ *   GET    /api/reels/suggestions     — ready-made ideas from Child Journey photos   (create)
+ *   GET    /api/reels/media?url=      — one Child Journey photo/video for the canvas (create)
+ *                                        only when every child in it has social media consent
  *   POST   /api/reels                 — start saving a reel (details only)       (create)
  *   PUT    /api/reels/:id/video       — the rendered file (raw MP4/WebM body)     (create)
  *   PUT    /api/reels/:id/poster      — a cover still (raw JPG/PNG/WebP body)     (create)
@@ -23,6 +26,7 @@ const router  = express.Router();
 const { authenticate, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const { isBypassRole } = require("../config/permissionsBackend");
 const svc = require("../services/reelService");
+const ideas = require("../services/reelSuggestionService");
 
 router.use("/api/reels", authenticate, blockUnknown, staffOnly, authorizeRoute("reel-maker"));
 
@@ -41,7 +45,7 @@ const handle = (where, fn) => async (req, res) => {
     const out = await fn(req, res);
     if (out !== undefined && !res.headersSent) res.status(out.__status || 200).json(out.body ?? out);
   } catch (e) {
-    if (e && e.name === "ReelError") {
+    if (e && (e.name === "ReelError" || e.name === "SuggestionError")) {
       return res.status(e.status).json({ success: false, error: e.message, code: e.code });
     }
     console.error(`[${where}]`, e?.message);
@@ -94,6 +98,20 @@ router.get("/api/reels/logo", handle("GET reels/logo", async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "private, max-age=300");
   res.send(img.buffer);
+}));
+
+router.get("/api/reels/suggestions", handle("GET reels/suggestions", async req => {
+  need(req, "create");
+  return { success: true, ...(await ideas.suggestions(req.user.schoolId, { schoolName: await svc.schoolName() })) };
+}));
+
+router.get("/api/reels/media", handle("GET reels/media", async (req, res) => {
+  need(req, "create");
+  const file = await ideas.openMedia(req.user.schoolId, typeof req.query.url === "string" ? req.query.url : "");
+  res.setHeader("Content-Type", file.contentType);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", "private, max-age=600");
+  res.send(file.buffer);
 }));
 
 router.post("/api/reels", handle("POST reels", async req => {

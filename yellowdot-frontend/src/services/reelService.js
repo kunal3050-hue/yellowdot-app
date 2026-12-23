@@ -66,4 +66,42 @@ export function reelFileName(title, type) {
   return `${base}.${/mp4/.test(type || "") ? "mp4" : "webm"}`;
 }
 
+/** A finished reel as a File, for the phone's share sheet. */
+function asFile(blob, title, type) {
+  return new File([blob], reelFileName(title, type), { type: (type || blob.type || "video/mp4").split(";")[0] });
+}
+
+/** True when this device can hand a video file to WhatsApp, Instagram and the like. */
+export function canShareReel(blob, title, type) {
+  try {
+    return !!(blob && navigator.canShare && navigator.share && navigator.canShare({ files: [asFile(blob, title, type)] }));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Open the share sheet with the reel. Resolves true when shared, false when
+ * the person closed the sheet.
+ */
+export async function shareReel(blob, title, text, type) {
+  try {
+    await navigator.share({ files: [asFile(blob, title, type)], title: title || "Our reel", text: text || "" });
+    return true;
+  } catch (e) {
+    if (e?.name === "AbortError") return false;
+    throw e;
+  }
+}
+
+/** Ready-made reel ideas from Child Journey photos the parents agreed to share. */
+export const suggestions = () => api.get(`${BASE}/suggestions`).then(r => r.data);
+
+/** One Child Journey photo or video as a File the reel can use. */
+export async function suggestionFile(item, n) {
+  const blob = await api.get(`${BASE}/media`, { params: { url: item.mediaUrl }, responseType: "blob", timeout: 2 * 60_000 }).then(r => r.data);
+  const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm" }[blob.type] || (item.kind === "video" ? "mp4" : "jpg");
+  return new File([blob], `journey-${String(n + 1).padStart(2, "0")}.${ext}`, { type: blob.type });
+}
+
 export default reelService;

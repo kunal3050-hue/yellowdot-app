@@ -1,11 +1,15 @@
 /**
  * MakeReel.jsx — the "Make a reel" tab
  * ─────────────────────────────────────────────────────────────────────
- * 1. Photos & videos   pick, reorder (drag or arrows), remove
+ * Ideas               ready-made reels from Child Journey photos (consent-checked)
+ * 1. Photos & videos   pick, record with the camera, reorder, remove; tap one
+ *                      to give it a caption, sticker, filter, transition, trim
  * 2. Title & description
- * 3. Look              one of four templates
+ * 3. Look              an everyday look or an occasion (Diwali, Admissions…)
  * 4. Music             a built-in track, the owner's own song, or none;
  *                      and whether video clips keep their own sound
+ * 5. Closing card      optional admissions banner, phone and QR code, and the
+ *                      "Made with KUE BOXS Care" mark
  *
  * The 9:16 preview on the right shows the opening card while editing,
  * plays the whole reel on Preview, and is what gets recorded on Make reel.
@@ -15,14 +19,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ImagePlus, X, ChevronLeft, ChevronRight, Play, Square, Clapperboard, Download,
   Music, Video, Image as ImageIcon, Check, RotateCcw, AlertTriangle, Loader2,
+  Pencil, Camera, Share2, Type, Megaphone,
 } from "lucide-react";
+import { QRCodeCanvas } from "qrcode.react";
 import { Button, Input, Switch, useToast } from "../../components/ui";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import reelService, { saveBlob, reelFileName } from "../../services/reelService";
+import reelService, { saveBlob, reelFileName, canShareReel, shareReel, suggestionFile } from "../../services/reelService";
 import { reportError } from "../../services/reportCenterService";
 import { TEMPLATES, templateById, INTRO_SEC, CLIP_MAX_SEC } from "./templates";
 import { TRACKS, renderTrack, prepareUpload } from "./music";
-import { loadMedia, releaseMedia, buildTimeline, ReelPlayer, recordingMime, clipSeconds } from "./reelEngine";
+import { loadMedia, releaseMedia, buildTimeline, ReelPlayer, recordingMime, clipSeconds, cameraAvailable } from "./reelEngine";
+import { FILTERS } from "./effects";
+import ReelIdeas from "./ReelIdeas";
+import SlideEditor from "./SlideEditor";
+import CameraRecorder from "./CameraRecorder";
 
 const card = {
   background: "var(--yd-surface, #fff)",
@@ -38,6 +48,28 @@ const fmtSec = s => {
   return r >= 60 ? `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}` : `${r}s`;
 };
 const fmtMB = b => `${(b / (1024 * 1024)).toFixed(1)} MB`;
+
+/** "Admissions open 2027–28": from July the next academic year is the one being filled. */
+function admissionsHeadline(d = new Date()) {
+  const y = d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear();
+  return `Admissions open ${y}–${String((y + 1) % 100).padStart(2, "0")}`;
+}
+const CLOSING_KEY = "yd.reelMaker.closing";
+function savedClosing() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CLOSING_KEY) || "null");
+    if (c && typeof c === "object") return { phone: String(c.phone || ""), qrMode: ["whatsapp", "link", "none"].includes(c.qrMode) ? c.qrMode : "whatsapp", link: String(c.link || ""), madeWith: c.madeWith !== false };
+  } catch { /* nothing saved */ }
+  return { phone: "", qrMode: "whatsapp", link: "", madeWith: true };
+}
+/** A WhatsApp chat link for an Indian mobile number, or "" when it is not one. */
+function whatsappLink(phone) {
+  let d = String(phone || "").replace(/\D/g, "");
+  if (d.length === 10) d = `91${d}`;
+  else if (d.length === 11 && d.startsWith("0")) d = `91${d.slice(1)}`;
+  if (d.length < 11 || d.length > 13) return "";
+  return `https://wa.me/${d}?text=${encodeURIComponent("Hi! I saw your reel and would like to know about admissions.")}`;
+}
 
 let fontsReady = null;
 function waitForFonts() {
@@ -65,6 +97,14 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
   const [songFile, setSongFile] = useState(null);
   const [keepClipSound, setKeepClipSound] = useState(true);
   const [logo, setLogo] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [usingIdea, setUsingIdea] = useState(null);
+  const [ideaProgress, setIdeaProgress] = useState("");
+  const [closingOn, setClosingOn] = useState(false);
+  const [headline, setHeadline] = useState(admissionsHeadline);
+  const [closingSaved, setClosingSaved] = useState(savedClosing);
+  const [qrCanvas, setQrCanvas] = useState(null);
 
   const [phase, setPhase] = useState("edit");          // edit | preparing | preview | rendering | saving | done
   const [progress, setProgress] = useState({ t: 0, total: 0 });
@@ -88,7 +128,17 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
 
   const supported = useMemo(() => !!recordingMime(), []);
   const tpl = templateById(template);
-  const timeline = useMemo(() => buildTimeline(items, template), [items, template]);
+  const qrValue = closingSaved.qrMode === "whatsapp" ? whatsappLink(closingSaved.phone)
+    : closingSaved.qrMode === "link" && /^https?:\/\/\S+\.\S+/i.test(closingSaved.link.trim()) ? closingSaved.link.trim() : "";
+  const closing = useMemo(() => (closingOn ? {
+    enabled: true,
+    headline: headline.trim(),
+    phone: closingSaved.phone.trim(),
+    qr: qrValue ? qrCanvas : null,
+    qrLabel: closingSaved.qrMode === "whatsapp" ? "Scan to chat on WhatsApp" : "Scan to know more",
+    qrValue,
+  } : null), [closingOn, headline, closingSaved.phone, closingSaved.qrMode, qrValue, qrCanvas]);
+  const timeline = useMemo(() => buildTimeline(items, template, closing), [items, template, closing]);
   const tooLong = timeline.total > limits.maxDurationSec + 0.5;
   const busy = phase === "preparing" || phase === "preview" || phase === "rendering" || phase === "saving";
   const trackId = track === "auto" ? tpl.track : track;
@@ -120,8 +170,24 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
 
   const playerOpts = useCallback(extra => ({
     items, title: title.trim() || "Your title here", description: description.trim(),
-    schoolName, logo, template, keepClipSound, music: null, ...extra,
-  }), [items, title, description, schoolName, logo, template, keepClipSound]);
+    schoolName, logo, template, keepClipSound, music: null, closing, madeWith: closingSaved.madeWith, ...extra,
+  }), [items, title, description, schoolName, logo, template, keepClipSound, closing, closingSaved.madeWith]);
+
+  // the small preview in the slide editor
+  const drawSlidePreview = useCallback((canvas, index) => {
+    waitForFonts().then(() => {
+      const p = new ReelPlayer(canvas, playerOpts());
+      p.drawStill(p.stillTimeFor(index));
+    });
+  }, [playerOpts]);
+
+  function updateClosing(patch) {
+    setClosingSaved(prev => {
+      const next = { ...prev, ...patch };
+      try { localStorage.setItem(CLOSING_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
+  }
 
   // While editing, the preview shows the opening card as it will look.
   useEffect(() => {
@@ -136,6 +202,63 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
   }, [playerOpts, busy, phase, W, template]);
 
   // ── Files ────────────────────────────────────────────────────────────────
+
+  /** Add one file that is already known to be wanted (camera clip, idea photo). */
+  async function addOne(file, opts) {
+    if (itemsRef.current.length >= limits.maxItems) throw new Error(`A reel can hold up to ${limits.maxItems} photos and videos.`);
+    setLoadingFiles(n => n + 1);
+    const job = loadQueue.current.then(async () => {
+      try {
+        const item = await loadMedia(file, opts);
+        setItems(prev => [...prev, item]);
+      } finally {
+        setLoadingFiles(n => n - 1);
+      }
+    });
+    loadQueue.current = job.catch(() => {});
+    await job;
+  }
+
+  async function useIdea(idea) {
+    if (itemsRef.current.length && !window.confirm("Replace the photos and text you have now with this idea?")) return;
+    itemsRef.current.forEach(releaseMedia);
+    setItems([]);
+    setSelectedId(null);
+    setUsingIdea(idea.id);
+    setTitle(idea.title.slice(0, limits.titleMax));
+    setDescription(idea.description.slice(0, limits.descriptionMax));
+    pickTemplate(idea.template);
+    const take = idea.items.slice(0, limits.maxItems);
+    let failed = 0;
+    for (let i = 0; i < take.length; i++) {
+      setIdeaProgress(`${i + 1} of ${take.length}`);
+      try {
+        const file = await suggestionFile(take[i], i);
+        await addOne(file, take[i].kind === "video" && take[i].durationSec ? { duration: take[i].durationSec } : undefined);
+      } catch {
+        failed++;
+      }
+    }
+    setUsingIdea(null);
+    setIdeaProgress("");
+    show(failed
+      ? `${take.length - failed} added; ${failed} could not be opened. Look at every photo before you post.`
+      : "Added. Look at every photo before you post, and remove any you would rather not share.", failed ? "warn" : "success", 8000);
+  }
+
+  function pickTemplate(id) {
+    setTemplate(id);
+    if (templateById(id).closingAdmissions) setClosingOn(true);
+  }
+
+  function setEdit(id, edit) {
+    setItems(prev => prev.map(it => (it.id === id ? { ...it, edit } : it)));
+  }
+
+  function filterAll(filter) {
+    setItems(prev => prev.map(it => ({ ...it, edit: { ...it.edit, filter } })));
+    show(`${FILTERS.find(f => f.id === filter)?.name || "Filter"} set on every slide.`, "success");
+  }
 
   async function addFiles(fileList) {
     const files = Array.from(fileList || []).filter(f => /^(image|video)\//.test(f.type) || /\.(heic|heif|mov|mp4|m4v|webm|jpe?g|png|webp|gif)$/i.test(f.name));
@@ -164,6 +287,7 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
   }
 
   function removeItem(id) {
+    if (selectedId === id) setSelectedId(null);
     setItems(prev => {
       const it = prev.find(i => i.id === id);
       if (it) releaseMedia(it);
@@ -280,6 +404,7 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
     if (!keepMedia) {
       items.forEach(releaseMedia);
       setItems([]);
+      setSelectedId(null);
       setTitle("");
       setDescription("");
     }
@@ -346,7 +471,15 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
                 <span>{saveError} You can still download it.</span>
               </div>
             )}
-            <Button variant="primary" block leftIcon={<Download size={16} />} onClick={() => saveBlob(result.blob, reelFileName(title, result.mimeType))}>
+            {canShareReel(result.blob, title, result.mimeType) && (
+              <Button variant="primary" block leftIcon={<Share2 size={16} />} onClick={async () => {
+                try { await shareReel(result.blob, title.trim(), description.trim(), result.mimeType); }
+                catch { show("Sharing did not work on this device. Download the reel and share it from your gallery.", "error"); }
+              }}>
+                Share to WhatsApp, Instagram…
+              </Button>
+            )}
+            <Button variant={canShareReel(result.blob, title, result.mimeType) ? "secondary" : "primary"} block leftIcon={<Download size={16} />} onClick={() => saveBlob(result.blob, reelFileName(title, result.mimeType))}>
               Download {/mp4/.test(result.mimeType) ? "MP4" : "video"}
             </Button>
             {saveError && <Button variant="secondary" block onClick={() => save()}>Try saving again</Button>}
@@ -396,10 +529,12 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
     <div style={{ display: "grid", gridTemplateColumns: isPhone ? "1fr" : "minmax(0, 3fr) minmax(280px, 2fr)", gap: 20, alignItems: "start" }}>
       {isPhone && preview}
       <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: 16, opacity: locked && phase !== "done" ? 0.6 : 1 }}>
+        {phase === "edit" && (items.length === 0 || usingIdea) && <ReelIdeas onUse={useIdea} usingId={usingIdea} />}
+        {usingIdea && <p style={{ ...muted, display: "flex", gap: 6, alignItems: "center" }}><Loader2 size={14} className="animate-spin" aria-hidden /> Bringing in photos from Child Journey… {ideaProgress}</p>}
         {/* 1. Photos & videos */}
         <section style={card} aria-labelledby="reel-step-media">
           <h2 id="reel-step-media" style={stepTitle}><span style={stepNum}>1</span> Photos &amp; videos</h2>
-          <p style={muted}>Up to {limits.maxItems}. Drag to reorder. Each video plays for up to {CLIP_MAX_SEC} seconds.</p>
+          <p style={muted}>Up to {limits.maxItems}. Drag to reorder. Tap one to add a caption, sticker, filter or transition, or to trim a video (up to {CLIP_MAX_SEC} seconds).</p>
 
           <div
             onDragOver={e => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
@@ -414,9 +549,20 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
                 onDragOver={e => { if (dragFrom.current !== null) e.preventDefault(); }}
                 onDrop={e => { if (dragFrom.current !== null) { e.preventDefault(); move(dragFrom.current, i); dragFrom.current = null; } }}
                 onDragEnd={() => { dragFrom.current = null; }}
-                style={{ position: "relative", aspectRatio: "9 / 16", borderRadius: 10, overflow: "hidden", background: "#111", cursor: locked ? "default" : "grab", border: "1px solid var(--yd-border)" }}
+                style={{ position: "relative", aspectRatio: "9 / 16", borderRadius: 10, overflow: "hidden", background: "#111", cursor: locked ? "default" : "grab", border: selectedId === it.id ? "3px solid var(--yd-yellow-dark, #E0A800)" : "1px solid var(--yd-border)" }}
               >
-                <img src={it.kind === "video" ? it.thumbUrl : it.url} alt={it.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} draggable={false} />
+                <button type="button" onClick={() => setSelectedId(selectedId === it.id ? null : it.id)} aria-label={`Edit ${it.name}`} aria-pressed={selectedId === it.id}
+                  style={{ position: "absolute", inset: 0, padding: 0, border: 0, background: "none", cursor: "pointer" }}>
+                  <img src={it.kind === "video" ? it.thumbUrl : it.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} draggable={false} />
+                </button>
+                {(it.edit.caption || it.edit.sticker || it.edit.filter !== "none") && (
+                  <span style={{ position: "absolute", bottom: 36, left: 6, right: 6, display: "flex", gap: 4, justifyContent: "center", pointerEvents: "none" }}>
+                    {it.edit.caption && <span style={marker} title="Caption"><Type size={11} aria-hidden /></span>}
+                    {it.edit.sticker && <span style={{ ...marker, fontSize: 11 }}>{it.edit.sticker}</span>}
+                    {it.edit.filter !== "none" && <span style={{ ...marker, fontSize: 10, fontWeight: 700, padding: "0 5px", width: "auto" }}>{FILTERS.find(f => f.id === it.edit.filter)?.name}</span>}
+                  </span>
+                )}
+                <span style={{ position: "absolute", bottom: 4, left: "50%", transform: "translateX(-50%)", pointerEvents: "none", ...marker, width: 26, height: 26, borderRadius: 13 }}><Pencil size={12} aria-hidden /></span>
                 <span style={{ position: "absolute", top: 6, left: 6, background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 11, fontWeight: 700, borderRadius: 6, padding: "2px 6px", display: "inline-flex", gap: 4, alignItems: "center" }}>
                   {i + 1}{it.kind === "video" && <><Video size={11} aria-hidden /> {fmtSec(clipSeconds(it))}</>}
                 </span>
@@ -435,6 +581,16 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
                 <Loader2 size={20} className="animate-spin" aria-label="Loading" />
               </div>
             ))}
+            {items.length + loadingFiles < limits.maxItems && cameraAvailable() && (
+              <button
+                type="button"
+                onClick={() => setCameraOpen(true)}
+                style={{ aspectRatio: "9 / 16", borderRadius: 10, border: "2px dashed var(--yd-border)", background: "var(--yd-bg-page, #fafafa)", color: "var(--yd-text-muted)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, cursor: "pointer", fontSize: 12, fontWeight: 600, padding: 8, textAlign: "center" }}
+              >
+                <Camera size={22} aria-hidden />
+                Record a clip
+              </button>
+            )}
             {items.length + loadingFiles < limits.maxItems && (
               <button
                 type="button"
@@ -447,6 +603,24 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
             )}
           </div>
           <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
+          {(() => {
+            const i = items.findIndex(x => x.id === selectedId);
+            if (i < 0 || locked) return null;
+            return (
+              <SlideEditor
+                item={items[i]}
+                index={i}
+                total={items.length}
+                isPhone={isPhone}
+                drawPreview={drawSlidePreview}
+                onChange={edit => setEdit(items[i].id, edit)}
+                onApplyFilterToAll={filterAll}
+                onPrev={() => setSelectedId(items[i - 1]?.id || selectedId)}
+                onNext={() => setSelectedId(items[i + 1]?.id || selectedId)}
+                onClose={() => setSelectedId(null)}
+              />
+            );
+          })()}
         </section>
 
         {/* 2. Title & description */}
@@ -480,8 +654,11 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
         {/* 3. Look */}
         <section style={card} aria-labelledby="reel-step-look">
           <h2 id="reel-step-look" style={stepTitle}><span style={stepNum}>3</span> Look</h2>
-          <div role="radiogroup" aria-labelledby="reel-step-look" style={{ marginTop: 14, display: "grid", gridTemplateColumns: isPhone ? "1fr 1fr" : "repeat(auto-fill, minmax(170px, 1fr))", gap: 10 }}>
-            {TEMPLATES.map(t => {
+          {[["everyday", "Everyday"], ["occasion", "Occasions"]].map(([group, groupName]) => (
+          <div key={group}>
+          <p style={{ ...muted, marginTop: 14, fontWeight: 600 }}>{groupName}</p>
+          <div role="radiogroup" aria-label={`${groupName} looks`} style={{ marginTop: 8, display: "grid", gridTemplateColumns: isPhone ? "1fr 1fr" : "repeat(auto-fill, minmax(170px, 1fr))", gap: 10 }}>
+            {TEMPLATES.filter(t => t.group === group).map(t => {
               const on = t.id === template;
               return (
                 <button
@@ -489,7 +666,7 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  onClick={() => setTemplate(t.id)}
+                  onClick={() => pickTemplate(t.id)}
                   style={{ textAlign: "left", padding: 0, borderRadius: 12, overflow: "hidden", cursor: "pointer", background: "var(--yd-surface, #fff)", border: on ? "2px solid var(--yd-yellow-dark, #E0A800)" : "1px solid var(--yd-border)", boxShadow: on ? "var(--yd-shadow-yellow, none)" : "none" }}
                 >
                   <div style={{ height: 64, background: `linear-gradient(135deg, ${t.bg[0]}, ${t.bg[1]})`, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
@@ -504,6 +681,8 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
               );
             })}
           </div>
+          </div>
+          ))}
         </section>
 
         {/* 4. Music */}
@@ -551,6 +730,55 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
             </div>
           )}
         </section>
+
+        {/* 5. Closing card */}
+        <section style={card} aria-labelledby="reel-step-closing">
+          <h2 id="reel-step-closing" style={stepTitle}><span style={stepNum}>5</span> Closing card</h2>
+          <p style={muted}>The last card shows your logo and school name. Add your admissions details so every reel brings enquiries.</p>
+          <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 10 }}>
+            <Switch checked={closingOn} onChange={setClosingOn} label="Add admissions details" />
+            <span style={{ fontSize: 14, color: "var(--yd-text)", display: "inline-flex", gap: 6, alignItems: "center" }}><Megaphone size={15} aria-hidden /> Add admissions details</span>
+          </div>
+          {closingOn && (
+            <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+              <Input label="Headline" value={headline} maxLength={50} onChange={e => setHeadline(e.target.value)} placeholder={admissionsHeadline()} />
+              <Input label="Phone number" value={closingSaved.phone} maxLength={20} inputMode="tel" onChange={e => updateClosing({ phone: e.target.value })} placeholder="98200 12345" />
+              <div>
+                <p style={{ fontSize: 13, fontWeight: 600, color: "var(--yd-text)", margin: "0 0 6px" }}>QR code</p>
+                <div role="radiogroup" aria-label="QR code" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {[["whatsapp", "WhatsApp chat on this number"], ["link", "A website link"], ["none", "No QR code"]].map(([id, name]) => {
+                    const on = closingSaved.qrMode === id;
+                    return (
+                      <button key={id} type="button" role="radio" aria-checked={on} onClick={() => updateClosing({ qrMode: id })}
+                        style={{ padding: "8px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, cursor: "pointer", border: on ? "1.5px solid var(--yd-yellow-dark, #E0A800)" : "1px solid var(--yd-border)", background: on ? "var(--yd-yellow-pale, #FFF8DB)" : "var(--yd-surface, #fff)", color: "var(--yd-text)" }}>
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+                {closingSaved.qrMode === "link" && (
+                  <div style={{ marginTop: 10 }}>
+                    <Input label="Link" value={closingSaved.link} maxLength={200} inputMode="url" onChange={e => updateClosing({ link: e.target.value })} placeholder="https://yourschool.in/admissions" />
+                  </div>
+                )}
+                {closingSaved.qrMode !== "none" && !qrValue && (
+                  <p style={{ ...muted, marginTop: 6, color: "var(--yd-warning, #B45309)" }}>
+                    {closingSaved.qrMode === "whatsapp" ? "Type a 10-digit mobile number to show the QR code." : "Type a full link starting with https:// to show the QR code."}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 10 }}>
+            <Switch checked={closingSaved.madeWith} onChange={v => updateClosing({ madeWith: v })} label="Show Made with KUE BOXS Care" />
+            <span style={{ fontSize: 14, color: "var(--yd-text)" }}>Show “Made with KUE BOXS Care” at the bottom</span>
+          </div>
+          {qrValue && (
+            <div aria-hidden style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0, pointerEvents: "none" }}>
+              <QRCodeCanvas ref={setQrCanvas} value={qrValue} size={512} level="M" marginSize={2} />
+            </div>
+          )}
+        </section>
         {!items.length && (
           <p style={{ ...muted, display: "flex", gap: 6, alignItems: "center" }}>
             <ImageIcon size={14} aria-hidden /> Photos and videos stay on this device; only the finished reel is saved.
@@ -558,9 +786,21 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
         )}
       </fieldset>
       {!isPhone && preview}
+      <CameraRecorder
+        isOpen={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        tpl={tpl}
+        roomLeft={limits.maxItems - items.length - loadingFiles}
+        onClip={(file, opts) => addOne(file, opts)}
+      />
     </div>
   );
 }
+
+const marker = {
+  background: "rgba(0,0,0,0.6)", color: "#fff", borderRadius: 6, height: 20, width: 20,
+  display: "inline-flex", alignItems: "center", justifyContent: "center",
+};
 
 const arrowBtn = disabled => ({
   width: 26, height: 26, borderRadius: 13, border: 0, background: "rgba(0,0,0,0.6)", color: "#fff",

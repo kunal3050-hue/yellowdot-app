@@ -30,7 +30,7 @@ const { directImageUrl } = require("../utils/directImageUrl");
 const COLLECTION = "reels";
 const col = () => db.collection(COLLECTION);
 
-const TEMPLATES = ["playful", "elegant", "festive", "minimal"];
+const TEMPLATES = ["playful", "elegant", "festive", "minimal", "diwali", "christmas", "admissions", "graduation"];
 const MAX_VIDEO_BYTES  = 120 * 1024 * 1024;   // 90 s at 1080×1920 is ~60 MB at the bitrate the page asks for
 const MAX_POSTER_BYTES = 3 * 1024 * 1024;
 const MAX_LOGO_BYTES   = 3 * 1024 * 1024;

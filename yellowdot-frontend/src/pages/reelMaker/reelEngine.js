@@ -13,7 +13,8 @@
  * Nothing is uploaded from here. Source files are read locally; the caller
  * saves the finished Blob.
  */
-import { templateById, INTRO_SEC, OUTRO_SEC, CLIP_MAX_SEC, CLIP_MIN_SEC } from "./templates";
+import { templateById, INTRO_SEC, OUTRO_SEC, OUTRO_ADMISSIONS_SEC, CLIP_MAX_SEC, CLIP_MIN_SEC } from "./templates";
+import { applyFilter, drawCaption, drawSticker, emptyEdit } from "./effects";
 
 // ── Support ─────────────────────────────────────────────────────────────────
 
@@ -32,6 +33,10 @@ export function recordingMime() {
   if (typeof window === "undefined" || !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return "";
   return MIME_CANDIDATES.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || "";
 }
+
+/** True when this browser can open the camera and record it. */
+export const cameraAvailable = () =>
+  typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof window.MediaRecorder !== "undefined";
 
 // ── Loading media ───────────────────────────────────────────────────────────
 
@@ -61,7 +66,7 @@ let seq = 0;
  * Read one picked file. Resolves to an item for the reel, or rejects with a
  * message an owner can act on.
  */
-export async function loadMedia(file) {
+export async function loadMedia(file, { duration: knownDuration, edit } = {}) {
   const id = `m${Date.now().toString(36)}${(seq++).toString(36)}`;
   const url = URL.createObjectURL(file);
   const isVideo = file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp)$/i.test(file.name);
@@ -83,7 +88,7 @@ export async function loadMedia(file) {
       bmp.close?.();
       bmp = await createImageBitmap(c);
     }
-    return { id, kind: "photo", name: file.name, url, bitmap: bmp, width: bmp.width, height: bmp.height, backdrop: makeBackdrop(bmp, bmp.width, bmp.height) };
+    return { id, kind: "photo", name: file.name, url, bitmap: bmp, width: bmp.width, height: bmp.height, backdrop: makeBackdrop(bmp, bmp.width, bmp.height), edit: { ...emptyEdit(), ...edit } };
   }
 
   const meta = await new Promise((resolve, reject) => {
@@ -94,12 +99,25 @@ export async function loadMedia(file) {
     let done = false;
     const fail = () => { if (!done) { done = true; reject(new Error(`${file.name}: this browser cannot play that video. Try an MP4 recorded on a phone.`)); } };
     v.onerror = fail;
+    let probing = false;
     v.onloadedmetadata = () => {
       if (!v.videoWidth) return fail();
+      if (!Number.isFinite(v.duration)) {
+        // A WebM straight from MediaRecorder does not know its length until
+        // the browser has looked at its end.
+        probing = true;
+        v.currentTime = 1e7;
+        return;
+      }
       v.currentTime = Math.min(0.5, (v.duration || 1) / 2);
     };
     v.onseeked = () => {
       if (done) return;
+      if (probing) {
+        probing = false;
+        v.currentTime = Math.min(0.5, (Number.isFinite(v.duration) ? v.duration : 1) / 2);
+        return;
+      }
       done = true;
       const thumb = document.createElement("canvas");
       const s = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
@@ -116,10 +134,11 @@ export async function loadMedia(file) {
 
   return {
     id, kind: "video", name: file.name, url,
-    duration: Number.isFinite(meta.duration) ? meta.duration : CLIP_MAX_SEC,
+    duration: knownDuration || (Number.isFinite(meta.duration) ? meta.duration : CLIP_MAX_SEC),
     width: meta.width, height: meta.height,
     thumbUrl: meta.thumb.toDataURL("image/jpeg", 0.8),
     poster: meta.thumb, backdrop: meta.backdrop,
+    edit: { ...emptyEdit(), ...edit },
   };
 }
 
@@ -130,28 +149,43 @@ export function releaseMedia(item) {
 
 // ── Timeline ────────────────────────────────────────────────────────────────
 
-export const clipSeconds = item =>
-  item.kind === "video" ? Math.max(CLIP_MIN_SEC, Math.min(CLIP_MAX_SEC, item.duration || CLIP_MAX_SEC)) : null;
+/** Where a video starts and stops playing, after trimming. */
+export function clipRange(item) {
+  const dur = item.duration || CLIP_MAX_SEC;
+  const start = Math.max(0, Math.min(item.edit?.trimStart || 0, Math.max(0, dur - CLIP_MIN_SEC)));
+  const wanted = item.edit?.trimEnd != null ? item.edit.trimEnd : dur;
+  const end = Math.max(start + CLIP_MIN_SEC, Math.min(wanted, dur, start + CLIP_MAX_SEC));
+  return { start, end };
+}
+
+export const clipSeconds = item => {
+  if (item.kind !== "video") return null;
+  const r = clipRange(item);
+  return r.end - r.start;
+};
+
+export const outroSeconds = closing => (closing?.enabled ? OUTRO_ADMISSIONS_SEC : OUTRO_SEC);
 
 /**
  * Segments in order: intro card, each photo/video, outro card. Neighbours
  * overlap by the look's transition time.
  */
-export function buildTimeline(items, templateId) {
+export function buildTimeline(items, templateId, closing = null) {
   const tpl = templateById(templateId);
+  const kind = item => (item?.edit?.transition && item.edit.transition !== "look" ? item.edit.transition : tpl.transition);
   const T = tpl.transitionSec;
   const segs = [];
   let end = INTRO_SEC;
-  segs.push({ type: "intro", start: 0, end });
+  segs.push({ type: "intro", start: 0, end, transition: tpl.transition });
   items.forEach((item, index) => {
     const show = item.kind === "video" ? clipSeconds(item) : tpl.photoSec;
     const start = end - T;
     end = start + show + T;
-    segs.push({ type: "item", item, index, start, end });
+    segs.push({ type: "item", item, index, start, end, transition: kind(item) });
   });
   const start = end - T;
-  end = start + OUTRO_SEC;
-  segs.push({ type: "outro", start, end });
+  end = start + outroSeconds(closing);
+  segs.push({ type: "outro", start, end, transition: tpl.transition });
   return { segments: segs, total: end, transition: T };
 }
 
@@ -232,6 +266,74 @@ function gradientBg(ctx, W, H, tpl, t) {
       ctx.fill();
     }
   }
+}
+
+function snow(ctx, W, H, t) {
+  const r = rng(11);
+  ctx.save();
+  for (let i = 0; i < 60; i++) {
+    const x0 = r() * W, y0 = r() * H, size = 3 + r() * 9, speed = 40 + r() * 90, sway = 10 + r() * 30;
+    const y = (y0 + t * speed) % (H + 20) - 10;
+    ctx.globalAlpha = 0.45 + r() * 0.5;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.arc(x0 + Math.sin(t * 1.2 + i) * sway, y, size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function stars(ctx, W, H, t) {
+  const r = rng(5);
+  ctx.save();
+  for (let i = 0; i < 40; i++) {
+    const x = r() * W, y = r() * H, s = 2 + r() * 5, ph = r() * 6.28;
+    ctx.globalAlpha = 0.25 + 0.75 * Math.max(0, Math.sin(t * 2 + ph));
+    ctx.fillStyle = "#FFF3C4";
+    ctx.beginPath();
+    ctx.arc(x, y, s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** A row of small oil lamps along the bottom, their flames flickering. */
+function diyas(ctx, W, H, t) {
+  const n = 5;
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const cx = (W / n) * (i + 0.5), base = H - W * 0.09;
+    const w = W * 0.12, h = W * 0.045;
+    const glow = ctx.createRadialGradient(cx, base - h * 1.6, 0, cx, base - h * 1.6, W * 0.13);
+    glow.addColorStop(0, "rgba(255,200,80,0.55)");
+    glow.addColorStop(1, "rgba(255,200,80,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - W * 0.13, base - h * 1.6 - W * 0.13, W * 0.26, W * 0.26);
+    ctx.fillStyle = "#C2611F";
+    ctx.beginPath();
+    ctx.ellipse(cx, base, w / 2, h, 0, 0, Math.PI);
+    ctx.fill();
+    ctx.fillStyle = "#E0873A";
+    ctx.fillRect(cx - w / 2, base - 4, w, 8);
+    const f = 1 + 0.12 * Math.sin(t * 9 + i * 1.7) + 0.06 * Math.sin(t * 23 + i);
+    ctx.fillStyle = "#FFB300";
+    ctx.beginPath();
+    ctx.ellipse(cx, base - h * 1.3, w * 0.09, h * 1.1 * f, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#FFF3C4";
+    ctx.beginPath();
+    ctx.ellipse(cx, base - h * 1.1, w * 0.04, h * 0.55 * f, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Decorations that move over the background of the opening and closing cards. */
+function cardDeco(ctx, W, H, tpl, t, confettiCount) {
+  if (tpl.deco === "confetti") confetti(ctx, W, H, t, confettiCount);
+  else if (tpl.deco === "snow") snow(ctx, W, H, t);
+  else if (tpl.deco === "stars") stars(ctx, W, H, t);
+  else if (tpl.deco === "diyas") { sparkles(ctx, W, H, t); diyas(ctx, W, H, t); }
 }
 
 function confetti(ctx, W, H, t, count, alpha = 1) {
@@ -316,7 +418,7 @@ function drawMedia(ctx, W, H, tpl, seg, lt, source) {
   ctx.save();
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(item.backdrop, b.x - 20, b.y - 20, b.w + 40, b.h + 40);
-  ctx.fillStyle = tpl.id === "minimal" || tpl.id === "elegant" ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)";
+  ctx.fillStyle = tpl.captionStyle === "light" && (tpl.id === "minimal" || tpl.id === "elegant") ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)";
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
 
@@ -370,7 +472,7 @@ function drawIntro(ctx, W, H, tpl, lt, t, data) {
   } else {
     gradientBg(ctx, W, H, tpl, t);
   }
-  if (tpl.deco === "confetti") confetti(ctx, W, H, t, 70);
+  cardDeco(ctx, W, H, tpl, t, 70);
   if (tpl.deco === "frame") {
     ctx.strokeStyle = tpl.accent;
     ctx.lineWidth = 3;
@@ -466,31 +568,34 @@ function drawIntro(ctx, W, H, tpl, lt, t, data) {
 
 function drawOutro(ctx, W, H, tpl, lt, t, data) {
   gradientBg(ctx, W, H, tpl, t);
-  if (tpl.deco === "confetti") confetti(ctx, W, H, t, 90);
+  cardDeco(ctx, W, H, tpl, t, 90);
   if (tpl.deco === "frame") {
     ctx.strokeStyle = tpl.accent;
     ctx.lineWidth = 3;
     ctx.strokeRect(W * 0.06, W * 0.06, W * 0.88, H - W * 0.12);
   }
+  const closing = data.closing?.enabled ? data.closing : null;
   const a = easeBack(clamp01(lt * 2.2));
-  let y = H * 0.42;
+  let y = closing ? H * 0.2 : H * 0.42;
+  const logoSize = closing ? W * 0.22 : W * 0.34;
   if (data.logo) {
-    const size = W * 0.34;
-    const s = Math.min(size / data.logo.width, size / data.logo.height) * a;
+    const s = Math.min(logoSize / data.logo.width, logoSize / data.logo.height) * a;
     const lw = data.logo.width * s, lh = data.logo.height * s;
     ctx.save();
     ctx.fillStyle = "rgba(255,255,255,0.95)";
     ctx.shadowColor = "rgba(0,0,0,0.18)";
     ctx.shadowBlur = 30;
-    roundRect(ctx, W / 2 - lw / 2 - 28, y - lh / 2 - 28, lw + 56, lh + 56, 36);
+    roundRect(ctx, W / 2 - lw / 2 - 24, y - lh / 2 - 24, lw + 48, lh + 48, 32);
     ctx.fill();
     ctx.shadowColor = "transparent";
     ctx.drawImage(data.logo, W / 2 - lw / 2, y - lh / 2, lw, lh);
     ctx.restore();
-    y += (W * 0.34) / 2 + W * 0.12;
+    y += logoSize / 2 + W * (closing ? 0.08 : 0.12);
+  } else if (closing) {
+    y = H * 0.2;
   }
   const name = data.schoolName || data.title;
-  const fit = fitFont(ctx, name, tpl.font, tpl.titleWeight, W * 0.8, Math.round(W * 0.075), Math.round(W * 0.05), 3);
+  const fit = fitFont(ctx, name, tpl.font, tpl.titleWeight, W * 0.8, Math.round(W * (closing ? 0.065 : 0.075)), Math.round(W * 0.05), closing ? 2 : 3);
   ctx.save();
   ctx.globalAlpha = easeOut(clamp01(lt * 2.2 - 0.3));
   ctx.textAlign = "center";
@@ -500,14 +605,105 @@ function drawOutro(ctx, W, H, tpl, lt, t, data) {
   ctx.shadowColor = tpl.shadow;
   ctx.shadowBlur = tpl.shadow === "rgba(0,0,0,0)" ? 0 : 14;
   fit.lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * fit.size * 1.15));
-  if (data.schoolName && data.title) {
+  y += fit.lines.length * fit.size * 1.15;
+  if (!closing && data.schoolName && data.title) {
     ctx.font = `${tpl.italicBody ? "italic " : ""}${tpl.bodyWeight} ${Math.round(W * 0.04)}px ${tpl.font}`;
     ctx.fillStyle = tpl.sub;
     const sub = wrap(ctx, data.title, W * 0.8).slice(0, 2);
-    const sy = y + fit.lines.length * fit.size * 1.15 + W * 0.03;
+    const sy = y + W * 0.03;
     sub.forEach((ln, i) => ctx.fillText(ln, W / 2, sy + i * W * 0.055));
   }
   ctx.restore();
+
+  if (closing) drawAdmissions(ctx, W, H, tpl, lt, y + W * 0.06, closing);
+
+  if (data.madeWith) {
+    ctx.save();
+    ctx.globalAlpha = 0.75 * easeOut(clamp01(lt * 2 - 0.5));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.font = `700 ${Math.round(W * 0.032)}px ${tpl.font}`;
+    ctx.fillStyle = tpl.sub;
+    ctx.fillText("Made with KUE BOXS Care", W / 2, H - W * 0.05);
+    ctx.restore();
+  }
+}
+
+/** Headline banner, phone number and QR code on the closing card. */
+function drawAdmissions(ctx, W, H, tpl, lt, top, closing) {
+  let y = top;
+  const inAt = k => easeOut(clamp01(lt * 2.4 - k));
+  // headline banner
+  if (closing.headline) {
+    const p = inAt(0.5);
+    const fit = fitFont(ctx, closing.headline, tpl.font, 800, W * 0.74, Math.round(W * 0.062), Math.round(W * 0.045), 2);
+    const lineH = fit.size * 1.18;
+    const bh = fit.lines.length * lineH + W * 0.05;
+    ctx.save();
+    ctx.globalAlpha = p;
+    ctx.translate(0, (1 - p) * W * 0.05);
+    ctx.fillStyle = tpl.accent;
+    ctx.shadowColor = "rgba(0,0,0,0.2)";
+    ctx.shadowBlur = 20;
+    roundRect(ctx, W * 0.09, y, W * 0.82, bh, W * 0.035);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = readableOn(tpl.accent);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.font = `800 ${fit.size}px ${tpl.font}`;
+    fit.lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + W * 0.025 + i * lineH));
+    ctx.restore();
+    y += bh + W * 0.05;
+  }
+  // phone
+  if (closing.phone) {
+    ctx.save();
+    ctx.globalAlpha = inAt(0.8);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.font = `800 ${Math.round(W * 0.06)}px ${tpl.font}`;
+    ctx.fillStyle = tpl.text;
+    ctx.shadowColor = tpl.shadow;
+    ctx.shadowBlur = tpl.shadow === "rgba(0,0,0,0)" ? 0 : 10;
+    ctx.fillText(`📞 ${closing.phone}`, W / 2, y);
+    ctx.restore();
+    y += W * 0.1;
+  }
+  // QR code on a white card
+  if (closing.qr) {
+    const room = H - W * 0.12 - y;
+    const q = Math.min(W * 0.44, room - W * 0.12);
+    if (q > W * 0.15) {
+      const p = inAt(1.1);
+      const pad = W * 0.03;
+      ctx.save();
+      ctx.globalAlpha = p;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.shadowColor = "rgba(0,0,0,0.2)";
+      ctx.shadowBlur = 24;
+      roundRect(ctx, W / 2 - q / 2 - pad, y, q + pad * 2, q + pad * 2 + W * 0.06, W * 0.03);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(closing.qr, W / 2 - q / 2, y + pad, q, q);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.font = `700 ${Math.round(W * 0.034)}px ${tpl.font}`;
+      ctx.fillStyle = "#111111";
+      ctx.fillText(closing.qrLabel || "Scan to enquire", W / 2, y + pad + q + W * 0.012);
+      ctx.restore();
+    }
+  }
+}
+
+/** Black or white, whichever reads better on a colour like "#FFC800". */
+function readableOn(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return "#111111";
+  const n = parseInt(m[1], 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? "#111111" : "#FFFFFF";
 }
 
 // ── Player ──────────────────────────────────────────────────────────────────
@@ -527,13 +723,21 @@ export class ReelPlayer {
     this.ctx = canvas.getContext("2d");
     this.opts = opts;
     this.tpl = templateById(opts.template);
-    this.timeline = buildTimeline(opts.items, opts.template);
+    this.timeline = buildTimeline(opts.items, opts.template, opts.closing);
     this.stopped = false;
   }
 
   /** Draw one still frame (no sound); used for the idle preview. */
   drawStill(t) {
     this.renderFrame(t, null);
+  }
+
+  /** A moment when slide `index` is fully in, with its caption and sticker showing. */
+  stillTimeFor(index) {
+    const seg = this.timeline.segments.find(x => x.type === "item" && x.index === index);
+    if (!seg) return INTRO_SEC - this.timeline.transition - 0.05;
+    const T = this.timeline.transition;
+    return Math.min(seg.end - T - 0.05, seg.start + T + 0.9);
   }
 
   renderFrame(t, videos) {
@@ -552,17 +756,26 @@ export class ReelPlayer {
       const incoming = segs.length > 1 && i === segs.length - 1;
       const p = incoming ? clamp01((t - seg.start) / this.timeline.transition) : 1;
       ctx.save();
-      if (incoming) this.applyTransition(p, W, H, true);
-      else if (segs.length > 1) this.applyTransition(clamp01((t - segs[1].start) / this.timeline.transition), W, H, false);
+      // the slide coming in decides how both slides move
+      const kind = segs[segs.length - 1].transition;
+      if (incoming) this.applyTransition(p, W, H, true, kind);
+      else if (segs.length > 1) this.applyTransition(clamp01((t - segs[1].start) / this.timeline.transition), W, H, false, kind);
 
       if (seg.type === "intro") drawIntro(ctx, W, H, tpl, (t - seg.start) / INTRO_SEC, t, data);
-      else if (seg.type === "outro") drawOutro(ctx, W, H, tpl, (t - seg.start) / OUTRO_SEC, t, data);
+      else if (seg.type === "outro") drawOutro(ctx, W, H, tpl, (t - seg.start) / outroSeconds(data.closing), t, data);
       else {
         const source = seg.item.kind === "video"
           ? (videos?.get(seg.item.id)?.readyState >= 2 ? videos.get(seg.item.id) : seg.item.poster)
           : seg.item.bitmap;
+        const edit = seg.item.edit || {};
+        const secIn = t - seg.start;
         drawMedia(ctx, W, H, tpl, seg, lt, source);
-        if (tpl.deco === "confetti") sparkles(ctx, W, H, t);
+        applyFilter(ctx, edit.filter, W, H);
+        if (tpl.deco === "confetti" || tpl.deco === "diyas") sparkles(ctx, W, H, t);
+        if (tpl.deco === "snow") snow(ctx, W, H, t);
+        if (tpl.deco === "stars") stars(ctx, W, H, t);
+        drawSticker(ctx, W, H, edit.sticker, edit.stickerCorner || "tr", secIn);
+        drawCaption(ctx, W, H, tpl, edit.caption, secIn);
         if (tpl.deco === "frame") {
           ctx.strokeStyle = "rgba(255,255,255,0.7)";
           ctx.lineWidth = 2;
@@ -572,7 +785,7 @@ export class ReelPlayer {
       }
       ctx.restore();
     });
-    if (tpl.transition === "wipe" && segs.length > 1) {
+    if (segs.length > 1 && segs[1].transition === "wipe") {
       const x = W * (1 - easeInOut(clamp01((t - segs[1].start) / this.timeline.transition)));
       ctx.fillStyle = tpl.accent;
       ctx.fillRect(x - 9, 0, 18, H);
@@ -581,10 +794,10 @@ export class ReelPlayer {
   }
 
   /** Set up the canvas transform/clip for a slide in a transition. */
-  applyTransition(p, W, H, incoming) {
-    const { ctx, tpl } = this;
+  applyTransition(p, W, H, incoming, kind = this.tpl.transition) {
+    const { ctx } = this;
     const e = easeInOut(p);
-    switch (tpl.transition) {
+    switch (kind) {
       case "pop":
         if (incoming) {
           const s = 0.7 + 0.3 * easeBack(p);
@@ -604,6 +817,11 @@ export class ReelPlayer {
           const s = 1 + 0.25 * e;
           ctx.translate(W / 2, H / 2); ctx.scale(s, s); ctx.translate(-W / 2, -H / 2);
         }
+        break;
+      case "slide":
+        // the new slide pushes the old one off to the left
+        ctx.translate(incoming ? W * (1 - e) : -W * 0.35 * e, 0);
+        if (!incoming) ctx.globalAlpha = 1 - 0.4 * e;
         break;
       case "wipe":
         if (incoming) {
@@ -738,7 +956,7 @@ export class ReelPlayer {
             const v = videos.get(seg.item.id);
             const on = t >= seg.start && t < seg.end;
             if (on) {
-              const want = t - seg.start;
+              const want = clipRange(seg.item).start + (t - seg.start);
               if (!active.has(seg.item.id)) {
                 active.add(seg.item.id);
                 v.currentTime = Math.min(want, Math.max(0, (v.duration || 0) - 0.05));
