@@ -97,7 +97,8 @@
     "my_profile": "મારી પ્રોફાઇલ",
     "notifications": "સૂચનાઓ",
     "security": "સુરક્ષા",
-    "my_classes": "મારા વર્ગો"
+    "my_classes": "મારા વર્ગો",
+    "staff_checklists": "ચેકલિસ્ટ"
   },
   "areas": {
     "overview": "ઝાંખી",
@@ -1155,5 +1156,31 @@
     "inBatch_one": "આ બેચમાં {{count}} બાળક",
     "inBatch_other": "આ બેચમાં {{count}} બાળકો",
     "noChildren": "અહીં હજી કોઈ બાળક નથી."
+  },
+  "checklists": {
+    "loadFailed": "તમારી ચેકલિસ્ટ લોડ થઈ શકી નહીં.",
+    "saveFailed": "સેવ થયું નહીં. ફરી પ્રયાસ કરો.",
+    "toDo": "કરવાનું",
+    "done": "પૂરું",
+    "overdue": "સમય વીતી ગયો",
+    "dueToday": "આજે {{time}} સુધીમાં",
+    "dueTodayNoTime": "આજે",
+    "dueOn": "{{date}} સુધીમાં",
+    "forPerson": "{{name}} માટે",
+    "progress": "{{total}} માંથી {{done}} પૂરા",
+    "nothing": "અત્યારે કંઈ કરવાનું નથી. તમને સોંપેલી ચેકલિસ્ટ જે દિવસે કરવાની હોય તે દિવસે અહીં દેખાશે.",
+    "allDone": "આજનું બધું પૂરું. 🎉",
+    "noneDone": "આજે હજી કંઈ પૂરું થયું નથી.",
+    "finished": "બધું પૂરું થઈ ગયું. આભાર!",
+    "finishedLate": "પૂરું થયું, પણ નક્કી સમય પછી.",
+    "locked": "આ ચેકલિસ્ટ રહી ગઈ હતી અને હવે બંધ છે.",
+    "photoNeeded": "ફોટો જરૂરી",
+    "photoAdded": "ફોટો ઉમેર્યો",
+    "photoTooBig": "ફોટો બહુ મોટો છે. મર્યાદા 5 MB છે.",
+    "tickedBy": "{{name}} એ ટિક કર્યું",
+    "addPhoto": "ફોટો ઉમેરો",
+    "addNote": "નોંધ ઉમેરો",
+    "notePlaceholder": "નોંધ લખો",
+    "save": "સેવ કરો"
   }
 }

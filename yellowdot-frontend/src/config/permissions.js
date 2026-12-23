@@ -173,6 +173,8 @@ export const ROUTES = {
   STAFF_LEAVE:                   "staff-leave",
   STAFF_LEAVE_APPROVE:           "staff-leave-approve",
   STAFF_LEAVE_TYPES:             "staff-leave-types",
+  STAFF_CHECKLISTS:              "staff-checklists",
+  STAFF_CHECKLISTS_MANAGE:       "staff-checklists-manage",
   STAFF_PAYROLL:                 "staff-payroll",
   STAFF_PAYROLL_PROCESS:         "staff-payroll-process",
   STAFF_PERFORMANCE:             "staff-performance",
@@ -209,6 +211,7 @@ export const ROLE_PERMISSIONS = {
     ROUTES.STAFF_LEAVE, ROUTES.STAFF_LEAVE_APPROVE, ROUTES.STAFF_LEAVE_TYPES,
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
+    ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
   ],
 
   center_admin: [
@@ -228,6 +231,7 @@ export const ROLE_PERMISSIONS = {
     ROUTES.STAFF_LEAVE, ROUTES.STAFF_LEAVE_APPROVE, ROUTES.STAFF_LEAVE_TYPES,
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
+    ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
     // deliberately excludes center_admin (server-validated, not client-trusted).
   ],
 
@@ -249,6 +253,7 @@ export const ROLE_PERMISSIONS = {
     ROUTES.STAFF_LEAVE, ROUTES.STAFF_LEAVE_APPROVE, ROUTES.STAFF_LEAVE_TYPES,
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
+    ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
   ],
 
   teacher: [
@@ -265,6 +270,7 @@ export const ROLE_PERMISSIONS = {
     ROUTES.ASSESSMENTS,     // Assessments — rates the class, writes remarks, submits reports
     // Self-service: view own attendance/leave/payslip/performance
     ROUTES.STAFF_ATTENDANCE, ROUTES.STAFF_LEAVE, ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PERFORMANCE,
+    ROUTES.STAFF_CHECKLISTS,  // Staff Checklists — ticks the duty lists assigned to them
   ],
 
   accountant: [
@@ -274,6 +280,7 @@ export const ROLE_PERMISSIONS = {
     // reversal) is gated on the billing.delete capability, not on this
     // routeKey, and the API enforces it independently with authorize().
     ROUTES.BILLING,
+    ROUTES.STAFF_CHECKLISTS,  // Staff Checklists — ticks the duty lists assigned to them
   ],
 
   reception: [
@@ -286,6 +293,7 @@ export const ROLE_PERMISSIONS = {
     // handed over at pickup. Raising invoices needs billing.edit, which this
     // role does not hold.
     ROUTES.BILLING,
+    ROUTES.STAFF_CHECKLISTS,  // Staff Checklists — ticks the duty lists assigned to them
   ],
 
   // Parent Module V1 — CCTV & self check-in intentionally excluded.

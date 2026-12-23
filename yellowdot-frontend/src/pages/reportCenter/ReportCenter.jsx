@@ -2,7 +2,8 @@
  * ReportCenter.jsx — Report Center (desktop only)
  * ─────────────────────────────────────────────────────────────────────
  * The school's reports in one place, read-only, each table downloadable as
- * CSV: Student attendance · Fees & billing · Staff · Admissions & enrolment.
+ * CSV: Student attendance · Fees & billing · Staff · Admissions & enrolment ·
+ * Staff checklists.
  *
  * Desktop only. On a phone-sized screen (the staff phone app, or a narrow
  * window) this page asks for a computer instead of rendering wide tables
@@ -14,7 +15,7 @@
  * module it reports on and the school's plan includes it. Locked ones are
  * listed with the reason, so nobody wonders where Fees went.
  *
- * URL: ?tab=attendance|fees|staff|admissions
+ * URL: ?tab=attendance|fees|staff|admissions|checklists
  */
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -28,8 +29,9 @@ import AttendanceReport from "./AttendanceReport";
 import FeesReport from "./FeesReport";
 import StaffReport from "./StaffReport";
 import AdmissionsReport from "./AdmissionsReport";
+import ChecklistsReport from "./ChecklistsReport";
 
-const VIEWS = { attendance: AttendanceReport, fees: FeesReport, staff: StaffReport, admissions: AdmissionsReport };
+const VIEWS = { attendance: AttendanceReport, fees: FeesReport, staff: StaffReport, admissions: AdmissionsReport, checklists: ChecklistsReport };
 const LOCK_TEXT = {
   plan: "Not included in your school's plan.",
   role: "Your role cannot open this module.",
@@ -76,7 +78,7 @@ function ReportCenterDesktop() {
   const header = (
     <PageHeader
       title="Report Center"
-      subtitle="Attendance, fees, staff and admissions, with downloads for each table"
+      subtitle="Attendance, fees, staff, admissions and checklists, with downloads for each table"
       onRefresh={load}
     />
   );

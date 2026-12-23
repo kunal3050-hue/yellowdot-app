@@ -220,6 +220,9 @@ const MODULE_ROUTE_MAP = {
   consent_forms:      ["consent-forms"],
   lesson_plans:       ["lesson-plans"],
   timetable:          ["timetable"],
+  // Staff Checklists: my lists (every staff role) and building / compliance.
+  staff_checklists:        ["staff-checklists"],
+  staff_checklists_manage: ["staff-checklists-manage"],
   assessments:        ["assessments"],
   // Staff Management module — view grants dashboard + directory + dept/desig.
   // Sub-actions (create/edit/delete) are governed by manage flag in matrix.
@@ -414,6 +417,9 @@ const SYSTEM_ROLES = [
       lesson_plans:  { view: true, create: true, edit: true, delete: true },
       // Timetable: weekly schedules per class and day changes (routes/timetableRoutes.js).
       timetable:     { view: true, create: true, edit: true, delete: true },
+      // Staff Checklists: build checklists, start onboarding, see compliance.
+      staff_checklists: { view: true },
+      staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
       // Assessments: reviewing, publishing, the checklist and terms are this
       // tier (routes/assessmentRoutes.js); teachers rate and submit.
       assessments:   { view: true, create: true, edit: true, delete: true },
@@ -484,6 +490,9 @@ const SYSTEM_ROLES = [
       lesson_plans:  { view: true, create: true, edit: true, delete: true },
       // Timetable: weekly schedules per class and day changes (routes/timetableRoutes.js).
       timetable:     { view: true, create: true, edit: true, delete: true },
+      // Staff Checklists: build checklists, start onboarding, see compliance.
+      staff_checklists: { view: true },
+      staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
       // Assessments: reviewing, publishing, the checklist and terms are this
       // tier (routes/assessmentRoutes.js); teachers rate and submit.
       assessments:   { view: true, create: true, edit: true, delete: true },
@@ -547,6 +556,9 @@ const SYSTEM_ROLES = [
       lesson_plans:  { view: true, create: true, edit: true, delete: true },
       // Timetable: weekly schedules per class and day changes (routes/timetableRoutes.js).
       timetable:     { view: true, create: true, edit: true, delete: true },
+      // Staff Checklists: build checklists, start onboarding, see compliance.
+      staff_checklists: { view: true },
+      staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
       // Assessments: reviewing, publishing, the checklist and terms are this
       // tier (routes/assessmentRoutes.js); teachers rate and submit.
       assessments:   { view: true, create: true, edit: true, delete: true },
@@ -582,6 +594,8 @@ const SYSTEM_ROLES = [
       lesson_plans:      { view: true, create: true, edit: true },
       // Teachers see their class's timetable; admins build it.
       timetable:         { view: true },
+      // Staff Checklists: ticks the duty lists assigned to them.
+      staff_checklists:  { view: true },
       // Teachers rate their class, write remarks and submit for review.
       assessments:       { view: true, create: true, edit: true },
       // Conversations belong to the centre: teachers read and reply too.
@@ -613,6 +627,8 @@ const SYSTEM_ROLES = [
       // and records payments. No "delete", so voiding an invoice, crediting
       // one and reversing a payment stay with the owner/admin tier.
       billing:    { view: true, create: true, edit: true, delete: false },
+      // Staff Checklists: ticks the duty lists assigned to them.
+      staff_checklists: { view: true },
     },
   },
   {
@@ -634,6 +650,8 @@ const SYSTEM_ROLES = [
       // Visitor Management: the front desk's gate log. One permission: whoever
       // holds the page signs visitors in and out and books expected ones.
       visitors:      { view: true },
+      // Staff Checklists: ticks the duty lists assigned to them.
+      staff_checklists: { view: true },
     },
   },
 ];

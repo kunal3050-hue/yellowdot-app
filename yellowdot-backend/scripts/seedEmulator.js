@@ -182,6 +182,8 @@ async function seedRoles() {
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
         timetable:     { view: true, create: true, edit: true, delete: true },
+        staff_checklists: { view: true },
+        staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
@@ -201,6 +203,8 @@ async function seedRoles() {
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
         timetable:     { view: true, create: true, edit: true, delete: true },
+        staff_checklists: { view: true },
+        staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
@@ -218,6 +222,8 @@ async function seedRoles() {
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
         timetable:     { view: true, create: true, edit: true, delete: true },
+        staff_checklists: { view: true },
+        staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
@@ -239,6 +245,8 @@ async function seedRoles() {
         // Mirroring roleService.SYSTEM_ROLES: teachers plan, tick and share weeks.
         lesson_plans: { view: true, create: true, edit: true },
         timetable:    { view: true },
+        // Mirroring roleService.SYSTEM_ROLES: ticks their duty lists.
+        staff_checklists: { view: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers rate, remark and submit.
         assessments:  { view: true, create: true, edit: true },
         observations: { view: true, create: true, edit: true },
@@ -267,6 +275,7 @@ async function seedRoles() {
         billing:     { view: true, create: true },
         // Visitor Management, mirroring roleService.SYSTEM_ROLES (one permission).
         visitors:    { view: true },
+        staff_checklists: { view: true },
       },
     },
     accountant: {
@@ -278,6 +287,7 @@ async function seedRoles() {
         // The finance specialist: catalogue, invoices and payments, but no
         // "delete", so voids, credit notes and reversals stay admin-tier.
         billing:     { view: true, create: true, edit: true },
+        staff_checklists: { view: true },
       },
     },
   };
@@ -644,6 +654,7 @@ async function main() {
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
     "lessonPlans", "curriculumActivities", "timetables", "timetableChanges",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
+    "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
   ]);
 
   const students = buildStudents();
@@ -666,6 +677,7 @@ async function main() {
     enquiries: await require("./seedAdmissionsDemo").seedAdmissions({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
     expenses:  await require("./seedExpenseDemo").seedExpenses({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO }),
     timetable: await require("./seedTimetableDemo").seedTimetables({ db, SCHOOL_ID, TODAY_ISO }),
+    checklists: await require("./seedStaffChecklistsDemo").seedStaffChecklists({ db, SCHOOL_ID, TODAY_ISO }),
   };
 
   console.log("✅ Seed complete\n");
@@ -683,6 +695,7 @@ async function main() {
   console.log(`   enquiries       ${counts.enquiries.enquiries} across every stage, ${counts.enquiries.activities} activity entries; follow-ups due today and overdue`);
   console.log(`   expenses        ${counts.expenses.expenses} over three months, ${counts.expenses.pending} waiting for approval`);
   console.log(`   timetables      ${counts.timetable.templates} class weeks, ${counts.timetable.changes} day changes (sports day, school holiday)`);
+  console.log(`   checklists      ${counts.checklists.checklists} (one of each kind), ${counts.checklists.runs} runs, ${counts.checklists.finished} finished; one onboarding under way`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
   console.log(`\n👥 Demo logins — password for ALL: ${DEMO_PASSWORD}`);

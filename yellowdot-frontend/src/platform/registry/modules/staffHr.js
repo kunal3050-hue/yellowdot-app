@@ -130,6 +130,30 @@ export const staffLeaveTypesModule = defineModule({
   ],
 });
 
+/**
+ * Staff Checklists — daily duties, safety audits, onboarding and one-off
+ * lists. Everyone ticks the lists assigned to them (phone or computer);
+ * holders of staff-checklists-manage build them and follow completion on a
+ * computer (tabs on the same page).
+ */
+export const staffChecklistsModule = defineModule({
+  id: "staff_checklists",
+  label: "Checklists",
+  icon: "ListChecks",
+  category: "staff_management",
+  capability: "staff_checklists.view",
+  actions: ["view"],
+  keywords: ["checklist", "check list", "duty", "duties", "opening", "closing", "audit", "hygiene", "safety", "fire", "onboarding", "task list", "to do"],
+  surfaces: { care: { order: 84, roles: { teacher: 23, admin: 17 } } },
+  routes: [
+    { path: "/staff/checklists", routeKey: "staff-checklists", label: "Checklists", icon: "ListChecks",
+      nav: [{ category: "staff_management", order: 130 }],
+      grid: { section: "staff", label: "Checklists", icon: "ListChecks",
+              description: "Daily duties, safety audits and onboarding lists, ticked by staff with photos." } },
+    { path: "/staff/checklists/today", routeKey: "staff-checklists-manage", label: "Checklists today", icon: "ListChecks" },
+  ],
+});
+
 export const staffPayrollModule = defineModule({
   id: "staff_payroll",
   label: "Payroll",
@@ -204,6 +228,7 @@ export default [
   staffDashboardModule, staffEmployeesModule,
   staffAttendanceModule, staffShiftsModule,
   staffLeaveModule, staffLeaveTypesModule,
+  staffChecklistsModule,
   staffPayrollModule, staffPayrollProcessModule,
   staffPerformanceModule, staffPerformanceManageModule,
 ];
