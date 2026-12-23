@@ -320,6 +320,18 @@ async function createIfMissing(id, doc) {
  * school. Runs already there are left alone. A checklist created after a
  * period's due date owes nothing for that period.
  */
+/**
+ * A period is owed only if it falls due after the checklist was created:
+ * a 9:00 list made at 16:00 starts tomorrow, not overdue today. One-offs are
+ * exempt (their date is picked on purpose). An unreadable createdAt falls
+ * back to comparing dates.
+ */
+function owedSince(c, p) {
+  const created = Date.parse(c.createdAt);
+  if (Number.isNaN(created)) return p.dueDate >= String(c.createdAt).slice(0, 10);
+  return Date.parse(dueAtOf(p.dueDate, c.schedule?.dueTime)) > created;
+}
+
 const ensured = new Map();   // `${schoolId}|${date}` → time, so a busy page is not a write storm
 const ENSURE_EVERY_MS = 60 * 1000;
 function forget(schoolId) {
@@ -335,7 +347,7 @@ async function ensureRuns(schoolId, date = schoolToday(), { force = false } = {}
   for (const c of list) {
     const p = periodFor(c, date);
     if (!p || !isRealDate(p.dueDate)) continue;
-    if (c.kind === "oneoff" ? false : p.dueDate < String(c.createdAt).slice(0, 10)) continue;
+    if (c.kind !== "oneoff" && !owedSince(c, p)) continue;
     const people = assigneesOf(c, staff);
     if (!people.length) continue;
     const groups = c.completion === "anyone" ? [{ who: "all", people }] : people.map(u => ({ who: u.userId, people: [u] }));
