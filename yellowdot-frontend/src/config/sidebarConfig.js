@@ -278,6 +278,13 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.MEDICATION,
         icon:     "Pill",
       },
+      {
+        id:       "transport",
+        label:    "Transport",
+        path:     "/transport",
+        routeKey: ROUTES.TRANSPORT,
+        icon:     "Bus",
+      },
     ],
   },
 

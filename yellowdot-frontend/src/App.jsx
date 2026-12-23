@@ -103,6 +103,7 @@ const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms
 const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans"));
 const MyClasses           = lazy(() => import("./pages/academics/MyClasses"));
 const Timetable           = lazy(() => import("./pages/timetable/Timetable"));
+const Transport           = lazy(() => import("./pages/transport/Transport"));
 const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
@@ -755,6 +756,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="lesson-plans">
                   <MainLayout><LessonPlans /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Transport — routes set up on a computer; on a phone, the attendant runs a trip. */}
+            <Route
+              path="/transport"
+              element={
+                <ProtectedRoute routeKey="transport">
+                  <MainLayout><Transport /></MainLayout>
                 </ProtectedRoute>
               }
             />

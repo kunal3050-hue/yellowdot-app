@@ -313,6 +313,26 @@
     "staffMedicationOverdue": {
       "title": "મોડું: {{time}}ની દવા નોંધાઈ નથી",
       "message": "{{doses}}. આપો અથવા કેમ નથી આપી તે નોંધો."
+    },
+    "transportBoarded": {
+      "title": "🚌 {{name}} વાનમાં બેઠાં",
+      "message": "{{name}} {{time}} વાગ્યે {{stop}} પરથી વાનમાં બેઠાં."
+    },
+    "transportReachedSchool": {
+      "title": "🏫 {{name}} શાળાએ પહોંચ્યાં",
+      "message": "{{name}} {{time}} વાગ્યે વાનમાં શાળાએ પહોંચ્યાં."
+    },
+    "transportLeftSchool": {
+      "title": "🚌 {{name}} ઘરે આવી રહ્યાં છે",
+      "message": "{{name}} {{time}} વાગ્યે વાનમાં શાળાએથી નીકળ્યાં."
+    },
+    "transportDropped": {
+      "title": "🏠 {{name}} વાનમાંથી ઊતર્યાં",
+      "message": "{{name}}ને {{time}} વાગ્યે {{stop}} પર ઉતાર્યાં."
+    },
+    "transportNear": {
+      "title": "🚌 વાન {{stop}} પાસે છે",
+      "message": "{{name}}ની વાન {{stop}}થી લગભગ 5 મિનિટ દૂર છે."
     }
   },
   "values": {
