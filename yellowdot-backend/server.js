@@ -157,6 +157,7 @@ const medicationReminders    = require("./services/medicationReminders");
 const enquiryFollowUps       = require("./services/enquiryFollowUps");
 const milestoneScheduler     = require("./services/milestoneScheduler");
 const staffChecklistScheduler = require("./services/staffChecklistScheduler");
+const reelIdeaReminders       = require("./services/reelIdeaReminders");
 const billingNotifications   = require("./services/billingNotifications");
 const vaccineReminders       = require("./services/vaccineReminders");
 
@@ -687,6 +688,8 @@ if (require.main === module) {
     milestoneScheduler.start();
     // Same guard: tests must never ring the staff bell about checklists.
     staffChecklistScheduler.start();
+    // Same guard: tests must never send Monday reel ideas.
+    reelIdeaReminders.start();
     billingNotifications.start();
     // Same guard: tests must never push vaccine reminders to parents.
     vaccineReminders.start();

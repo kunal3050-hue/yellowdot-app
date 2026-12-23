@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, CalendarCheck, CalendarClock, CalendarX, CheckCheck, FileText, IdCard, MessageCircle, Pill, ShieldAlert, ShieldCheck, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Bell, CalendarCheck, CalendarClock, CalendarX, CheckCheck, Clapperboard, FileText, IdCard, MessageCircle, Pill, ShieldAlert, ShieldCheck, ShoppingBag, TriangleAlert } from "lucide-react";
 import service from "../../services/staffNotificationService";
 import { setStaffUnread, useStaffUnread } from "../../hooks/useStaffUnread";
 import "./staffNotifications.css";
@@ -28,6 +28,7 @@ const LOOK = {
   chat_message:          [MessageCircle, "info"],
   visitor_arrived:       [IdCard,        "info"],
   store_order_placed:    [ShoppingBag,   "info"],
+  reel_ideas:            [Clapperboard,  "info"],
 };
 
 function when(iso, t) {
