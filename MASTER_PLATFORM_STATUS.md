@@ -4,8 +4,8 @@
 
 > **Maintenance contract: every future milestone, security fix, deploy, or architectural change must update the relevant section(s) of this document as part of its completion — before the milestone is considered done, not as a follow-up.** A milestone report in `docs/production-ops/` is not a substitute for updating this file; it's the source this file summarizes from.
 
-**Last updated:** 2026-12-23 (Inventory & School Store released, PR #246). Sections 6–12 were last reviewed 2026-07-14.
-**Current production commit:** `9792ac9`
+**Last updated:** 2026-12-23 (store order notifications released, PR #250). Sections 6–12 were last reviewed 2026-07-14.
+**Current production commit:** `73f539c`
 
 ---
 
@@ -63,7 +63,7 @@
 
 ## 4. Production
 
-- **Live commit:** `9792ac9`, deployed 2026-12-23 with `deploy/deploy.sh` on the VPS (verify via `curl https://api.kueboxs.com/api/version`). Inventory & School Store went out at `154c7be` the same day; `9792ac9` is the Staff Checklists merge on top of it.
+- **Live commit:** `73f539c` (store order notifications, PR #250), backend and Hosting deployed 2026-12-23 with `deploy/deploy.sh` on the VPS (verify via `curl https://api.kueboxs.com/api/version`). Earlier the same day: Inventory & School Store at `154c7be`, Staff Checklists at `9792ac9`, a checklist fix at `1f7a255`.
 - **Health check:** `curl https://api.kueboxs.com/` → `200 {"status":"ok"}`
 - **Environments:** Yellow Dot (staging, `schoolId: yd-main`) ↔ KUE BOXS Care (production, `schoolId: ydseawoods`) — two-environment strategy, feature flags control promotion
 - **CCTV encryption:** `CCTV_ENCRYPTION_KEY` + `CCTV_REQUIRE_ENCRYPTION=true` are live in production, but **not** in the VPS's `--env-file` — every future deploy's `docker run` must repeat both `-e` flags or camera credential storage silently reverts to plaintext with no error
@@ -77,7 +77,7 @@ Full, current-as-of-2026-06-30 module inventory (Completed / In Progress / Plann
 
 **Academics (2026-12-23, PR #240, live):** Classes are real (`classes/{id}`; production has Daycare `5`, Playgroup `1`, Nursery `2`, LKG `3`, the ids older announcements and holidays already used; all 21 active children linked). Student Enrollment places children in a class and batch (moves in `classMoves`). Teacher Allocation takes a class, an optional batch and a Lead/Assistant role. Teachers see **My Classes** on the staff phone (no role grant needed). Plan: `docs/academics/CLASSES_BATCHES_PLAN.md`.
 
-**Inventory & School Store (2026-12-23, PR #246, live from `154c7be`):** module `inventory`, page `/inventory` under Daily Ops, desktop only. Stock items with reorder levels and low/out-of-stock flags; every quantity change is a `stockMovements` row (in, out, count, store sale) and stock never goes below zero. Asset register in `assets`. Parents order uniforms, books and kits for a linked child from the **School Store** tile in Daily Care (`/parent-store`, en/hi/mr/gu) and pay at the office; no online payment and no link to Billing or Expense & Profit. Open `storeOrders` hold stock back; handing an order over deducts it. Sizes are separate items sharing a store group. Production roles granted for `ydseawoods` with `scripts/grantInventoryRbac.js` (admin and center_owner full, center_admin without delete); backup `/opt/yd/backups/roles-backup-inventory-ydseawoods-2026-12-23T11-09-14-209Z.json`. No pushes for orders yet.
+**Inventory & School Store (2026-12-23, PR #246, live from `154c7be`):** module `inventory`, page `/inventory` under Daily Ops, desktop only. Stock items with reorder levels and low/out-of-stock flags; every quantity change is a `stockMovements` row (in, out, count, store sale) and stock never goes below zero. Asset register in `assets`. Parents order uniforms, books and kits for a linked child from the **School Store** tile in Daily Care (`/parent-store`, en/hi/mr/gu) and pay at the office; no online payment and no link to Billing or Expense & Profit. Open `storeOrders` hold stock back; handing an order over deducts it. Sizes are separate items sharing a store group. Production roles granted for `ydseawoods` with `scripts/grantInventoryRbac.js` (admin and center_owner full, center_admin without delete); backup `/opt/yd/backups/roles-backup-inventory-ydseawoods-2026-12-23T11-09-14-209Z.json`. Since PR #250 (`73f539c`), a new order notifies everyone who can open Inventory: staff bell alert `store_order_placed`, also pushed to phones, worded in each reader's language (en/hi/mr/gu), opening the Store orders tab. Not yet seen arriving from a real production order.
 
 **Broader staleness warning:** `docs/cto-context.md` is dated 2026-06-30 and has known drift beyond the HR-module correction above (it predates the VPS migration and the KUE BOXS rebrand in places) — cross-check against `docs/production-ops/09_CTO_CONTEXT_V3.md` for infrastructure facts, and against this file's own sections for anything security-related.
 
