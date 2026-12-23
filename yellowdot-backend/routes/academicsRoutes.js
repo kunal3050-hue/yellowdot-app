@@ -1,10 +1,17 @@
 /**
  * academicsRoutes.js — Academics module REST endpoints
- * GET /api/academics/classes  — list active classes (staff-scoped)
+ * GET /api/academics/classes  — active classes, for every class picker (any signed-in user)
+ *
+ * Classes, staff holding the "academics-classes" page; only the centre's
+ * leaders may change them:
+ *   GET    /api/academics/classes/manage — every class with counts, names not set up yet, canEdit
+ *   POST   /api/academics/classes        — add a class (links children carrying its name)
+ *   PUT    /api/academics/classes/:id    — change one; a rename reaches children and allocations
+ *   DELETE /api/academics/classes/:id    — delete one nothing points at
  *
  * Teacher Allocation (who teaches which class), staff holding the
  * "academics-teacher-allocation" page:
- *   GET    /api/academics/teacher-allocations      — allocations + the staff and class pickers
+ *   GET    /api/academics/teacher-allocations      — allocations + the staff, class and batch pickers
  *   POST   /api/academics/teacher-allocations      — allocate a staff member to a class
  *   PUT    /api/academics/teacher-allocations/:id  — change one
  *   DELETE /api/academics/teacher-allocations/:id  — remove one
@@ -24,28 +31,35 @@
  *   GET    /api/academics/batches      — batches, rooms, class sizes, canEdit
  *   POST   /api/academics/batches      — add a batch
  *   PUT    /api/academics/batches/:id  — change one
- *   DELETE /api/academics/batches/:id  — delete one
+ *   DELETE /api/academics/batches/:id  — delete one with no children in it
+ *
+ * Student Enrollment (which class and batch each child is in), staff holding
+ * the "academics-student-allocation" page; only the centre's leaders move children:
+ *   GET    /api/academics/student-allocation                     — children, classes, batch fill, canEdit
+ *   POST   /api/academics/student-allocation/move                — move children to a class (and batch)
+ *   GET    /api/academics/student-allocation/history/:studentId  — one child's moves
+ *
+ * My classes (staff mobile), staff holding the "academics-classes" page:
+ *   GET    /api/academics/my-classes  — the caller's active allocations with hours, room and children
  */
 
 const express = require("express");
 const router  = express.Router();
 const { authenticate, authorize, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const { isBypassRole } = require("../config/permissionsBackend");
-const svc = require("../services/academicsService");
+const classSvc = require("../services/classService");
 const allocSvc = require("../services/teacherAllocationService");
 const roomSvc  = require("../services/classroomAllocationService");
 const batchSvc = require("../services/batchService");
-
-const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
+const enrolSvc = require("../services/studentAllocationService");
 
 router.get("/api/academics/classes", authenticate, blockUnknown, async (req, res) => {
   try {
-    const schoolId = req.user?.schoolId || SCHOOL_ID;
-    const classes  = await svc.getActiveClasses({ schoolId });
+    const classes = req.user?.schoolId ? await classSvc.listActive(req.user.schoolId) : [];
     res.json({ success: true, classes });
   } catch (e) {
     console.error("[GET /api/academics/classes]", e.message);
-    res.status(500).json({ success: false, error: e.message });
+    res.status(500).json({ success: false, error: "Could not load classes." });
   }
 });
 
@@ -72,9 +86,10 @@ async function teacherFor(req) {
 router.get("/api/academics/teacher-allocations", async (req, res) => {
   try {
     const { schoolId } = req.user;
-    const [allocations, teachers] = await Promise.all([allocSvc.listForSchool(schoolId), allocSvc.teacherOptions(schoolId)]);
-    const classes = await allocSvc.classOptions(schoolId, allocations);
-    res.json({ allocations, teachers, classes });
+    const [allocations, teachers, options] = await Promise.all([
+      allocSvc.listForSchool(schoolId), allocSvc.teacherOptions(schoolId), allocSvc.classAndBatchOptions(schoolId),
+    ]);
+    res.json({ allocations, teachers, ...options });
   } catch (e) { sendAllocError(res, e, "GET /api/academics/teacher-allocations"); }
 });
 
@@ -141,17 +156,19 @@ router.delete("/api/academics/classrooms/:id", handle("DELETE classrooms", 200,
 router.use("/api/academics/batches", authenticate, blockUnknown, staffOnly, authorizeRoute("academics-batches"));
 
 // The module's only permission is "view" (teachers hold it), so changing
-// batches is kept to the centre's leaders; bypass roles pass authorize().
+// batches (and classes, below) is kept to the centre's leaders; bypass roles pass authorize().
 const BATCH_EDITORS = ["admin", "center_owner", "center_admin"];
 const editBatches = authorize(...BATCH_EDITORS);
 const canEditBatches = role => isBypassRole(role) || BATCH_EDITORS.includes(role);
 
 router.get("/api/academics/batches", handle("GET batches", 200, async req => {
   const { schoolId } = req.user;
-  const [batches, rooms] = await Promise.all([batchSvc.list(schoolId), roomSvc.listRooms(schoolId)]);
+  const [batches, rooms, enrolled] = await Promise.all([batchSvc.list(schoolId), roomSvc.listRooms(schoolId), enrolSvc.load(schoolId)]);
   const classes = await allocSvc.classOptions(schoolId, batches);
+  const inBatch = new Map(enrolled.batches.map(b => [b.id, b.children]));
   return {
-    batches, classes, maxCapacity: batchSvc.MAX_CAPACITY,
+    batches: batches.map(b => ({ ...b, children: inBatch.get(b.id) || 0 })),
+    classes, maxCapacity: batchSvc.MAX_CAPACITY,
     rooms: rooms.map(r => ({ id: r.id, name: r.name, capacity: r.capacity, status: r.status })),
     canEdit: canEditBatches(req.user.role),
   };
@@ -162,5 +179,39 @@ router.put("/api/academics/batches/:id", editBatches, handle("PUT batches", 200,
   async req => ({ batch: await batchSvc.update(req.params.id, req.body || {}, ctx(req)) })));
 router.delete("/api/academics/batches/:id", editBatches, handle("DELETE batches", 200,
   async req => ({ ok: await batchSvc.remove(req.params.id, ctx(req)) })));
+
+// ── Student Enrollment ──────────────────────────────────────────────
+
+router.use("/api/academics/student-allocation",
+  authenticate, blockUnknown, staffOnly, authorizeRoute("academics-student-allocation"));
+
+router.get("/api/academics/student-allocation", handle("GET student-allocation", 200, async req => ({
+  ...(await enrolSvc.load(req.user.schoolId)), canEdit: canEditBatches(req.user.role), maxMove: enrolSvc.MAX_MOVE,
+})));
+router.post("/api/academics/student-allocation/move", editBatches, handle("POST student-allocation/move", 200,
+  async req => enrolSvc.move(req.body || {}, { ...ctx(req), actorName: req.user.name || "" })));
+router.get("/api/academics/student-allocation/history/:studentId", handle("GET student-allocation/history", 200,
+  async req => ({ moves: await enrolSvc.history(req.params.studentId, req.user.schoolId) })));
+
+// ── My classes ──────────────────────────────────────────────────────
+
+router.get("/api/academics/my-classes", authenticate, blockUnknown, staffOnly, authorizeRoute("academics-classes"),
+  handle("GET my-classes", 200, async req => ({ classes: await enrolSvc.myClasses(req.user.schoolId, actorOf(req)) })));
+
+// ── Classes ─────────────────────────────────────────────────────────
+
+// Guards per route, not router.use: GET /api/academics/classes above stays
+// open to every signed-in user (the pickers on Notices, Holidays, PTM…).
+const classPage = [authenticate, blockUnknown, staffOnly, authorizeRoute("academics-classes")];
+
+router.get("/api/academics/classes/manage", ...classPage, handle("GET classes/manage", 200, async req => ({
+  ...(await classSvc.listForManage(req.user.schoolId)), canEdit: canEditBatches(req.user.role),
+})));
+router.post("/api/academics/classes", ...classPage, editBatches, handle("POST classes", 201,
+  async req => classSvc.create(req.body || {}, ctx(req))));
+router.put("/api/academics/classes/:id", ...classPage, editBatches, handle("PUT classes", 200,
+  async req => classSvc.update(req.params.id, req.body || {}, ctx(req))));
+router.delete("/api/academics/classes/:id", ...classPage, editBatches, handle("DELETE classes", 200,
+  async req => ({ ok: await classSvc.remove(req.params.id, ctx(req)) })));
 
 module.exports = router;

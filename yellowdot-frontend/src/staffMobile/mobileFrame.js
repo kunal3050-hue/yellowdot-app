@@ -40,6 +40,7 @@ const EXTRA_TITLES = [
   ["/notifications", "Notifications", "notifications"],
   ["/settings/security", "Security", "security"],
   ["/quick-nav", "Quick Navigation", "quick_nav"],
+  ["/my-classes", "My Classes", "my_classes"],
 ];
 
 const TITLES = [

@@ -4,8 +4,8 @@
 
 > **Maintenance contract: every future milestone, security fix, deploy, or architectural change must update the relevant section(s) of this document as part of its completion — before the milestone is considered done, not as a follow-up.** A milestone report in `docs/production-ops/` is not a substitute for updating this file; it's the source this file summarizes from.
 
-**Last updated:** 2026-07-14 (post-Milestone-16, Security Hardening Phase complete)
-**Current production commit:** `b5220ef`
+**Last updated:** 2026-12-23 (Classes, Student Enrollment, Teacher Allocation and My Classes released, PR #240). Sections 6–12 were last reviewed 2026-07-14.
+**Current production commit:** `fc4855f`
 
 ---
 
@@ -63,7 +63,7 @@
 
 ## 4. Production
 
-- **Live commit:** `b5220ef` (verify via `curl https://api.kueboxs.com/api/version`)
+- **Live commit:** `fc4855f`, deployed 2026-12-23 with `deploy/deploy.sh` on the VPS (verify via `curl https://api.kueboxs.com/api/version`)
 - **Health check:** `curl https://api.kueboxs.com/` → `200 {"status":"ok"}`
 - **Environments:** Yellow Dot (staging, `schoolId: yd-main`) ↔ KUE BOXS Care (production, `schoolId: ydseawoods`) — two-environment strategy, feature flags control promotion
 - **CCTV encryption:** `CCTV_ENCRYPTION_KEY` + `CCTV_REQUIRE_ENCRYPTION=true` are live in production, but **not** in the VPS's `--env-file` — every future deploy's `docker run` must repeat both `-e` flags or camera credential storage silently reverts to plaintext with no error
@@ -74,6 +74,8 @@
 ## 5. Modules
 
 Full, current-as-of-2026-06-30 module inventory (Completed / In Progress / Planned / Deprecated) lives in `docs/cto-context.md` §Current Module Inventory. Corrected during this phase's doc-sync: **Staff Attendance, Leave Management, Payroll, Performance Management, Departments & Designations are live production modules**, not "Planned" as that document read before 2026-07-14 — they were built without ever being reflected there, and are now the most recently security-hardened modules in the platform (M12–M13).
+
+**Academics (2026-12-23, PR #240, live):** Classes are real (`classes/{id}`; production has Daycare `5`, Playgroup `1`, Nursery `2`, LKG `3`, the ids older announcements and holidays already used; all 21 active children linked). Student Enrollment places children in a class and batch (moves in `classMoves`). Teacher Allocation takes a class, an optional batch and a Lead/Assistant role. Teachers see **My Classes** on the staff phone (no role grant needed). Plan: `docs/academics/CLASSES_BATCHES_PLAN.md`.
 
 **Broader staleness warning:** `docs/cto-context.md` is dated 2026-06-30 and has known drift beyond the HR-module correction above (it predates the VPS migration and the KUE BOXS rebrand in places) — cross-check against `docs/production-ops/09_CTO_CONTEXT_V3.md` for infrastructure facts, and against this file's own sections for anything security-related.
 
