@@ -143,6 +143,32 @@ export const careHygieneModule = defineModule({
  * each dose as given or not. Its own permission module: a dose record is a
  * consent trail, not a hygiene entry.
  */
+
+/**
+ * Transport — van routes (stops in order, which child gets on where) and the
+ * trips run on them. The attendant runs a trip on the staff phone, which sends
+ * its GPS position and marks each child on and off; parents get a push for
+ * each and see the van on a map (/parent-transport). Admins set routes up on
+ * a computer.
+ */
+export const transportModule = defineModule({
+  id: "transport",
+  label: "Transport",
+  icon: "Bus",
+  category: "daily_ops",
+  capability: "transport.view",
+  actions: ["view", "create", "edit", "delete", "mark"],
+  keywords: ["transport", "van", "bus", "route", "stop", "driver", "pickup van", "school bus", "gps", "tracking"],
+  surfaces: { care: { order: 24, roles: { teacher: 24, reception: 34, admin: 64 } } },
+  routes: [
+    {
+      path: "/transport", routeKey: "transport", label: "Transport", icon: "Bus",
+      nav: [{ category: "daily_ops", order: 47 }],
+      grid: { section: "daily_care", label: "Transport", icon: "Bus",
+              description: "Van routes and stops, and trips with the van's live location for parents." },
+    },
+  ],
+});
 export const medicationModule = defineModule({
   id: "medication",
   label: "Medication Log",
@@ -165,5 +191,5 @@ export const medicationModule = defineModule({
 
 export default [
   attendanceModule, napTrackerModule, foodMenuModule,
-  foodConsumptionModule, careHygieneModule, medicationModule,
+  foodConsumptionModule, careHygieneModule, medicationModule, transportModule,
 ];

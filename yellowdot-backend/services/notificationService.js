@@ -100,6 +100,10 @@ const TYPES = {
   LESSON_PLAN_SHARED: "lesson_plan_shared",
   // Assessments & Progress Reports
   PROGRESS_REPORT_PUBLISHED: "progress_report_published",
+  // Transport tracking
+  TRANSPORT_BOARDED:  "transport_boarded",
+  TRANSPORT_DROPPED:  "transport_dropped",
+  TRANSPORT_NEAR_STOP: "transport_near_stop",
 };
 
 // ── Priority levels ───────────────────────────────────────────────
@@ -157,6 +161,9 @@ const TYPE_META = {
   [TYPES.CONSENT_RECORDED]:  { priority: PRIORITY.MEDIUM },
   [TYPES.LESSON_PLAN_SHARED]: { priority: PRIORITY.LOW  },
   [TYPES.PROGRESS_REPORT_PUBLISHED]: { priority: PRIORITY.MEDIUM },
+  [TYPES.TRANSPORT_BOARDED]:   { priority: PRIORITY.HIGH },
+  [TYPES.TRANSPORT_DROPPED]:   { priority: PRIORITY.HIGH },
+  [TYPES.TRANSPORT_NEAR_STOP]: { priority: PRIORITY.HIGH },
 };
 
 // Anti-spam: within this window, batch notifications with the same batchKey

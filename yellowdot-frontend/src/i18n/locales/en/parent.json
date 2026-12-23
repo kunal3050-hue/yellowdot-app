@@ -52,7 +52,8 @@
     "learning": "Learning",
     "timetable": "Timetable",
     "progress": "Progress",
-    "fees": "Fees"
+    "fees": "Fees",
+    "transport": "Van"
   },
   "dailyCare": {
     "title": "Daily Care",
@@ -714,7 +715,8 @@
       "memories": "Memories",
       "communication": "Communication",
       "billing": "Billing",
-      "security": "Security"
+      "security": "Security",
+      "transport": "Transport"
     },
     "group": {
       "Today": "Today",
@@ -729,7 +731,8 @@
       "communication": "No school communications yet.",
       "billing": "No billing notifications yet.",
       "security": "No security alerts. You'll be notified if an unknown person arrives to collect your child.",
-      "other": "No notifications here."
+      "other": "No notifications here.",
+      "transport": "No van alerts yet."
     }
   },
   "journey": {
@@ -799,5 +802,39 @@
     "eventHighlight": "Event Highlight",
     "eventShared": "A school event was shared.",
     "birthday": "{{name}}'s Birthday"
+  },
+  "transport": {
+    "title": "School van",
+    "subtitle": "Where {{name}}'s van is",
+    "call": "Call",
+    "loadFailed": "Could not load the van.",
+    "noRoute": "{{name}} is not on a school van route.",
+    "noTrip": "No van trip running now.",
+    "mapLabel": "Map of the van",
+    "noPosition": "Waiting for the van's location…",
+    "stale": "The van's location has not updated since {{time}}. The attendant's phone may be locked.",
+    "updated": "Updated {{sec}} s ago",
+    "yourStop": "Your stop",
+    "pickup": "Pickup {{time}}",
+    "drop": "Drop {{time}}",
+    "driver": "Driver",
+    "attendant": "Attendant",
+    "live": "Live",
+    "dir": {
+      "to_school": "To school",
+      "to_home": "To home"
+    },
+    "state": {
+      "absent": "{{name}} is not travelling on this trip",
+      "atSchool": "{{name}} reached school at {{time}}",
+      "droppedHome": "{{name}} was dropped at {{stop}} at {{time}}",
+      "onWayToSchool": "{{name}} is on the van to school (got on {{time}})",
+      "onWayHome": "{{name}} is on the van home (left {{time}})",
+      "nearStop": "The van is about 5 minutes from {{stop}}",
+      "comingToStop": "The van is on its way to {{stop}}",
+      "waitingAtSchool": "The van is leaving school soon with {{name}}",
+      "tripEnded": "Today's trip ended at {{time}}"
+    },
+    "noChildren": "No child is linked to this account yet."
   }
 }
