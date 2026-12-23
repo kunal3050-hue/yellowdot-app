@@ -1,10 +1,10 @@
 /**
  * reelSuggestions.test.js — reel ideas from Child Journey, guarded by consent
  *
- * A photo is offered for a public reel only when every child tagged in it has
- * a parent who agreed to the photo form AND said yes to social media. No such
- * form → nothing offered. Staff-only entries never. The media route applies
- * the same rule and is school-scoped.
+ * Photo consent comes from the admission form, so a photo is offered unless a
+ * child tagged in it has a parent who said no in the app (declined the photo
+ * form, or answered no to its social media question). Staff-only entries
+ * never. The media route applies the same rule and is school-scoped.
  */
 const test    = require("node:test");
 const assert  = require("node:assert");
@@ -85,7 +85,7 @@ async function seed() {
   await entry("j4", "c", "p2.jpg", daysAgo(2));           // p2: a + c → held (c said no)
   await entry("j5", "b", "p3.jpg", daysAgo(3));           // usable
   await entry("j6", "a", "p4.jpg", daysAgo(4), { visibility: "staff_only" });   // held
-  await entry("j7", "e", "p5.jpg", daysAgo(1));           // held (no answer)
+  await entry("j7", "e", "p5.jpg", daysAgo(1));           // usable (no answer: admission consent stands)
   await entry("j8", "a", "v1.mp4", daysAgo(2), { kind: "video", durationSec: 12 });   // usable
   await entry("j9", "b", "p6.jpg", daysAgo(5));           // usable
   await entry("j11", "b", "p7.jpg", daysAgo(3));          // usable (Sports Day)
@@ -94,31 +94,31 @@ async function seed() {
 
   await put("events", "EVT-1", { id: "EVT-1", schoolId: "S1", title: "Sports Day", eventDate: daysAgo(3) });
   await put("events", "EVT-2", { id: "EVT-2", schoolId: "S1", title: "Annual Day", eventDate: daysAgo(-10) });
-  for (const n of ["p1", "p2", "p3", "p6"]) files.set(`journey/media/${n}.jpg`, JPG);
+  for (const n of ["p1", "p2", "p3", "p5", "p6", "other"]) files.set(`journey/media/${n}.jpg`, JPG);
 }
 
 test.before(seed);
 
-test("consent: agreed AND yes to social media on the newest photo form", async () => {
+test("refusals: a decline or a 'no' to social media on the newest photo form", async () => {
   const c = await ideas.publicConsent("S1");
   assert.equal(c.formFound, true);
-  assert.deepEqual([...c.cleared].sort(), ["a", "b"]);
+  assert.deepEqual([...c.declined].sort(), ["c", "d"]);
   assert.ok(c.declined.has("c"), "the newer form's 'no' wins over an older 'yes'");
-  assert.ok(c.declined.has("d"));
-  assert.ok(!c.cleared.has("e"), "a yes on a trip form does not count");
+  assert.ok(!c.declined.has("e"), "no answer in the app is not a refusal");
 });
 
-test("suggestions offer only files where every tagged child is cleared", async () => {
+test("suggestions hold back only files with a refusing child or staff-only", async () => {
   ideas._clearCache();
   const r = await get("owner", "/api/reels/suggestions");
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const week = r.body.suggestions.find(s => s.kind === "week");
   assert.ok(week, "a week suggestion with 3+ usable files");
   const names = week.items.map(i => i.mediaUrl.match(/media%2F([^?]+)/)[1]).sort();
-  assert.deepEqual(names, ["p1.jpg", "p3.jpg", "p6.jpg", "p7.jpg", "v1.mp4"]);
-  assert.equal(week.held, 3, "p2 (no social), p4 (staff only), p5 (no answer)");
-  assert.equal(r.body.consent.usableFiles, 5);
-  assert.equal(r.body.consent.clearedChildren, 2);
+  assert.deepEqual(names, ["p1.jpg", "p3.jpg", "p5.jpg", "p6.jpg", "p7.jpg", "v1.mp4"]);
+  assert.equal(week.held, 2, "p2 (a parent said no), p4 (staff only)");
+  assert.equal(r.body.consent.usableFiles, 6);
+  assert.equal(r.body.consent.declinedChildren, 2);
+  assert.equal(r.body.consent.source, "admission");
 
   const ev = r.body.suggestions.find(s => s.kind === "event");
   assert.equal(ev.title, "Sports Day");
@@ -127,12 +127,13 @@ test("suggestions offer only files where every tagged child is cleared", async (
   assert.ok(r.body.upcoming.find(u => u.title === "Annual Day"), "upcoming events are named");
 });
 
-test("no social-media consent form means nothing is offered", async () => {
+test("with no consent form in the app, the admission consent stands", async () => {
   ideas._clearCache();
   const r = await get("other", "/api/reels/suggestions");
   assert.equal(r.status, 200);
   assert.equal(r.body.consent.formFound, false);
-  assert.equal(r.body.suggestions.length, 0);
+  assert.equal(r.body.consent.usableFiles, 1);
+  assert.equal((await get("other", `/api/reels/media?url=${encodeURIComponent(url("other.jpg"))}`)).status, 200);
 });
 
 test("a viewer cannot use suggestions or media", async () => {
@@ -148,6 +149,7 @@ test("media: cleared files stream; others are refused; other schools see nothing
   assert.ok(JPG.equals(ok.body));
 
   assert.equal((await get("owner", `/api/reels/media?url=${encodeURIComponent(url("p2.jpg"))}`)).status, 403, "a child said no");
+  assert.equal((await get("owner", `/api/reels/media?url=${encodeURIComponent(url("p5.jpg"))}`)).status, 200, "no answer in the app");
   assert.equal((await get("other", `/api/reels/media?url=${encodeURIComponent(url("p1.jpg"))}`)).status, 404, "another school's photo");
   assert.equal((await get("owner", `/api/reels/media?url=${encodeURIComponent("https://evil.example/x.jpg")}`)).status, 404);
   assert.equal((await get("owner", `/api/reels/media?url=${encodeURIComponent(url("..%2F..%2Fsecrets"))}`)).status, 404);

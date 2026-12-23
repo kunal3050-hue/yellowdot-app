@@ -5,15 +5,14 @@
  * with one tap: this week, this month, each recent event, each recent
  * festival or holiday.
  *
- * A reel is posted publicly, so a photo is offered only when EVERY child
- * tagged in it is cleared for public use:
- *   - the school has a published (or closed) photo consent form with a yes/no
- *     question about social media / the website, and
- *   - that child's parent agreed to the form AND answered yes to it.
- * The most recently published such form a child has answered decides. With no
- * such form nobody is cleared and the page says to send one. Staff-only
- * journey entries are never offered. Children nobody tagged cannot be seen by
- * code; the page asks the owner to look at every photo.
+ * A reel is posted publicly. Schools collect photo consent on the admission
+ * form, which the app does not hold, so every child counts as consented
+ * unless their parent has said no in the app: on the school's newest
+ * published (or closed) photo consent form with a social media / website
+ * question, they declined the form or answered no to that question. A photo
+ * with any such child in it is held back; so is every staff-only entry, and
+ * a photo nobody was tagged in (the app cannot tell who is in it). The page
+ * asks the owner to look at every photo before posting.
  *
  * The same rule guards GET /api/reels/media, which streams a journey file to
  * the browser (the canvas cannot draw a Storage URL directly and still record).
@@ -96,7 +95,7 @@ async function cachedConsent(schoolId) {
 /**
  * Every photo/video file in the school's Child Journey, once per file (an
  * upload tagged to five children is five entries with one mediaUrl), with the
- * children tagged in it and whether all of them are cleared.
+ * children tagged in it and whether it may go in a public reel.
  */
 async function mediaPool(schoolId, consent) {
   const snap = await db.collection("journeyEntries").where("schoolId", "==", schoolId).get();
@@ -114,7 +113,7 @@ async function mediaPool(schoolId, consent) {
   }
   const out = [];
   for (const m of byUrl.values()) {
-    const usable = !m.staffOnly && m.students.size > 0 && [...m.students].every(id => consent.cleared.has(id));
+    const usable = !m.staffOnly && m.students.size > 0 && ![...m.students].some(id => consent.declined.has(id));
     out.push({ ...m, usable, childCount: m.students.size });
   }
   return out;
@@ -214,8 +213,9 @@ async function suggestions(schoolId, { today = schoolToday(), schoolName = "" } 
   const usableCount = pool.filter(m => m.usable).length;
   return {
     consent: {
+      // consent comes from the admission form; only an explicit "no" in the app holds a photo back
+      source: "admission",
       formFound: consent.formFound,
-      clearedChildren: consent.cleared.size,
       declinedChildren: consent.declined.size,
       usableFiles: usableCount,
       heldFiles: pool.length - usableCount,
@@ -250,8 +250,8 @@ function sniff(buf) {
 }
 
 /**
- * One journey photo/video for this school, only when it is cleared for a
- * public reel. "Not found" for anything else, so the route never says whose
+ * One journey photo/video for this school, only when it may go in a public
+ * reel (no staff-only entry, no child whose parent said no). "Not found" for anything else, so the route never says whose
  * photo a refused URL is.
  */
 async function openMedia(schoolId, url) {
@@ -262,8 +262,8 @@ async function openMedia(schoolId, url) {
   const snap = await db.collection("journeyEntries").where("mediaUrl", "==", url).get();
   const entries = snap.docs.map(s => s.data()).filter(e => e.schoolId === schoolId);
   if (!entries.length) throw new SuggestionError("Photo not found.", 404, "NOT_FOUND");
-  const ok = entries.every(e => e.visibility !== "staff_only" && e.studentId && consent.cleared.has(e.studentId));
-  if (!ok) throw new SuggestionError("This photo has a child without social media consent.", 403, "NO_CONSENT");
+  const ok = entries.every(e => e.visibility !== "staff_only" && e.studentId && !consent.declined.has(e.studentId));
+  if (!ok) throw new SuggestionError("A parent of a child in this photo has said no to social media.", 403, "NO_CONSENT");
 
   const buffer = await store.read(path);
   if (!buffer || buffer.length > MAX_MEDIA_BYTES) throw new SuggestionError("Photo not found.", 404, "NOT_FOUND");

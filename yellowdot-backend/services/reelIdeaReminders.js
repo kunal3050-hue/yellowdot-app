@@ -2,10 +2,10 @@
  * reelIdeaReminders.js — a Monday nudge when a school has a reel ready to make
  * ─────────────────────────────────────────────────────────────────────
  * Every Monday from SEND_FROM to SEND_UNTIL (school time), for each school
- * with a photo consent form, look at Reel Maker's ideas
- * (reelSuggestionService.suggestions: only photos every tagged child's parent
- * agreed to share on social media). If there is a fresh one, tell everyone
- * who can open Reel Maker, on the bell and on their phone:
+ * with staff, look at Reel Maker's ideas (reelSuggestionService.suggestions:
+ * consent is taken from the admission form, so only photos with a child whose
+ * parent said no in the app are held back). If there is a fresh one, tell
+ * everyone who can open Reel Maker, on the bell and on their phone:
  *
  *   - an event or festival idea from the last 7 days, newest first; else
  *   - this week's photos, when there are at least WEEK_MIN of them.
@@ -43,15 +43,21 @@ const addDays = (iso, n) => {
 };
 const isMonday = iso => new Date(`${iso}T00:00:00Z`).getUTCDay() === 1;
 
-/** Schools that could have ideas at all: they have a photo consent form out. */
-async function schoolsWithPhotoConsent() {
-  const snap = await db.collection("consentForms").where("category", "==", "photo").get();
+/**
+ * Schools with active staff: there is someone to tell. Listed once per school
+ * day, since the timer runs every half hour through Monday.
+ */
+let schoolCache = { day: "", ids: [] };
+async function schoolsWithStaff(day) {
+  if (schoolCache.day === day) return schoolCache.ids;
+  const snap = await db.collection("users").get();
   const ids = new Set();
   snap.docs.forEach(d => {
-    const f = d.data();
-    if (f.schoolId && (f.status === "published" || f.status === "closed")) ids.add(f.schoolId);
+    const u = d.data();
+    if (u.schoolId && u.role && u.role !== "parent" && u.role !== "unknown" && (u.status || "active") === "active") ids.add(u.schoolId);
   });
-  return [...ids];
+  schoolCache = { day, ids: [...ids] };
+  return schoolCache.ids;
 }
 
 /** The idea worth a push this week, or null. */
@@ -95,7 +101,7 @@ async function runOnce({ now = new Date(), notify = staffNotif, force = false } 
     if (hhmm < SEND_FROM || hhmm >= SEND_UNTIL) return [];
   }
   const sent = [];
-  for (const schoolId of await schoolsWithPhotoConsent()) {
+  for (const schoolId of await schoolsWithStaff(today)) {
     try {
       if ((await claims().doc(`${schoolId}__${today}`).get()).exists) continue;
       const { suggestions } = await ideas.suggestions(schoolId, { today });
@@ -135,4 +141,4 @@ function stop() {
   if (timer) { clearInterval(timer); timer = null; }
 }
 
-module.exports = { start, stop, tick, runOnce, pickIdea, isMonday, TICK_MS, SEND_FROM, SEND_UNTIL, WEEK_MIN, RECENT_REEL_DAYS };
+module.exports = { start, stop, tick, runOnce, pickIdea, isMonday, _clearSchoolCache: () => { schoolCache = { day: "", ids: [] }; }, TICK_MS, SEND_FROM, SEND_UNTIL, WEEK_MIN, RECENT_REEL_DAYS };

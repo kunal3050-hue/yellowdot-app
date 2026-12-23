@@ -3,8 +3,9 @@
  *
  * Mondays 10:00–18:00 school time only; once per school and week; only when
  * there is a fresh idea (an event/festival in the last 7 days, else 3+ of
- * this week's consented photos); not when the school made a reel in the
- * last 3 days; schools without a photo consent form are not looked at.
+ * this week's photos); not when the school made a reel in the last 3 days.
+ * Schools are found through their active staff; consent comes from the
+ * admission form, so no consent form is needed.
  */
 const test   = require("node:test");
 const assert = require("node:assert");
@@ -34,8 +35,9 @@ const TUE_1100 = new Date("2026-12-29T05:30:00Z");
 
 const url = (school, n) => `https://firebasestorage.googleapis.com/v0/b/b/o/journey%2Fmedia%2F${school}-${n}.jpg?alt=media`;
 
-/** A school whose four children all agreed to social media, with photos on the given days. */
-async function school(id, photoDays, { form = true } = {}) {
+/** A school with one active owner, photos on the given days and, optionally, a photo form everyone agreed to. */
+async function school(id, photoDays, { form = true, staff = true } = {}) {
+  if (staff) await db.collection("users").doc(`${id}-owner`).set({ schoolId: id, role: "center_owner", status: "active", name: "Owner" });
   if (form) {
     await db.collection("consentForms").doc(`${id}-f`).set({
       schoolId: id, category: "photo", status: "published", publishedAt: "2026-06-01",
@@ -57,7 +59,7 @@ function recorder() {
   return { calls, reelIdeas: async args => { calls.push(args); return ["u1"]; } };
 }
 
-test.beforeEach(() => ideas._clearCache());
+test.beforeEach(() => { ideas._clearCache(); reminders._clearSchoolCache(); });
 
 test("only on Mondays, between 10:00 and 18:00 school time", async () => {
   await school("S1", ["2026-12-24", "2026-12-26", "2026-12-27"]);
@@ -109,11 +111,22 @@ test("a school that just made a reel is left alone", async () => {
   assert.equal(n.calls.filter(c => c.schoolId === "S4").length, 0);
 });
 
-test("a school without a photo consent form is not looked at", async () => {
+test("no consent form needed: admission consent stands", async () => {
   await school("S5", ["2026-12-24", "2026-12-25", "2026-12-26"], { form: false });
   const n = recorder();
-  await reminders.runOnce({ now: MON_1100, notify: n, force: true });
-  assert.equal(n.calls.filter(c => c.schoolId === "S5").length, 0);
+  await reminders.runOnce({ now: MON_1100, notify: n });
+  const [call] = n.calls.filter(c => c.schoolId === "S5");
+  assert.equal(call.idea.kind, "week");
+  assert.equal(call.idea.items.length, 3);
+});
+
+test("a school with no active staff is not looked at", async () => {
+  await school("S6", ["2026-12-24", "2026-12-25", "2026-12-26"], { staff: false });
+  await db.collection("users").doc("S6-gone").set({ schoolId: "S6", role: "center_owner", status: "inactive" });
+  await db.collection("users").doc("S6-parent").set({ schoolId: "S6", role: "parent", status: "active" });
+  const n = recorder();
+  await reminders.runOnce({ now: MON_1100, notify: n });
+  assert.equal(n.calls.filter(c => c.schoolId === "S6").length, 0);
 });
 
 test("pickIdea: newest occasion from the last 7 days, else a week of 3+", () => {
