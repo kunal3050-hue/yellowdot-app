@@ -153,6 +153,31 @@ export const parentChatModule = defineModule({
   ],
 });
 
+/**
+ * Reel Maker — owners pick photos and videos, write a title and a short
+ * description, choose a look and music, and the browser renders a 9:16 video
+ * to download for Instagram or WhatsApp. Finished reels stay in a private
+ * library; nothing here reaches parents.
+ */
+export const reelMakerModule = defineModule({
+  id: "reel-maker",
+  label: "Reel Maker",
+  icon: "Clapperboard",
+  category: "communications",
+  capability: "reels.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["reel", "reels", "video", "slideshow", "instagram", "whatsapp status", "marketing", "social media", "promo", "montage", "photos to video"],
+  surfaces: { care: { order: 70, roles: { center_owner: 40, admin: 70 } } },
+  routes: [
+    {
+      path: "/reel-maker", routeKey: "reel-maker", label: "Reel Maker", icon: "Clapperboard",
+      nav: [{ category: "communications", order: 60 }],
+      grid: { section: "communication", label: "Reel Maker", icon: "Clapperboard",
+              description: "Turn photos and videos into a reel for Instagram and WhatsApp." },
+    },
+  ],
+});
+
 export default [
-  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule, consentFormsModule, parentChatModule,
+  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule, consentFormsModule, parentChatModule, reelMakerModule,
 ];

@@ -374,6 +374,14 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.CONSENT_FORMS,
         icon:     "FileSignature",
       },
+      {
+        // Owners/admins: photos and videos into a 9:16 reel, made in the browser.
+        id:       "reel-maker",
+        label:    "Reel Maker",
+        path:     "/reel-maker",
+        routeKey: ROUTES.REEL_MAKER,
+        icon:     "Clapperboard",
+      },
     ],
   },
 
