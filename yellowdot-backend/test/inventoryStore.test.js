@@ -58,6 +58,15 @@ fake.seed("students", "k1", { studentId: "k1", studentName: "Kiara", class: "Nur
 fake.seed("students", "k2", { studentId: "k2", studentName: "Kabir", class: "Playgroup", schoolId: "S1" });
 fake.seed("students", "k9", { studentId: "k9", studentName: "Other", class: "X", schoolId: "S1" });
 
+// Staff alerts have their own tests (staffNotifications.test.js); here we only
+// check that placing an order asks for one.
+const alerts = [];
+const realStaffNotif = require("../services/staffNotificationService");
+stub("services/staffNotificationService.js", {
+  ...realStaffNotif,
+  storeOrderPlaced: async (order, opts) => { alerts.push({ order, opts }); return []; },
+});
+
 const app = express();
 app.use(express.json());
 app.use(require("../routes/inventoryRoutes"));
@@ -178,12 +187,18 @@ test("store: parents see items for sale grouped by size, with what is left to or
   assert.equal(o.body.order.total, 1075);
   assert.equal(o.body.order.status, "placed");
   assert.equal(o.body.order.parentName, undefined, "parents get no staff fields");
+  const alert = alerts.find(a => a.order.id === o.body.order.id);
+  assert.ok(alert, "the store's staff are told about the order");
+  assert.equal(alert.opts.schoolId, "S1");
+  assert.equal(alert.order.parentName, "Pam");
+  assert.equal(alert.order.studentName, "Kiara");
 
   // The open order holds stock: another parent can order only what is left.
   const after = (await call("parent2", "GET", "/api/parent/store")).body.groups.find(g => g.name === "School T-shirt");
   assert.deepEqual(after.variants.map(v => v.available), [1, 0]);
   const short = await call("parent2", "POST", "/api/parent/store/orders", { studentId: "k2", lines: [{ itemId: s5.id, qty: 1 }] });
   assert.equal(short.status, 409);
+  assert.ok(!alerts.some(a => a.order.studentName === "Kabir"), "a refused order tells nobody");
   assert.match(short.body.error, /out of stock/);
 
   // Shelf qty is untouched until hand-over.

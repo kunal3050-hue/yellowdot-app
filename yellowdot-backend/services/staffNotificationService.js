@@ -49,6 +49,7 @@ const TYPES = {
   ENQUIRY_FOLLOW_UPS:    "enquiry_follow_ups",
   CHECKLIST_OVERDUE:     "checklist_overdue",
   CHECKLIST_ESCALATED:   "checklist_escalated",
+  STORE_ORDER_PLACED:    "store_order_placed",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -108,7 +109,7 @@ async function loginOfStaff(staffId, schoolId) {
 const PUSHED_TYPES = new Set([
   TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, TYPES.MEDICATION_DUE, TYPES.MEDICATION_OVERDUE,
   TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED,
-  TYPES.CHECKLIST_OVERDUE, TYPES.CHECKLIST_ESCALATED,
+  TYPES.CHECKLIST_OVERDUE, TYPES.CHECKLIST_ESCALATED, TYPES.STORE_ORDER_PLACED,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
 
@@ -273,6 +274,32 @@ const leaveDecided = quietly(async (request, { actor } = {}) => send({
   // A manager's cancel stores a stock "Cancelled by applicant" comment.
   ...text(LEAVE_TEXT[request.status], leaveParams(request, request.status !== "cancelled" ? request.approverComment : undefined)),
   deepLink: leaveLink(request),
+}));
+
+// ── School store ─────────────────────────────────────────────────────
+
+const rupees = v => `₹${Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+/** "2 × School T-shirt (Size 4), Story book set" — at most three lines, then "+N more". */
+function orderItems(lines = []) {
+  const one = l => `${l.qty > 1 ? `${l.qty} × ` : ""}${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ""}`;
+  const shown = lines.slice(0, 3).map(one).join(", ");
+  return lines.length > 3 ? `${shown} +${lines.length - 3}` : shown;
+}
+
+/**
+ * A parent ordered from the school store: everyone who runs the store's
+ * orders (the Inventory page — owners, admins, centre admins). Pushed, so the
+ * office can have it ready before the parent arrives to pay.
+ */
+const storeOrderPlaced = quietly(async (order, { schoolId } = {}) => send({
+  schoolId,
+  to:       await staffWith({ schoolId, routeKey: "inventory" }),
+  type:     TYPES.STORE_ORDER_PLACED,
+  ...text("staffStoreOrderPlaced", {
+    child: order.studentName, parent: order.parentName, items: orderItems(order.lines),
+    total: rupees(order.total), count: (order.lines || []).reduce((n, l) => n + Number(l.qty || 0), 0),
+  }),
+  deepLink: "/inventory?tab=orders",
 }));
 
 // ── Medication ───────────────────────────────────────────────────────
@@ -453,6 +480,7 @@ module.exports = {
   medicationRequested, medicationStopped, medicationReminder,
   chatMessageReceived, visitorArrived, enquiryFollowUps,
   checklistOverdue, checklistEscalated,
+  storeOrderPlaced,
   staffWith,
   list, unreadCount, markRead, markAllRead,
   shouldPush,

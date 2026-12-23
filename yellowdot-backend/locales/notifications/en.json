@@ -343,6 +343,11 @@
     "transportNear": {
       "title": "🚌 The van is nearly at {{stop}}",
       "message": "The van for {{name}} is about 5 minutes from {{stop}}."
+    },
+    "staffStoreOrderPlaced": {
+      "title": "New store order: {{child}}",
+      "message_one": "{{parent|aParent}} ordered 1 item ({{items}}), {{total}}. They will pay at the office.",
+      "message_other": "{{parent|aParent}} ordered {{count}} items ({{items}}), {{total}}. They will pay at the office."
     }
   },
   "values": {
