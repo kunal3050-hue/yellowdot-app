@@ -105,7 +105,7 @@ function createFakeFirestore() {
     // `ref` as on real query snapshots, so a service can write back through d.ref.
     let docs = entries.map(([id, data]) => ({ id, ref: makeDocRef(name, id), data: () => ({ ...data }) }));
     if (limitN != null) docs = docs.slice(0, limitN);
-    return { empty: docs.length === 0, docs };
+    return { empty: docs.length === 0, size: docs.length, docs };
   }
 
   function makeQuery(name, filters, limitN, orderBy) {
@@ -136,6 +136,18 @@ function createFakeFirestore() {
         const coll = getCollectionMap(name);
         if (!coll.has(id)) throw new Error(`fakeFirestore: no document to update at ${name}/${id}`);
         coll.set(id, applyDottedFields({ ...coll.get(id) }, data));
+      },
+      // Like Firestore: refuses (code 6, ALREADY_EXISTS) if the doc is there.
+      // Check and write happen in one synchronous step, so racing callers
+      // see exactly one success, as they would against the real database.
+      create: async (data) => {
+        const coll = getCollectionMap(name);
+        if (coll.has(id)) {
+          const err = new Error(`6 ALREADY_EXISTS: Document already exists: ${name}/${id}`);
+          err.code = 6;
+          throw err;
+        }
+        coll.set(id, { ...data });
       },
       delete: async () => { getCollectionMap(name).delete(id); },
     };

@@ -150,6 +150,7 @@ const billingRoutes          = require("./routes/billingRoutes");
 const billingScheduler       = require("./services/billingScheduler");
 const medicationReminders    = require("./services/medicationReminders");
 const enquiryFollowUps       = require("./services/enquiryFollowUps");
+const milestoneScheduler     = require("./services/milestoneScheduler");
 const billingNotifications   = require("./services/billingNotifications");
 
 // ── Services (for inline routes below) ────────────────────────────
@@ -670,6 +671,8 @@ if (require.main === module) {
     // Same guard: tests import `app` and must never ring the staff bell.
     medicationReminders.start();
     enquiryFollowUps.start();
+    // Same guard: tests must never post birthdays to real Journeys.
+    milestoneScheduler.start();
     billingNotifications.start();
   });
 
