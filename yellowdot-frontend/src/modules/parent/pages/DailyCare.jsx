@@ -42,6 +42,7 @@ const MODULES = [
   { emoji: "📚", labelKey: "modules.learning", to: "/parent-lessons",     active: true, feature: "LESSON_PLANS" },
   { emoji: "📊", labelKey: "modules.progress", to: "/parent-reports",     active: true, feature: "ASSESSMENTS" },
   { emoji: "💳", labelKey: "modules.fees", to: "/parent-fees",        active: true, feature: "BILLING" },
+  { emoji: "🛍️", labelKey: "modules.store", to: "/parent-store",       active: true },
 ];
 
 const VIEW_KEY = "yd.parent.care.view";

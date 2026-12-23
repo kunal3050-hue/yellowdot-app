@@ -189,7 +189,35 @@ export const medicationModule = defineModule({
   ],
 });
 
+/**
+ * Inventory & School Store — consumable stock with stock in/out and low-stock
+ * alerts, the fixed-asset register, and the orders parents place in the
+ * school store (they pay at the office; handing over takes stock off the
+ * shelf). Owners and admins only. Desktop only: no `surfaces.care`.
+ */
+export const inventoryModule = defineModule({
+  id: "inventory",
+  label: "Inventory & Store",
+  icon: "Boxes",
+  category: "daily_ops",
+  capability: "inventory.view",
+  actions: ["view", "create", "edit", "delete", "export"],
+  desktopOnly: true,
+  keywords: [
+    "inventory", "stock", "store", "shop", "school store", "uniform", "uniforms", "books", "kit",
+    "stationery", "supplies", "asset", "assets", "furniture", "reorder", "low stock", "order", "orders",
+  ],
+  routes: [
+    {
+      path: "/inventory", routeKey: "inventory", label: "Inventory & Store", icon: "Boxes",
+      nav: [{ category: "daily_ops", order: 50 }],
+      grid: { section: "daily_care", label: "Inventory & Store", icon: "Boxes",
+              description: "Stock, low-stock alerts, the asset register and school store orders." },
+    },
+  ],
+});
+
 export default [
   attendanceModule, napTrackerModule, foodMenuModule,
-  foodConsumptionModule, careHygieneModule, medicationModule, transportModule,
+  foodConsumptionModule, careHygieneModule, medicationModule, transportModule, inventoryModule,
 ];

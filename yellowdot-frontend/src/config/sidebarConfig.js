@@ -285,6 +285,16 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.TRANSPORT,
         icon:     "Bus",
       },
+      {
+        // Desktop only, like Expense & Profit. Parents order from the store
+        // in their own app (Daily Care → School Store).
+        id:          "inventory",
+        label:       "Inventory & Store",
+        path:        "/inventory",
+        routeKey:    ROUTES.INVENTORY,
+        icon:        "Boxes",
+        desktopOnly: true,
+      },
     ],
   },
 

@@ -318,3 +318,24 @@ export async function getTransport(studentId) {
   const { data } = await api.get("/api/parent/transport", { params: studentId ? { studentId } : {} });
   return data;
 }
+
+// ── School store ────────────────────────────────────────────────────
+// Parents order; they pay and collect at the school office.
+/** [{ name, category, categoryLabel, note, variants: [{ itemId, label, price, unit, available }] }] */
+export async function getStore() {
+  const { data } = await api.get("/api/parent/store");
+  return data.groups || [];
+}
+export async function getStoreOrders() {
+  const { data } = await api.get("/api/parent/store/orders");
+  return data.orders || [];
+}
+/** { studentId, lines: [{ itemId, qty }], note } → the order */
+export async function placeStoreOrder(body) {
+  const { data } = await api.post("/api/parent/store/orders", body);
+  return data.order;
+}
+export async function cancelStoreOrder(id) {
+  const { data } = await api.post(`/api/parent/store/orders/${encodeURIComponent(id)}/cancel`);
+  return data.order;
+}

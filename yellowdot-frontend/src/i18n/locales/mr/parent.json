@@ -53,7 +53,8 @@
     "timetable": "वेळापत्रक",
     "progress": "प्रगती",
     "fees": "फी",
-    "transport": "व्हॅन"
+    "transport": "व्हॅन",
+    "store": "शाळा स्टोअर"
   },
   "dailyCare": {
     "title": "दैनंदिन काळजी",
@@ -836,5 +837,36 @@
       "tripEnded": "आजची ट्रिप {{time}} वाजता संपली"
     },
     "noChildren": "या खात्याशी अजून कोणतेही मूल जोडलेले नाही."
+  },
+  "store": {
+    "title": "शाळा स्टोअर",
+    "subtitle": "गणवेश, पुस्तके आणि किट. इथे ऑर्डर करा, शाळेच्या ऑफिसमध्ये पैसे भरा आणि घेऊन जा",
+    "loadFailed": "शाळा स्टोअर लोड झाले नाही.",
+    "orderFailed": "ऑर्डर देता आली नाही.",
+    "cancelFailed": "ऑर्डर रद्द करता आली नाही.",
+    "empty": "शाळेने अजून स्टोअरमध्ये काहीही ठेवलेले नाही.",
+    "orderFor": "कोणासाठी ऑर्डर",
+    "outOfStock": "स्टॉकमध्ये नाही",
+    "fewLeft": "फक्त {{count}} शिल्लक",
+    "inStock": "स्टॉकमध्ये आहे",
+    "inBag_one": "ऑर्डरमध्ये {{count}}",
+    "inBag_other": "ऑर्डरमध्ये {{count}}",
+    "placeOrder_one": "{{name}} साठी {{count}} वस्तू ऑर्डर करा · {{total}}",
+    "placeOrder_other": "{{name}} साठी {{count}} वस्तू ऑर्डर करा · {{total}}",
+    "placing": "ऑर्डर देत आहे…",
+    "notePlaceholder": "शाळेसाठी टीप (ऐच्छिक)",
+    "placedTitle": "ऑर्डर #{{number}} दिली",
+    "placedBody": "शाळेच्या ऑफिसमध्ये {{total}} भरा आणि तिथूनच घेऊन जा.",
+    "myOrders": "माझ्या ऑर्डर",
+    "paid": "पैसे भरले",
+    "payAtSchool": "शाळेत पैसे भरा",
+    "cancel": "रद्द करा",
+    "cancelledBySchool": "शाळेने रद्द केली: {{reason}}",
+    "noChild": "या खात्याशी कोणतेही मूल जोडलेले नाही.",
+    "status": {
+      "placed": "ऑर्डर दिली",
+      "handed_over": "घेतली",
+      "cancelled": "रद्द"
+    }
   }
 }

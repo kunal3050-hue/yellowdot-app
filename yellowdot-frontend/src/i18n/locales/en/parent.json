@@ -53,7 +53,8 @@
     "timetable": "Timetable",
     "progress": "Progress",
     "fees": "Fees",
-    "transport": "Van"
+    "transport": "Van",
+    "store": "School Store"
   },
   "dailyCare": {
     "title": "Daily Care",
@@ -836,5 +837,36 @@
       "tripEnded": "Today's trip ended at {{time}}"
     },
     "noChildren": "No child is linked to this account yet."
+  },
+  "store": {
+    "title": "School Store",
+    "subtitle": "Uniforms, books and kits. Order here, pay and collect at the school office",
+    "loadFailed": "Could not load the school store.",
+    "orderFailed": "Could not place the order.",
+    "cancelFailed": "Could not cancel the order.",
+    "empty": "The school hasn't put anything in the store yet.",
+    "orderFor": "Order for",
+    "outOfStock": "Out of stock",
+    "fewLeft": "Only {{count}} left",
+    "inStock": "In stock",
+    "inBag_one": "{{count}} in your order",
+    "inBag_other": "{{count}} in your order",
+    "placeOrder_one": "Order {{count}} item for {{name}} · {{total}}",
+    "placeOrder_other": "Order {{count}} items for {{name}} · {{total}}",
+    "placing": "Placing order…",
+    "notePlaceholder": "Note for the school (optional)",
+    "placedTitle": "Order #{{number}} placed",
+    "placedBody": "Pay {{total}} at the school office and collect it there.",
+    "myOrders": "My orders",
+    "paid": "Paid",
+    "payAtSchool": "Pay at school",
+    "cancel": "Cancel",
+    "cancelledBySchool": "Cancelled by the school: {{reason}}",
+    "noChild": "No child is linked to this account.",
+    "status": {
+      "placed": "Ordered",
+      "handed_over": "Collected",
+      "cancelled": "Cancelled"
+    }
   }
 }
