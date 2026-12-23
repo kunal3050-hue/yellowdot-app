@@ -5,7 +5,7 @@
  *   settings/feeRules_{schoolId}  sibling-discount switch, late-fee rule, GST
  *   feeConcessions/{id}           named discounts for one child
  * Sibling-discount percentages stay where Family Profile has always kept them
- * (_settings/siblingDiscounts_{schoolId}, familyService) — one copy, two editors.
+ * (_settings/siblingDiscounts_{schoolId}, familyService) — one copy, edited only here (Fee Adjustments); the Family page shows it read-only.
  *
  * Depends on nothing in Billing, so billingService can read rules from here
  * without a circular require.

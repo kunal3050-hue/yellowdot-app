@@ -146,6 +146,16 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.ADMISSIONS,
         icon:     "UserPlus",
       },
+      {
+        // Desktop only, like Discounts & GST: it links children for billing.
+        id:          "families",
+        label:       "Families",
+        path:        "/families",
+        routeKey:    ROUTES.FAMILIES,
+        icon:        "HeartHandshake",
+        desktopOnly: true,
+        matchPaths:  ["/families/"],
+      },
 
       {
         id:       "roles_permissions",
