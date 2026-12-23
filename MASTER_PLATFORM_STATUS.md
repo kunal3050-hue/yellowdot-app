@@ -4,8 +4,8 @@
 
 > **Maintenance contract: every future milestone, security fix, deploy, or architectural change must update the relevant section(s) of this document as part of its completion — before the milestone is considered done, not as a follow-up.** A milestone report in `docs/production-ops/` is not a substitute for updating this file; it's the source this file summarizes from.
 
-**Last updated:** 2026-12-23 (Reel Maker live, PR #259; Tally export in Report Center, PR #258). Sections 6–12 were last reviewed 2026-07-14.
-**Current production commit:** backend `0548600`; Hosting carries Reel Maker (no frontend change since `356e959`)
+**Last updated:** 2026-12-23 (backend `bfbaf31`: sibling-order backfill script in the image, PR #261; Reel Maker live, PR #259; Tally export, PR #258). Sections 6–12 were last reviewed 2026-07-14.
+**Current production commit:** backend `bfbaf31`; Hosting carries Reel Maker (no frontend change since `356e959`)
 
 ---
 
@@ -63,7 +63,7 @@
 
 ## 4. Production
 
-- **Live commit:** backend `0548600`, deployed 2026-12-23 with `deploy/deploy.sh` on the VPS (verify via `curl https://api.kueboxs.com/api/version`); it adds only the Tally release notes (PR #260) to Reel Maker (PR #259, `356e959`). Reel Maker's own session deployed its backend and Hosting and ran `grantReelsRbac.js` for `ydseawoods` (backup `/opt/yd/backups/roles-backup-reels-ydseawoods-2026-12-23T15-36-12-636Z.json`). Before that, `77bc715` (Tally export, PR #258) put live the Families pages (PR #257) and the backend half of the Centre Groups console (PR #255). Merged but not deployed: `backfillSiblingOrder.js` (PR #261, a one-off script, not yet in the container). Earlier the same day: Inventory & School Store at `154c7be`, Staff Checklists at `9792ac9`, a checklist fix at `1f7a255`, store order notifications at `73f539c`, Child Journey photos & videos at `4e67225`, Multi-branch Dashboard at `a0dfe89` (Hosting `1a9388e`).
+- **Live commit:** backend `bfbaf31`, deployed 2026-12-23 with `deploy/deploy.sh` on the VPS (verify via `curl https://api.kueboxs.com/api/version`). It adds `scripts/backfillSiblingOrder.js` (PR #261) and docs to `0548600`; Hosting unchanged. The script was already run on `ydseawoods` before this deploy, copied into the container by hand: one family (YD-FAM-006) renumbered, before-image `/opt/yd/backups/backfillSiblingOrder-2026-12-23T15-38-04-179Z.json`, rerun found nothing to change. Not run again. `0548600` had added only the Tally release notes (PR #260) to Reel Maker (PR #259, `356e959`). Reel Maker's own session deployed its backend and Hosting and ran `grantReelsRbac.js` for `ydseawoods` (backup `/opt/yd/backups/roles-backup-reels-ydseawoods-2026-12-23T15-36-12-636Z.json`). Before that, `77bc715` (Tally export, PR #258) put live the Families pages (PR #257) and the backend half of the Centre Groups console (PR #255). Earlier the same day: Inventory & School Store at `154c7be`, Staff Checklists at `9792ac9`, a checklist fix at `1f7a255`, store order notifications at `73f539c`, Child Journey photos & videos at `4e67225`, Multi-branch Dashboard at `a0dfe89` (Hosting `1a9388e`).
 - **Health check:** `curl https://api.kueboxs.com/` → `200 {"status":"ok"}`
 - **Environments:** Yellow Dot (staging, `schoolId: yd-main`) ↔ KUE BOXS Care (production, `schoolId: ydseawoods`) — two-environment strategy, feature flags control promotion
 - **CCTV encryption:** `CCTV_ENCRYPTION_KEY` + `CCTV_REQUIRE_ENCRYPTION=true` are live in production, but **not** in the VPS's `--env-file` — every future deploy's `docker run` must repeat both `-e` flags or camera credential storage silently reverts to plaintext with no error
