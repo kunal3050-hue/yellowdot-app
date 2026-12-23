@@ -96,7 +96,8 @@
     "apply_leave": "रजेसाठी अर्ज",
     "my_profile": "माझे प्रोफाइल",
     "notifications": "सूचना",
-    "security": "सुरक्षा"
+    "security": "सुरक्षा",
+    "my_classes": "माझे वर्ग"
   },
   "areas": {
     "overview": "आढावा",
@@ -1127,5 +1128,17 @@
     "unread": "न वाचलेली",
     "markAll": "सर्व वाचल्या म्हणून खूण करा",
     "title": "सूचना"
+  },
+  "myClasses": {
+    "none": "तुम्हाला अजून कोणत्याही वर्गात जोडलेले नाही.",
+    "askAdmin": "सेंटर ॲडमिनला Teacher Allocation वर तुम्हाला जोडायला सांगा.",
+    "lead": "मुख्य शिक्षक",
+    "assistant": "सहाय्यक शिक्षक",
+    "room": "खोली: {{room}}",
+    "inClass_one": "या वर्गात {{count}} मूल",
+    "inClass_other": "या वर्गात {{count}} मुले",
+    "inBatch_one": "या बॅचमध्ये {{count}} मूल",
+    "inBatch_other": "या बॅचमध्ये {{count}} मुले",
+    "noChildren": "इथे अजून कोणतेही मूल नाही."
   }
 }

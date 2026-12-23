@@ -84,6 +84,10 @@ timetables, parent-side display of batch. Fees by class/batch are not touched.
    Done 2026-12-23 (PR #240): class given by id or name (must exist on Classes), role stored as
    `classRole`; a batch named by an allocation cannot be deleted or re-classed.
 4. **My classes on staff mobile.**
+   Done 2026-12-23 (PR #240): `/my-classes` (Care card, first for teachers after Gate Register),
+   `GET /api/academics/my-classes`. Rides the `academics-classes` page and `classes_batches.view`,
+   which production teachers already hold, so no role grant is needed. Translated in all four
+   staff languages. Matches the login by `accountId || userId`, so Google sign-in mirrors work.
 5. Tests (emulator suite), `verify:all`, render check on desktop and phone, PR, deploy,
    backfill on production, MASTER_PLATFORM_STATUS + CHANGELOG.
 

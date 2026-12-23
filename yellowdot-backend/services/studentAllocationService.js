@@ -174,10 +174,52 @@ async function history(studentId, schoolId) {
   }).sort((a, b) => b.movedAt.localeCompare(a.movedAt));
 }
 
+/**
+ * My classes (staff mobile): the login's active teacher allocations, each with
+ * its hours, room and children (the batch's when it names one, else the
+ * whole class's). Rooms come from the batch, else the class's room booking.
+ */
+async function myClasses(schoolId, userId) {
+  if (!userId) return [];
+  const [allocSnap, classDocs, batchDocs, studentDocs, roomDocs, roomAllocDocs] = await Promise.all([
+    db.collection("teacherAllocations").where("schoolId", "==", schoolId).where("userId", "==", userId).get(),
+    ...["classes", "batches", "students", "classrooms", "classroomAllocations"].map(c => docsOf(c, schoolId)),
+  ]);
+  const classes = classesOf(classDocs);
+  const batches = batchesOf(batchDocs);
+  const batchRoom = new Map(batchDocs.map(d => [d.id, d.data().classroomId || ""]));
+  const roomName = new Map(roomDocs.map(d => [d.id, d.data().name || ""]));
+  const children = studentDocs.filter(d => isActiveChild(d.data())).map(d => childRow(d, classes, batches));
+
+  return allocSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+    .filter(a => (a.status || "Active") === "Active")
+    .map(a => {
+      const key = a.classKey || classKey(a.className);
+      const cls = (a.classId && classes.find(c => c.id === a.classId)) || classes.find(c => c.key === key) || null;
+      const batch = a.batchId ? batches.find(b => b.id === a.batchId) || null : null;
+      const roomByBooking = roomAllocDocs.map(r => r.data())
+        .find(r => (r.status || "Active") === "Active" && (r.classKey || classKey(r.className)) === key);
+      const roomId = (batch && batchRoom.get(batch.id)) || roomByBooking?.classroomId || "";
+      const kids = children
+        .filter(c => (cls ? c.classId === cls.id : classKey(c.className) === key) && (!batch || c.batchId === batch.id))
+        .map(c => ({ id: c.id, name: c.name, photo: c.photo, batchName: c.batchName }));
+      return {
+        id: a.id,
+        classId: cls ? cls.id : "", className: cls ? cls.name : a.className || "",
+        batchId: batch ? batch.id : "", batchName: batch ? batch.name : "",
+        classRole: a.classRole || "lead",
+        startTime: a.startTime || (batch ? batch.startTime : ""), endTime: a.endTime || (batch ? batch.endTime : ""),
+        roomName: roomName.get(roomId) || roomByBooking?.roomName || "",
+        children: kids.sort((x, y) => x.name.localeCompare(y.name)),
+      };
+    })
+    .sort((x, y) => (x.startTime || "99").localeCompare(y.startTime || "99") || x.className.localeCompare(y.className));
+}
+
 /** Active children in a batch (Batches refuses to delete, re-class or shrink below them). */
 async function countInBatch(schoolId, batchId) {
   const snap = await db.collection("students").where("schoolId", "==", schoolId).where("batchId", "==", batchId).get();
   return snap.docs.filter(d => isActiveChild(d.data())).length;
 }
 
-module.exports = { MAX_MOVE, load, move, history, countInBatch };
+module.exports = { MAX_MOVE, load, move, history, myClasses, countInBatch };

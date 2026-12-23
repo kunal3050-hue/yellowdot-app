@@ -15,6 +15,8 @@ const studentAllocationService = {
   move:    (data)      => api.post(`${BASE}/move`, data).then(r => r.data),
   /** → { moves: [{from, to, reason, movedByName, movedAt}] } newest first */
   history: (studentId) => api.get(`${BASE}/history/${enc(studentId)}`).then(r => r.data),
+  /** The signed-in teacher's classes → [{id, className, batchName, classRole, startTime, endTime, roomName, children}] */
+  myClasses: ()        => api.get("/api/academics/my-classes").then(r => r.data.classes || []),
 };
 
 /** The server's reason for a refusal, or a fallback. */

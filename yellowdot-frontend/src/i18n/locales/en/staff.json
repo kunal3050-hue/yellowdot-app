@@ -96,7 +96,8 @@
     "apply_leave": "Apply for Leave",
     "my_profile": "My Profile",
     "notifications": "Notifications",
-    "security": "Security"
+    "security": "Security",
+    "my_classes": "My Classes"
   },
   "areas": {
     "overview": "Overview",
@@ -1127,5 +1128,17 @@
     "unread": "Unread",
     "markAll": "Mark all as read",
     "title": "Notifications"
+  },
+  "myClasses": {
+    "none": "You are not allocated to any class yet.",
+    "askAdmin": "Ask your centre admin to add you on Teacher Allocation.",
+    "lead": "Lead teacher",
+    "assistant": "Assistant teacher",
+    "room": "Room: {{room}}",
+    "inClass_one": "{{count}} child in this class",
+    "inClass_other": "{{count}} children in this class",
+    "inBatch_one": "{{count}} child in this batch",
+    "inBatch_other": "{{count}} children in this batch",
+    "noChildren": "No children are placed here yet."
   }
 }

@@ -38,6 +38,9 @@
  *   GET    /api/academics/student-allocation                     — children, classes, batch fill, canEdit
  *   POST   /api/academics/student-allocation/move                — move children to a class (and batch)
  *   GET    /api/academics/student-allocation/history/:studentId  — one child's moves
+ *
+ * My classes (staff mobile), staff holding the "academics-classes" page:
+ *   GET    /api/academics/my-classes  — the caller's active allocations with hours, room and children
  */
 
 const express = require("express");
@@ -189,6 +192,11 @@ router.post("/api/academics/student-allocation/move", editBatches, handle("POST 
   async req => enrolSvc.move(req.body || {}, { ...ctx(req), actorName: req.user.name || "" })));
 router.get("/api/academics/student-allocation/history/:studentId", handle("GET student-allocation/history", 200,
   async req => ({ moves: await enrolSvc.history(req.params.studentId, req.user.schoolId) })));
+
+// ── My classes ──────────────────────────────────────────────────────
+
+router.get("/api/academics/my-classes", authenticate, blockUnknown, staffOnly, authorizeRoute("academics-classes"),
+  handle("GET my-classes", 200, async req => ({ classes: await enrolSvc.myClasses(req.user.schoolId, actorOf(req)) })));
 
 // ── Classes ─────────────────────────────────────────────────────────
 

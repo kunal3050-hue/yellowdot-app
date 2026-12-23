@@ -96,7 +96,8 @@
     "apply_leave": "રજા માટે અરજી",
     "my_profile": "મારી પ્રોફાઇલ",
     "notifications": "સૂચનાઓ",
-    "security": "સુરક્ષા"
+    "security": "સુરક્ષા",
+    "my_classes": "મારા વર્ગો"
   },
   "areas": {
     "overview": "ઝાંખી",
@@ -1127,5 +1128,17 @@
     "unread": "ન વાંચેલી",
     "markAll": "બધી વાંચેલી તરીકે ચિહ્નિત કરો",
     "title": "સૂચનાઓ"
+  },
+  "myClasses": {
+    "none": "તમને હજી કોઈ વર્ગમાં ઉમેરવામાં આવ્યા નથી.",
+    "askAdmin": "સેન્ટર એડમિનને Teacher Allocation પર તમને ઉમેરવા કહો.",
+    "lead": "મુખ્ય શિક્ષક",
+    "assistant": "સહાયક શિક્ષક",
+    "room": "રૂમ: {{room}}",
+    "inClass_one": "આ વર્ગમાં {{count}} બાળક",
+    "inClass_other": "આ વર્ગમાં {{count}} બાળકો",
+    "inBatch_one": "આ બેચમાં {{count}} બાળક",
+    "inBatch_other": "આ બેચમાં {{count}} બાળકો",
+    "noChildren": "અહીં હજી કોઈ બાળક નથી."
   }
 }
