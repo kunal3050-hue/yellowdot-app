@@ -368,6 +368,11 @@ const TABLES = {
     people:     { pick: r => r.byPerson,    cols: [["name", "Name"], ["total", "Runs"], ["done", "On time"], ["late", "Late"], ["overdue", "Overdue"], ["missed", "Missed"], ["open", "Not due yet"], ["rate", "Completed %"], ["onTimeRate", "On time %"]] },
     runs:       { pick: r => r.runs,        cols: [["dueDate", "Due date"], ["dueTime", "Due by"], ["title", "Checklist"], ["kindLabel", "Kind"], ["people", "Assigned to"], ["className", "Class"], ["done", "Items done"], ["total", "Items"], ["state", "Status"], ["completedAt", "Completed at"]] },
   },
+  // Built by tallyExportService; the same vouchers as the Tally XML.
+  tally: {
+    entries:  { pick: r => r.entries,  cols: [["date", "Date"], ["voucherType", "Voucher type"], ["voucherNumber", "Voucher no."], ["ledger", "Ledger"], ["debit", "Debit"], ["credit", "Credit"], ["narration", "Narration"], ["reference", "Reference"]] },
+    vouchers: { pick: r => r.vouchers, cols: [["date", "Date"], ["type", "Voucher type"], ["number", "Voucher no."], ["party", "Party"], ["amount", "Amount"], ["reference", "Reference"], ["narration", "Narration"]] },
+  },
 };
 
 /** A spreadsheet opening this file must never run a cell as a formula. */
