@@ -31,7 +31,13 @@
  *   GET    /api/academics/batches      — batches, rooms, class sizes, canEdit
  *   POST   /api/academics/batches      — add a batch
  *   PUT    /api/academics/batches/:id  — change one
- *   DELETE /api/academics/batches/:id  — delete one
+ *   DELETE /api/academics/batches/:id  — delete one with no children in it
+ *
+ * Student Enrollment (which class and batch each child is in), staff holding
+ * the "academics-student-allocation" page; only the centre's leaders move children:
+ *   GET    /api/academics/student-allocation                     — children, classes, batch fill, canEdit
+ *   POST   /api/academics/student-allocation/move                — move children to a class (and batch)
+ *   GET    /api/academics/student-allocation/history/:studentId  — one child's moves
  */
 
 const express = require("express");
@@ -42,6 +48,7 @@ const classSvc = require("../services/classService");
 const allocSvc = require("../services/teacherAllocationService");
 const roomSvc  = require("../services/classroomAllocationService");
 const batchSvc = require("../services/batchService");
+const enrolSvc = require("../services/studentAllocationService");
 
 router.get("/api/academics/classes", authenticate, blockUnknown, async (req, res) => {
   try {
@@ -152,10 +159,12 @@ const canEditBatches = role => isBypassRole(role) || BATCH_EDITORS.includes(role
 
 router.get("/api/academics/batches", handle("GET batches", 200, async req => {
   const { schoolId } = req.user;
-  const [batches, rooms] = await Promise.all([batchSvc.list(schoolId), roomSvc.listRooms(schoolId)]);
+  const [batches, rooms, enrolled] = await Promise.all([batchSvc.list(schoolId), roomSvc.listRooms(schoolId), enrolSvc.load(schoolId)]);
   const classes = await allocSvc.classOptions(schoolId, batches);
+  const inBatch = new Map(enrolled.batches.map(b => [b.id, b.children]));
   return {
-    batches, classes, maxCapacity: batchSvc.MAX_CAPACITY,
+    batches: batches.map(b => ({ ...b, children: inBatch.get(b.id) || 0 })),
+    classes, maxCapacity: batchSvc.MAX_CAPACITY,
     rooms: rooms.map(r => ({ id: r.id, name: r.name, capacity: r.capacity, status: r.status })),
     canEdit: canEditBatches(req.user.role),
   };
@@ -166,6 +175,19 @@ router.put("/api/academics/batches/:id", editBatches, handle("PUT batches", 200,
   async req => ({ batch: await batchSvc.update(req.params.id, req.body || {}, ctx(req)) })));
 router.delete("/api/academics/batches/:id", editBatches, handle("DELETE batches", 200,
   async req => ({ ok: await batchSvc.remove(req.params.id, ctx(req)) })));
+
+// ── Student Enrollment ──────────────────────────────────────────────
+
+router.use("/api/academics/student-allocation",
+  authenticate, blockUnknown, staffOnly, authorizeRoute("academics-student-allocation"));
+
+router.get("/api/academics/student-allocation", handle("GET student-allocation", 200, async req => ({
+  ...(await enrolSvc.load(req.user.schoolId)), canEdit: canEditBatches(req.user.role), maxMove: enrolSvc.MAX_MOVE,
+})));
+router.post("/api/academics/student-allocation/move", editBatches, handle("POST student-allocation/move", 200,
+  async req => enrolSvc.move(req.body || {}, { ...ctx(req), actorName: req.user.name || "" })));
+router.get("/api/academics/student-allocation/history/:studentId", handle("GET student-allocation/history", 200,
+  async req => ({ moves: await enrolSvc.history(req.params.studentId, req.user.schoolId) })));
 
 // ── Classes ─────────────────────────────────────────────────────────
 

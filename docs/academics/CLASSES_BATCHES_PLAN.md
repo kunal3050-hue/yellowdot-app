@@ -77,6 +77,8 @@ timetables, parent-side display of batch. Fees by class/batch are not touched.
    Nursery (→ 2) and LKG (→ 3) from "Not set up yet".
 2. **Student Allocation real** — list/move/bulk-move endpoints, capacity check, `classMoves`;
    page on the API; Batches page counts real children.
+   Done 2026-12-23 (PR #240): page rebuilt as Student Enrollment on the shared allocation UI;
+   batches with children cannot be deleted, re-classed or shrunk below them.
 3. **Teacher Allocation** — class picker, batch, role, hour defaults (production has no
    allocations yet, so `classId` is filled on save; reads still fall back to `classKey`).
 4. **My classes on staff mobile.**
