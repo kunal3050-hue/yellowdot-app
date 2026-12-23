@@ -218,6 +218,9 @@ export const PERMISSION_CATEGORIES = [
       // Expenses wait for approval; only approved ones count. Profit reads
       // Billing and Payroll and never writes to them (routes/expenseRoutes.js).
       { id: "expense_profit",  label: "Expense & Profit",   actions: ["view", "create", "edit", "delete", "approve", "export"] },
+      // Stock, the asset register and school store orders. Parents order in
+      // their own app; this governs the staff page (routes/inventoryRoutes.js).
+      { id: "inventory",       label: "Inventory & School Store", actions: ["view", "create", "edit", "delete", "export"] },
       // Sibling discounts, concessions, late fees, refunds and GST. Changes
       // Billing's invoices (routes/feeAdjustmentRoutes.js).
       { id: "fee_adjustments", label: "Discounts, Late Fees, Refunds & GST", actions: ["view", "create", "edit", "approve", "export"] },
@@ -233,6 +236,7 @@ const MODULE_ROUTE_MAP = {
   admissions:        ["admissions", "students"],
   report_center:     ["report-center"],
   expense_profit:    ["expense-profit"],
+  inventory:         ["inventory"],
   fee_adjustments:   ["fee-adjustments"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
@@ -438,6 +442,13 @@ export const PERMISSION_DESCRIPTIONS = {
     approve: "Approve, reject and record the payout of refunds; their own refunds are approved on save",
     export:  "Download the GST report (CSV)",
   },
+  inventory: {
+    view:   "Open Inventory & School Store on a computer: stock, assets and store orders",
+    create: "Add stock items and assets",
+    edit:   "Record stock in, stock out and counts; edit items and assets; mark store orders paid, handed over or cancelled",
+    delete: "Delete stock items and assets",
+    export: "Download stock, stock history and the asset register as spreadsheets (CSV)",
+  },
   expense_profit: {
     view:    "Open Expense & Profit on a computer: the school's expenses and the month's profit",
     create:  "Add an expense with its receipt (waits for approval unless the role can approve)",
@@ -584,6 +595,7 @@ export const RISK_LEVELS = {
   "expense_profit.approve":   "sensitive",
   "expense_profit.delete":    "sensitive",
   "expense_profit.export":    "sensitive",
+  "inventory.delete":         "sensitive",
   "fee_adjustments.edit":     "sensitive",
   "fee_adjustments.approve":  "sensitive",
   "fee_adjustments.export":   "sensitive",

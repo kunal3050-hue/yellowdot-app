@@ -45,6 +45,7 @@ const chatSvc                        = require("../services/chatService");
 const consentSvc                     = require("../services/consentFormService");
 const lessonSvc                      = require("../services/lessonPlanService");
 const timetableSvc                   = require("../services/timetableService");
+const inventorySvc                   = require("../services/inventoryService");
 const assessSvc                      = require("../services/assessmentService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
@@ -837,6 +838,49 @@ router.get("/api/parent/timetable", loadParent, async (req, res) => {
     console.error("[GET /api/parent/timetable]", e?.message);
     res.status(500).json({ error: "Could not load the timetable." });
   }
+});
+
+// ── School store ────────────────────────────────────────────────────
+// Parents order uniforms, books and kits for a linked child and pay at the
+// school office; nothing is charged online or added to the fee bill. Stock
+// leaves the shelf only when the office hands the order over.
+
+function sendStoreError(res, e, where) {
+  if (e && e.name === "InventoryError") return res.status(e.status).json({ error: e.message, code: e.code });
+  console.error(`[${where}]`, e?.message);
+  res.status(500).json({ error: "Could not reach the school store. Please try again." });
+}
+
+// GET /api/parent/store — what is for sale, grouped, with how many can be ordered.
+router.get("/api/parent/store", loadParent, async (req, res) => {
+  try { res.json({ groups: await inventorySvc.storeCatalogue(req.parent.schoolId) }); }
+  catch (e) { sendStoreError(res, e, "GET /api/parent/store"); }
+});
+
+// GET /api/parent/store/orders — this parent's orders, newest first.
+router.get("/api/parent/store/orders", loadParent, async (req, res) => {
+  try { res.json({ orders: await inventorySvc.parentOrders(req.parent.schoolId, req.parent.uid) }); }
+  catch (e) { sendStoreError(res, e, "GET /api/parent/store/orders"); }
+});
+
+// POST /api/parent/store/orders { studentId, lines: [{ itemId, qty }], note }
+router.post("/api/parent/store/orders", loadParent, async (req, res) => {
+  try {
+    const studentId = String(req.body?.studentId || "");
+    if (!studentId || !req.parent.studentIds?.includes(studentId)) return res.status(404).json(CHILD_NOT_FOUND);
+    const child = await lessonSvc.childById(studentId, req.parent.schoolId);
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const order = await inventorySvc.placeOrder(req.parent.schoolId, {
+      parent: req.parent, child, lines: req.body?.lines, note: req.body?.note,
+    });
+    res.status(201).json({ order });
+  } catch (e) { sendStoreError(res, e, "POST /api/parent/store/orders"); }
+});
+
+// POST /api/parent/store/orders/:id/cancel — only their own, placed and unpaid.
+router.post("/api/parent/store/orders/:id/cancel", loadParent, async (req, res) => {
+  try { res.json({ order: await inventorySvc.parentCancel(req.parent.schoolId, req.parent.uid, req.params.id) }); }
+  catch (e) { sendStoreError(res, e, "POST /api/parent/store/orders/:id/cancel"); }
 });
 
 router.parentOnly = parentOnly;

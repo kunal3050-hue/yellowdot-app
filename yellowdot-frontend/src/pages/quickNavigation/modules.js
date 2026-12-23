@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, CalendarClock, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Boxes,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -114,6 +114,8 @@ export const SECTIONS = [
       { id: "food_consumption", label: "Food Consumption", path: "/food-consumption", routeKey: "food-consumption", icon: ClipboardList, description: "Record what each child ate today." },
       { id: "care_hygiene",     label: "Care & Hygiene",   path: "/care-hygiene",     routeKey: "care-hygiene",     icon: Heart,         description: "Log diaper changes and hygiene routines." },
       { id: "medication",       label: "Medication Log",   path: "/medication",       routeKey: "medication",       icon: Pill,          description: "Give the medicines parents have asked for, and record each dose." },
+      // desktopOnly: Control Center leaves it out on a phone-sized screen.
+      { id: "inventory",        label: "Inventory & Store", path: "/inventory",       routeKey: "inventory",        icon: Boxes, desktopOnly: true, description: "Stock, low-stock alerts, the asset register and school store orders." },
     ],
   },
   {

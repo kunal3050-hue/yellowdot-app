@@ -107,6 +107,7 @@ const Assessments         = lazy(() => import("./pages/assessments/Assessments")
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
 const ExpenseProfit       = lazy(() => import("./pages/expenseProfit/ExpenseProfit"));
+const Inventory           = lazy(() => import("./pages/inventory/Inventory"));
 const FeeAdjustments      = lazy(() => import("./pages/feeAdjustments/FeeAdjustments"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
@@ -789,6 +790,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="report-center">
                   <MainLayout><ReportCenter /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Inventory & School Store — desktop only, like Expense & Profit. */}
+            <Route
+              path="/inventory"
+              element={
+                <ProtectedRoute routeKey="inventory">
+                  <MainLayout><Inventory /></MainLayout>
                 </ProtectedRoute>
               }
             />

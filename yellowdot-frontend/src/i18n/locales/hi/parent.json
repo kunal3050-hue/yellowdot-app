@@ -52,7 +52,8 @@
     "learning": "पढ़ाई",
     "timetable": "समय-सारणी",
     "progress": "प्रगति",
-    "fees": "फ़ीस"
+    "fees": "फ़ीस",
+    "store": "स्कूल स्टोर"
   },
   "dailyCare": {
     "title": "दैनिक देखभाल",
@@ -799,5 +800,36 @@
     "eventHighlight": "कार्यक्रम की झलक",
     "eventShared": "स्कूल के एक कार्यक्रम की झलक साझा की गई।",
     "birthday": "{{name}} का जन्मदिन"
+  },
+  "store": {
+    "title": "स्कूल स्टोर",
+    "subtitle": "यूनिफ़ॉर्म, किताबें और किट। यहाँ ऑर्डर करें, स्कूल ऑफ़िस में भुगतान करें और ले जाएँ",
+    "loadFailed": "स्कूल स्टोर लोड नहीं हो सका।",
+    "orderFailed": "ऑर्डर नहीं हो सका।",
+    "cancelFailed": "ऑर्डर रद्द नहीं हो सका।",
+    "empty": "स्कूल ने अभी स्टोर में कुछ नहीं रखा है।",
+    "orderFor": "किसके लिए ऑर्डर",
+    "outOfStock": "स्टॉक में नहीं",
+    "fewLeft": "केवल {{count}} बचे हैं",
+    "inStock": "स्टॉक में है",
+    "inBag_one": "ऑर्डर में {{count}}",
+    "inBag_other": "ऑर्डर में {{count}}",
+    "placeOrder_one": "{{name}} के लिए {{count}} चीज़ ऑर्डर करें · {{total}}",
+    "placeOrder_other": "{{name}} के लिए {{count}} चीज़ें ऑर्डर करें · {{total}}",
+    "placing": "ऑर्डर हो रहा है…",
+    "notePlaceholder": "स्कूल के लिए नोट (वैकल्पिक)",
+    "placedTitle": "ऑर्डर #{{number}} हो गया",
+    "placedBody": "स्कूल ऑफ़िस में {{total}} का भुगतान करें और वहीं से ले जाएँ।",
+    "myOrders": "मेरे ऑर्डर",
+    "paid": "भुगतान हो गया",
+    "payAtSchool": "स्कूल में भुगतान करें",
+    "cancel": "रद्द करें",
+    "cancelledBySchool": "स्कूल ने रद्द किया: {{reason}}",
+    "noChild": "इस खाते से कोई बच्चा जुड़ा नहीं है।",
+    "status": {
+      "placed": "ऑर्डर किया",
+      "handed_over": "ले लिया",
+      "cancelled": "रद्द"
+    }
   }
 }
