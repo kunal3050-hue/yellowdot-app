@@ -12,7 +12,7 @@
 
 const { FEATURES, BY_KEY } = require("./catalog");
 const { resolveFeature }   = require("./resolveFeatures");
-const { planLabel }        = require("./plans");
+const { planLabel, minPlanOf } = require("./plans");
 
 const ACCESS = {
   BILLING: {
@@ -94,6 +94,61 @@ const ACCESS = {
     routeKeys: ["cctv"],
     modules: ["cctv"],
   },
+  TIMETABLE: {
+    paths: ["/api/timetable", "/api/parent/timetable"],
+    routeKeys: ["timetable"],
+    modules: ["timetable"],
+  },
+  PARENT_CHAT: {
+    paths: ["/api/chat", "/api/parent/chat"],
+    routeKeys: ["parent-chat"],
+    modules: ["parent_chat"],
+  },
+  VACCINATION: {
+    paths: ["/api/vaccination", "/api/parent/health"],
+    routeKeys: ["vaccination-growth"],
+    modules: ["vaccination_growth"],
+  },
+  STAFF_CHECKLISTS: {
+    paths: ["/api/staff-checklists"],
+    routeKeys: ["staff-checklists", "staff-checklists-manage"],
+    modules: ["staff_checklists", "staff_checklists_manage"],
+  },
+  EXPENSE_PROFIT: {
+    paths: ["/api/expenses", "/api/profit"],
+    routeKeys: ["expense-profit"],
+    modules: ["expense_profit"],
+  },
+  FEE_ADJUSTMENTS: {
+    paths: ["/api/fee-adjustments"],
+    routeKeys: ["fee-adjustments"],
+    modules: ["fee_adjustments"],
+  },
+  REPORT_CENTER: {
+    paths: ["/api/report-center"],
+    routeKeys: ["report-center"],
+    modules: ["report_center"],
+  },
+  INVENTORY: {
+    paths: ["/api/inventory", "/api/parent/store"],
+    routeKeys: ["inventory"],
+    modules: ["inventory"],
+  },
+  TRANSPORT: {
+    paths: ["/api/transport", "/api/parent/transport"],
+    routeKeys: ["transport"],
+    modules: ["transport"],
+  },
+  REEL_MAKER: {
+    paths: ["/api/reels"],
+    routeKeys: ["reel-maker"],
+    modules: ["reels"],
+  },
+  MULTI_BRANCH: {
+    paths: ["/api/multi-branch"],
+    routeKeys: ["multi-branch"],
+    modules: ["multi_branch"],
+  },
 };
 
 function isLocked(tenant, key) {
@@ -112,12 +167,12 @@ function featureForPath(path) {
 function planBlockFor(tenant, path) {
   const key = tenant && featureForPath(path);
   if (!key || !isLocked(tenant, key)) return null;
-  const { label, minPlan } = BY_KEY[key];
+  const feature = BY_KEY[key];
   return {
     code:         "PLAN_LOCKED",
-    error:        `${label} is not included in your school's plan.`,
+    error:        `${feature.label} is not included in your school's plan.`,
     feature:      key,
-    requiredPlan: planLabel(minPlan),
+    requiredPlan: planLabel(minPlanOf(feature)),
   };
 }
 
@@ -128,7 +183,7 @@ function planLocks(tenant) {
     .map(f => ({
       feature:      f.key,
       label:        f.label,
-      requiredPlan: planLabel(f.minPlan),
+      requiredPlan: planLabel(minPlanOf(f)),
       routeKeys:    ACCESS[f.key].routeKeys,
     }));
 }

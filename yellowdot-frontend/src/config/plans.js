@@ -1,22 +1,25 @@
 /**
- * plans.js — customer-facing names for subscription plans.
+ * plans.js — helpers for subscription packages.
  *
- * Keys are what tenants.subscriptionPlan stores. Prices and what each plan
- * includes are NOT here: the backend owns them (platform/features/plans.js)
- * and the operator console reads them from GET /api/tenants/plans.
+ * Names, prices and which modules each package includes are edited on the
+ * console's Packages page and read with hooks/usePlans. Nothing here may hold
+ * a copy of them. `catalog` below is what GET /api/tenants/plans returns:
+ * { plans (weakest first), modules: [{ key, label, minPlan }], trialServedAs, … }
  */
-export const PLAN_LABELS = {
-  trial:        "Trial",
-  starter:      "Starter",
-  professional: "Pro",
-  enterprise:   "Advanced",
-  camera:       "Camera",
-};
 
 /** A school with no planVersion predates plans and has everything. */
 export const isOnPlan = tenant => tenant?.planVersion != null;
 
-export const planName = tenant =>
-  isOnPlan(tenant) ? (PLAN_LABELS[tenant.subscriptionPlan] || tenant.subscriptionPlan) : "Full access";
+/** `plans` may still be loading; the stored id stands in until it arrives. */
+export const planName = (tenant, plans) =>
+  isOnPlan(tenant)
+    ? (plans?.find(p => p.id === tenant.subscriptionPlan)?.label || tenant.subscriptionPlan)
+    : "Full access";
+
+/** Does a plan include a module? Mirrors planIncludes() on the server. */
+export function inPlan({ plans, trialServedAs }, planId, module) {
+  const rank = id => plans.findIndex(p => p.id === id);
+  return rank(planId === "trial" ? trialServedAs : planId) >= rank(module.minPlan);
+}
 
 export const rupees = n => `₹${Number(n || 0).toLocaleString("en-IN")}`;

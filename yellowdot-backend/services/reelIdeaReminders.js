@@ -26,6 +26,7 @@ const { schoolToday } = require("../utils/schoolDate");
 const { schoolHHMM } = require("./medicationReminders");
 const ideas = require("./reelSuggestionService");
 const staffNotif = require("./staffNotificationService");
+const { moduleOpen } = require("./planGate");
 
 const TICK_MS          = 30 * 60 * 1000;
 const SEND_FROM        = "10:00";
@@ -104,6 +105,7 @@ async function runOnce({ now = new Date(), notify = staffNotif, force = false } 
   for (const schoolId of await schoolsWithStaff(today)) {
     try {
       if ((await claims().doc(`${schoolId}__${today}`).get()).exists) continue;
+      if (!(await moduleOpen(schoolId, "REEL_MAKER"))) continue;
       const { suggestions } = await ideas.suggestions(schoolId, { today });
       const idea = pickIdea(suggestions, today);
       if (!idea) continue;

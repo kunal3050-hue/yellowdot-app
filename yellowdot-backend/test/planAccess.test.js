@@ -37,16 +37,18 @@ test("a school that predates plans keeps everything, whatever its plan label say
 
 // ── What each plan includes ─────────────────────────────────────────────────
 
-const PRO = ["ADMISSIONS", "ASSESSMENTS", "BILLING", "CERTIFICATES", "CHILD_JOURNEY", "CONSENT_FORMS", "EVENTS", "LESSON_PLANS", "PTM", "STAFF_TIME"];
+const GROW = ["ADMISSIONS", "ASSESSMENTS", "BILLING", "CERTIFICATES", "CHILD_JOURNEY", "CONSENT_FORMS", "EVENTS", "LESSON_PLANS", "PARENT_CHAT", "PTM", "STAFF_TIME", "TIMETABLE", "VACCINATION"];
+const THRIVE = ["EXPENSE_PROFIT", "FEE_ADJUSTMENTS", "INVENTORY", "PAYROLL", "PERFORMANCE", "REEL_MAKER", "REPORT_CENTER", "STAFF_CHECKLISTS", "TRANSPORT"];
+const COMPLETE = ["CCTV", "MULTI_BRANCH"];
 
 test("each plan locks exactly what it does not include", () => {
-  assert.deepEqual(locked(on("starter")), [...PRO, "CCTV", "PAYROLL", "PERFORMANCE"].sort());
-  assert.deepEqual(locked(on("professional")), ["CCTV", "PAYROLL", "PERFORMANCE"]);
-  assert.deepEqual(locked(on("enterprise")), ["CCTV"]);
+  assert.deepEqual(locked(on("starter")), [...GROW, ...THRIVE, ...COMPLETE].sort());
+  assert.deepEqual(locked(on("professional")), [...THRIVE, ...COMPLETE].sort());
+  assert.deepEqual(locked(on("enterprise")), COMPLETE);
   assert.deepEqual(locked(on("camera")), []);
 });
 
-test("a trial is served as Pro", () => {
+test("a trial is served as Grow", () => {
   assert.deepEqual(locked(on("trial")), locked(on("professional")));
 });
 
@@ -87,7 +89,35 @@ test("a locked endpoint answers 403 PLAN_LOCKED and names the plan needed", asyn
   assert.equal(r.passed, false);
   assert.equal(r.status, 403);
   assert.equal(r.body.code, "PLAN_LOCKED");
-  assert.equal(r.body.requiredPlan, "Pro");
+  assert.equal(r.body.requiredPlan, "Grow");
+});
+
+test("a module guarded as a whole router is refused too, not just route by route", async () => {
+  const express = require("express");
+  const app = express();
+  const router = express.Router();
+  const signIn = (req, _res, next) => { req.user = { role: "admin", schoolId: "s1" }; next(); };
+  router.use("/api/transport", signIn, tenantMw.enforceTenant);
+  router.get("/api/transport/routes", (_req, res) => res.json({ ok: true }));
+  router.use("/api/parent", signIn, tenantMw.enforceTenant);
+  router.get("/api/parent/store", (_req, res) => res.json({ ok: true }));
+  router.get("/api/parent/feed", (_req, res) => res.json({ ok: true }));
+  app.use(router);
+
+  const original = tenantSvc.getById;
+  tenantSvc.getById = async () => on("starter");
+  tenantMw.invalidateTenantCache("s1");
+  const server = await new Promise(r => { const s = app.listen(0, () => r(s)); });
+  const status = async p => (await fetch(`http://127.0.0.1:${server.address().port}${p}`)).status;
+  try {
+    assert.equal(await status("/api/transport/routes"), 403);
+    assert.equal(await status("/api/parent/store"), 403);
+    assert.equal(await status("/api/parent/feed"), 200);
+  } finally {
+    server.close();
+    tenantSvc.getById = original;
+    tenantMw.invalidateTenantCache("s1");
+  }
 });
 
 test("the same endpoint opens on the plan that includes it, and for existing schools", async () => {
@@ -114,8 +144,15 @@ test("the operator is never limited by a school's plan", async () => {
 
 // ── The map stays honest ────────────────────────────────────────────────────
 
-const ROUTE_PATHS = fs.readdirSync(path.join(__dirname, "../routes")).map(f => read(`routes/${f}`)).concat(read("server.js"))
-  .flatMap(src => [...src.matchAll(/(?:router|app)\s*\.(?:get|post|put|patch|delete)\s*\(\s*["'](\/[^"']+)/g)].map(m => m[1]));
+// Some route files write their paths as `${BASE}/…`; read those as the full path.
+const readRoutes = file => {
+  const src = read(file);
+  const base = src.match(/const BASE = "([^"]+)"/)?.[1];
+  return base ? src.replaceAll("`${BASE}", `"${base}`) : src;
+};
+
+const ROUTE_PATHS = fs.readdirSync(path.join(__dirname, "../routes")).map(f => readRoutes(`routes/${f}`)).concat(read("server.js"))
+  .flatMap(src => [...src.matchAll(/(?:router|app)\s*\.(?:get|post|put|patch|delete)\s*\(\s*["'](\/[^"'`]+)/g)].map(m => m[1]));
 
 test("every path prefix in the map matches a real route", () => {
   for (const { paths } of Object.values(ACCESS)) {
@@ -133,9 +170,13 @@ test("every route in a paid module's route file is covered by the map", () => {
     LESSON_PLANS: "lessonPlanRoutes",
     ADMISSIONS: "enquiryRoutes",
     ASSESSMENTS: "assessmentRoutes",
+    TIMETABLE: "timetableRoutes", PARENT_CHAT: "chatRoutes", VACCINATION: "vaccinationRoutes",
+    EXPENSE_PROFIT: "expenseRoutes", INVENTORY: "inventoryRoutes", TRANSPORT: "transportRoutes",
+    REEL_MAKER: "reelRoutes", FEE_ADJUSTMENTS: "feeAdjustmentRoutes",
+    REPORT_CENTER: "reportCenterRoutes", STAFF_CHECKLISTS: "staffChecklistRoutes",
   };
   for (const [key, file] of Object.entries(files)) {
-    const found = [...read(`routes/${file}.js`).matchAll(/router\s*\.(?:get|post|put|patch|delete)\s*\(\s*["'](\/[^"']+)/g)].map(m => m[1]);
+    const found = [...readRoutes(`routes/${file}.js`).matchAll(/router\s*\.(?:get|post|put|patch|delete)\s*\(\s*["'](\/[^"'`]+)/g)].map(m => m[1]);
     assert.ok(found.length, `${file} has no routes — did it move?`);
     for (const p of found) assert.equal(featureForPath(p), key, `${p} in ${file} is not locked with ${key}`);
   }
@@ -168,7 +209,7 @@ const monthly = (tenant, students = 0) => quote(tenant, { students }).monthly;
 
 test("the agreed monthly prices", () => {
   assert.deepEqual(Object.fromEntries(PLAN_CATALOG.map(p => [p.label, p.monthly])),
-    { Trial: 0, Starter: 999, Pro: 1999, Advanced: 2999, Camera: 3999 });
+    { Trial: 0, Essential: 999, Grow: 1999, Thrive: 2999, Complete: 3999 });
   assert.equal(quote(on("starter"), {}).yearly, 9990);
 });
 

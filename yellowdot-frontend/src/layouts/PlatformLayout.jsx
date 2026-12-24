@@ -24,6 +24,7 @@ import { canViewReleases, canManageTenants } from "../config/permissions";
 const NAV = [
   { to: "/platform/tenants",   label: "Preschools",      icon: "🏫" },
   { to: "/platform/centre-groups", label: "Centre Groups", icon: "🔗", requires: canManageTenants },
+  { to: "/platform/packages",  label: "Packages",        icon: "📦", requires: canManageTenants },
   { to: "/platform/analytics", label: "Analytics",       icon: "📈" },
   { to: "/platform/audit",     label: "Audit Log",       icon: "📋" },
   { to: "/platform/releases",  label: "Staged Releases", icon: "🚀", requires: canViewReleases },

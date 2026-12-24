@@ -160,6 +160,7 @@ const TenantDetail        = lazy(() => import("./pages/superadmin/TenantDetail")
 const PlatformAnalytics   = lazy(() => import("./pages/superadmin/PlatformAnalytics"));
 const AuditLogs           = lazy(() => import("./pages/superadmin/AuditLogs"));
 const CentreGroups        = lazy(() => import("./pages/superadmin/CentreGroups"));
+const Packages            = lazy(() => import("./pages/superadmin/Packages"));
 const ReleasesDashboard   = lazy(() => import("./pages/releases/ReleasesDashboard"));
 const ReleaseBuild        = lazy(() => import("./pages/platform/ReleaseBuild"));
 const ImpersonateLogin    = lazy(() => import("./pages/superadmin/ImpersonateLogin"));
@@ -1051,6 +1052,14 @@ function App() {
                    platform_admin is refused here rather than shown a 403. */
                 <PlatformRoute requires={canManageTenants}>
                   <PlatformLayout><CentreGroups /></PlatformLayout>
+                </PlatformRoute>
+              }
+            />
+            <Route
+              path="/platform/packages"
+              element={
+                <PlatformRoute requires={canManageTenants}>
+                  <PlatformLayout><Packages /></PlatformLayout>
                 </PlatformRoute>
               }
             />

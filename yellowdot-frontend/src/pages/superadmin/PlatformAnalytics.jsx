@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { tenantService } from "../../services/tenantService";
+import { usePlans } from "../../hooks/usePlans";
 
 const STATUS_COLORS = {
   active:    "#15803D",
@@ -9,18 +10,19 @@ const STATUS_COLORS = {
 };
 
 const PLAN_COLORS = {
-  "Trial":       "#A16207",
-  "Starter":     "#0369A1",
-  "Pro":         "#7C3AED",
-  "Advanced":    "#059669",
-  "Camera":      "#BE185D",
-  "Full access": "#57534E",
+  trial:        "#A16207",
+  starter:      "#0369A1",
+  professional: "#7C3AED",
+  enterprise:   "#059669",
+  camera:       "#BE185D",
 };
 
 export default function PlatformAnalytics() {
   const [data, setData]     = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]   = useState(null);
+
+  const plans = usePlans()?.plans;
 
   useEffect(() => {
     tenantService.analytics()
@@ -51,7 +53,7 @@ export default function PlatformAnalytics() {
         {/* By plan */}
         <ChartCard title="By Subscription Plan">
           {Object.entries(byPlan).map(([plan, count]) => (
-            <BarRow key={plan} label={plan} count={count} total={total} color={PLAN_COLORS[plan] || "#78716C"} />
+            <BarRow key={plan} label={plan} count={count} total={total} color={PLAN_COLORS[plans?.find(p => p.label === plan)?.id] || "#57534E"} />
           ))}
         </ChartCard>
 
