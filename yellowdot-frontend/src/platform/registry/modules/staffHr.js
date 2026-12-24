@@ -16,7 +16,7 @@
  * (a narrower instance of PLATFORM_ARCHITECTURE §0.3 gap 1).
  */
 import { defineModule } from "../defineModule.js";
-import { sectionMatchPaths } from "../../../config/staffSections.js";
+import { sectionMatchPaths } from "../../../config/pageSections.js";
 
 export const staffDashboardModule = defineModule({
   id: "staff_dashboard",

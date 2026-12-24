@@ -140,12 +140,25 @@ function SidebarItem({ item, badgeCounts = {}, onActionClick }) {
   );
 }
 
+// The .yd-sl-section-body transition in layout.css (300ms), plus a frame or two.
+const SECTION_OPEN_MS = 340;
+
 // ══════════════════════════════════════════════════════════════════════════════
 // SIDEBAR SECTION (collapsible group)
 // ══════════════════════════════════════════════════════════════════════════════
 
-function SidebarSection({ group, visibleItems, badgeCounts, onActionClick }) {
-  const [open, setOpen] = useState(() => resolveInitialOpen(group));
+function SidebarSection({ group, visibleItems, linkCount, badgeCounts, onActionClick }) {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(() => resolveInitialOpen(group, linkCount));
+
+  // Arriving in a group opens it, however the user got there (search, a link, a
+  // reload). Not stored, and they can still close it while they are inside.
+  const hasActive = visibleItems.some(item => isItemActive(item, pathname));
+  const [hadActive, setHadActive] = useState(false);
+  if (hasActive !== hadActive) {
+    setHadActive(hasActive);
+    if (hasActive) setOpen(true);
+  }
 
   function toggle() {
     if (!group.collapsible) return;
@@ -334,6 +347,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   // Non-dev groups — filtered by permission as normal
   // superAdminOnly groups only visible to super_admin / developer bypass roles
   const regularGroups = visibleSidebarGroups({ can, effectiveRole, isBypass });
+  const linkCount = regularGroups.reduce((n, g) => n + g.visibleItems.length, 0);
 
   // Debug — log once on mount so console shows what the sidebar sees
   useEffect(() => {
@@ -352,6 +366,23 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
       onMobileClose?.();
     }
   }, [pathname, onMobileClose]);
+
+  // Bring the current page's link into view once its group has finished opening.
+  // Sets the nav's own scrollTop: scrollIntoView would also scroll the page.
+  const navRef = useRef(null);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const nav  = navRef.current;
+      const link = nav?.querySelector(".yd-sl-section-body--open .yd-sl-item.active");
+      if (!link) return;
+      const n = nav.getBoundingClientRect();
+      const l = link.getBoundingClientRect();
+      if (l.top < n.top || l.bottom > n.bottom) {
+        nav.scrollTop += l.top - n.top - (n.height - l.height) / 2;
+      }
+    }, SECTION_OPEN_MS);
+    return () => clearTimeout(timer);
+  }, [pathname]);
 
   // Active check for Module Explorer link
   const isModExActive = pathname === "/dev/modules" || pathname.startsWith("/dev/modules/");
@@ -437,7 +468,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
         {isParent ? (
           <ParentMenu can={can} badgeCounts={badgeCounts} />
         ) : (
-          <nav className="yd-sl-nav">
+          <nav className="yd-sl-nav" ref={navRef}>
 
             {/* Regular config-driven groups (non-developer) */}
             {regularGroups.map(group => (
@@ -445,6 +476,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
                 key={group.id}
                 group={group}
                 visibleItems={group.visibleItems}
+                linkCount={linkCount}
                 badgeCounts={badgeCounts}
                 onActionClick={handleAction}
               />

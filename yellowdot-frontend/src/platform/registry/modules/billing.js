@@ -28,6 +28,7 @@
  */
 
 import { defineModule } from "../defineModule.js";
+import { sectionMatchPaths } from "../../../config/pageSections.js";
 
 export const billingModule = defineModule({
   id: "billing",
@@ -56,22 +57,17 @@ export const billingModule = defineModule({
   routes: [
     {
       path: "/billing", routeKey: "billing", label: "Billing", icon: "Wallet",
-      nav: [{ category: "billing", order: 10, exact: true }],
+      nav: [{ category: "billing", order: 10, matchPaths: sectionMatchPaths("billing") }],
       grid: { section: "students", label: "Billing", icon: "Wallet",
               description: "Fee plans, invoices, payments and who still owes what." },
     },
     {
       path: "/billing/invoices", routeKey: "billing", label: "Invoices", icon: "Receipt",
-      nav: [{
-        category: "billing", order: 20,
-        // A receipt is reached from an invoice, so the Invoices item stays lit
-        // while one is open rather than the sidebar losing its place.
-        matchPaths: ["/billing/invoices", "/billing/receipts"],
-      }],
+      // A tab of Billing — config/pageSections.js.
     },
     {
       path: "/billing/plans", routeKey: "billing", label: "Fee Plans", icon: "ListChecks",
-      nav: [{ category: "billing", order: 30 }],
+      // A tab of Billing — config/pageSections.js.
     },
     // Detail and form routes: reached from the list screens, so no nav entry
     // and no grid card. All read-tier as far as the routeKey goes — the write

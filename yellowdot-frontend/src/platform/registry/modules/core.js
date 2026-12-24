@@ -63,7 +63,7 @@ export const dashboardModule = defineModule({
       // the sidebarConfig.js entry, and Dashboard.jsx's own docblock already
       // calls this page "insights only."
       path: "/dashboard", routeKey: "dashboard", label: "Insights", icon: "TrendingUp",
-      nav: [{ category: "overview", order: 15 }],
+      nav: [{ category: "overview", order: 35 }],
     },
     {
       // §7 — Care. C2, Care experience review (2026-07-31): given a real

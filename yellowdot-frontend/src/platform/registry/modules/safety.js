@@ -16,7 +16,7 @@ export const incidentsModule = defineModule({
   routes: [
     {
       path: "/incidents", routeKey: "incidents", label: "Incident Reports", icon: "AlertTriangle",
-      nav: [{ category: "presence_safety", order: 10 }],
+      nav: [{ category: "presence_safety", order: 40 }],
       grid: { section: "security", label: "Incident Reports", icon: "AlertTriangle",
               description: "Log and track safety incidents and follow-ups." },
     },
@@ -36,7 +36,7 @@ export const visitorsModule = defineModule({
   routes: [
     {
       path: "/visitors", routeKey: "visitors", label: "Visitors", icon: "IdCard",
-      nav: [{ category: "presence_safety", order: 22 }],
+      nav: [{ category: "presence_safety", order: 30 }],
       grid: { section: "security", label: "Visitors", icon: "IdCard",
               description: "Sign visitors in and out and see who is on site now." },
     },
@@ -145,7 +145,7 @@ export const cctvModule = defineModule({
   routes: [
     {
       path: "/cctv", routeKey: "cctv", label: "CCTV", icon: "Video",
-      nav: [{ category: "surveillance", order: 10 }],
+      nav: [{ category: "presence_safety", order: 50 }],
       grid: { section: "security", label: "CCTV", icon: "Camera",
               description: "Manage camera coverage and surveillance zones." },
     },

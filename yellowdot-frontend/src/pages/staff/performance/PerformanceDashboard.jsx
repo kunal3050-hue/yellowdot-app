@@ -1,6 +1,6 @@
 /**
  * PerformanceDashboard.jsx — KPI tiles + recent awards/promotions.
- * The other Performance pages are tabs above this one (StaffSectionTabs), so
+ * The other Performance pages are tabs above this one (PageSectionTabs), so
  * this page no longer repeats them as buttons.
  */
 
