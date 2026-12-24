@@ -21,7 +21,7 @@ export const holidaysModule = defineModule({
   routes: [
     {
       path: "/holidays", routeKey: "holidays", label: "Holidays", icon: "CalendarDays",
-      nav: [{ category: "communications", order: 10 }],
+      nav: [{ category: "communications", order: 45 }],
       grid: { section: "communication", label: "Holidays", icon: "CalendarDays",
               description: "Plan and publish the academic holiday calendar." },
     },
@@ -44,7 +44,7 @@ export const noticesModule = defineModule({
   routes: [
     {
       path: "/notices", routeKey: "notices", label: "Notices", icon: "Bell",
-      nav: [{ category: "communications", order: 20 }],
+      nav: [{ category: "communications", order: 32 }],
       grid: { section: "communication", label: "Notices", icon: "Bell",
               description: "Share important notices with staff and parents." },
     },
@@ -146,7 +146,7 @@ export const parentChatModule = defineModule({
   routes: [
     {
       path: "/chat", routeKey: "parent-chat", label: "Parent Chat", icon: "MessageCircle",
-      nav: [{ category: "communications", order: 35 }],
+      nav: [{ category: "communications", order: 10 }],
       grid: { section: "communication", label: "Parent Chat", icon: "MessageCircle",
               description: "Read and answer messages from parents." },
     },

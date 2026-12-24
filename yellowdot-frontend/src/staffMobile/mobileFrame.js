@@ -7,6 +7,7 @@
  */
 import { createContext, useContext } from "react";
 import { SIDEBAR_GROUPS } from "../config/sidebarConfig";
+import { PAGE_SECTIONS } from "../config/pageSections";
 
 /** { title, actionsSlot } inside the phone frame, null on a desktop. */
 export const MobileFrameContext = createContext(null);
@@ -46,6 +47,10 @@ const EXTRA_TITLES = [
 
 const TITLES = [
   ...EXTRA_TITLES,
+  // Tabs that are pages of their own (Batches, Invoices…) keep their own title.
+  ...PAGE_SECTIONS.flatMap(s => s.tabs)
+    .filter(tab => tab.id)
+    .flatMap(tab => [tab.path, ...(tab.match || [])].map(p => [p.replace(/\/$/, ""), tab.label, tab.id])),
   ...SIDEBAR_GROUPS.flatMap(g => g.items)
     .filter(i => i.path)
     .flatMap(i => [i.path, ...(i.matchPaths || [])].map(p => [p.replace(/\/$/, ""), i.label, i.id])),

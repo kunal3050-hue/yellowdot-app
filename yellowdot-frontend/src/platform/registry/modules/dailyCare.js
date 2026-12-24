@@ -211,7 +211,7 @@ export const vaccinationGrowthModule = defineModule({
   routes: [
     {
       path: "/vaccination-growth", routeKey: "vaccination-growth", label: "Vaccination & Growth", icon: "Syringe",
-      nav: [{ category: "daily_ops", order: 48 }],
+      nav: [{ category: "people", order: 40 }],
       grid: { section: "daily_care", label: "Vaccination & Growth", icon: "Syringe",
               description: "Vaccines due by the IAP schedule, parent reports to verify, and height and weight against WHO." },
     },
@@ -239,7 +239,7 @@ export const inventoryModule = defineModule({
   routes: [
     {
       path: "/inventory", routeKey: "inventory", label: "Inventory & Store", icon: "Boxes",
-      nav: [{ category: "daily_ops", order: 50 }],
+      nav: [{ category: "billing", order: 60 }],
       grid: { section: "daily_care", label: "Inventory & Store", icon: "Boxes",
               description: "Stock, low-stock alerts, the asset register and school store orders." },
     },

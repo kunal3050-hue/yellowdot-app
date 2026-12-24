@@ -1,19 +1,22 @@
 /**
- * staffSections.js — the Staff module's second level of navigation
+ * pageSections.js — the second level of navigation
  * ─────────────────────────────────────────────────────────────────────
- * The sidebar shows one entry per Staff area (Employees, Attendance, Leave,
- * Payroll, Performance). Everything inside an area is a tab on a strip that
- * StaffSectionTabs renders at the top of each page in that area.
+ * The sidebar shows one entry per area (Employees, Attendance, Leave, Payroll,
+ * Performance, Classes, Billing). Everything inside an area is a tab on a strip
+ * that PageSectionTabs renders at the top of each page in that area.
  *
- * Before this, every page below was its own sidebar item: 30 links in one
- * section, with three "Calendar"s, three "Reports"s and five "Overview"s.
+ * Before this, every page below was its own sidebar item: Staff alone had 30
+ * links, with three "Calendar"s, three "Reports"s and five "Overview"s.
  *
  * Each tab keeps its own route and routeKey, so permissions are unchanged:
  * a tab is shown only if the user can open its route.
+ *
+ * A tab with an `id` also names its page in the phone app's title bar, using
+ * staff.json → modules for the translation.
  */
 import { ROUTES } from "./permissions";
 
-export const STAFF_SECTIONS = [
+export const PAGE_SECTIONS = [
   {
     id: "employees",
     tabs: [
@@ -72,6 +75,24 @@ export const STAFF_SECTIONS = [
       { path: "/staff/performance/kpis",     label: "KPIs",            routeKey: ROUTES.STAFF_PERFORMANCE_MANAGE },
     ],
   },
+  {
+    id: "classes",
+    tabs: [
+      { id: "academics_classes",              path: "/academics/classes",              label: "Classes",              routeKey: ROUTES.ACADEMICS_CLASSES },
+      { id: "academics_batches",              path: "/academics/batches",              label: "Batches",              routeKey: ROUTES.ACADEMICS_BATCHES },
+      { id: "academics_teacher_allocation",   path: "/academics/teacher-allocation",   label: "Teacher Allocation",   routeKey: ROUTES.ACADEMICS_TEACHER_ALLOCATION },
+      { id: "academics_classroom_allocation", path: "/academics/classroom-allocation", label: "Classroom Allocation", routeKey: ROUTES.ACADEMICS_CLASSROOM_ALLOCATION },
+      { id: "academics_student_allocation",   path: "/academics/student-allocation",   label: "Student Enrollment",   routeKey: ROUTES.ACADEMICS_STUDENT_ALLOCATION },
+    ],
+  },
+  {
+    id: "billing",
+    tabs: [
+      { id: "billing_overview", path: "/billing",          label: "Billing",   routeKey: ROUTES.BILLING },
+      { id: "billing_invoices", path: "/billing/invoices", label: "Invoices",  routeKey: ROUTES.BILLING, match: ["/billing/invoices/", "/billing/receipts/"] },
+      { id: "billing_plans",    path: "/billing/plans",    label: "Fee Plans", routeKey: ROUTES.BILLING, match: ["/billing/plans/"] },
+    ],
+  },
 ];
 
 function tabMatches(tab, pathname) {
@@ -79,8 +100,8 @@ function tabMatches(tab, pathname) {
 }
 
 /** The section and active tab for a pathname, or null outside the tab areas. */
-export function findStaffSection(pathname) {
-  for (const section of STAFF_SECTIONS) {
+export function findPageSection(pathname) {
+  for (const section of PAGE_SECTIONS) {
     const active = section.tabs.find(t => tabMatches(t, pathname));
     if (active) return { section, active };
   }
@@ -89,6 +110,6 @@ export function findStaffSection(pathname) {
 
 /** Every path in a section other than the first — the sidebar's matchPaths. */
 export function sectionMatchPaths(id) {
-  const s = STAFF_SECTIONS.find(x => x.id === id);
+  const s = PAGE_SECTIONS.find(x => x.id === id);
   return s.tabs.slice(1).map(t => t.path).concat(s.tabs[0].match ?? []);
 }

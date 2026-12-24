@@ -73,7 +73,7 @@ export const rolesPermissionsModule = defineModule({
   routes: [
     {
       path: "/roles-permissions", routeKey: "roles-permissions", label: "Roles & Permissions", icon: "Shield",
-      nav: [{ category: "people", order: 30 }],
+      nav: [{ category: "system", order: 20 }],
       grid: { section: "staff", label: "Roles & Permissions", icon: "Shield",
               description: "Control what each role can see and do." },
     },
@@ -122,7 +122,7 @@ export const familiesModule = defineModule({
   routes: [
     {
       path: "/families", routeKey: "families", label: "Families", icon: "HeartHandshake",
-      nav: [{ category: "people", order: 11, matchPaths: ["/families/"] }],
+      nav: [{ category: "people", order: 14, matchPaths: ["/families/"] }],
       grid: { section: "students", label: "Families", icon: "HeartHandshake",
               description: "Link brothers and sisters to their parents, with fees and documents for the family." },
     },
