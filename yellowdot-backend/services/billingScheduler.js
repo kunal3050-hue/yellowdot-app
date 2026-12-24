@@ -37,6 +37,7 @@ const { db } = require("../firebaseAdmin");
 const billing = require("./billingService");
 const audit   = require("./billingAuditService");
 const { today } = require("./billingMoney");
+const { moduleOpen } = require("./planGate");
 
 const SCHOOL_ID  = process.env.SCHOOL_ID || "yd-main";
 const TICK_MS    = 60 * 60 * 1000;          // hourly
@@ -134,6 +135,7 @@ async function runIfDue({ schoolId = SCHOOL_ID, asOf = today(), force = false } 
 /** One tick. Separated so a failure is logged and never kills the timer. */
 async function tick() {
   let outcome = null;
+  if (!(await moduleOpen(SCHOOL_ID, "BILLING"))) return outcome;
   try {
     const run = await runIfDue();
     if (run.ran) outcome = run;
@@ -145,6 +147,7 @@ async function tick() {
   // Late fees ride the same hourly timer. Off until the school turns them on
   // (settings/feeRules_{schoolId}.lateFee.enabled); idempotent, so the second
   // tick of a day charges nothing new.
+  if (!(await moduleOpen(SCHOOL_ID, "FEE_ADJUSTMENTS"))) return outcome;
   try {
     const late = await billing.applyLateFees({ schoolId: SCHOOL_ID });
     if (late.enabled && late.charged.length > 0) {

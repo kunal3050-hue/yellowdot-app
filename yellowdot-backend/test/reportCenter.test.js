@@ -29,7 +29,7 @@ function stub(rel, exports) {
 const ALL_PAGES = ["report-center", "attendance", "billing", "staff-attendance-manage", "staff-leave-approve", "admissions", "staff-checklists-manage", "expense-profit", "vaccination-growth"];
 const FULL = { report_center: { view: true, export: true } };
 const VIEW = { report_center: { view: true } };
-const pro = { tenantId: "S1", subscriptionPlan: "professional", planVersion: 1, status: "active" };
+const pro = { tenantId: "S1", subscriptionPlan: "enterprise", planVersion: 1, status: "active" };
 const starter = { ...pro, subscriptionPlan: "starter" };
 
 const CALLERS = {
@@ -140,10 +140,10 @@ test("sections: what this person can open, and why not", async () => {
   const noFees = await get("noFees", "/api/report-center/sections");
   assert.deepEqual(noFees.body.sections.filter(s => !s.available).map(s => [s.id, s.reason]), [["fees", "role"], ["admissions", "role"], ["checklists", "role"], ["vaccination", "role"], ["tally", "role"]]);
 
-  // A starter school has bought neither Billing, Staff time nor Admissions.
+  // A starter school has bought none of the modules behind these.
   const st = await get("starter", "/api/report-center/sections");
   assert.deepEqual(st.body.sections.filter(s => !s.available).map(s => [s.id, s.reason]),
-    [["fees", "plan"], ["staff", "plan"], ["admissions", "plan"], ["tally", "plan"]]);
+    [["fees", "plan"], ["staff", "plan"], ["admissions", "plan"], ["checklists", "plan"], ["vaccination", "plan"], ["tally", "plan"]]);
   assert.equal((await get("starter", "/api/report-center/fees")).body.code, "PLAN_LOCKED");
   assert.equal((await get("noFees", "/api/report-center/fees")).body.code, "FORBIDDEN");
   assert.equal((await get("owner", "/api/report-center/nope")).status, 404);

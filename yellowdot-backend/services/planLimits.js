@@ -13,7 +13,7 @@
 
 const studentSvc = require("./studentService");
 const cctvSvc    = require("./cctvService");
-const { PLAN_BY_ID, isEnrolled, centreCount, cameraAllowance, quote } = require("../platform/features/plans");
+const { planById, isEnrolled, centreCount, cameraAllowance, quote } = require("../platform/features/plans");
 
 const schoolIdOf = tenant => tenant.tenantId || tenant.id;
 
@@ -46,7 +46,7 @@ async function cameraLimitFor(tenant) {
 async function planUsage(tenant) {
   const [students, cameras] = await Promise.all([countStudents(tenant), countCameras(tenant)]);
   const enrolled = isEnrolled(tenant);
-  const plan     = PLAN_BY_ID[tenant.subscriptionPlan];
+  const plan     = planById(tenant.subscriptionPlan);
   return {
     enrolled,
     students: { used: students, included: enrolled && plan ? plan.students * centreCount(tenant) : null },

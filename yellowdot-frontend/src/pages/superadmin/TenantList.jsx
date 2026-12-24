@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { tenantService } from "../../services/tenantService";
 import { useAuth } from "../../contexts/AuthContext";
-import { PLAN_LABELS, planName } from "../../config/plans";
+import { planName } from "../../config/plans";
+import { usePlans } from "../../hooks/usePlans";
 import { canManageTenants, canImpersonateTenant, canSetTenantStatus } from "../../config/permissions";
 
 const STATUS_COLORS = {
@@ -34,6 +35,7 @@ export default function TenantList() {
   const mayImpersonate = canImpersonateTenant(role);
   const maySetStatus   = canSetTenantStatus(role);
 
+  const plans = usePlans()?.plans;
   const [tenants, setTenants]   = useState([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState(null);
@@ -136,7 +138,7 @@ export default function TenantList() {
           style={{ padding: "8px 14px", border: "1.5px solid #E7E2D9", borderRadius: 8, fontSize: 14 }}
         >
           <option value="">All plans</option>
-          {Object.entries(PLAN_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {(plans || []).map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
           <option value="full">Full access</option>
         </select>
       </div>
@@ -198,7 +200,7 @@ export default function TenantList() {
                     {t.tenantId}
                   </td>
                   <td style={{ padding: "14px 16px", color: "#57534E" }}>
-                    {planName(t)}
+                    {planName(t, plans)}
                   </td>
                   <td style={{ padding: "14px 16px" }}>
                     <StatusBadge status={t.status} />

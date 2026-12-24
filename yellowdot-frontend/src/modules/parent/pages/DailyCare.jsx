@@ -37,13 +37,13 @@ const MODULES = [
   { emoji: "🩺", labelKey: "modules.careHygiene", to: "/parent-care",        active: true },
   { emoji: "💊", labelKey: "modules.medication", to: "/parent-medication",  active: true },
   { emoji: "✍️", labelKey: "modules.formsConsent", to: "/parent-forms",       active: true, feature: "CONSENT_FORMS" },
-  { emoji: "🕘", labelKey: "modules.timetable", to: "/parent-timetable",   active: true },
-  { emoji: "🚌", labelKey: "modules.transport", to: "/parent-transport",   active: true },
+  { emoji: "🕘", labelKey: "modules.timetable", to: "/parent-timetable",   active: true, feature: "TIMETABLE" },
+  { emoji: "🚌", labelKey: "modules.transport", to: "/parent-transport",   active: true, feature: "TRANSPORT" },
   { emoji: "📚", labelKey: "modules.learning", to: "/parent-lessons",     active: true, feature: "LESSON_PLANS" },
   { emoji: "📊", labelKey: "modules.progress", to: "/parent-reports",     active: true, feature: "ASSESSMENTS" },
   { emoji: "💳", labelKey: "modules.fees", to: "/parent-fees",        active: true, feature: "BILLING" },
-  { emoji: "🛍️", labelKey: "modules.store", to: "/parent-store",       active: true },
-  { emoji: "💉", labelKey: "modules.health", to: "/parent-health",      active: true },
+  { emoji: "🛍️", labelKey: "modules.store", to: "/parent-store",       active: true, feature: "INVENTORY" },
+  { emoji: "💉", labelKey: "modules.health", to: "/parent-health",      active: true, feature: "VACCINATION" },
 ];
 
 const VIEW_KEY = "yd.parent.care.view";

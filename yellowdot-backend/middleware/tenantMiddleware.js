@@ -129,7 +129,9 @@ async function enforceTenant(req, res, next) {
       res.setHeader("X-Trial-Days-Remaining", String(trialDaysLeft));
     }
     if (block) return res.status(403).json(block);
-    const planBlock = planBlockFor(tenant, req.path);
+    // Most modules guard themselves with router.use("/api/x", authenticate, …),
+    // and Express strips that prefix from req.path. baseUrl holds what it took.
+    const planBlock = planBlockFor(tenant, (req.baseUrl || "") + req.path);
     if (planBlock) return res.status(403).json(planBlock);
     next();
   } catch (err) {

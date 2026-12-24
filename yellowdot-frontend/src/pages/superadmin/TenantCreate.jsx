@@ -1,16 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { tenantService } from "../../services/tenantService";
-import { PLAN_LABELS, rupees } from "../../config/plans";
+import { rupees } from "../../config/plans";
+import { usePlans } from "../../hooks/usePlans";
 
 export default function TenantCreate() {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState(null);
-  const [plans, setPlans]   = useState([]);
-
-  // Only for the price hint — the form works without it.
-  useEffect(() => { tenantService.plans().then(r => setPlans(r.plans)).catch(() => {}); }, []);
+  const catalog = usePlans();
+  const plans   = catalog?.plans || [];
 
   const [form, setForm] = useState({
     schoolName:       "",
@@ -73,9 +72,10 @@ export default function TenantCreate() {
           <Field label="Tenant ID" hint="Auto-generated from name if left blank. Use lowercase letters and hyphens only.">
             <input value={form.tenantId} onChange={e => set("tenantId", e.target.value)} {...inputStyle} placeholder="sunrise-preschool" />
           </Field>
-          <Field label="Subscription Plan" hint={planHint(plans.find(p => p.id === form.subscriptionPlan))}>
+          <Field label="Subscription Plan" hint={planHint(plans.find(p => p.id === form.subscriptionPlan), catalog)}>
             <select value={form.subscriptionPlan} onChange={e => set("subscriptionPlan", e.target.value)} {...inputStyle}>
-              {Object.entries(PLAN_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              {plans.length === 0 && <option value="trial">Trial</option>}
+              {plans.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </Field>
         </Section>
@@ -138,9 +138,9 @@ export default function TenantCreate() {
   );
 }
 
-function planHint(plan) {
+function planHint(plan, catalog) {
   if (!plan) return undefined;
-  if (plan.id === "trial") return "Free for 30 days, with everything in Pro.";
+  if (plan.id === "trial") return `Free for 30 days, with everything in ${catalog.plans.find(p => p.id === catalog.trialServedAs)?.label}.`;
   return `${rupees(plan.monthly)} a month per centre. ${plan.students} students included${plan.cameras ? `, ${plan.cameras} cameras` : ""}.`;
 }
 

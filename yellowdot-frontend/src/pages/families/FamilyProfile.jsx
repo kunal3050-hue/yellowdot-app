@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Pencil, Trash2, UserPlus, X } from "lucide-react";
 import { PageShell, PageHeader, Button, Badge, Modal, useToast } from "../../components/ui";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useAuth } from "../../contexts/AuthContext";
 import familyService, { familyError } from "../../services/familyService";
 import { getStudents } from "../../services/studentService";
 import { ErrorLine } from "../reportCenter/reportKit";
@@ -37,6 +38,7 @@ const ordinal = n => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2
 
 function FamilyProfileDesktop() {
   const { familyId } = useParams();
+  const { can } = useAuth();
   const navigate = useNavigate();
   const { show } = useToast();
 
@@ -171,7 +173,7 @@ function FamilyProfileDesktop() {
                 })}
               </div>
             )}
-            {sib && children.length > 1 && (
+            {sib && children.length > 1 && can("fee-adjustments") && (
               <p style={{ ...muted, margin: "10px 0 0" }}>
                 {sib.enabled
                   ? <>Sibling discount is on. The eldest active child pays full fee; the percentages are set in <Link to="/fee-adjustments?tab=discounts">Discounts &amp; GST</Link>.</>

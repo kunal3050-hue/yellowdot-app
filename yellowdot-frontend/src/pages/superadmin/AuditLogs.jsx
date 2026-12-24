@@ -40,7 +40,7 @@ export default function AuditLogs() {
               {logs.map((l, i) => (
                 <tr key={l.id} style={{ borderBottom: i < logs.length - 1 ? "1px solid #F5F0E8" : "none" }}>
                   <td style={{ padding: "12px 16px", fontWeight: 600, color: "#1C1917" }}>{l.action}</td>
-                  <td style={{ padding: "12px 16px", color: "#57534E", fontFamily: "monospace", fontSize: 12 }}>{l.tenantId}</td>
+                  <td style={{ padding: "12px 16px", color: "#57534E", fontFamily: "monospace", fontSize: 12 }}>{l.tenantId || "Platform"}{l.meta?.changes?.map(c => <div key={c}>{c}</div>)}</td>
                   <td style={{ padding: "12px 16px", color: "#78716C" }}>{l.actorEmail || l.actorUserId}</td>
                   <td style={{ padding: "12px 16px", color: "#A8906A", fontSize: 12 }}>
                     {l.createdAt ? new Date(l.createdAt).toLocaleString() : ""}

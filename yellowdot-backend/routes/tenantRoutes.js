@@ -7,7 +7,8 @@
  * Endpoints:
  *   GET    /api/tenants                          — list all tenants
  *   POST   /api/tenants                          — create tenant
- *   GET    /api/tenants/plans                    — plans and prices
+ *   GET    /api/tenants/plans                    — packages, prices and which modules each includes
+ *   PUT    /api/tenants/plans                    — change them (super_admin / developer)
  *   GET    /api/tenants/:tenantId/plan-usage     — usage and monthly charge
  *   GET    /api/tenants/analytics                — aggregate analytics
  *   GET    /api/tenants/audit-logs               — all audit logs (recent 200)
@@ -62,6 +63,7 @@ const platformOps = [authenticate, authorize("super_admin", "developer", "platfo
 
 // ── Static sub-routes first (before /:tenantId) ───────────────────────────────
 router.get ("/api/tenants/plans",      ...platformOps, ctrl.listPlans);
+router.put ("/api/tenants/plans",      ...superAdminOnly, ctrl.savePlans);
 router.get ("/api/tenants/analytics",  ...platformOps, ctrl.getAnalytics);
 router.get ("/api/tenants/audit-logs", ...platformOps, ctrl.getAuditLogs);
 

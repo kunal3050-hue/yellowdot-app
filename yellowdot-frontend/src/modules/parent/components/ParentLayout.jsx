@@ -173,7 +173,9 @@ function ParentLayoutInner({ children }) {
   const { t } = useTranslation("parent");
   const { pathname } = useLocation();
   const { count: unreadCount } = useUnreadCount();
-  const { any: chatUnread } = useChatUnread();
+  const { planLocks } = useAuth();
+  const hasChat = !planLocks?.some(l => l.feature === "PARENT_CHAT");
+  const { any: chatUnread } = useChatUnread(hasChat);
 
   // Register FCM push notification token once on session start, silently when
   // permission is already granted; the card below asks from a tap otherwise.
@@ -222,7 +224,7 @@ function ParentLayoutInner({ children }) {
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <ChildSwitcher />
           {/* Messages with the centre; a dot when a reply is unread */}
-          <Link to="/parent-chat" aria-label={chatUnread ? t("layout.messagesNewReply") : t("layout.messages")} style={{
+          {hasChat && <Link to="/parent-chat" aria-label={chatUnread ? t("layout.messagesNewReply") : t("layout.messages")} style={{
             position: "relative",
             width: 34, height: 34, borderRadius: radius.sm,
             background: pathname === "/parent-chat" ? colors.yellow100 : colors.surface.raised,
@@ -238,7 +240,7 @@ function ParentLayoutInner({ children }) {
                 border: `2px solid ${colors.surface.background}`,
               }} />
             )}
-          </Link>
+          </Link>}
           {/* Bell icon with unread badge */}
           <Link to="/parent-notifications" aria-label={t("layout.notifications")} style={{
             position: "relative",

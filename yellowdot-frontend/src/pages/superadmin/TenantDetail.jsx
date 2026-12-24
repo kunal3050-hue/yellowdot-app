@@ -352,7 +352,9 @@ export default function TenantDetail() {
                   <div>
                     <div style={{ fontWeight: 600, color: "#1C1917", fontSize: 13 }}>{l.action}</div>
                     <div style={{ fontSize: 12, color: "#78716C", marginTop: 2 }}>
-                      {l.action === "tenant.plan_changed" && `${l.meta?.from} to ${l.meta?.to}, `}by {l.actorEmail || l.actorUserId}
+                      {l.action === "tenant.plan_changed" && `${l.meta?.from} to ${l.meta?.to}, `}
+                      {l.action === "tenant.extras_changed" && `Extras: ${l.meta?.to?.join(", ") || "none"}, `}
+                      by {l.actorEmail || l.actorUserId}
                     </div>
                   </div>
                   <div style={{ fontSize: 12, color: "#A8906A" }}>

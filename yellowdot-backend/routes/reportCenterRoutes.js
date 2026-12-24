@@ -51,8 +51,8 @@ const SECTIONS = [
   { id: "staff",      label: "Staff",                 routeKeys: ["staff-attendance-manage", "staff-leave-approve"], feature: "STAFF_TIME",
     parts: { attendance: "staff-attendance-manage", leave: "staff-leave-approve" } },
   { id: "admissions", label: "Admissions & enrolment", routeKeys: ["admissions"], feature: "ADMISSIONS" },
-  { id: "checklists", label: "Staff checklists",      routeKeys: ["staff-checklists-manage"] },
-  { id: "vaccination", label: "Vaccination & growth", routeKeys: ["vaccination-growth"] },
+  { id: "checklists", label: "Staff checklists",      routeKeys: ["staff-checklists-manage"], feature: "STAFF_CHECKLISTS" },
+  { id: "vaccination", label: "Vaccination & growth", routeKeys: ["vaccination-growth"], feature: "VACCINATION" },
   { id: "tally",      label: "Tally export",          routeKeys: ["expense-profit"], feature: "BILLING", needsExport: true },
 ];
 const BY_ID = Object.fromEntries(SECTIONS.map(s => [s.id, s]));

@@ -27,6 +27,7 @@ const { schoolHHMM } = require("./medicationReminders");
 const sched = require("./vaccineSchedule");
 const svc = require("./vaccinationService");
 const notif = require("./notificationService");
+const { moduleOpen } = require("./planGate");
 const { text } = require("./notificationText");
 
 const TICK_MS       = 15 * 60 * 1000;
@@ -100,6 +101,7 @@ async function runOnce({ now = new Date(), send = defaultSend, force = false } =
 
   const sent = [];
   for (const [schoolId, kids] of bySchool) {
+    if (!(await moduleOpen(schoolId, "VACCINATION"))) continue;
     let schedule, recs;
     try {
       [schedule, recs] = await Promise.all([svc.scheduleFor(schoolId), svc.recordsOfSchool(schoolId)]);

@@ -22,6 +22,7 @@ const { db } = require("../firebaseAdmin");
 const { schoolToday } = require("../utils/schoolDate");
 const { schoolHHMM } = require("./medicationReminders");
 const staffNotif = require("./staffNotificationService");
+const { moduleOpen } = require("./planGate");
 const { OPEN_STAGES } = require("./enquiryService");
 
 const TICK_MS    = 15 * 60 * 1000;
@@ -64,6 +65,7 @@ async function runOnce({
 
   const sent = [];
   for (const [schoolId, rows] of bySchool) {
+    if (!(await moduleOpen(schoolId, "ADMISSIONS"))) continue;
     const allowed = new Set(await holders(schoolId));
     const groups = new Map();   // userId | "_shared" → { due, overdue }
     for (const r of rows) {
