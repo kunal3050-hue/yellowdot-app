@@ -176,6 +176,9 @@ function ChecklistsTab({ meta, toast }) {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(null);        // checklist, or {} for new
   const [starting, setStarting] = useState(null);
+  // Someone just hired: the page they were added on links here with their name.
+  const [params] = useSearchParams();
+  const joiner = params.get("joiner") || "";
   const [showArchived, setShowArchived] = useState(false);
 
   const load = useCallback(async () => {
@@ -206,6 +209,11 @@ function ChecklistsTab({ meta, toast }) {
         <div style={{ flex: 1 }} />
         {meta.can.create && <Button size="sm" variant="primary" leftIcon={<Plus size={14} />} disabled={!options} onClick={() => setEditing({})}>New checklist</Button>}
       </div>
+      {joiner && list && (
+        <p style={{ ...muted, fontSize: 13, marginBottom: 12 }}>
+          {list.some(c => c.kind === "onboarding" && c.status === "active") ? `Press “Start for a new joiner” to begin ${joiner}'s onboarding.` : `Create an onboarding checklist first, then start it for ${joiner}.`}
+        </p>
+      )}
       {!list ? <p style={muted}>Loading…</p> : list.length === 0 ? (
         <Empty icon>No checklists yet. Start with your opening and closing duties: New checklist.</Empty>
       ) : groups.map(g => (
@@ -239,14 +247,14 @@ function ChecklistsTab({ meta, toast }) {
         <ChecklistEditor checklist={editing.id ? editing : null} meta={meta} options={options} toast={toast}
           onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
       )}
-      {starting && <StartOnboarding checklist={starting} options={options} toast={toast} onClose={() => setStarting(null)} />}
+      {starting && <StartOnboarding checklist={starting} joiner={joiner} options={options} toast={toast} onClose={() => setStarting(null)} />}
     </>
   );
 }
 
-function StartOnboarding({ checklist, options, toast, onClose }) {
+function StartOnboarding({ checklist, joiner, options, toast, onClose }) {
   const [who, setWho] = useState("");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(joiner);
   const [dueDate, setDueDate] = useState(() => addDays(localToday(), 7));
   const [saving, setSaving] = useState(false);
   const start = async () => {

@@ -130,6 +130,8 @@ const feeAdjustmentRoutes    = require("./routes/feeAdjustmentRoutes");
 const timetableRoutes        = require("./routes/timetableRoutes");
 const staffChecklistRoutes   = require("./routes/staffChecklistRoutes");
 const transportRoutes        = require("./routes/transportRoutes");
+const hiringRoutes           = require("./routes/hiringRoutes");
+const trainingRoutes         = require("./routes/trainingRoutes");
 const vaccinationRoutes      = require("./routes/vaccinationRoutes");
 const homeActivityRoutes     = require("./routes/homeActivityRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
@@ -159,6 +161,7 @@ const enquiryFollowUps       = require("./services/enquiryFollowUps");
 const milestoneScheduler     = require("./services/milestoneScheduler");
 const staffChecklistScheduler = require("./services/staffChecklistScheduler");
 const reelIdeaReminders       = require("./services/reelIdeaReminders");
+const staffDevelopmentReminders = require("./services/staffDevelopmentReminders");
 const billingNotifications   = require("./services/billingNotifications");
 const vaccineReminders       = require("./services/vaccineReminders");
 const homeActivityReminders  = require("./services/homeActivityReminders");
@@ -225,6 +228,8 @@ app.use(multiBranchRoutes);    // /api/multi-branch/*, /api/centre-groups/* (Mul
 app.use(feeAdjustmentRoutes);  // /api/fee-adjustments/* (Discounts, Late Fees, Refunds & GST — owners/admins, desktop only)
 app.use(timetableRoutes);      // /api/timetable/*     (Timetable — admins edit, teachers view)
 app.use(staffChecklistRoutes); // /api/staff-checklists/* (Staff Checklists — staff tick, managers build)
+app.use(hiringRoutes);         // /api/hiring/*, /api/public/jobs/* (Staff Hiring — owners/admins; public apply page)
+app.use(trainingRoutes);       // /api/training/*      (Staff Training — my training, managers run it)
 app.use(transportRoutes);      // /api/transport/*     (Transport — routes, trips, live van location)
 app.use(vaccinationRoutes);    // /api/vaccination/*   (Vaccination & growth — schedule, doses, height/weight)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)
@@ -695,6 +700,8 @@ if (require.main === module) {
     staffChecklistScheduler.start();
     // Same guard: tests must never send Monday reel ideas.
     reelIdeaReminders.start();
+    // Same guard: tests must never send training or interview reminders.
+    staffDevelopmentReminders.start();
     billingNotifications.start();
     // Same guard: tests must never push vaccine reminders to parents.
     vaccineReminders.start();

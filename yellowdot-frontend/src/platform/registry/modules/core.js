@@ -29,6 +29,8 @@ export const authModule = defineModule({
     // session but no permission key — ProtectedRoute sends people there.
     { path: "/privacy",            public: true },
     { path: "/terms",              public: true },
+    // A job opening's apply page (Staff Hiring): the link schools share.
+    { path: "/jobs/:openingId",    public: true },
     { path: "/accept-terms",       public: true },
     { path: "/unauthorized",       public: true },
     { path: "/select-center",      public: true },

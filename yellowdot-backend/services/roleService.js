@@ -231,6 +231,10 @@ const MODULE_ROUTE_MAP = {
   // Staff Checklists: my lists (every staff role) and building / compliance.
   staff_checklists:        ["staff-checklists"],
   staff_checklists_manage: ["staff-checklists-manage"],
+  // Staff Hiring & Training: applicants, my training, and running training.
+  staff_hiring:            ["staff-hiring"],
+  staff_training:          ["staff-training"],
+  staff_training_manage:   ["staff-training-manage"],
   transport:          ["transport"],
   vaccination_growth: ["vaccination-growth"],
   assessments:        ["assessments"],
@@ -434,6 +438,10 @@ const SYSTEM_ROLES = [
       // Staff Checklists: build checklists, start onboarding, see compliance.
       staff_checklists: { view: true },
       staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+      // Staff Hiring & Training: openings and applicants, trainings, records, sessions, courses.
+      staff_hiring:   { view: true, create: true, edit: true, approve: true, delete: true },
+      staff_training: { view: true },
+      staff_training_manage: { view: true, create: true, edit: true, delete: true },
       // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
       transport:     { view: true, create: true, edit: true, delete: true, mark: true },
       // Vaccination & growth: IAP schedule, dose records and verification, height/weight vs WHO (routes/vaccinationRoutes.js).
@@ -516,6 +524,10 @@ const SYSTEM_ROLES = [
       // Staff Checklists: build checklists, start onboarding, see compliance.
       staff_checklists: { view: true },
       staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+      // Staff Hiring & Training: openings and applicants, trainings, records, sessions, courses.
+      staff_hiring:   { view: true, create: true, edit: true, approve: true, delete: true },
+      staff_training: { view: true },
+      staff_training_manage: { view: true, create: true, edit: true, delete: true },
       // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
       transport:     { view: true, create: true, edit: true, delete: true, mark: true },
       // Vaccination & growth: IAP schedule, dose records and verification, height/weight vs WHO (routes/vaccinationRoutes.js).
@@ -590,6 +602,10 @@ const SYSTEM_ROLES = [
       // Staff Checklists: build checklists, start onboarding, see compliance.
       staff_checklists: { view: true },
       staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+      // Staff Hiring & Training: openings and applicants, trainings, records, sessions, courses.
+      staff_hiring:   { view: true, create: true, edit: true, approve: true, delete: true },
+      staff_training: { view: true },
+      staff_training_manage: { view: true, create: true, edit: true, delete: true },
       // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
       transport:     { view: true, create: true, edit: true, delete: true, mark: true },
       // Vaccination & growth: IAP schedule, dose records and verification, height/weight vs WHO (routes/vaccinationRoutes.js).
@@ -631,6 +647,8 @@ const SYSTEM_ROLES = [
       home_activities:   { view: true, create: true, edit: true },
       // Teachers see their class's timetable; admins build it.
       timetable:         { view: true },
+      // Staff Training: their own training, certificates and courses.
+      staff_training:    { view: true },
       // Staff Checklists: ticks the duty lists assigned to them.
       staff_checklists:  { view: true },
       // Teachers can run a van trip (attendant on the phone) and see the routes.
@@ -668,6 +686,8 @@ const SYSTEM_ROLES = [
       // and records payments. No "delete", so voiding an invoice, crediting
       // one and reversing a payment stay with the owner/admin tier.
       billing:    { view: true, create: true, edit: true, delete: false },
+      // Staff Training: their own training, certificates and courses.
+      staff_training:    { view: true },
       // Staff Checklists: ticks the duty lists assigned to them.
       staff_checklists: { view: true },
     },
@@ -691,6 +711,8 @@ const SYSTEM_ROLES = [
       // Visitor Management: the front desk's gate log. One permission: whoever
       // holds the page signs visitors in and out and books expected ones.
       visitors:      { view: true },
+      // Staff Training: their own training, certificates and courses.
+      staff_training:    { view: true },
       // Staff Checklists: ticks the duty lists assigned to them.
       staff_checklists: { view: true },
       // Transport: the front desk can run a van trip and see the routes.

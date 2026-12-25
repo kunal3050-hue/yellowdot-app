@@ -134,6 +134,10 @@ export const PERMISSION_CATEGORIES = [
       // Staff Checklists (routes/staffChecklistRoutes.js): ticking my lists, and building them.
       { id: "staff_checklists",         label: "Staff Checklists (my lists)", actions: ["view"] },
       { id: "staff_checklists_manage",  label: "Staff Checklists (manage)",   actions: ["view", "create", "edit", "delete"] },
+      // Hiring and Training (routes/hiringRoutes.js, routes/trainingRoutes.js).
+      { id: "staff_hiring",             label: "Staff Hiring",                actions: ["view", "create", "edit", "approve", "delete"] },
+      { id: "staff_training",           label: "Staff Training (self)",       actions: ["view"] },
+      { id: "staff_training_manage",    label: "Staff Training (manage)",     actions: ["view", "create", "edit", "delete"] },
       { id: "staff_payroll",            label: "Staff Payroll (self)",        actions: ["view"] },
       { id: "staff_payroll_manage",     label: "Staff Payroll (process)",     actions: ["view"] },
       { id: "staff_performance",        label: "Staff Performance (self)",    actions: ["view"] },
@@ -307,6 +311,9 @@ const MODULE_ROUTE_MAP = {
   staff_leave_manage:       ["staff-leave-approve", "staff-leave-types"],
   staff_checklists:         ["staff-checklists"],
   staff_checklists_manage:  ["staff-checklists-manage"],
+  staff_hiring:             ["staff-hiring"],
+  staff_training:           ["staff-training"],
+  staff_training_manage:    ["staff-training-manage"],
   staff_payroll:            ["staff-payroll"],
   staff_payroll_manage:     ["staff-payroll-process"],
   staff_performance:        ["staff-performance"],
@@ -642,6 +649,20 @@ export const PERMISSION_DESCRIPTIONS = {
   staff_leave:              { view: "View your own leave record" },
   staff_leave_manage:       { view: "Approve leave and manage leave types for others" },
   staff_checklists:         { view: "See and tick the checklists assigned to you, with notes and photos" },
+  staff_hiring:             {
+    view:    "See job openings, applicants, their CVs and interviews",
+    create:  "Add openings and applicants",
+    edit:    "Change openings and applicants, move stages, set interviews",
+    approve: "Hire an applicant or mark them not selected",
+    delete:  "Delete applicants with their details, and empty openings",
+  },
+  staff_training:           { view: "See your own training, take courses and send in certificates" },
+  staff_training_manage:    {
+    view:   "See everyone's training records and who is missing what",
+    create: "Add trainings, records and sessions",
+    edit:   "Change trainings, courses and records, confirm what staff send in, mark attendance",
+    delete: "Archive trainings and delete records",
+  },
   staff_checklists_manage:  {
     view:   "See today's checklists for everyone, completion history and the Report Center section",
     create: "Create checklists and start onboarding for a new joiner",

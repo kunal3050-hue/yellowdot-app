@@ -185,6 +185,9 @@ async function seedRoles() {
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        staff_hiring: { view: true, create: true, edit: true, approve: true, delete: true },
+        staff_training: { view: true },
+        staff_training_manage: { view: true, create: true, edit: true, delete: true },
         transport:     { view: true, create: true, edit: true, delete: true, mark: true },
         vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
@@ -211,6 +214,9 @@ async function seedRoles() {
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        staff_hiring: { view: true, create: true, edit: true, approve: true, delete: true },
+        staff_training: { view: true },
+        staff_training_manage: { view: true, create: true, edit: true, delete: true },
         transport:     { view: true, create: true, edit: true, delete: true, mark: true },
         vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
@@ -236,6 +242,9 @@ async function seedRoles() {
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        staff_hiring: { view: true, create: true, edit: true, approve: true, delete: true },
+        staff_training: { view: true },
+        staff_training_manage: { view: true, create: true, edit: true, delete: true },
         transport:     { view: true, create: true, edit: true, delete: true, mark: true },
         vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
@@ -264,6 +273,7 @@ async function seedRoles() {
         timetable:    { view: true },
         // Mirroring roleService.SYSTEM_ROLES: ticks their duty lists.
         staff_checklists: { view: true },
+        staff_training: { view: true },
         transport:    { view: true, mark: true },
         vaccination_growth: { view: true, mark: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers rate, remark and submit.
@@ -295,6 +305,7 @@ async function seedRoles() {
         // Visitor Management, mirroring roleService.SYSTEM_ROLES (one permission).
         visitors:    { view: true },
         staff_checklists: { view: true },
+        staff_training: { view: true },
         // Transport, mirroring roleService.SYSTEM_ROLES: runs van trips.
         transport:   { view: true, mark: true },
         // Vaccination & growth, mirroring roleService.SYSTEM_ROLES.
@@ -311,6 +322,7 @@ async function seedRoles() {
         // "delete", so voids, credit notes and reversals stay admin-tier.
         billing:     { view: true, create: true, edit: true },
         staff_checklists: { view: true },
+        staff_training: { view: true },
       },
     },
   };
@@ -680,6 +692,7 @@ async function main() {
     "lessonPlans", "curriculumActivities", "homeActivities", "homeActivityResponses", "homeActivityPhotos", "homeActivityReminders", "timetables", "timetableChanges", "transportRoutes", "transportTrips", "vaccineSchedules", "vaccineRecords", "vaccineCardPhotos", "growthMeasurements", "vaccineReminderClaims",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
     "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
+    "jobOpenings", "jobApplicants", "jobApplicantActivity", "trainings", "trainingRecords", "trainingSessions", "staffDevelopmentReminders",
   ]);
 
   const students = buildStudents();
@@ -703,6 +716,7 @@ async function main() {
     expenses:  await require("./seedExpenseDemo").seedExpenses({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO }),
     timetable: await require("./seedTimetableDemo").seedTimetables({ db, SCHOOL_ID, TODAY_ISO }),
     checklists: await require("./seedStaffChecklistsDemo").seedStaffChecklists({ db, SCHOOL_ID, TODAY_ISO }),
+    development: await require("./seedStaffDevelopmentDemo").seedStaffDevelopment({ db, SCHOOL_ID, TODAY_ISO }),
     transport: await require("./seedTransportDemo").seedTransport({ db, SCHOOL_ID, TODAY_ISO, students }),
     homeActivities: await require("./seedHomeActivitiesDemo").seedHomeActivities({ db, SCHOOL_ID, TODAY_ISO, students }),
     vaccination: await require("./seedVaccinationDemo").seedVaccination({ db, SCHOOL_ID, TODAY_ISO, students }),
@@ -724,6 +738,7 @@ async function main() {
   console.log(`   expenses        ${counts.expenses.expenses} over three months, ${counts.expenses.pending} waiting for approval`);
   console.log(`   timetables      ${counts.timetable.templates} class weeks, ${counts.timetable.changes} day changes (sports day, school holiday)`);
   console.log(`   checklists      ${counts.checklists.checklists} (one of each kind), ${counts.checklists.runs} runs, ${counts.checklists.finished} finished; one onboarding under way`);
+  console.log(`   hiring          ${counts.development.openings} openings, ${counts.development.applicants} applicants; ${counts.development.trainings} trainings, ${counts.development.records} records, ${counts.development.sessions} sessions`);
   console.log(`   transport       ${counts.transport.routes} routes, ${counts.transport.riders} riders, this morning's trip done (afternoon free to start)`);
   console.log(`   home activities ${counts.homeActivities.activities} in the parent demo class, ${counts.homeActivities.responses} answers`);
   console.log(`   vaccination     ${counts.vaccination.records} dose records (${counts.vaccination.toVerify} to verify), ${counts.vaccination.measurements} height/weight entries (${counts.vaccination.flagged} flagged)`);
