@@ -131,6 +131,7 @@ const timetableRoutes        = require("./routes/timetableRoutes");
 const staffChecklistRoutes   = require("./routes/staffChecklistRoutes");
 const transportRoutes        = require("./routes/transportRoutes");
 const vaccinationRoutes      = require("./routes/vaccinationRoutes");
+const homeActivityRoutes     = require("./routes/homeActivityRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
@@ -160,6 +161,8 @@ const staffChecklistScheduler = require("./services/staffChecklistScheduler");
 const reelIdeaReminders       = require("./services/reelIdeaReminders");
 const billingNotifications   = require("./services/billingNotifications");
 const vaccineReminders       = require("./services/vaccineReminders");
+const homeActivityReminders  = require("./services/homeActivityReminders");
+const homeActivitySvc        = require("./services/homeActivityService");
 
 // ── Services (for inline routes below) ────────────────────────────
 const studentSvc        = require("./services/studentService");
@@ -210,6 +213,7 @@ app.use(incidentRoutes);       // /api/incidents/* (Incident Reports — staff C
 app.use(visitorRoutes);        // /api/visitors/* (Visitor Management — front desk gate log)
 app.use(consentFormRoutes);    // /api/consent-forms/* (Digital Forms & Consent — staff side)
 app.use(languageRoutes);       // /api/languages/*     (app language — own choice + school's offered languages)
+app.use(homeActivityRoutes);   // /api/home-activities/* (Home activities — weekly ideas for families)
 app.use(lessonPlanRoutes);     // /api/lesson-plans/*  (Lesson Plans & Curriculum — staff side)
 app.use(assessmentRoutes);     // /api/assessments/*   (Assessments & Progress Reports — staff side)
 app.use(enquiryRoutes);        // /api/enquiries/*     (Admissions & Enquiries — staff only)
@@ -418,6 +422,7 @@ app.delete("/delete-student/:id", authenticate, authorize("admin","super_admin",
     const { actorUserId } = resolveContext(req);
     // First, so a failure leaves the child in place and the delete can be retried.
     await studentDocSvc.removeAllFor({ schoolId: student.schoolId, studentId: student.studentId });
+    await homeActivitySvc.removeAllFor({ schoolId: student.schoolId, studentId: student.studentId });
     const deleted = await studentSvc.remove(req.params.id, { actorUserId });
     if (!deleted) return res.status(404).json({ success: false, message: "Student not found" });
     res.json({ success: true, message: "Student deleted successfully" });
@@ -693,6 +698,7 @@ if (require.main === module) {
     billingNotifications.start();
     // Same guard: tests must never push vaccine reminders to parents.
     vaccineReminders.start();
+    homeActivityReminders.start();
   });
 
 }

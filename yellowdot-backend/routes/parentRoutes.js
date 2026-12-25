@@ -44,6 +44,7 @@ const medicationSvc                  = require("../services/medicationService");
 const chatSvc                        = require("../services/chatService");
 const consentSvc                     = require("../services/consentFormService");
 const lessonSvc                      = require("../services/lessonPlanService");
+const homeActivitySvc                = require("../services/homeActivityService");
 const timetableSvc                   = require("../services/timetableService");
 const transportSvc                   = require("../services/transportService");
 const inventorySvc                   = require("../services/inventoryService");
@@ -52,6 +53,8 @@ const assessSvc                      = require("../services/assessmentService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
 const { text } = require("../services/notificationText");
+
+const { sendFile } = require("../utils/sendFile");
 
 // ── Parent-only guard ──────────────────────────────────────────────
 function parentOnly(req, res, next) {
@@ -981,6 +984,45 @@ router.get("/api/parent/health/doses/:code/photo", loadParent, async (req, res) 
     res.json({ photo: record.hasPhoto ? await vaccinationSvc.getPhoto(record.id) : "" });
   } catch (e) { sendHealthError(res, e, "GET /api/parent/health/doses/:code/photo"); }
 });
+
+// ── Home activities ────────────────────────────────────────────────
+// What the class's teacher sent for the week. The family marks one done with
+// an optional photo and note, and sees the teacher's heart or reply. Only a
+// linked child, and only activities sent to that child's class.
+
+const homeActivity = (where, fn, status = 200) => async (req, res) => {
+  try {
+    const studentId = String(req.body?.studentId || req.query.studentId || req.parent.studentIds?.[0] || "");
+    const child = req.parent.studentIds?.includes(studentId) ? await lessonSvc.childById(studentId, req.parent.schoolId) : null;
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const out = await fn(req, child, req.parent.schoolId, res);
+    if (!res.headersSent) res.status(status).json(out);
+  } catch (e) {
+    if (e && e.name === "HomeActivityError") return res.status(e.status).json({ error: e.message, code: e.code });
+    console.error(`[${where}]`, e?.message);
+    res.status(500).json({ error: "Could not load home activities. Please try again." });
+  }
+};
+
+// GET ?studentId=&week=YYYY-MM-DD
+router.get("/api/parent/home-activities", loadParent, homeActivity("GET parent home-activities", (req, child, schoolId) =>
+  homeActivitySvc.forParent(child, schoolId, req.query.week)));
+
+// POST /:id/done { studentId, note, photo } — photo left out keeps the one there, "" removes it.
+router.post("/api/parent/home-activities/:id/done", loadParent, homeActivity("POST parent home-activities done", async (req, child, schoolId) => ({
+  response: await homeActivitySvc.respond(req.params.id, child, req.body || {}, { schoolId, parent: parentActor(req) }),
+})));
+
+router.delete("/api/parent/home-activities/:id/done", loadParent, homeActivity("DELETE parent home-activities done", (req, child, schoolId) =>
+  homeActivitySvc.undo(req.params.id, child, { schoolId })));
+
+router.get("/api/parent/home-activities/:id/photo", loadParent, homeActivity("GET parent home-activities photo", async (req, child, schoolId) => ({
+  photo: await homeActivitySvc.parentPhoto(req.params.id, child, schoolId),
+})));
+
+router.get("/api/parent/home-activities/:id/files/:fileId", loadParent, homeActivity("GET parent home-activities file", async (req, child, schoolId, res) => {
+  sendFile(res, await homeActivitySvc.parentFile(req.params.id, req.params.fileId, child, schoolId));
+}));
 
 router.parentOnly = parentOnly;
 

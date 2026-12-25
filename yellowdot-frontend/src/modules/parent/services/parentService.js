@@ -10,6 +10,7 @@
  */
 
 import { api } from "../../../services/authService";
+import { saveBlob } from "../../../services/studentDocumentService";
 
 export async function getParentProfile() {
   const { data } = await api.get("/api/parent/me");
@@ -340,6 +341,31 @@ export async function skipVaccine(studentId, code, reason) {
 export async function withdrawVaccine(studentId, code) {
   const { data } = await api.delete(`/api/parent/health/doses/${encodeURIComponent(code)}`, { params: { studentId } });
   return data;
+}
+
+// ── Home activities ─────────────────────────────────────────────────
+/** { today, week, prevWeek, nextWeek, className, activities: [{ id, title, …, files, response | null }] } */
+export async function getHomeActivities(studentId, week) {
+  const { data } = await api.get("/api/parent/home-activities", { params: { studentId, ...(week ? { week } : {}) } });
+  return data;
+}
+/** { note, photo } — photo undefined keeps the one there, "" removes it. */
+export async function markHomeActivity(studentId, id, body) {
+  const { data } = await api.post(`/api/parent/home-activities/${encodeURIComponent(id)}/done`, { studentId, ...body });
+  return data.response;
+}
+export async function undoHomeActivity(studentId, id) {
+  await api.delete(`/api/parent/home-activities/${encodeURIComponent(id)}/done`, { params: { studentId } });
+}
+export async function getHomeActivityPhoto(studentId, id) {
+  const { data } = await api.get(`/api/parent/home-activities/${encodeURIComponent(id)}/photo`, { params: { studentId } });
+  return data.photo;
+}
+/** Worksheets are private, so one is fetched with the parent's own sign-in and then saved. */
+export async function openHomeActivityFile(studentId, id, file) {
+  const { data } = await api.get(`/api/parent/home-activities/${encodeURIComponent(id)}/files/${encodeURIComponent(file.id)}`,
+    { params: { studentId }, responseType: "blob", timeout: 120_000 });
+  saveBlob(data, file.fileName);
 }
 
 // ── School store ────────────────────────────────────────────────────

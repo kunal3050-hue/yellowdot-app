@@ -40,6 +40,7 @@ const MODULES = [
   { emoji: "🕘", labelKey: "modules.timetable", to: "/parent-timetable",   active: true, feature: "TIMETABLE" },
   { emoji: "🚌", labelKey: "modules.transport", to: "/parent-transport",   active: true, feature: "TRANSPORT" },
   { emoji: "📚", labelKey: "modules.learning", to: "/parent-lessons",     active: true, feature: "LESSON_PLANS" },
+  { emoji: "🏡", labelKey: "modules.homeActivities", to: "/parent-home-activities", active: true, feature: "HOME_ACTIVITIES" },
   { emoji: "📊", labelKey: "modules.progress", to: "/parent-reports",     active: true, feature: "ASSESSMENTS" },
   { emoji: "💳", labelKey: "modules.fees", to: "/parent-fees",        active: true, feature: "BILLING" },
   { emoji: "🛍️", labelKey: "modules.store", to: "/parent-store",       active: true, feature: "INVENTORY" },

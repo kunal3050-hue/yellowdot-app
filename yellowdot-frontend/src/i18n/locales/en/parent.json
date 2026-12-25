@@ -55,7 +55,8 @@
     "fees": "Fees",
     "transport": "Van",
     "store": "School Store",
-    "health": "Vaccines & Growth"
+    "health": "Vaccines & Growth",
+    "homeActivities": "Home Activities"
   },
   "dailyCare": {
     "title": "Daily Care",
@@ -927,5 +928,34 @@
     "noMeasurements": "The school has not measured {{name}} yet.",
     "chartNote": "The shaded area is the WHO range most healthy children fall in; the dashed line is the WHO average. Every child grows at their own pace.",
     "noBands": "The WHO range cannot be drawn until the school has the date of birth and gender."
+  },
+  "homeAct": {
+    "title": "Home activities",
+    "subtitle": "Simple things to try with {{name}} at home",
+    "loadFailed": "Could not load home activities.",
+    "saveFailed": "Could not save. Please try again.",
+    "fileFailed": "Could not open the worksheet. Please try again.",
+    "photoFailed": "Could not use that photo. Please try another.",
+    "progress": "{{done}} of {{total}} done",
+    "empty": "Nothing has been sent for this week yet. You will get an alert when the teacher sends something.",
+    "mins_one": "{{count}} minute",
+    "mins_other": "{{count}} minutes",
+    "need": "You need:",
+    "done": "Done ✓",
+    "weDidIt": "We did it!",
+    "change": "Change photo or note",
+    "undo": "Undo",
+    "undoConfirm": "Mark this as not done? Your photo and note will be removed.",
+    "yourPhoto": "Your photo",
+    "lovedBy": "{{name}} loved this",
+    "howWasIt": "How was it?",
+    "optional": "Add a photo or a few words about {{name}}, or just save.",
+    "addPhoto": "Add a photo",
+    "removePhoto": "Remove photo",
+    "photoSent": "Your photo is saved.",
+    "note": "Note (optional)",
+    "notePlaceholder": "What did your child enjoy?",
+    "saveDone": "Mark as done",
+    "whoSees": "Only the school's staff can see your photo and note."
   }
 }

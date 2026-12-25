@@ -181,6 +181,7 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        home_activities: { view: true, create: true, edit: true, delete: true },
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
@@ -206,6 +207,7 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        home_activities: { view: true, create: true, edit: true, delete: true },
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
@@ -230,6 +232,7 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        home_activities: { view: true, create: true, edit: true, delete: true },
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
@@ -257,6 +260,7 @@ async function seedRoles() {
         consent_forms: { view: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers plan, tick and share weeks.
         lesson_plans: { view: true, create: true, edit: true },
+        home_activities: { view: true, create: true, edit: true },
         timetable:    { view: true },
         // Mirroring roleService.SYSTEM_ROLES: ticks their duty lists.
         staff_checklists: { view: true },
@@ -673,7 +677,7 @@ async function main() {
   await wipe([
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "enquiryActivity", "enquiryReminders", "roles", "users",
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
-    "lessonPlans", "curriculumActivities", "timetables", "timetableChanges", "transportRoutes", "transportTrips", "vaccineSchedules", "vaccineRecords", "vaccineCardPhotos", "growthMeasurements", "vaccineReminderClaims",
+    "lessonPlans", "curriculumActivities", "homeActivities", "homeActivityResponses", "homeActivityPhotos", "homeActivityReminders", "timetables", "timetableChanges", "transportRoutes", "transportTrips", "vaccineSchedules", "vaccineRecords", "vaccineCardPhotos", "growthMeasurements", "vaccineReminderClaims",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
     "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
   ]);
@@ -700,6 +704,7 @@ async function main() {
     timetable: await require("./seedTimetableDemo").seedTimetables({ db, SCHOOL_ID, TODAY_ISO }),
     checklists: await require("./seedStaffChecklistsDemo").seedStaffChecklists({ db, SCHOOL_ID, TODAY_ISO }),
     transport: await require("./seedTransportDemo").seedTransport({ db, SCHOOL_ID, TODAY_ISO, students }),
+    homeActivities: await require("./seedHomeActivitiesDemo").seedHomeActivities({ db, SCHOOL_ID, TODAY_ISO, students }),
     vaccination: await require("./seedVaccinationDemo").seedVaccination({ db, SCHOOL_ID, TODAY_ISO, students }),
   };
 
@@ -720,6 +725,7 @@ async function main() {
   console.log(`   timetables      ${counts.timetable.templates} class weeks, ${counts.timetable.changes} day changes (sports day, school holiday)`);
   console.log(`   checklists      ${counts.checklists.checklists} (one of each kind), ${counts.checklists.runs} runs, ${counts.checklists.finished} finished; one onboarding under way`);
   console.log(`   transport       ${counts.transport.routes} routes, ${counts.transport.riders} riders, this morning's trip done (afternoon free to start)`);
+  console.log(`   home activities ${counts.homeActivities.activities} in the parent demo class, ${counts.homeActivities.responses} answers`);
   console.log(`   vaccination     ${counts.vaccination.records} dose records (${counts.vaccination.toVerify} to verify), ${counts.vaccination.measurements} height/weight entries (${counts.vaccination.flagged} flagged)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 

@@ -208,6 +208,30 @@ export const lessonPlansModule = defineModule({
 });
 
 /**
+ * Home activities — a few things a week for families to try at home,
+ * suggested from the class's lesson plan. Teachers send them, with worksheets,
+ * and see which families joined in; parents answer at /parent-home-activities.
+ */
+export const homeActivitiesModule = defineModule({
+  id: "home-activities",
+  label: "Home Activities",
+  icon: "House",
+  category: "academics",
+  capability: "home_activities.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["home activities", "home activity", "homework", "worksheet", "worksheets", "try at home", "parents", "activity", "holiday homework"],
+  surfaces: { care: { order: 65, roles: { teacher: 21, admin: 65 } } },
+  routes: [
+    {
+      path: "/home-activities", routeKey: "home-activities", label: "Home Activities", icon: "House",
+      nav: [{ category: "academics", order: 60.5 }],
+      grid: { section: "academics", label: "Home Activities", icon: "House",
+              description: "Send families simple things to try at home that follow the week's lesson plan." },
+    },
+  ],
+});
+
+/**
  * Timetable — each class's repeating Monday–Saturday schedule and day changes
  * (holidays, special days), with the week's lesson plan activities by
  * learning area. Admins build it on a computer; teachers and parents read it
@@ -259,5 +283,5 @@ export const assessmentsModule = defineModule({
 export default [
   academicsClassesModule, academicsBatchesModule, academicsTeacherAllocationModule,
   academicsClassroomAllocationModule, academicsStudentAllocationModule, myClassesModule, childJourneyModule,
-  certificatesModule, lessonPlansModule, timetableModule, assessmentsModule,
+  certificatesModule, lessonPlansModule, homeActivitiesModule, timetableModule, assessmentsModule,
 ];

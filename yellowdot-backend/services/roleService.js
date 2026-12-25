@@ -226,6 +226,7 @@ const MODULE_ROUTE_MAP = {
   visitors:           ["visitors"],
   consent_forms:      ["consent-forms"],
   lesson_plans:       ["lesson-plans"],
+  home_activities:    ["home-activities"],
   timetable:          ["timetable"],
   // Staff Checklists: my lists (every staff role) and building / compliance.
   staff_checklists:        ["staff-checklists"],
@@ -426,6 +427,8 @@ const SYSTEM_ROLES = [
       // Lesson Plans & Curriculum: the year plan, deleting plans and other
       // people's library activities are this tier (routes/lessonPlanRoutes.js).
       lesson_plans:  { view: true, create: true, edit: true, delete: true },
+      // Home activities: weekly ideas sent to a class's families (routes/homeActivityRoutes.js).
+      home_activities: { view: true, create: true, edit: true, delete: true },
       // Timetable: weekly schedules per class and day changes (routes/timetableRoutes.js).
       timetable:     { view: true, create: true, edit: true, delete: true },
       // Staff Checklists: build checklists, start onboarding, see compliance.
@@ -506,6 +509,8 @@ const SYSTEM_ROLES = [
       // Lesson Plans & Curriculum: the year plan, deleting plans and other
       // people's library activities are this tier (routes/lessonPlanRoutes.js).
       lesson_plans:  { view: true, create: true, edit: true, delete: true },
+      // Home activities: weekly ideas sent to a class's families (routes/homeActivityRoutes.js).
+      home_activities: { view: true, create: true, edit: true, delete: true },
       // Timetable: weekly schedules per class and day changes (routes/timetableRoutes.js).
       timetable:     { view: true, create: true, edit: true, delete: true },
       // Staff Checklists: build checklists, start onboarding, see compliance.
@@ -578,6 +583,8 @@ const SYSTEM_ROLES = [
       // Lesson Plans & Curriculum: the year plan, deleting plans and other
       // people's library activities are this tier (routes/lessonPlanRoutes.js).
       lesson_plans:  { view: true, create: true, edit: true, delete: true },
+      // Home activities: weekly ideas sent to a class's families (routes/homeActivityRoutes.js).
+      home_activities: { view: true, create: true, edit: true, delete: true },
       // Timetable: weekly schedules per class and day changes (routes/timetableRoutes.js).
       timetable:     { view: true, create: true, edit: true, delete: true },
       // Staff Checklists: build checklists, start onboarding, see compliance.
@@ -620,6 +627,8 @@ const SYSTEM_ROLES = [
       consent_forms:     { view: true },
       // Teachers plan their class's weeks, tick activities done and share them.
       lesson_plans:      { view: true, create: true, edit: true },
+      // Teachers send their class home activities and answer families.
+      home_activities:   { view: true, create: true, edit: true },
       // Teachers see their class's timetable; admins build it.
       timetable:         { view: true },
       // Staff Checklists: ticks the duty lists assigned to them.
