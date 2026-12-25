@@ -324,6 +324,59 @@
       "title_other": "{{count}} चेकलिस्ट पूरी नहीं हुईं",
       "message": "{{lists}}।"
     },
+    "staffJobApplication": {
+      "title": "नया आवेदन: {{job}}",
+      "message": "{{name}} ने आवेदन किया है।"
+    },
+    "staffInterviewSet": {
+      "title": "{{date}} को {{time}} पर इंटरव्यू",
+      "message": "आपको {{job}} के लिए {{name}} का इंटरव्यू लेना है।",
+      "message_place": "आपको {{job}} के लिए {{name}} का इंटरव्यू लेना है। जगह: {{place}}।"
+    },
+    "staffInterviewToday": {
+      "title": "आज {{time}} पर इंटरव्यू",
+      "message": "{{name}}, {{job}} के लिए।",
+      "message_place": "{{name}}, {{job}} के लिए। जगह: {{place}}।"
+    },
+    "staffTrainingSentIn": {
+      "title": "ट्रेनिंग जाँचें: {{name}}",
+      "message": "{{name}} ने {{training}} भेजी है। जाँचने के बाद ही यह गिनी जाएगी।"
+    },
+    "staffTrainingConfirmed": {
+      "title": "ट्रेनिंग की पुष्टि हुई",
+      "message": "{{training}} आपके रिकॉर्ड में जुड़ गई है।"
+    },
+    "staffTrainingSentBack": {
+      "title": "कृपया देखें: {{training}}",
+      "message": "ऑफ़िस ने इसे वापस भेजा: {{reason}}"
+    },
+    "staffTrainingExpiring": {
+      "title": "जल्द नवीनीकरण करें: {{training}}",
+      "message": "इसकी अवधि {{date}} को खत्म होगी।"
+    },
+    "staffTrainingExpired": {
+      "title": "अवधि खत्म: {{training}}",
+      "message": "इसकी अवधि {{date}} को खत्म हो गई। कृपया इसे दोबारा करें।"
+    },
+    "staffTrainingInvited": {
+      "title": "ट्रेनिंग: {{training}}",
+      "message": "{{date}} को {{time}} पर।",
+      "message_place": "{{date}} को {{time}} पर। जगह: {{place}}।"
+    },
+    "staffTrainingTomorrow": {
+      "title": "कल ट्रेनिंग: {{training}}",
+      "message": "{{date}}, {{time}} पर।",
+      "message_place": "{{date}}, {{time}} पर। जगह: {{place}}।"
+    },
+    "staffTrainingCancelled": {
+      "title": "ट्रेनिंग रद्द: {{training}}",
+      "message": "{{date}} को {{time}} की ट्रेनिंग नहीं होगी।",
+      "message_place": "{{date}} को {{time}} की ट्रेनिंग ({{place}}) नहीं होगी।"
+    },
+    "staffTrainingWeekly": {
+      "title": "इस हफ़्ते स्टाफ़ ट्रेनिंग",
+      "message": "बाकी या अवधि खत्म: {{lacking}}। जल्द खत्म होने वाली: {{expiring}}।"
+    },
     "transportBoarded": {
       "title": "🚌 {{name}} वैन में बैठ गए",
       "message": "{{name}} {{time}} पर {{stop}} से वैन में बैठे।"

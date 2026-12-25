@@ -324,6 +324,59 @@
       "title_other": "{{count}} चेकलिस्ट पूर्ण झाल्या नाहीत",
       "message": "{{lists}}."
     },
+    "staffJobApplication": {
+      "title": "नवीन अर्ज: {{job}}",
+      "message": "{{name}} यांनी अर्ज केला आहे."
+    },
+    "staffInterviewSet": {
+      "title": "{{date}} रोजी {{time}} वाजता मुलाखत",
+      "message": "तुम्हाला {{job}} साठी {{name}} यांची मुलाखत घ्यायची आहे.",
+      "message_place": "तुम्हाला {{job}} साठी {{name}} यांची मुलाखत घ्यायची आहे. ठिकाण: {{place}}."
+    },
+    "staffInterviewToday": {
+      "title": "आज {{time}} वाजता मुलाखत",
+      "message": "{{name}}, {{job}} साठी.",
+      "message_place": "{{name}}, {{job}} साठी. ठिकाण: {{place}}."
+    },
+    "staffTrainingSentIn": {
+      "title": "प्रशिक्षण तपासा: {{name}}",
+      "message": "{{name}} यांनी {{training}} पाठवले आहे. तपासल्यावरच ते धरले जाईल."
+    },
+    "staffTrainingConfirmed": {
+      "title": "प्रशिक्षण मान्य झाले",
+      "message": "{{training}} तुमच्या नोंदीत जोडले आहे."
+    },
+    "staffTrainingSentBack": {
+      "title": "कृपया पाहा: {{training}}",
+      "message": "ऑफिसने हे परत पाठवले: {{reason}}"
+    },
+    "staffTrainingExpiring": {
+      "title": "लवकर नूतनीकरण करा: {{training}}",
+      "message": "याची मुदत {{date}} रोजी संपेल."
+    },
+    "staffTrainingExpired": {
+      "title": "मुदत संपली: {{training}}",
+      "message": "याची मुदत {{date}} रोजी संपली. कृपया पुन्हा करा."
+    },
+    "staffTrainingInvited": {
+      "title": "प्रशिक्षण: {{training}}",
+      "message": "{{date}} रोजी {{time}} वाजता.",
+      "message_place": "{{date}} रोजी {{time}} वाजता. ठिकाण: {{place}}."
+    },
+    "staffTrainingTomorrow": {
+      "title": "उद्या प्रशिक्षण: {{training}}",
+      "message": "{{date}}, {{time}} वाजता.",
+      "message_place": "{{date}}, {{time}} वाजता. ठिकाण: {{place}}."
+    },
+    "staffTrainingCancelled": {
+      "title": "प्रशिक्षण रद्द: {{training}}",
+      "message": "{{date}} रोजी {{time}} वाजताचे प्रशिक्षण होणार नाही.",
+      "message_place": "{{date}} रोजी {{time}} वाजताचे प्रशिक्षण ({{place}}) होणार नाही."
+    },
+    "staffTrainingWeekly": {
+      "title": "या आठवड्यातील कर्मचारी प्रशिक्षण",
+      "message": "बाकी किंवा मुदत संपलेले: {{lacking}}. लवकर मुदत संपणारे: {{expiring}}."
+    },
     "transportBoarded": {
       "title": "🚌 {{name}} व्हॅनमध्ये बसले",
       "message": "{{name}} {{time}} वाजता {{stop}} येथे व्हॅनमध्ये बसले."

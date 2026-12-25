@@ -324,6 +324,59 @@
       "title_other": "{{count}} checklists are not done",
       "message": "{{lists}}."
     },
+    "staffJobApplication": {
+      "title": "New application: {{job}}",
+      "message": "{{name}} has applied."
+    },
+    "staffInterviewSet": {
+      "title": "Interview on {{date}} at {{time}}",
+      "message": "You are interviewing {{name}} for {{job}}.",
+      "message_place": "You are interviewing {{name}} for {{job}}. Place: {{place}}."
+    },
+    "staffInterviewToday": {
+      "title": "Interview today at {{time}}",
+      "message": "{{name}}, for {{job}}.",
+      "message_place": "{{name}}, for {{job}}. Place: {{place}}."
+    },
+    "staffTrainingSentIn": {
+      "title": "Training to check: {{name}}",
+      "message": "{{name}} sent in {{training}}. Check it so it counts."
+    },
+    "staffTrainingConfirmed": {
+      "title": "Training confirmed",
+      "message": "{{training}} is on your record."
+    },
+    "staffTrainingSentBack": {
+      "title": "Please check: {{training}}",
+      "message": "The office sent it back: {{reason}}"
+    },
+    "staffTrainingExpiring": {
+      "title": "Renew soon: {{training}}",
+      "message": "It runs out on {{date}}."
+    },
+    "staffTrainingExpired": {
+      "title": "Expired: {{training}}",
+      "message": "It ran out on {{date}}. Please renew it."
+    },
+    "staffTrainingInvited": {
+      "title": "Training: {{training}}",
+      "message": "On {{date}} at {{time}}.",
+      "message_place": "On {{date}} at {{time}}. Place: {{place}}."
+    },
+    "staffTrainingTomorrow": {
+      "title": "Training tomorrow: {{training}}",
+      "message": "{{date}} at {{time}}.",
+      "message_place": "{{date}} at {{time}}. Place: {{place}}."
+    },
+    "staffTrainingCancelled": {
+      "title": "Training cancelled: {{training}}",
+      "message": "The session on {{date}} at {{time}} will not be held.",
+      "message_place": "The session on {{date}} at {{time}} ({{place}}) will not be held."
+    },
+    "staffTrainingWeekly": {
+      "title": "Staff training this week",
+      "message": "Missing or expired: {{lacking}}. Expiring soon: {{expiring}}."
+    },
     "transportBoarded": {
       "title": "🚌 {{name}} is on the van",
       "message": "{{name}} got on the van at {{stop}} at {{time}}."

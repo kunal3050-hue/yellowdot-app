@@ -324,6 +324,59 @@
       "title_other": "{{count}} ચેકલિસ્ટ પૂરી થઈ નથી",
       "message": "{{lists}}."
     },
+    "staffJobApplication": {
+      "title": "નવી અરજી: {{job}}",
+      "message": "{{name}} એ અરજી કરી છે."
+    },
+    "staffInterviewSet": {
+      "title": "{{date}} ના રોજ {{time}} વાગ્યે ઇન્ટરવ્યૂ",
+      "message": "તમારે {{job}} માટે {{name}} નો ઇન્ટરવ્યૂ લેવાનો છે.",
+      "message_place": "તમારે {{job}} માટે {{name}} નો ઇન્ટરવ્યૂ લેવાનો છે. સ્થળ: {{place}}."
+    },
+    "staffInterviewToday": {
+      "title": "આજે {{time}} વાગ્યે ઇન્ટરવ્યૂ",
+      "message": "{{name}}, {{job}} માટે.",
+      "message_place": "{{name}}, {{job}} માટે. સ્થળ: {{place}}."
+    },
+    "staffTrainingSentIn": {
+      "title": "તાલીમ તપાસો: {{name}}",
+      "message": "{{name}} એ {{training}} મોકલી છે. તપાસ્યા પછી જ તે ગણાશે."
+    },
+    "staffTrainingConfirmed": {
+      "title": "તાલીમ મંજૂર થઈ",
+      "message": "{{training}} તમારા રેકોર્ડમાં ઉમેરાઈ છે."
+    },
+    "staffTrainingSentBack": {
+      "title": "કૃપા કરી જુઓ: {{training}}",
+      "message": "ઑફિસે તે પાછી મોકલી: {{reason}}"
+    },
+    "staffTrainingExpiring": {
+      "title": "જલદી રિન્યૂ કરો: {{training}}",
+      "message": "તેની મુદત {{date}} ના રોજ પૂરી થશે."
+    },
+    "staffTrainingExpired": {
+      "title": "મુદત પૂરી: {{training}}",
+      "message": "તેની મુદત {{date}} ના રોજ પૂરી થઈ. કૃપા કરી ફરી કરો."
+    },
+    "staffTrainingInvited": {
+      "title": "તાલીમ: {{training}}",
+      "message": "{{date}} ના રોજ {{time}} વાગ્યે.",
+      "message_place": "{{date}} ના રોજ {{time}} વાગ્યે. સ્થળ: {{place}}."
+    },
+    "staffTrainingTomorrow": {
+      "title": "આવતીકાલે તાલીમ: {{training}}",
+      "message": "{{date}}, {{time}} વાગ્યે.",
+      "message_place": "{{date}}, {{time}} વાગ્યે. સ્થળ: {{place}}."
+    },
+    "staffTrainingCancelled": {
+      "title": "તાલીમ રદ: {{training}}",
+      "message": "{{date}} ના રોજ {{time}} વાગ્યાની તાલીમ નહીં થાય.",
+      "message_place": "{{date}} ના રોજ {{time}} વાગ્યાની તાલીમ ({{place}}) નહીં થાય."
+    },
+    "staffTrainingWeekly": {
+      "title": "આ અઠવાડિયે સ્ટાફ તાલીમ",
+      "message": "બાકી અથવા મુદત પૂરી: {{lacking}}. જલદી મુદત પૂરી થનારી: {{expiring}}."
+    },
     "transportBoarded": {
       "title": "🚌 {{name}} વાનમાં બેઠાં",
       "message": "{{name}} {{time}} વાગ્યે {{stop}} પરથી વાનમાં બેઠાં."

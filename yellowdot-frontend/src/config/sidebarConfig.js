@@ -414,6 +414,8 @@ export const SIDEBAR_GROUPS = [
       { id: "attendance_dashboard", label: "Attendance",     path: "/staff/attendance",  routeKey: ROUTES.STAFF_ATTENDANCE,  icon: "CheckSquare",  matchPaths: sectionMatchPaths("attendance") },
       { id: "leave_dashboard",      label: "Leave",          path: "/staff/leave",       routeKey: ROUTES.STAFF_LEAVE,       icon: "CalendarDays", matchPaths: sectionMatchPaths("leave") },
       { id: "staff_checklists",     label: "Checklists",     path: "/staff/checklists",  routeKey: ROUTES.STAFF_CHECKLISTS,  icon: "ListChecks" },
+      { id: "staff_training",       label: "Training",       path: "/staff/training",    routeKey: ROUTES.STAFF_TRAINING,    icon: "GraduationCap" },
+      { id: "staff_hiring",         label: "Hiring",         path: "/staff/hiring",      routeKey: ROUTES.STAFF_HIRING,      icon: "UserPlus", desktopOnly: true },
       { id: "payroll_dashboard",    label: "Payroll",        path: "/staff/payroll",     routeKey: ROUTES.STAFF_PAYROLL,     icon: "CreditCard",   matchPaths: sectionMatchPaths("payroll") },
       { id: "perf_dashboard",       label: "Performance",    path: "/staff/performance", routeKey: ROUTES.STAFF_PERFORMANCE, icon: "BarChart2",    matchPaths: sectionMatchPaths("performance") },
     ],

@@ -51,6 +51,9 @@ const TYPES = {
   CHECKLIST_ESCALATED:   "checklist_escalated",
   STORE_ORDER_PLACED:    "store_order_placed",
   REEL_IDEAS:            "reel_ideas",
+  JOB_APPLICATION:       "job_application",
+  INTERVIEW:             "interview",
+  TRAINING:              "training",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -111,7 +114,7 @@ const PUSHED_TYPES = new Set([
   TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, TYPES.MEDICATION_DUE, TYPES.MEDICATION_OVERDUE,
   TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED,
   TYPES.CHECKLIST_OVERDUE, TYPES.CHECKLIST_ESCALATED, TYPES.STORE_ORDER_PLACED,
-  TYPES.REEL_IDEAS,
+  TYPES.REEL_IDEAS, TYPES.JOB_APPLICATION, TYPES.INTERVIEW, TYPES.TRAINING,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
 
@@ -463,6 +466,95 @@ const reelIdeas = quietly(async ({ schoolId, idea }) => {
   });
 });
 
+// ── Staff Hiring & Training ───────────────────────────────────────────
+
+/** Someone applied through the public link: everyone who runs hiring. */
+const jobApplicationReceived = quietly(async ({ schoolId, applicant }) => send({
+  schoolId,
+  to:       await staffWith({ schoolId, routeKey: "staff-hiring" }),
+  type:     TYPES.JOB_APPLICATION,
+  ...text("staffJobApplication", { name: applicant.name, job: applicant.openingTitle }),
+  deepLink: `/staff/hiring?applicant=${encodeURIComponent(applicant.id)}`,
+}));
+
+/**
+ * An interview was set or moved: the person holding it. They may not hold
+ * the Hiring page at all (a teacher watching a demo class), so the alert
+ * says everything they need and opens nothing.
+ */
+const interviewAssigned = quietly(async ({ schoolId, applicant, interview }, { actor } = {}) => send({
+  schoolId, actor,
+  to:       await resolveStaff(interview.interviewerId, schoolId),
+  type:     TYPES.INTERVIEW,
+  ...text("staffInterviewSet", {
+    name: applicant.name, job: applicant.openingTitle, date: interview.date, time: fmt12(interview.time),
+    place: interview.place, ...(interview.place ? { _variant: "place" } : {}),
+  }),
+  deepLink: "",
+}));
+
+/** The morning of an interview. */
+const interviewToday = quietly(async ({ schoolId, interview }) => send({
+  schoolId,
+  to:       await resolveStaff(interview.interviewerId, schoolId),
+  type:     TYPES.INTERVIEW,
+  ...text("staffInterviewToday", {
+    name: interview.applicantName, job: interview.openingTitle, time: fmt12(interview.time),
+    place: interview.place, ...(interview.place ? { _variant: "place" } : {}),
+  }),
+  deepLink: "",
+}));
+
+/** An employee sent in a training to be confirmed: the training managers. */
+const trainingSentIn = quietly(async ({ schoolId, record }, { actor } = {}) => send({
+  schoolId, actor,
+  to:       await staffWith({ schoolId, routeKey: "staff-training-manage" }),
+  type:     TYPES.TRAINING,
+  ...text("staffTrainingSentIn", { name: record.staffName, training: record.trainingName }),
+  deepLink: "/staff/training?tab=records",
+}));
+
+/** Confirmed, or sent back with a reason: the employee. */
+const trainingChecked = quietly(async ({ schoolId, record }, { actor } = {}) => send({
+  schoolId, actor,
+  to:       await loginOfStaff(record.staffId, schoolId),
+  type:     TYPES.TRAINING,
+  ...text(record.status === "verified" ? "staffTrainingConfirmed" : "staffTrainingSentBack", { training: record.trainingName, reason: record.rejectReason }),
+  deepLink: "/staff/training",
+}));
+
+/** stage: "30" | "7" | "expired" (staffDevelopmentReminders.js). */
+const trainingExpiry = quietly(async ({ schoolId, row, stage }) => send({
+  schoolId,
+  to:       await loginOfStaff(row.staffId, schoolId),
+  type:     TYPES.TRAINING,
+  ...text(stage === "expired" ? "staffTrainingExpired" : "staffTrainingExpiring", { training: row.trainingName, date: row.expiresOn }),
+  deepLink: "/staff/training",
+}));
+
+const SESSION_TEXT = { invited: "staffTrainingInvited", tomorrow: "staffTrainingTomorrow", cancelled: "staffTrainingCancelled" };
+
+/** what: "invited" (new or moved) | "tomorrow" | "cancelled". */
+const trainingSession = quietly(async (what, { schoolId, session, staffIds }, { actor } = {}) => send({
+  schoolId, actor,
+  to:       (await Promise.all(staffIds.map(id => loginOfStaff(id, schoolId)))).flat(),
+  type:     TYPES.TRAINING,
+  ...text(SESSION_TEXT[what], {
+    training: session.trainingName, date: session.date, time: fmt12(session.startTime),
+    place: session.place, ...(session.place ? { _variant: "place" } : {}),
+  }),
+  deepLink: "/staff/training",
+}));
+
+/** Monday's count of required training not in order: the training managers. */
+const trainingWeekly = quietly(async ({ schoolId, lacking, expiring }) => send({
+  schoolId,
+  to:       await staffWith({ schoolId, routeKey: "staff-training-manage" }),
+  type:     TYPES.TRAINING,
+  ...text("staffTrainingWeekly", { lacking, expiring }),
+  deepLink: "/staff/training/manage",
+}));
+
 // ── One person's list ────────────────────────────────────────────────
 
 /** Newest first, re-worded in the reader's language as it is now. */
@@ -505,6 +597,8 @@ module.exports = {
   checklistOverdue, checklistEscalated,
   storeOrderPlaced,
   reelIdeas,
+  jobApplicationReceived, interviewAssigned, interviewToday,
+  trainingSentIn, trainingChecked, trainingExpiry, trainingSession, trainingWeekly,
   staffWith,
   list, unreadCount, markRead, markAllRead,
   shouldPush,

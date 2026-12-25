@@ -180,6 +180,9 @@ export const ROUTES = {
   STAFF_LEAVE_TYPES:             "staff-leave-types",
   STAFF_CHECKLISTS:              "staff-checklists",
   STAFF_CHECKLISTS_MANAGE:       "staff-checklists-manage",
+  STAFF_HIRING:                  "staff-hiring",
+  STAFF_TRAINING:                "staff-training",
+  STAFF_TRAINING_MANAGE:         "staff-training-manage",
   STAFF_PAYROLL:                 "staff-payroll",
   STAFF_PAYROLL_PROCESS:         "staff-payroll-process",
   STAFF_PERFORMANCE:             "staff-performance",
@@ -217,6 +220,7 @@ export const ROLE_PERMISSIONS = {
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
     ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
+    ROUTES.STAFF_HIRING, ROUTES.STAFF_TRAINING, ROUTES.STAFF_TRAINING_MANAGE,
   ],
 
   center_admin: [
@@ -237,6 +241,7 @@ export const ROLE_PERMISSIONS = {
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
     ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
+    ROUTES.STAFF_HIRING, ROUTES.STAFF_TRAINING, ROUTES.STAFF_TRAINING_MANAGE,
     // deliberately excludes center_admin (server-validated, not client-trusted).
   ],
 
@@ -259,6 +264,7 @@ export const ROLE_PERMISSIONS = {
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
     ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
+    ROUTES.STAFF_HIRING, ROUTES.STAFF_TRAINING, ROUTES.STAFF_TRAINING_MANAGE,
     // Multi-branch dashboard: owners only, not center_admin (Dec 2026 scope).
     ROUTES.MULTI_BRANCH,
   ],
@@ -280,6 +286,7 @@ export const ROLE_PERMISSIONS = {
     // Self-service: view own attendance/leave/payslip/performance
     ROUTES.STAFF_ATTENDANCE, ROUTES.STAFF_LEAVE, ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PERFORMANCE,
     ROUTES.STAFF_CHECKLISTS,  // Staff Checklists — ticks the duty lists assigned to them
+    ROUTES.STAFF_TRAINING,    // Staff Training — own training, certificates and courses
   ],
 
   accountant: [
@@ -290,6 +297,7 @@ export const ROLE_PERMISSIONS = {
     // routeKey, and the API enforces it independently with authorize().
     ROUTES.BILLING,
     ROUTES.STAFF_CHECKLISTS,  // Staff Checklists — ticks the duty lists assigned to them
+    ROUTES.STAFF_TRAINING,    // Staff Training — own training, certificates and courses
   ],
 
   reception: [
@@ -305,6 +313,7 @@ export const ROLE_PERMISSIONS = {
     // role does not hold.
     ROUTES.BILLING,
     ROUTES.STAFF_CHECKLISTS,  // Staff Checklists — ticks the duty lists assigned to them
+    ROUTES.STAFF_TRAINING,    // Staff Training — own training, certificates and courses
   ],
 
   // Parent Module V1 — CCTV & self check-in intentionally excluded.
