@@ -719,7 +719,8 @@
       "communication": "संवाद",
       "billing": "बिलिंग",
       "security": "सुरक्षा",
-      "transport": "वाहतूक"
+      "transport": "वाहतूक",
+      "health": "आरोग्य"
     },
     "group": {
       "Today": "आज",

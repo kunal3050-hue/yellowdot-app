@@ -719,7 +719,8 @@
       "communication": "Communication",
       "billing": "Billing",
       "security": "Security",
-      "transport": "Transport"
+      "transport": "Transport",
+      "health": "Health"
     },
     "group": {
       "Today": "Today",
