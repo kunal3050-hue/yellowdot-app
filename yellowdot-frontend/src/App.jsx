@@ -137,6 +137,9 @@ const LeaveApprovals      = lazy(() => import("./pages/staff/leave/LeaveApproval
 const LeaveCalendarPage   = lazy(() => import("./pages/staff/leave/LeaveCalendar"));
 const LeaveReports        = lazy(() => import("./pages/staff/leave/LeaveReports"));
 const StaffChecklists     = lazy(() => import("./pages/staffChecklists/StaffChecklists"));
+const StaffHiring         = lazy(() => import("./pages/staffHiring/StaffHiring"));
+const StaffTraining       = lazy(() => import("./pages/staffTraining/StaffTraining"));
+const JobApply            = lazy(() => import("./pages/public/JobApply"));
 // Phase 4 — Payroll
 const PayrollDashboard    = lazy(() => import("./pages/staff/payroll/PayrollDashboard"));
 const SalaryComponents    = lazy(() => import("./pages/staff/payroll/SalaryComponents"));
@@ -207,6 +210,8 @@ function App() {
             {/* ── Legal: public, readable before signing in ───────────────── */}
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
             <Route path="/terms"   element={<TermsPage />} />
+            {/* A job opening's apply page: the link schools share, no sign-in. */}
+            <Route path="/jobs/:openingId" element={<JobApply />} />
             {/* One-time agreement step; ProtectedRoute sends people here */}
             <Route path="/accept-terms" element={<ProtectedRoute><AcceptTerms /></ProtectedRoute>} />
 
@@ -1004,6 +1009,12 @@ function App() {
             <Route path="/staff/checklists"        element={<ProtectedRoute routeKey="staff-checklists"><MainLayout><StaffChecklists /></MainLayout></ProtectedRoute>} />
             {/* Managers' view of everyone's lists today (the overdue alert opens it). */}
             <Route path="/staff/checklists/today"  element={<ProtectedRoute routeKey="staff-checklists-manage"><Navigate to="/staff/checklists?tab=today" replace /></ProtectedRoute>} />
+
+            {/* ── Hiring (owners and admins, desktop) and Training (everyone sees their own). ── */}
+            <Route path="/staff/hiring"            element={<ProtectedRoute routeKey="staff-hiring"><MainLayout><StaffHiring /></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/training"          element={<ProtectedRoute routeKey="staff-training"><MainLayout><StaffTraining /></MainLayout></ProtectedRoute>} />
+            {/* Managers' view of who is missing what (the Monday alert opens it). */}
+            <Route path="/staff/training/manage"   element={<ProtectedRoute routeKey="staff-training-manage"><Navigate to="/staff/training?tab=compliance" replace /></ProtectedRoute>} />
 
             {/* ── Payroll (Phase 4) ─────────────────────────────────────── */}
             <Route path="/staff/payroll"            element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><PageSection><PayrollDashboard /></PageSection></MainLayout></ProtectedRoute>} />

@@ -154,6 +154,47 @@ export const staffChecklistsModule = defineModule({
   ],
 });
 
+/**
+ * Staff Training — everyone sees their own training, takes courses and sends
+ * in certificates (phone or computer); holders of staff-training-manage run
+ * records, sessions, trainings and courses on a computer (tabs on the page).
+ */
+export const staffTrainingModule = defineModule({
+  id: "staff_training",
+  label: "Training",
+  icon: "GraduationCap",
+  category: "staff_management",
+  capability: "staff_training.view",
+  actions: ["view"],
+  keywords: ["training", "course", "quiz", "certificate", "first aid", "pocso", "fire safety", "workshop", "expiry", "learning"],
+  surfaces: { care: { order: 85, roles: { teacher: 27, admin: 19 } } },
+  routes: [
+    { path: "/staff/training", routeKey: "staff-training", label: "Training", icon: "GraduationCap",
+      nav: [{ category: "staff_management", order: 131 }],
+      grid: { section: "staff", label: "Training", icon: "GraduationCap",
+              description: "Certificates, required training, sessions and short courses for staff." } },
+    { path: "/staff/training/manage", routeKey: "staff-training-manage", label: "Who is missing what", icon: "GraduationCap" },
+  ],
+});
+
+/** Staff Hiring — openings, applicants and interviews; owners and admins, desktop only. */
+export const staffHiringModule = defineModule({
+  id: "staff_hiring",
+  label: "Hiring",
+  icon: "UserPlus",
+  category: "staff_management",
+  capability: "staff_hiring.view",
+  actions: ["view", "create", "edit", "approve", "delete"],
+  keywords: ["hiring", "hire", "recruitment", "job", "opening", "vacancy", "applicant", "candidate", "interview", "cv", "resume"],
+  desktopOnly: true,
+  routes: [
+    { path: "/staff/hiring", routeKey: "staff-hiring", label: "Hiring", icon: "UserPlus",
+      nav: [{ category: "staff_management", order: 132 }],
+      grid: { section: "staff", label: "Hiring", icon: "UserPlus",
+              description: "Job openings with an apply link, applicants by stage and interviews." } },
+  ],
+});
+
 export const staffPayrollModule = defineModule({
   id: "staff_payroll",
   label: "Payroll",
@@ -229,6 +270,7 @@ export default [
   staffAttendanceModule, staffShiftsModule,
   staffLeaveModule, staffLeaveTypesModule,
   staffChecklistsModule,
+  staffTrainingModule, staffHiringModule,
   staffPayrollModule, staffPayrollProcessModule,
   staffPerformanceModule, staffPerformanceManageModule,
 ];

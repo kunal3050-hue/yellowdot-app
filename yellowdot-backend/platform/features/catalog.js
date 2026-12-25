@@ -71,6 +71,7 @@ const FEATURES = [
   { key: "VACCINATION",        label: "Vaccination & Growth", stage: "ga", defaultByEnv: ALL,     minPlan: "professional" },
   { key: "PERFORMANCE",        label: "Staff Performance",   stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
   { key: "STAFF_CHECKLISTS",   label: "Staff Checklists",    stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
+  { key: "STAFF_DEVELOPMENT",  label: "Staff Hiring & Training", stage: "ga", defaultByEnv: ALL,  minPlan: "enterprise" },
   { key: "EXPENSE_PROFIT",     label: "Expense & Profit",    stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
   { key: "FEE_ADJUSTMENTS",    label: "Discounts, Late Fees, Refunds & GST", stage: "ga", defaultByEnv: ALL, minPlan: "enterprise" },
   { key: "REPORT_CENTER",      label: "Report Center",       stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },

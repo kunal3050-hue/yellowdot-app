@@ -114,6 +114,11 @@ const ACCESS = {
     routeKeys: ["staff-checklists", "staff-checklists-manage"],
     modules: ["staff_checklists", "staff_checklists_manage"],
   },
+  STAFF_DEVELOPMENT: {
+    paths: ["/api/hiring", "/api/training", "/api/public/jobs"],
+    routeKeys: ["staff-hiring", "staff-training", "staff-training-manage"],
+    modules: ["staff_hiring", "staff_training", "staff_training_manage"],
+  },
   EXPENSE_PROFIT: {
     paths: ["/api/expenses", "/api/profit"],
     routeKeys: ["expense-profit"],

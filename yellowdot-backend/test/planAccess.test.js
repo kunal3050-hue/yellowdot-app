@@ -38,7 +38,7 @@ test("a school that predates plans keeps everything, whatever its plan label say
 // ── What each plan includes ─────────────────────────────────────────────────
 
 const GROW = ["ADMISSIONS", "ASSESSMENTS", "BILLING", "CERTIFICATES", "CHILD_JOURNEY", "CONSENT_FORMS", "EVENTS", "LESSON_PLANS", "PARENT_CHAT", "PTM", "STAFF_TIME", "TIMETABLE", "VACCINATION"];
-const THRIVE = ["EXPENSE_PROFIT", "FEE_ADJUSTMENTS", "HOME_ACTIVITIES", "INVENTORY", "PAYROLL", "PERFORMANCE", "REEL_MAKER", "REPORT_CENTER", "STAFF_CHECKLISTS", "TRANSPORT"];
+const THRIVE = ["EXPENSE_PROFIT", "FEE_ADJUSTMENTS", "HOME_ACTIVITIES", "INVENTORY", "PAYROLL", "PERFORMANCE", "REEL_MAKER", "REPORT_CENTER", "STAFF_CHECKLISTS", "STAFF_DEVELOPMENT", "TRANSPORT"];
 const COMPLETE = ["CCTV", "MULTI_BRANCH"];
 
 test("each plan locks exactly what it does not include", () => {
