@@ -256,6 +256,36 @@ function run() {
     }
   }
 
+  // ── Saving on the Roles screen ─────────────────────────────────────────────
+  // A save replaces the role's whole matrix with what the screen holds, so a
+  // module the screen does not know must survive the trip (it once cost roles
+  // Assessments), and an old bundled grant must become switches that work.
+  section("Roles screen — saving a role untouched changes nobody's access");
+
+  const { normalizePermissions } = _rbac;
+  const samples = {
+    ...seedMatrixByRole,
+    "old bundled grants": { communications: { view: true }, academics: { view: true } },
+  };
+  let saveFails = 0;
+  for (const [role, matrix] of Object.entries(samples)) {
+    const before = sortUniq(deriveRouteKeys(matrix)), after = sortUniq(deriveRouteKeys(normalizePermissions(matrix)));
+    if (before.join() !== after.join()) {
+      fail(`Saving ${role} changes its pages`,
+        `lost [${before.filter(k => !after.includes(k))}] gained [${after.filter(k => !before.includes(k))}]`);
+      saveFails++;
+    }
+  }
+  if (!normalizePermissions({ not_on_screen: { view: true } }).not_on_screen?.view) {
+    fail("A module the screen does not list is lost on save"); saveFails++;
+  }
+  const noticesOff = normalizePermissions({ communications: { view: true } });
+  noticesOff.notices.view = false;
+  if (deriveRouteKeys(noticesOff).includes("notices")) {
+    fail("Switching Notices off does nothing for a role with the old communications grant"); saveFails++;
+  }
+  if (!saveFails) pass("Every role keeps exactly its pages", `${Object.keys(samples).length} matrices`);
+
   // ── Summary ────────────────────────────────────────────────────────────────
   section("Summary");
   console.log(`   Roles checked   : ${ROLES.length}`);
@@ -273,11 +303,13 @@ function run() {
 // import works; it is loaded synchronously-ish via top-level await in main().
 let _registry = null;
 let _capabilities = null;
+let _rbac = null;
 const requireRegistrySync = () => _registry;
 
 const main = async () => {
   _registry     = await import("./src/platform/registry/index.js");
   _capabilities = await import("./src/platform/permissions/capabilities.js");
+  _rbac         = await import("./src/config/rbacConfig.js");
   run();
 };
 

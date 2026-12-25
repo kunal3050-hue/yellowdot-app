@@ -178,6 +178,12 @@ export const PERMISSION_CATEGORIES = [
       { id: "student_enrollment",    label: "Student Enrollment",       actions: ["view"] },
       // Weekly schedule per class and day changes (routes/timetableRoutes.js).
       { id: "timetable",             label: "Timetable",                actions: ["view", "create", "edit", "delete"] },
+      // One permission: whoever holds the page plans, edits and shares. Deleting
+      // plans and the year plan go by job role (routes/lessonPlanRoutes.js).
+      { id: "lesson_plans",          label: "Lesson Plans",             actions: ["view"] },
+      // One permission, like Lesson Plans: reviewing, publishing and the skills
+      // checklist go by job role (routes/assessmentRoutes.js).
+      { id: "assessments",           label: "Assessments",              actions: ["view"] },
       // Weekly ideas sent to a class's families (routes/homeActivityRoutes.js).
       { id: "home_activities", label: "Home Activities", actions: ["view", "create", "edit", "delete"] },
     ],
@@ -382,6 +388,16 @@ export function buildEmptyPermissions() {
   return result;
 }
 
+/**
+ * Old grants that open several pages at once (roleService MODULE_ROUTE_MAP).
+ * Shown and saved as the pages' own switches: kept as they are, switching one
+ * of those pages off would do nothing; dropped, a save would close them all.
+ */
+const LEGACY_GRANTS = {
+  communications: ["holidays", "notices", "announcements"],
+  academics:      ["classes_batches", "academic_allocation"],
+};
+
 export function normalizePermissions(raw = {}) {
   const base = buildEmptyPermissions();
   for (const [moduleId, actions] of Object.entries(raw || {})) {
@@ -389,7 +405,14 @@ export function normalizePermissions(raw = {}) {
       for (const [action, value] of Object.entries(actions || {})) {
         if (action in base[moduleId]) base[moduleId][action] = Boolean(value);
       }
+    } else if (!LEGACY_GRANTS[moduleId] && actions && typeof actions === "object") {
+      // Not on this screen. Saving replaces the role's whole matrix, so carry
+      // it through or the role silently loses a page nobody touched.
+      base[moduleId] = { ...actions };
     }
+  }
+  for (const [legacy, pages] of Object.entries(LEGACY_GRANTS)) {
+    if (raw?.[legacy]?.view) pages.forEach(id => { base[id].view = true; });
   }
   // Built-in roles were seeded with "create" for what this screen calls "upload".
   const docs = raw?.documents;
@@ -615,16 +638,10 @@ export const PERMISSION_DESCRIPTIONS = {
     delete: "Remove activities other people added, with the families' answers",
   },
   lesson_plans: {
-    view:   "Read the class's week, month and year plans and the activity library",
-    create: "Plan weeks and months and add activities to the library",
-    edit:   "Change plans, tick activities done and share weeks with parents",
-    delete: "Delete plans and anyone's library activities (the year plan needs the admin tier)",
+    view: "Open and edit lesson plans, use the activity library, tick activities done and share weeks with parents (the year plan and deleting plans need the admin tier)",
   },
   assessments: {
-    view:   "Open the class's progress reports and Child Journey observations for them",
-    create: "Start a child's progress report for the term",
-    edit:   "Rate skills, write remarks and submit reports (reviewing, publishing and the checklist need the admin tier)",
-    delete: "Change terms, class age groups and the skills checklist",
+    view: "Open progress reports, rate skills, write remarks and submit reports (reviewing, publishing, terms and the skills checklist need the admin tier)",
   },
   parent_chat:   { view: "Read every parent conversation in the school and reply to it" },
   staff_attendance:         { view: "View your own staff attendance record" },
