@@ -174,6 +174,8 @@ export const PERMISSION_CATEGORIES = [
       { id: "student_enrollment",    label: "Student Enrollment",       actions: ["view"] },
       // Weekly schedule per class and day changes (routes/timetableRoutes.js).
       { id: "timetable",             label: "Timetable",                actions: ["view", "create", "edit", "delete"] },
+      // Weekly ideas sent to a class's families (routes/homeActivityRoutes.js).
+      { id: "home_activities", label: "Home Activities", actions: ["view", "create", "edit", "delete"] },
     ],
   },
   {
@@ -312,6 +314,7 @@ const MODULE_ROUTE_MAP = {
   consent_forms: ["consent-forms"],
   reels:         ["reel-maker"],
   lesson_plans:  ["lesson-plans"],
+  home_activities: ["home-activities"],
   timetable:     ["timetable"],
   transport:     ["transport"],
   vaccination_growth: ["vaccination-growth"],
@@ -597,6 +600,12 @@ export const PERMISSION_DESCRIPTIONS = {
     create: "Build a class's weekly timetable and add day changes",
     edit:   "Change weekly timetables and day changes",
     delete: "Remove day changes",
+  },
+  home_activities: {
+    view:   "See what each class was sent and which families did it, with their photos and notes",
+    create: "Add home activities from the suggestions or write new ones",
+    edit:   "Change and send activities, attach worksheets, and reply to families",
+    delete: "Remove activities other people added, with the families' answers",
   },
   lesson_plans: {
     view:   "Read the class's week, month and year plans and the activity library",

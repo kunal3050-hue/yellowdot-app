@@ -129,6 +129,11 @@ const ACCESS = {
     routeKeys: ["report-center"],
     modules: ["report_center"],
   },
+  HOME_ACTIVITIES: {
+    paths: ["/api/home-activities", "/api/parent/home-activities"],
+    routeKeys: ["home-activities"],
+    modules: ["home_activities"],
+  },
   INVENTORY: {
     paths: ["/api/inventory", "/api/parent/store"],
     routeKeys: ["inventory"],

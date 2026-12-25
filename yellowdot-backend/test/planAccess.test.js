@@ -38,7 +38,7 @@ test("a school that predates plans keeps everything, whatever its plan label say
 // ── What each plan includes ─────────────────────────────────────────────────
 
 const GROW = ["ADMISSIONS", "ASSESSMENTS", "BILLING", "CERTIFICATES", "CHILD_JOURNEY", "CONSENT_FORMS", "EVENTS", "LESSON_PLANS", "PARENT_CHAT", "PTM", "STAFF_TIME", "TIMETABLE", "VACCINATION"];
-const THRIVE = ["EXPENSE_PROFIT", "FEE_ADJUSTMENTS", "INVENTORY", "PAYROLL", "PERFORMANCE", "REEL_MAKER", "REPORT_CENTER", "STAFF_CHECKLISTS", "TRANSPORT"];
+const THRIVE = ["EXPENSE_PROFIT", "FEE_ADJUSTMENTS", "HOME_ACTIVITIES", "INVENTORY", "PAYROLL", "PERFORMANCE", "REEL_MAKER", "REPORT_CENTER", "STAFF_CHECKLISTS", "TRANSPORT"];
 const COMPLETE = ["CCTV", "MULTI_BRANCH"];
 
 test("each plan locks exactly what it does not include", () => {
@@ -171,7 +171,7 @@ test("every route in a paid module's route file is covered by the map", () => {
     ADMISSIONS: "enquiryRoutes",
     ASSESSMENTS: "assessmentRoutes",
     TIMETABLE: "timetableRoutes", PARENT_CHAT: "chatRoutes", VACCINATION: "vaccinationRoutes",
-    EXPENSE_PROFIT: "expenseRoutes", INVENTORY: "inventoryRoutes", TRANSPORT: "transportRoutes",
+    EXPENSE_PROFIT: "expenseRoutes", INVENTORY: "inventoryRoutes", HOME_ACTIVITIES: "homeActivityRoutes", TRANSPORT: "transportRoutes",
     REEL_MAKER: "reelRoutes", FEE_ADJUSTMENTS: "feeAdjustmentRoutes",
     REPORT_CENTER: "reportCenterRoutes", STAFF_CHECKLISTS: "staffChecklistRoutes",
   };
