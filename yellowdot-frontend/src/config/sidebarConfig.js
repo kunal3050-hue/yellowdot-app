@@ -323,6 +323,13 @@ export const SIDEBAR_GROUPS = [
         icon:     "NotebookPen",
       },
       {
+        id:       "home-activities",
+        label:    "Home Activities",
+        path:     "/home-activities",
+        routeKey: ROUTES.HOME_ACTIVITIES,
+        icon:     "House",
+      },
+      {
         id:       "assessments",
         label:    "Assessments",
         path:     "/assessments",

@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, CalendarClock, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Syringe, Boxes, Network, HeartHandshake, Clapperboard,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Syringe, House, Boxes, Network, HeartHandshake, Clapperboard,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -103,6 +103,7 @@ export const SECTIONS = [
       { id: "academics_teacher_allocation",  label: "Teacher Allocation",   path: "/academics/teacher-allocation",   routeKey: "academics-teacher-allocation",   icon: GraduationCap, description: "Assign teachers to the classes they lead." },
       { id: "timetable",                     label: "Timetable",            path: "/timetable",                      routeKey: "timetable",                      icon: CalendarClock, description: "Each class's daily schedule and day changes, for teachers and parents." },
       { id: "lesson-plans",                  label: "Lesson Plans",         path: "/lesson-plans",                   routeKey: "lesson-plans",                   icon: NotebookPen,   description: "Week, month and year plans, the activity library, and sharing with parents." },
+      { id: "home-activities",               label: "Home Activities",      path: "/home-activities",                routeKey: "home-activities",                icon: House,         description: "Send families simple things to try at home that follow the week's lesson plan." },
       { id: "assessments",                   label: "Assessments",          path: "/assessments",                    routeKey: "assessments",                    icon: ClipboardCheck, description: "Skills ratings by term, teacher remarks, review, and progress report PDFs for parents." },
       { id: "academics_classroom_allocation",label: "Classroom Allocation", path: "/academics/classroom-allocation", routeKey: "academics-classroom-allocation", icon: School,        description: "Assign physical rooms to classes and batches." },
     ],

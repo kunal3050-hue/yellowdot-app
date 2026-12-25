@@ -101,6 +101,7 @@ const PTM                 = lazy(() => import("./pages/PTM"));
 const Incidents           = lazy(() => import("./pages/Incidents"));
 const Visitors            = lazy(() => import("./pages/visitors/Visitors"));
 const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms"));
+const HomeActivities      = lazy(() => import("./pages/homeActivities/HomeActivities"));
 const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans"));
 const MyClasses           = lazy(() => import("./pages/academics/MyClasses"));
 const Timetable           = lazy(() => import("./pages/timetable/Timetable"));
@@ -779,6 +780,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="lesson-plans">
                   <MainLayout><LessonPlans /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Home activities — teachers pick and send on the phone too. */}
+            <Route
+              path="/home-activities"
+              element={
+                <ProtectedRoute routeKey="home-activities">
+                  <MainLayout><HomeActivities /></MainLayout>
                 </ProtectedRoute>
               }
             />

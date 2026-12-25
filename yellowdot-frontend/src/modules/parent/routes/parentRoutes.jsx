@@ -34,6 +34,7 @@ const Fees             = lazy(() => import("../pages/Fees"));
 const FeeDocument      = lazy(() => import("../pages/FeeDocument"));
 const ParentConsent    = lazy(() => import("../pages/ConsentForms"));
 const ParentLessons    = lazy(() => import("../pages/LessonPlans"));
+const ParentHomeActs   = lazy(() => import("../pages/HomeActivities"));
 const ParentTimetable  = lazy(() => import("../pages/Timetable"));
 const ParentTransport  = lazy(() => import("../pages/Transport"));
 const ParentStore      = lazy(() => import("../pages/Store"));
@@ -73,6 +74,7 @@ export const parentRoutes = [
   <Route key="parent-health"          path="/parent-health"            element={wrap(<ParentHealth />, "dashboard", "VACCINATION")} />,
   <Route key="parent-timetable"       path="/parent-timetable"         element={wrap(<ParentTimetable />, "dashboard", "TIMETABLE")} />,
   <Route key="parent-transport"       path="/parent-transport"         element={wrap(<ParentTransport />, "dashboard", "TRANSPORT")} />,
+  <Route key="parent-home-activities" path="/parent-home-activities"   element={wrap(<ParentHomeActs />, "dashboard", "HOME_ACTIVITIES")} />,
   <Route key="parent-lessons"         path="/parent-lessons"           element={wrap(<ParentLessons />, "dashboard", "LESSON_PLANS")} />,
   <Route key="parent-reports"         path="/parent-reports"           element={wrap(<ParentReports />, "dashboard", "ASSESSMENTS")} />,
   <Route key="parent-incidents"       path="/parent-incidents"         element={wrap(<ParentIncidents />, "dashboard")} />,

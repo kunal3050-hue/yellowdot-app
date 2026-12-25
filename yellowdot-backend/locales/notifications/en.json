@@ -430,6 +430,16 @@
       "title": "This week would make a lovely reel",
       "message_one": "1 photo from this week is ready, with parents' consent. Tap to make a reel.",
       "message_other": "{{count}} photos and videos from this week are ready, with parents' consent. Tap to make a reel."
+    },
+    "homeActivitiesSent": {
+      "title_one": "🏡 A new home activity for {{name}}",
+      "title_other": "🏡 {{count}} home activities for {{name}}",
+      "message": "Simple things to try together at home this week. Tap to see them."
+    },
+    "homeActivityReminder": {
+      "title": "🏡 Something to try with {{name}} this weekend",
+      "message_one": "1 home activity from school is waiting. Even ten minutes together counts.",
+      "message_other": "{{count}} home activities from school are waiting. Pick any one; even ten minutes together counts."
     }
   },
   "values": {
