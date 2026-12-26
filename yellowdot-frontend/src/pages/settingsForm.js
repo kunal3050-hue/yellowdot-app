@@ -60,14 +60,8 @@ export function validateSection(section, d) {
     }
   }
 
-  if (section === "academic") {
-    if (d.startDate && d.endDate && d.endDate <= d.startDate) {
-      errors.endDate = "The year must end after it starts.";
-    }
-    for (let t = 1; t <= Number(d.termCount || 0); t++) {
-      const start = d[`term${t}Start`], end = d[`term${t}End`];
-      if (start && end && end <= start) errors[`term${t}End`] = "The term must end after it starts.";
-    }
+  if (section === "attendance" && String(d.lateMarking) === "true" && !str(d.lateAfter)) {
+    errors.lateAfter = "Choose the time after which a child is late.";
   }
 
   return errors;

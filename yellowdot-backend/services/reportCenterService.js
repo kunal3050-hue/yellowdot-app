@@ -19,6 +19,7 @@
 const { db } = require("../firebaseAdmin");
 const { schoolToday } = require("../utils/schoolDate");
 const billing = require("./billingService");
+const schoolRules = require("./schoolRulesService");
 const enquiries = require("./enquiryService");
 const staffAttendance = require("./staffAttendanceService");
 const leave = require("./leaveService");
@@ -91,6 +92,7 @@ async function studentsOf(schoolId) {
  */
 async function studentAttendance(schoolId, { from, to, class: cls, centerId } = {}) {
   const range = resolveRange({ from, to });
+  const { minAttendance } = await schoolRules.getAttendanceRules(schoolId);
   // Two equality filters per query: served without a composite index.
   const [snaps, roster] = await Promise.all([
     Promise.all(range.days.map(day =>
@@ -160,8 +162,10 @@ async function studentAttendance(schoolId, { from, to, class: cls, centerId } = 
       marked, present, late,
       absent: marked - present - late,
       rate: rate(present + late, marked),
-      // Children below 75% over the range: the list a principal phones about.
-      below75: byStudent.filter(s => s.marked > 0 && s.rate < 75).length,
+      // Children below the school's minimum (Settings > Attendance Rules) over
+      // the range: the list a principal phones about.
+      minAttendance,
+      belowMinimum: byStudent.filter(s => s.marked > 0 && s.rate < minAttendance).length,
     },
     byClass, byStudent, byDay,
   };

@@ -11,6 +11,7 @@
 const svc   = require("../services/napService");
 const notif = require("../services/notificationService");
 const { text } = require("../services/notificationText");
+const schoolRules = require("../services/schoolRulesService");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -20,6 +21,13 @@ function resolveCtx(req) {
     centerId:    req.user?.centerId  || "",
     actorUserId: req.user?.userId    || "system",
   };
+}
+
+// Tell the family about a nap, unless the school keeps the nap log to itself.
+function notifyNap(studentId, schoolId, payload) {
+  notif.notifyAsync(async () => {
+    if ((await schoolRules.getParentViews(schoolId)).naps) await notif.fireForStudent(studentId, schoolId, payload);
+  });
 }
 
 function logErr(route, e) { console.error(`[${route}]`, e.message); }
@@ -112,12 +120,12 @@ async function startNap(req, res) {
       actorUserId,
     });
 
-    notif.notifyAsync(() => notif.fireForStudent(sid, schoolId, {
+    notifyNap(sid, schoolId, {
       type:     notif.TYPES.NAP_STARTED,
       childId:  sid,
       ...text("napStarted", { name, time: nap.startTime }),
       deepLink: "/parent-daily-care",
-    }));
+    });
 
     res.json({
       success:    true,
@@ -145,7 +153,7 @@ async function wakeUp(req, res) {
     const nap = await svc.wakeUp(napId, { updatedBy: actorUserId, mood, notes });
     if (!nap) return res.status(404).json({ success: false, message: "Nap not found." });
 
-    notif.notifyAsync(() => notif.fireForStudent(nap.studentId, nap.schoolId, {
+    notifyNap(nap.studentId, nap.schoolId, {
       type:     notif.TYPES.NAP_ENDED,
       childId:  nap.studentId,
       ...text("napEnded", {
@@ -153,7 +161,7 @@ async function wakeUp(req, res) {
         minutes: nap.duration || undefined, _variant: nap.duration ? "duration" : undefined,
       }),
       deepLink: "/parent-daily-care",
-    }));
+    });
 
     res.json({
       success:          true,

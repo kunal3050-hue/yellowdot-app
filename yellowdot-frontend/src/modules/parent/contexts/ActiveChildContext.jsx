@@ -19,11 +19,12 @@ const ActiveChildContext = createContext({
   setActiveId: () => {},
   activeChild: null,
   children:    [],
+  views:       null,
   loading:     true,
 });
 
 export function ActiveChildProvider({ children: reactChildren }) {
-  const { children, loading } = useParentProfile();
+  const { children, views, loading } = useParentProfile();
 
   const [activeId, setActiveIdState] = useState(() => {
     try { return localStorage.getItem(LS_KEY) || null; } catch { return null; }
@@ -51,7 +52,7 @@ export function ActiveChildProvider({ children: reactChildren }) {
   );
 
   return (
-    <ActiveChildContext.Provider value={{ activeId: activeChild?.studentId || null, setActiveId, activeChild, children, loading }}>
+    <ActiveChildContext.Provider value={{ activeId: activeChild?.studentId || null, setActiveId, activeChild, children, views, loading }}>
       {reactChildren}
     </ActiveChildContext.Provider>
   );

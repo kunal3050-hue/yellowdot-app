@@ -83,16 +83,18 @@ const EMPTY = (studentId, date) => ({ studentId: studentId || null, upcomingHoli
  * @param {Object} opts
  * @param {string} opts.schoolId
  * @param {string} opts.studentId  (caller enforces ownership)
+ * @param {{attendance?:boolean, foodMenu?:boolean, naps?:boolean}} [opts.views]
+ *        false leaves that record out (schoolRulesService.getParentViews)
  */
-async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId } = {}) {
+async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId, views = {} } = {}) {
   if (!studentId) return EMPTY(studentId);
 
   // All equality-only queries (schoolId [+ studentId]) — no composite indexes.
   const [att, gateAtt, menus, naps, cons, mems, holidays, careLogs, observations] = await Promise.all([
-    attendanceService.getAttendance({ studentId, schoolId }),
-    parentAttendanceSvc.getAll({ studentId, schoolId }),
-    foodMenuService.getMenus({ schoolId }),
-    napService.getNapHistory({ studentId, schoolId, limit: 50 }),
+    views.attendance === false ? { entries: [] } : attendanceService.getAttendance({ studentId, schoolId }),
+    views.attendance === false ? [] : parentAttendanceSvc.getAll({ studentId, schoolId }),
+    views.foodMenu === false ? [] : foodMenuService.getMenus({ schoolId }),
+    views.naps === false ? [] : napService.getNapHistory({ studentId, schoolId, limit: 50 }),
     fc.getConsumption({ studentId, schoolId }),
     memoriesService.getForChildren({ schoolId, studentId, limit: 50 }),
     comms.getHolidays({ schoolId }),

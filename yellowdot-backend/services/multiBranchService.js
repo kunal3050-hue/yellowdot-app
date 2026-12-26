@@ -100,7 +100,8 @@ async function centre(schoolId, range) {
       return {
         monthRate: month.totals.marked ? month.totals.rate : null,
         schoolDays: month.totals.schoolDays,
-        below75: month.totals.below75,
+        belowMinimum: month.totals.belowMinimum,
+        minAttendance: month.totals.minAttendance,
         today: today && {
           marked: today.totals.marked,
           attended: today.totals.present + today.totals.late,

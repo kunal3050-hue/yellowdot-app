@@ -26,7 +26,7 @@ export default function useStudentAttendance(studentId) {
     const present = entries.filter(e => e.status === "Present").length;
     const absent  = entries.filter(e => e.status === "Absent").length;
     const late    = entries.filter(e => e.status === "Late").length;
-    const pct     = total ? Math.round((present / total) * 100) : 0;
+    const pct     = total ? Math.round(((present + late) / total) * 100) : 0;
 
     const avgCheckIn = averageArrival(entries);
 

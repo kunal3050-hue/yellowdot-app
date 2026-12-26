@@ -10,6 +10,7 @@ import { lazy } from "react";
 import { Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "../../../components/auth/ProtectedRoute";
 import ParentLayout from "../components/ParentLayout";
+import SharedView from "../components/SharedView";
 
 const HomeFeed       = lazy(() => import("../pages/HomeFeed"));
 const ParentProfile  = lazy(() => import("../pages/ParentProfile"));
@@ -53,15 +54,15 @@ export const parentRoutes = [
   <Route key="parent-home"            path="/parent-home"              element={wrap(<HomeFeed />, "dashboard")} />,
   <Route key="parent-profile"         path="/parent-profile"           element={wrap(<ParentProfile />,  "profile")} />,
   <Route key="parent-child"           path="/parent-child/:studentId"  element={wrap(<ChildProfile />, "profile")} />,
-  <Route key="parent-attendance"      path="/parent-attendance"        element={wrap(<Attendance />, "dashboard")} />,
+  <Route key="parent-attendance"      path="/parent-attendance"        element={wrap(<SharedView view="attendance"><Attendance /></SharedView>, "dashboard")} />,
   // V2: unified Child Journey timeline
   <Route key="parent-journey"         path="/parent-journey"           element={wrap(<ParentJourney />, "dashboard", "CHILD_JOURNEY")} />,
   // V1 redirect: /parent-memories → /parent-journey
   <Route key="parent-memories"        path="/parent-memories"          element={<Navigate to="/parent-journey" replace />} />,
   <Route key="parent-daily-care"      path="/parent-daily-care"        element={wrap(<DailyCare />, "dashboard")} />,
-  <Route key="parent-food-menu"       path="/parent-food-menu"         element={wrap(<FoodMenu />, "dashboard")} />,
+  <Route key="parent-food-menu"       path="/parent-food-menu"         element={wrap(<SharedView view="foodMenu"><FoodMenu /></SharedView>, "dashboard")} />,
   <Route key="parent-consumption"     path="/parent-consumption"       element={wrap(<Consumption />, "dashboard")} />,
-  <Route key="parent-nap"             path="/parent-nap"               element={wrap(<NapTracker />, "dashboard")} />,
+  <Route key="parent-nap"             path="/parent-nap"               element={wrap(<SharedView view="naps"><NapTracker /></SharedView>, "dashboard")} />,
   <Route key="parent-holidays"        path="/parent-holidays"          element={wrap(<Holidays />, "dashboard")} />,
   <Route key="parent-notifications"   path="/parent-notifications"     element={wrap(<Notifications />, "dashboard")} />,
   <Route key="parent-care"            path="/parent-care"              element={wrap(<CareHygiene />, "dashboard")} />,

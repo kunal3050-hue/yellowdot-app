@@ -16,6 +16,7 @@ const { authoriseRelease, ReleaseDenied } = require("../services/pickupReleaseSe
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 const { photoTooLarge }     = require("../utils/photo");
 const { text } = require("../services/notificationText");
+const schoolRules = require("../services/schoolRulesService");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -69,6 +70,9 @@ async function getParentAttendance(req, res) {
         return res.status(403).json({ success: false, error: "No student linked to this parent account." });
       }
       studentId = linkedId;
+      if (!(await schoolRules.getParentViews(schoolId)).attendance) {
+        return res.json({ success: true, count: 0, entries: [] });
+      }
     }
 
     const entries = await svc.getAll({

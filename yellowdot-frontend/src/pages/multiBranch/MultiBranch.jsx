@@ -78,7 +78,7 @@ function sections(isCurrent) {
         { label: "Joined this month", value: c => count(c.enrolment?.joined), total: t => count(t.joined) },
         ...today,
         { label: "Attendance this month", value: c => rate(c.attendance?.monthRate), raw: c => c.attendance?.monthRate, tone: v => (has(v) && v < 75 ? "bad" : null) },
-        { label: "Children below 75%", value: c => count(c.attendance?.below75) },
+        { label: "Children below minimum attendance", value: c => (has(c.attendance?.belowMinimum) ? `${count(c.attendance.belowMinimum)} (under ${c.attendance.minAttendance}%)` : count(null)) },
       ],
     },
     {

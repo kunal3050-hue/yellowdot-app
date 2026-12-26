@@ -1,10 +1,12 @@
 /**
  * Settings.jsx — Yellow Dot full settings module
  * ───────────────────────────────────────────────
- * Sections: School Profile · Academic Year · Fee Settings ·
- * Attendance Rules · User Management · Role Permissions ·
- * Branding · Notifications · Parent App · Payment ·
- * Gate Config · About
+ * Sections: School Profile · Branding · Attendance Rules ·
+ * User Management · Role Permissions · Gate Config · Parent App ·
+ * Languages · About
+ *
+ * Every control here must change something. Attendance Rules and Parent App
+ * are read by the backend's schoolRulesService; add the reader with the control.
  *
  * Staged Releases and Release & Build moved to the Platform Console
  * (/platform/releases, /platform/build): they describe the whole platform,
@@ -14,7 +16,7 @@
  * Admin/Center Admin can access all except Role Permissions.
  */
 
-import { Fragment, cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast, Switch, Button } from "../components/ui";
 import settingsService, { DEFAULT_SETTINGS } from "../services/settingsService";
@@ -62,12 +64,10 @@ const Icons = Object.fromEntries(
 
 const SECTIONS = [
   { id: "school",        label: "School Profile",   icon: "Building",   desc: "Basic info, contact details, logo" },
-  { id: "academic",      label: "Academic Year",    icon: "Calendar",   desc: "Year label, dates, and terms" },
-  { id: "attendance",    label: "Attendance Rules", icon: "Clock",      desc: "Check-in windows and thresholds" },
+  { id: "attendance",    label: "Attendance Rules", icon: "Clock",      desc: "Late arrivals and minimum attendance" },
   { id: "users",         label: "User Management",  icon: "Users",      desc: "Staff accounts and roles" },
   { id: "permissions",   label: "Role Permissions", icon: "Shield",     desc: "Access control matrix" },
-  { id: "branding",      label: "Branding",         icon: "Palette",    desc: "Logo, colors, report styles" },
-  { id: "notifications", label: "Notifications",    icon: "Bell",       desc: "Alerts and delivery channels" },
+  { id: "branding",      label: "Branding",         icon: "Palette",    desc: "Logo and report header" },
   { id: "parent",        label: "Parent App",       icon: "Smartphone", desc: "What parents can see and do" },
   { id: "languages",     label: "Languages",        icon: "Languages",  desc: "Languages families and staff can choose" },
   { id: "gate_config",  label: "Gate Configuration", icon: "QrCode",      desc: "QR codes for gate entry and check-in" },
@@ -75,9 +75,9 @@ const SECTIONS = [
 ];
 
 const SECTION_GROUPS = [
-  { label: "School",        ids: ["school", "branding", "academic", "attendance"] },
+  { label: "School",        ids: ["school", "branding", "attendance"] },
   { label: "Access",        ids: ["users", "permissions", "gate_config"] },
-  { label: "Communication", ids: ["notifications", "parent", "languages"] },
+  { label: "Communication", ids: ["parent", "languages"] },
   { label: "App",           ids: ["about"] },
 ];
 
@@ -87,8 +87,6 @@ const SECTION_GROUPS = [
 
 const toBool = (v) => v === true || v === "true";
 const toNum  = (v, def = 0) => { const n = Number(v); return isNaN(n) ? def : n; };
-const toArr  = (v) => (typeof v === "string" && v ? v.split(",") : Array.isArray(v) ? v : []);
-const fromArr= (arr) => arr.join(",");
 
 // ══════════════════════════════════════════════════════════════════
 // SHARED SUB-COMPONENTS
@@ -299,128 +297,37 @@ function SchoolSection({ d, setD, errors, branding }) {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// SECTION 2 — ACADEMIC YEAR
-// ══════════════════════════════════════════════════════════════════
-
-function AcademicSection({ d, setD, errors }) {
-  const set = (k) => (e) => setD((p) => ({ ...p, [k]: e.target.value }));
-  const terms = toNum(d.termCount, 2);
-
-  return (
-    <>
-      <SectionHeader
-        title="Academic Year"
-        desc="Define the current year, its dates, and how it is divided into terms."
-      />
-
-      <Card title="Year" icon="Calendar">
-        <div className="yd-stg-grid">
-          <Field label="Year Label" hint="As you write it, e.g. 2026-27">
-            <input className="yd-input" value={d.yearLabel} onChange={set("yearLabel")} placeholder="2026-27" />
-          </Field>
-          <Field label="Number of Terms">
-            <select className="yd-input" value={d.termCount} onChange={set("termCount")}>
-              <option value="1">1 Term</option>
-              <option value="2">2 Terms</option>
-              <option value="3">3 Terms</option>
-            </select>
-          </Field>
-          <Field label="Year Start Date">
-            <input className="yd-input" type="date" value={d.startDate} onChange={set("startDate")} />
-          </Field>
-          <Field label="Year End Date" error={errors.endDate}>
-            <input className="yd-input" type="date" value={d.endDate} onChange={set("endDate")} />
-          </Field>
-        </div>
-      </Card>
-
-      <Card title="Term Dates" icon="Calendar">
-        <div className="yd-stg-grid">
-          {[1, 2, 3].filter((t) => t <= terms).map((t) => (
-            <div key={t} className="yd-stg-span2 yd-stg-grid">
-              <Field label={`Term ${t} Start`}>
-                <input className="yd-input" type="date" value={d[`term${t}Start`]} onChange={set(`term${t}Start`)} />
-              </Field>
-              <Field label={`Term ${t} End`} error={errors[`term${t}End`]}>
-                <input className="yd-input" type="date" value={d[`term${t}End`]} onChange={set(`term${t}End`)} />
-              </Field>
-            </div>
-          ))}
-        </div>
-      </Card>
-    </>
-  );
-}
-
-// ══════════════════════════════════════════════════════════════════
 // SECTION 4 — ATTENDANCE RULES
 // ══════════════════════════════════════════════════════════════════
 
-const DAYS = [
-  { id: "mon", label: "Mo", name: "Monday" },
-  { id: "tue", label: "Tu", name: "Tuesday" },
-  { id: "wed", label: "We", name: "Wednesday" },
-  { id: "thu", label: "Th", name: "Thursday" },
-  { id: "fri", label: "Fr", name: "Friday" },
-  { id: "sat", label: "Sa", name: "Saturday" },
-  { id: "sun", label: "Su", name: "Sunday" },
-];
-
-function AttendanceSection({ d, setD }) {
+function AttendanceSection({ d, setD, errors }) {
   const set = (k) => (e) => setD((p) => ({ ...p, [k]: e.target.value }));
-
-  const workingDays = toArr(d.workingDays);
-  const toggleDay = (id) => {
-    const next = workingDays.includes(id) ? workingDays.filter((x) => x !== id) : [...workingDays, id];
-    setD((p) => ({ ...p, workingDays: fromArr(next) }));
-  };
-
   const pct = toNum(d.minAttendancePercent, 75);
+  const lateOn = toBool(d.lateMarking);
 
   return (
     <>
       <SectionHeader
         title="Attendance Rules"
-        desc="Define working days, check-in windows, late thresholds, and minimum attendance."
+        desc="When a child counts as late, and how much attendance you expect."
       />
 
-      <Card title="Working Days" icon="Calendar">
-        <label className="yd-stg-label" style={{ display: "block", marginBottom: 10 }}>Select school working days</label>
-        <div className="yd-days-row">
-          {DAYS.map(({ id, label, name }) => (
-            <button
-              key={id}
-              type="button"
-              aria-label={name}
-              aria-pressed={workingDays.includes(id)}
-              className={`yd-day-pill${workingDays.includes(id) ? " on" : ""}`}
-              onClick={() => toggleDay(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      <Card title="Check-In Windows" icon="Clock">
-        <div className="yd-stg-grid">
-          <Field label="Check-In Opens" hint="QR scanner and manual mark enabled from this time">
-            <input className="yd-input" type="time" value={d.checkinOpens} onChange={set("checkinOpens")} />
-          </Field>
-          <Field label="Late Arrival After" hint="Students arriving after this time are marked Late">
+      <Card title="Late arrivals" icon="Clock">
+        <ToggleRow
+          label="Mark late arrivals"
+          sub="Children checked in at the gate or by QR after the time you set go on the register as Late. Late still counts as attended."
+          checked={lateOn}
+          onChange={(v) => setD((p) => ({ ...p, lateMarking: String(v) }))}
+        />
+        {lateOn && (
+          <Field label="Late after" error={errors.lateAfter} hint="Does not apply to children whose batch starts later than this. Days already recorded do not change.">
             <input className="yd-input" type="time" value={d.lateAfter} onChange={set("lateAfter")} />
           </Field>
-          <Field label="Absent After" hint="No check-in after this time counts as Absent">
-            <input className="yd-input" type="time" value={d.absentAfter} onChange={set("absentAfter")} />
-          </Field>
-          <Field label="Early Leave Before" hint="Check-out before this time is flagged as Early Leave">
-            <input className="yd-input" type="time" value={d.earlyLeaveBefore} onChange={set("earlyLeaveBefore")} />
-          </Field>
-        </div>
+        )}
       </Card>
 
-      <Card title="Attendance Threshold" icon="Check">
-        <Field label="Minimum Attendance %" hint="Students below this level get a low-attendance alert">
+      <Card title="Minimum attendance" icon="Check">
+        <Field label="Minimum attendance %" hint="Report Center counts the children below this level.">
           <div className="yd-stg-range-row" style={{ marginTop: 6 }}>
             <input
               className="yd-stg-range"
@@ -430,7 +337,7 @@ function AttendanceSection({ d, setD }) {
               max="100"
               step="5"
               value={pct}
-              onChange={(e) => setD((p) => ({ ...p, minAttendancePercent: e.target.value }))}
+              onChange={set("minAttendancePercent")}
             />
             <span className="yd-stg-range-val">{pct}%</span>
           </div>
@@ -580,16 +487,6 @@ function PermissionsSection() {
 // SECTION 8 — BRANDING
 // ══════════════════════════════════════════════════════════════════
 
-const ACCENT_COLORS = [
-  { hex: "#F4C400", label: "Default Yellow" },
-  { hex: "#F97316", label: "Warm Orange" },
-  { hex: "#22C55E", label: "Success Green" },
-  { hex: "#3B82F6", label: "Blue" },
-  { hex: "#8B5CF6", label: "Purple" },
-  { hex: "#EC4899", label: "Pink" },
-  { hex: "#1E1E1E", label: "Charcoal" },
-];
-
 function BrandingSection({ d, setD }) {
   const set = (k) => (e) => setD((p) => ({ ...p, [k]: e.target.value }));
 
@@ -597,127 +494,23 @@ function BrandingSection({ d, setD }) {
     <>
       <SectionHeader
         title="Branding"
-        desc="Customize your logo, accent color, and report styles."
+        desc="The logo and name printed on invoices and receipts."
       />
 
-      <Card title="Logo & Favicon" icon="Palette">
-        <div className="yd-stg-grid">
+      <Card title="Logo" icon="Palette">
+        <div className="yd-stg-grid yd-stg-grid-1">
           <Field label="Logo URL" hint="A direct link to the image file; share links are converted">
             <input className="yd-input" type="url" value={d.logoUrl} onChange={set("logoUrl")} placeholder="https://cdn.example.com/logo.png" />
-          </Field>
-          <Field label="Favicon URL" hint="Browser tab icon">
-            <input className="yd-input" type="url" value={d.faviconUrl} onChange={set("faviconUrl")} placeholder="https://cdn.example.com/favicon.ico" />
           </Field>
         </div>
         <LogoPreview url={d.logoUrl} />
       </Card>
 
-      <Card title="Accent Color" icon="Palette">
-        <div className="yd-stg-info-banner" style={{ marginBottom: 14 }}>
-          <Icons.Info />
-          <span>Accent color is applied to buttons, highlights, and report headings. Full theme customization will be in a future update.</span>
-        </div>
-        <label className="yd-stg-label" style={{ display: "block", marginBottom: 10 }}>Choose accent color</label>
-        <div className="yd-color-swatch">
-          {ACCENT_COLORS.map(({ hex, label }) => (
-            <button
-              key={hex}
-              type="button"
-              className={`yd-color-chip${d.accentColor === hex ? " selected" : ""}`}
-              style={{ background: hex }}
-              title={label}
-              aria-label={label}
-              aria-pressed={d.accentColor === hex}
-              onClick={() => setD((p) => ({ ...p, accentColor: hex }))}
-            />
-          ))}
-        </div>
-      </Card>
-
       <Card title="Report Text" icon="Settings">
         <div className="yd-stg-grid yd-stg-grid-1">
-          <Field label="Report Header" hint="Appears at the top of PDF reports and invoices">
+          <Field label="Report Header" hint="The name at the top of invoices and receipts. Leave blank to use the school name.">
             <input className="yd-input" value={d.reportHeader} onChange={set("reportHeader")} placeholder="e.g. Sunshine Preschool" />
           </Field>
-          <Field label="School Motto" hint="Displayed below header on formal documents">
-            <input className="yd-input" value={d.motto} onChange={set("motto")} placeholder="Where Little Minds Grow" />
-          </Field>
-          <Field label="Report Footer" hint="Appears at the bottom of each invoice">
-            <textarea
-              className="yd-input"
-              value={d.reportFooter}
-              onChange={set("reportFooter")}
-              rows={2}
-              style={{ resize: "vertical" }}
-              placeholder="Thank you for trusting us with your child's education."
-            />
-          </Field>
-        </div>
-      </Card>
-    </>
-  );
-}
-
-// ══════════════════════════════════════════════════════════════════
-// SECTION 9 — NOTIFICATIONS
-// ══════════════════════════════════════════════════════════════════
-
-const NOTIF_EVENTS = [
-  { id: "attendance",    label: "Attendance Marked",       sub: "When a student is checked in or out" },
-  { id: "pickup",        label: "Pickup Notification",     sub: "When a student is picked up" },
-  { id: "lowAttendance", label: "Low Attendance Alert",    sub: `When attendance drops below threshold` },
-];
-
-const CHANNELS = [
-  { id: "Email",     label: "Email" },
-  { id: "Whatsapp",  label: "WhatsApp" },
-  { id: "Sms",       label: "SMS" },
-];
-
-function NotifSection({ d, setD }) {
-  const key = (event, ch) => `${event}${ch}`;
-  const toggle = (k) => (v) => setD((p) => ({ ...p, [k]: String(v) }));
-
-  return (
-    <>
-      <SectionHeader
-        title="Notification Settings"
-        desc="Choose which events trigger notifications and through which channels."
-      />
-
-      <div className="yd-stg-info-banner">
-        <Icons.Info />
-        <span>Channel delivery requires backend configuration of SMS/WhatsApp provider. Email uses the configured SMTP server.</span>
-      </div>
-
-      <Card>
-        <div className="yd-notif-matrix">
-          {/* Header row */}
-          <div className="yd-notif-matrix-hd" style={{ textAlign: "left" }}>Event</div>
-          {CHANNELS.map((ch) => (
-            <div key={ch.id} className="yd-notif-matrix-hd">{ch.label}</div>
-          ))}
-
-          {/* Event rows */}
-          {NOTIF_EVENTS.map((ev) => (
-            <Fragment key={ev.id}>
-              <div className="yd-notif-event">
-                <div>
-                  <div style={{ fontWeight: 500, color: "var(--yd-text)" }}>{ev.label}</div>
-                  <div style={{ fontSize: 11, color: "var(--yd-text-muted)", marginTop: 1 }}>{ev.sub}</div>
-                </div>
-              </div>
-              {CHANNELS.map((ch) => (
-                <div key={ev.id + ch.id} className="yd-notif-cell">
-                  <Toggle
-                    label={`${ev.label} by ${ch.label}`}
-                    checked={toBool(d[key(ev.id, ch.id)])}
-                    onChange={toggle(key(ev.id, ch.id))}
-                  />
-                </div>
-              ))}
-            </Fragment>
-          ))}
         </div>
       </Card>
     </>
@@ -729,13 +522,9 @@ function NotifSection({ d, setD }) {
 // ══════════════════════════════════════════════════════════════════
 
 const PARENT_TOGGLES = [
-  { key: "showAttendance",     label: "Attendance History",    sub: "Parents can view their child's daily attendance record" },
-  { key: "showFoodMenu",       label: "Food Menu",             sub: "Display today's and weekly food menu" },
-  { key: "showNapLog",         label: "Nap Log",               sub: "Show nap times and durations for the day" },
-  { key: "showSiblingInfo",    label: "Sibling Information",   sub: "Show enrolled siblings on the parent portal" },
-  { key: "allowCheckinSelfie", label: "Check-In Selfie",       sub: "Require parent selfie photo during check-in" },
-  { key: "showPickupHistory",  label: "Pickup History",        sub: "Show pickup log with timestamps and authorizer" },
-  { key: "parentNotifications","label": "Push Notifications",  sub: "Enable real-time push notifications for parents" },
+  { key: "showAttendance", label: "Attendance", sub: "The attendance page, and arrivals and absences on Home. Check-in and check-out alerts are still sent." },
+  { key: "showFoodMenu",   label: "Food menu",  sub: "The menu page, and menu updates on Home. What their child ate is still shown." },
+  { key: "showNapLog",     label: "Nap log",    sub: "The nap page, naps on Home, and nap alerts." },
 ];
 
 function ParentSection({ d, setD }) {
@@ -744,11 +533,11 @@ function ParentSection({ d, setD }) {
   return (
     <>
       <SectionHeader
-        title="Parent App Controls"
-        desc="Manage what parents can see and do through the parent portal."
+        title="Parent App"
+        desc="Choose which records parents can see in their app."
       />
 
-      <Card title="Visibility & Permissions" icon="Smartphone">
+      <Card title="What parents see" icon="Smartphone">
         {PARENT_TOGGLES.map(({ key: k, label, sub }) => (
           <ToggleRow
             key={k}
@@ -1005,10 +794,8 @@ const SETTINGS_EDITORS = ["admin"];
 
 const FORM_SECTIONS = {
   school:        SchoolSection,
-  academic:      AcademicSection,
   attendance:    AttendanceSection,
   branding:      BrandingSection,
-  notifications: NotifSection,
   parent:        ParentSection,
 };
 
