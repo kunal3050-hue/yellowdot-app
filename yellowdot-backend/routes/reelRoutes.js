@@ -86,13 +86,13 @@ function sendFile(res, file, { download = false } = {}) {
 router.get("/api/reels", handle("GET reels", async req => ({
   success: true,
   reels: await svc.list(req.user.schoolId),
-  schoolName: await svc.schoolName(),
+  schoolName: await svc.schoolName(req.user.schoolId),
   can: { create: can(req, "create"), edit: can(req, "edit"), delete: can(req, "delete") },
   limits: { maxItems: svc.MAX_ITEMS, maxDurationSec: svc.MAX_DURATION_SEC, titleMax: svc.TITLE_MAX, descriptionMax: svc.DESCRIPTION_MAX },
 })));
 
 router.get("/api/reels/logo", handle("GET reels/logo", async (req, res) => {
-  const img = await svc.logo();
+  const img = await svc.logo(req.user.schoolId);
   if (!img) { res.status(204).end(); return; }
   res.setHeader("Content-Type", img.contentType);
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -102,7 +102,7 @@ router.get("/api/reels/logo", handle("GET reels/logo", async (req, res) => {
 
 router.get("/api/reels/suggestions", handle("GET reels/suggestions", async req => {
   need(req, "create");
-  return { success: true, ...(await ideas.suggestions(req.user.schoolId, { schoolName: await svc.schoolName() })) };
+  return { success: true, ...(await ideas.suggestions(req.user.schoolId, { schoolName: await svc.schoolName(req.user.schoolId) })) };
 }));
 
 router.get("/api/reels/media", handle("GET reels/media", async (req, res) => {

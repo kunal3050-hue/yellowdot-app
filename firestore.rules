@@ -556,20 +556,14 @@ service cloud.firestore {
     // ════════════════════════════════════════════════════════════════════
     // SETTINGS
     // ────────────────────────────────────────────────────────────────────
-    // NOTE: The settings collection currently uses per-section documents
-    // (e.g. settings/branding, settings/notifications) without a schoolId
-    // field, because the backend is the sole writer (Admin SDK).
-    // These rules lock down client-side access defensively.
-    // Future: restructure as settings/{schoolId}/sections/{section}.
+    // Backend only. The collection holds every school's settings side by side
+    // (school_<schoolId>, feeRules_<schoolId>, billing, ...), so a client read
+    // would cross schools and expose billing details. The app reads and saves
+    // through /api/settings and the billing routes, which use the Admin SDK.
     // ════════════════════════════════════════════════════════════════════
 
     match /settings/{section} {
-      // Any authenticated staff member can read settings.
-      allow read: if isSignedIn() && isStaff();
-
-      // Only admins may write settings from the client.
-      // In practice, all settings writes go through the backend (Admin SDK).
-      allow write: if isSignedIn() && isAdmin() && isActive();
+      allow read, write: if false;
     }
 
     // ════════════════════════════════════════════════════════════════════

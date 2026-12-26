@@ -179,20 +179,20 @@ test("logo: only an https image is passed on", async () => {
   try {
     settings.getAllSettings = async () => ({ branding: { logoUrl: "https://cdn.example/logo.png" } });
     const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(20)]);
-    const ok = await svc.logo({ fetchImpl: async () => ({ ok: true, arrayBuffer: async () => png }) });
+    const ok = await svc.logo("S1", { fetchImpl: async () => ({ ok: true, arrayBuffer: async () => png }) });
     assert.equal(ok.contentType, "image/png");
-    const html = await svc.logo({ fetchImpl: async () => ({ ok: true, arrayBuffer: async () => Buffer.from("<html>") }) });
+    const html = await svc.logo("S1", { fetchImpl: async () => ({ ok: true, arrayBuffer: async () => Buffer.from("<html>") }) });
     assert.equal(html, null, "a page is not an image");
 
     settings.getAllSettings = async () => ({ branding: { logoUrl: "http://cdn.example/logo.png" } });
     let fetched = false;
-    assert.equal(await svc.logo({ fetchImpl: async () => { fetched = true; } }), null);
+    assert.equal(await svc.logo("S1", { fetchImpl: async () => { fetched = true; } }), null);
     settings.getAllSettings = async () => ({ branding: { logoUrl: "https://localhost/logo.png" } });
-    assert.equal(await svc.logo({ fetchImpl: async () => { fetched = true; } }), null);
+    assert.equal(await svc.logo("S1", { fetchImpl: async () => { fetched = true; } }), null);
     assert.equal(fetched, false, "no request is made for an unsafe address");
 
     settings.getAllSettings = async () => ({});
-    assert.equal(await svc.logo(), null);
+    assert.equal(await svc.logo("S1"), null);
   } finally {
     settings.getAllSettings = real;
   }

@@ -1,7 +1,7 @@
 /**
  * settingsService.js — Firestore-backed Settings & User management
  * ─────────────────────────────────────────────────────────────────
- * Settings:  one Firestore doc per section  →  settings/{section}
+ * Settings:  one Firestore doc per school and section  →  settings/{section}_{schoolId}
  * Users:     users/{uid}  (Firebase Auth uid as doc ID)
  *
  * NOTE: Full user CRUD is handled by userService.js.
@@ -49,27 +49,99 @@ function nowISO() { return new Date().toISOString(); }
 // ── Settings ───────────────────────────────────────────────────────
 
 /**
- * Load all settings.
+ * The sections /api/settings may read or write. The `settings` collection also
+ * holds documents owned by other services (billing, billingAutoRun,
+ * cctv_parent, feeRules_<schoolId>, tallyExport_<schoolId>); those have their
+ * own guarded routes and must never be reachable from here.
+ */
+const SECTIONS = Object.freeze([
+  "school", "academic", "attendance", "branding", "notifications", "parent",
+]);
+
+/** What every signed-in user's topbar needs, and nothing more. */
+const IDENTITY_FIELDS = Object.freeze({
+  school:   ["name", "logoUrl"],
+  branding: ["reportHeader", "logoUrl"],
+});
+
+/**
+ * Settings used to be one document per section with no school on it
+ * (settings/school, settings/branding, ...). Those documents belong to the
+ * school this deployment was set up for, so only that school still falls back
+ * to them. Every other school starts empty rather than seeing its details.
+ */
+const LEGACY_SETTINGS_SCHOOL_ID = process.env.SCHOOL_ID || "ydseawoods";
+
+const isSection = section => SECTIONS.includes(section);
+
+const sectionRef = (schoolId, section) =>
+  db.collection("settings").doc(`${section}_${schoolId}`);
+
+function _requireSchool(schoolId) {
+  if (!schoolId) throw new Error("schoolId is required to read or save settings.");
+}
+
+/**
+ * Load one school's settings.
+ *
+ * The legacy document is merged field by field under the school's own one: a
+ * save writes only the fields it was given, so the rest must keep coming
+ * through until they are saved too.
+ *
+ * @param {string} schoolId
  * @returns {{ [section: string]: { [key: string]: string } }}
  */
-async function getAllSettings() {
-  const snap = await db.collection("settings").get();
-  const out  = {};
-  snap.docs.forEach(doc => { out[doc.id] = doc.data() || {}; });
+async function getAllSettings(schoolId) {
+  _requireSchool(schoolId);
+  const read = async ref => {
+    const snap = await ref.get();
+    return snap.exists ? (snap.data() || {}) : null;
+  };
+
+  const out = {};
+  await Promise.all(SECTIONS.map(async section => {
+    const [own, legacy] = await Promise.all([
+      read(sectionRef(schoolId, section)),
+      schoolId === LEGACY_SETTINGS_SCHOOL_ID
+        ? read(db.collection("settings").doc(section))
+        : null,
+    ]);
+    if (own || legacy) out[section] = { ...legacy, ...own };
+  }));
+  return out;
+}
+
+/** The school's name and logo, for users who cannot open the Settings page. */
+async function getIdentitySettings(schoolId) {
+  const all = await getAllSettings(schoolId);
+  const out = {};
+  for (const [section, fields] of Object.entries(IDENTITY_FIELDS)) {
+    out[section] = {};
+    for (const field of fields) {
+      if (all[section]?.[field] !== undefined) out[section][field] = all[section][field];
+    }
+  }
   return out;
 }
 
 /**
- * Save one section of settings (merge/upsert).
- * @param {string} section
+ * Save one section of one school's settings (merge/upsert).
+ * @param {string} schoolId
+ * @param {string} section  one of SECTIONS
  * @param {{ [key: string]: string }} data
  */
-async function saveSection(section, data) {
-  await db.collection("settings").doc(section).set(
-    { ...data, updatedAt: nowISO() },
+async function saveSection(schoolId, section, data) {
+  _requireSchool(schoolId);
+  if (!isSection(section)) {
+    const err = new Error(`Unknown settings section "${section}".`);
+    err.code = "UNKNOWN_SECTION";
+    throw err;
+  }
+  await sectionRef(schoolId, section).set(
+    { ...data, schoolId, updatedAt: nowISO() },
     { merge: true }
   );
-  console.log(`[settings-svc] Saved section '${section}'.`);
+  console.log(`[settings-svc] Saved section '${section}' for ${schoolId}.`);
 }
 
 // ── Users ──────────────────────────────────────────────────────────
@@ -168,4 +240,7 @@ async function createUser(data, { actorUserId = "system" } = {}) {
   return doc;
 }
 
-module.exports = { getAllSettings, saveSection, getUsers, updateUser, createUser };
+module.exports = {
+  SECTIONS, isSection, getAllSettings, getIdentitySettings, saveSection,
+  getUsers, updateUser, createUser,
+};
