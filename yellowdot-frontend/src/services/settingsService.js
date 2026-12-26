@@ -29,14 +29,14 @@ async function req(path, options = {}) {
 export const DEFAULT_SETTINGS = {
   school: {
     name:              "",
-    tagline:           "Where Little Minds Grow",
+    tagline:           "",
     address:           "",
     phone:             "",
     email:             "",
     website:           "",
     principalName:     "",
     affiliationNumber: "",
-    establishedYear:   "2010",
+    establishedYear:   "",
     logoUrl:           "",
   },
   academic: {
@@ -121,22 +121,29 @@ export const DEFAULT_SETTINGS = {
   },
 };
 
+/** Fired on window after a section is saved. */
+export const SETTINGS_SAVED_EVENT = "yd:settings-saved";
+
 /* ── Service methods ────────────────────────────────────────────── */
 const settingsService = {
 
   /**
-   * Load all settings from the backend.
-   * Returns DEFAULT_SETTINGS (merged) on failure — page always renders.
+   * Load all settings, merged over the defaults so missing keys have values.
+   * Throws when they cannot be loaded: a screen that can save must know.
    */
+  async load() {
+    const remote = await req("/api/settings");
+    const merged = {};
+    for (const section of Object.keys(DEFAULT_SETTINGS)) {
+      merged[section] = { ...DEFAULT_SETTINGS[section], ...(remote?.[section] || {}) };
+    }
+    return merged;
+  },
+
+  /** For display only: the defaults stand in when settings cannot be loaded. */
   async getAll() {
     try {
-      const remote = await req("/api/settings");
-      // Deep merge remote into defaults so missing keys still have values
-      const merged = {};
-      for (const section of Object.keys(DEFAULT_SETTINGS)) {
-        merged[section] = { ...DEFAULT_SETTINGS[section], ...(remote[section] || {}) };
-      }
-      return merged;
+      return await settingsService.load();
     } catch {
       return { ...DEFAULT_SETTINGS };
     }
@@ -147,11 +154,13 @@ const settingsService = {
    * @param {string} section  e.g. "school", "fees"
    * @param {object} data     flat key-value object
    */
-  save(section, data) {
-    return req(`/api/settings/${encodeURIComponent(section)}`, {
+  async save(section, data) {
+    const res = await req(`/api/settings/${encodeURIComponent(section)}`, {
       method: "PUT",
       body:   JSON.stringify({ data }),
     });
+    window.dispatchEvent(new Event(SETTINGS_SAVED_EVENT));   // the top bar shows the name and logo
+    return res;
   },
 
   /* ── User Management ──────────────────────────────────────────── */
