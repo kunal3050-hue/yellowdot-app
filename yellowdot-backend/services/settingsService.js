@@ -9,6 +9,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const store = require("./schoolSettingsStore");
 const { assertEmailNotTaken, _resolveAssignableRole } = require("./userService");
 
 /**
@@ -50,9 +51,9 @@ function nowISO() { return new Date().toISOString(); }
 
 /**
  * The sections /api/settings may read or write. The `settings` collection also
- * holds documents owned by other services (billing, billingAutoRun,
- * cctv_parent, feeRules_<schoolId>, tallyExport_<schoolId>); those have their
- * own guarded routes and must never be reachable from here.
+ * holds documents owned by other services (billing_<schoolId>, billingAutoRun,
+ * cctv_parent_<schoolId>, feeRules_<schoolId>, tallyExport_<schoolId>); those
+ * have their own guarded routes and must never be reachable from here.
  */
 const SECTIONS = Object.freeze([
   "school", "academic", "attendance", "branding", "notifications", "parent",
@@ -64,49 +65,19 @@ const IDENTITY_FIELDS = Object.freeze({
   branding: ["reportHeader", "logoUrl"],
 });
 
-/**
- * Settings used to be one document per section with no school on it
- * (settings/school, settings/branding, ...). Those documents belong to the
- * school this deployment was set up for, so only that school still falls back
- * to them. Every other school starts empty rather than seeing its details.
- */
-const LEGACY_SETTINGS_SCHOOL_ID = process.env.SCHOOL_ID || "ydseawoods";
-
 const isSection = section => SECTIONS.includes(section);
-
-const sectionRef = (schoolId, section) =>
-  db.collection("settings").doc(`${section}_${schoolId}`);
-
-function _requireSchool(schoolId) {
-  if (!schoolId) throw new Error("schoolId is required to read or save settings.");
-}
 
 /**
  * Load one school's settings.
- *
- * The legacy document is merged field by field under the school's own one: a
- * save writes only the fields it was given, so the rest must keep coming
- * through until they are saved too.
- *
  * @param {string} schoolId
  * @returns {{ [section: string]: { [key: string]: string } }}
  */
 async function getAllSettings(schoolId) {
-  _requireSchool(schoolId);
-  const read = async ref => {
-    const snap = await ref.get();
-    return snap.exists ? (snap.data() || {}) : null;
-  };
-
+  store.requireSchool(schoolId);
   const out = {};
   await Promise.all(SECTIONS.map(async section => {
-    const [own, legacy] = await Promise.all([
-      read(sectionRef(schoolId, section)),
-      schoolId === LEGACY_SETTINGS_SCHOOL_ID
-        ? read(db.collection("settings").doc(section))
-        : null,
-    ]);
-    if (own || legacy) out[section] = { ...legacy, ...own };
+    const data = await store.readSection(schoolId, section);
+    if (data) out[section] = data;
   }));
   return out;
 }
@@ -131,13 +102,13 @@ async function getIdentitySettings(schoolId) {
  * @param {{ [key: string]: string }} data
  */
 async function saveSection(schoolId, section, data) {
-  _requireSchool(schoolId);
+  store.requireSchool(schoolId);
   if (!isSection(section)) {
     const err = new Error(`Unknown settings section "${section}".`);
     err.code = "UNKNOWN_SECTION";
     throw err;
   }
-  await sectionRef(schoolId, section).set(
+  await store.sectionRef(schoolId, section).set(
     { ...data, schoolId, updatedAt: nowISO() },
     { merge: true }
   );
