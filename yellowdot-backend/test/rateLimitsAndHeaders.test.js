@@ -28,7 +28,7 @@ const assert = require("node:assert");
 const fs     = require("node:fs");
 const path   = require("node:path");
 
-const { apiLimiter, credentialGuard, isCredentialRoute } = require("../middleware/rateLimits");
+const { apiLimiter, streamAuthLimiter, credentialGuard, isCredentialRoute } = require("../middleware/rateLimits");
 
 const SERVER_SRC = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
 
@@ -54,6 +54,13 @@ test("the patterns do not match a deeper or adjacent path", () => {
   assert.equal(isCredentialRoute("POST", "/api/users/u1/a/reset-password"), false);
   assert.equal(isCredentialRoute("POST", "/api/staff/s1/invite/again"), false);
   assert.equal(isCredentialRoute("POST", "/api/usersomething"), false);
+});
+
+test("another spelling of the same route does not dodge the limiter", () => {
+  // Express routes all of these to the same handlers.
+  assert.equal(isCredentialRoute("POST", "/api/users/"), true);
+  assert.equal(isCredentialRoute("POST", "/API/Users"), true);
+  assert.equal(isCredentialRoute("POST", "/api/staff/S1/INVITE/"), true);
 });
 
 // ── Where the limiters sit ───────────────────────────────────────────────────
@@ -88,12 +95,44 @@ test("helmet runs before any route module is mounted", () => {
 // ── Behaviour ────────────────────────────────────────────────────────────────
 
 test("probes are exempt, so a monitor cannot trip the limiter", async () => {
-  // Far past the 2000 ceiling. If probes counted, this would 429.
-  for (let i = 0; i < 2100; i++) {
+  // Past the ceiling. If probes counted, this would 429.
+  for (let i = 0; i < 6100; i++) {
     const res = mockRes();
     await run(apiLimiter, reqFor("GET", "/api/version", "10.0.0.1"), res);
     if (res._status === 429) assert.fail(`/api/version was throttled at call ${i + 1}`);
   }
+});
+
+test("live camera checks do not spend the general budget, nor escape every limit", async () => {
+  const ip = "10.0.0.3";
+  for (let i = 0; i < 6100; i++) {
+    const res = mockRes();
+    await run(apiLimiter, reqFor("POST", "/internal/cctv/auth", ip), res);
+    if (res._status === 429) assert.fail(`a camera check was throttled at call ${i + 1}`);
+  }
+  const headersOf = async (p) => {
+    const res = mockRes();
+    await run(streamAuthLimiter, reqFor("POST", p, ip), res);
+    return Object.keys(res._headers).length;
+  };
+  assert.ok(await headersOf("/internal/cctv/auth") > 0, "camera checks have no ceiling at all");
+  assert.equal(await headersOf("/api/users"), 0, "the camera ceiling caught another route");
+});
+
+test("the general limiter refuses past its ceiling, and logs a flood once", async () => {
+  const lines = [];
+  const warn = console.warn;
+  console.warn = (m) => lines.push(m);
+  try {
+    let last;
+    for (let i = 0; i < 6010; i++) {
+      last = mockRes();
+      await run(apiLimiter, reqFor("GET", "/students", "10.0.0.4"), last);
+      if (i === 5999) assert.notEqual(last._status, 429);
+    }
+    assert.equal(last._status, 429);
+    assert.equal(lines.filter(l => l.includes("10.0.0.4")).length, 1);
+  } finally { console.warn = warn; }
 });
 
 test("the credential limiter refuses past its ceiling, in the app's error shape", async () => {

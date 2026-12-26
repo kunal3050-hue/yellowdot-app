@@ -8,7 +8,7 @@ const PORT = process.env.PORT || 5000;
 const express = require("express");
 const cors    = require("cors");
 const helmet  = require("helmet");
-const { apiLimiter, credentialGuard } = require("./middleware/rateLimits");
+const { apiLimiter, streamAuthLimiter, credentialGuard } = require("./middleware/rateLimits");
 const app     = express();
 
 // ── Trust proxy — what req.ip is allowed to believe ─────────────────
@@ -95,6 +95,7 @@ app.use(cors({
 // headers a browser needs to read it. See middleware/rateLimits.js for why the
 // ceilings are sized for a building rather than a browser.
 app.use(apiLimiter);
+app.use(streamAuthLimiter);
 app.use(credentialGuard);
 app.use(express.json({ limit: "5mb" })); // Allow photo base64 uploads
 

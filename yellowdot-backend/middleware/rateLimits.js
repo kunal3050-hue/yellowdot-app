@@ -29,10 +29,16 @@
 
 const { rateLimit } = require("express-rate-limit");
 
-/** The app's error shape, so a 429 reads like every other failure. */
+/**
+ * The app's error shape, so a 429 reads like every other failure. Logged once
+ * per address and window: a line per refusal would let a flood fill the disk.
+ * The path only, since a query string can carry a name or a token.
+ */
 function limitHandler(message) {
   return (req, res) => {
-    console.warn(`[rate-limit] ${req.ip} exceeded ${req.method} ${req.originalUrl}`);
+    if (req.rateLimit.used === req.rateLimit.limit + 1) {
+      console.warn(`[rate-limit] ${req.ip} exceeded ${req.rateLimit.limit} at ${req.method} ${req.path}`);
+    }
     res.status(429).json({ success: false, error: message });
   };
 }
@@ -45,17 +51,36 @@ function limitHandler(message) {
 const PROBES = new Set(["/", "/api/version"]);
 
 /**
- * Everything, as a blunt ceiling: ~6.7 requests a second sustained from one
- * address. Chosen to sit well above what a busy school generates and well
- * below what a script can.
+ * The media server asks here before serving each piece of a live camera, for
+ * every viewer of every school, all from its own one address. Under the general
+ * ceiling a few people watching would black out everyone's cameras, so it has
+ * a ceiling of its own (streamAuthLimiter).
+ */
+const isStreamAuth = (req) => req.method === "POST" && req.path === "/internal/cctv/auth";
+
+/**
+ * Everything, as a blunt ceiling: 20 requests a second sustained from one
+ * address. An open staff screen polls on its own (bell, chat, tasks, presence),
+ * up to about 130 requests in five minutes, so twenty busy devices on a
+ * school's wifi reach 2,600 before anyone taps anything.
  */
 const apiLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
-  limit:    2000,
+  limit:    6000,
   standardHeaders: true,   // RateLimit-* — tells a well-behaved client to back off
   legacyHeaders:   false,
-  skip: (req) => PROBES.has(req.path),
+  skip: (req) => PROBES.has(req.path) || isStreamAuth(req),
   handler: limitHandler("Too many requests. Please slow down and try again shortly."),
+});
+
+/** Live camera checks: about 200 viewers at once, at one check a second each. */
+const streamAuthLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  limit:    60000,
+  standardHeaders: true,
+  legacyHeaders:   false,
+  skip: (req) => !isStreamAuth(req),
+  handler: limitHandler("Too many requests."),
 });
 
 /**
@@ -96,9 +121,13 @@ const CREDENTIAL_ROUTES = [
   { method: "POST", match: (p) => /^\/api\/staff\/[^/]+\/invite$/.test(p) },
 ];
 
-/** True when this request is one of the three above. Exported for its test. */
+/**
+ * True when this request is one of the three above. Exported for its test.
+ * Express also routes /API/Users/ to these handlers, so compare the same way.
+ */
 function isCredentialRoute(method, path) {
-  return CREDENTIAL_ROUTES.some(r => r.method === method && r.match(path));
+  const p = path.toLowerCase().replace(/\/$/, "");
+  return CREDENTIAL_ROUTES.some(r => r.method === method && r.match(p));
 }
 
 /**
@@ -112,4 +141,4 @@ function credentialGuard(req, res, next) {
     : next();
 }
 
-module.exports = { apiLimiter, credentialGuard, isCredentialRoute };
+module.exports = { apiLimiter, streamAuthLimiter, credentialGuard, isCredentialRoute };
