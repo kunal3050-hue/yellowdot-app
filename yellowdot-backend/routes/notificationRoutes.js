@@ -9,6 +9,7 @@
  *   PATCH  /api/parent/notifications/read-all     — mark all as read
  *   PATCH  /api/parent/notifications/:id/read     — mark one as read
  *   POST   /api/parent/notifications/fcm-token    — register device push token
+ *   DELETE /api/parent/notifications/fcm-token    — forget it, on sign-out
  */
 
 const express      = require("express");
@@ -106,17 +107,33 @@ router.patch("/api/parent/notifications/:id/read", loadParent, async (req, res) 
   }
 });
 
+const isToken = t => typeof t === "string" && t.length > 0 && t.length <= 4096;
+
 // ── POST /api/parent/notifications/fcm-token ─────────────────────
 // Call this from the parent app when a device push token is obtained.
 router.post("/api/parent/notifications/fcm-token", loadParent, async (req, res) => {
   try {
     const { token } = req.body || {};
-    if (!token) return res.status(400).json({ error: "token is required." });
+    if (!isToken(token)) return res.status(400).json({ error: "token is required." });
     await notifSvc.storeFcmToken(req.parent.uid, token);
     res.json({ success: true });
   } catch (e) {
     console.error("[POST /api/parent/notifications/fcm-token]", e.message);
     res.status(500).json({ error: "Failed to store FCM token." });
+  }
+});
+
+// ── DELETE /api/parent/notifications/fcm-token ───────────────────
+// Sign-out: this device stops getting the parent's alerts.
+router.delete("/api/parent/notifications/fcm-token", loadParent, async (req, res) => {
+  try {
+    const { token } = req.body || {};
+    if (!isToken(token)) return res.status(400).json({ error: "token is required." });
+    await notifSvc.removeFcmToken(req.parent.uid, token);
+    res.json({ success: true });
+  } catch (e) {
+    console.error("[DELETE /api/parent/notifications/fcm-token]", e.message);
+    res.status(500).json({ error: "Failed to remove FCM token." });
   }
 });
 

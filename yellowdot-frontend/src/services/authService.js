@@ -310,6 +310,10 @@ async function loginWithEmail(email, password) {
 let _staffPushToken = null;
 export function rememberStaffPushToken(token) { _staffPushToken = token || null; }
 
+// The same for a parent's phone (usePushNotifications).
+let _parentPushToken = null;
+export function rememberParentPushToken(token) { _parentPushToken = token || null; }
+
 async function logout() {
   if (_staffPushToken) {
     const token = _staffPushToken;
@@ -317,6 +321,13 @@ async function logout() {
     try {
       await api.delete("/api/staff-notifications/fcm-token", { data: { token } });
     } catch { /* best-effort: the next person to sign in here takes the token over */ }
+  }
+  if (_parentPushToken) {
+    const token = _parentPushToken;
+    _parentPushToken = null;
+    try {
+      await api.delete("/api/parent/notifications/fcm-token", { data: { token } });
+    } catch { /* best-effort: the next parent to sign in here takes the token over */ }
   }
   try {
     await api.post("/api/auth/logout");
