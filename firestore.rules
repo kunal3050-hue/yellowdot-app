@@ -81,18 +81,6 @@ service cloud.firestore {
       return myRole() in ['developer', 'super_admin', 'admin', 'accountant'];
     }
 
-    // Finance Foundation (Sprint 1) — a corrected predicate for the new
-    // studentLedgers/ledgerEntries/billingPlans/financeSettings collections
-    // only. Deliberately additive: isFinance() above is NOT modified here,
-    // so no existing invoices/payments/feeTemplates rule changes. This new
-    // predicate includes center_owner/center_admin to match what
-    // permissionsBackend.js already grants those roles for "fees"/"invoice"
-    // — isFinance() itself has that same gap and should be corrected in a
-    // later, dedicated pass rather than silently inside this one.
-    function isFinanceOps() {
-      return myRole() in ['developer', 'super_admin', 'admin', 'center_owner', 'center_admin', 'accountant'];
-    }
-
     function isReceptionOrAbove() {
       return myRole() in ['developer', 'super_admin', 'admin', 'center_admin', 'teacher', 'reception'];
     }
@@ -487,89 +475,16 @@ service cloud.firestore {
     }
 
     // ════════════════════════════════════════════════════════════════════
-    // FINANCE FOUNDATION (Sprint 1) — Student Ledger, Ledger Entry,
-    // Billing Plan, Finance Settings. New, additive collections; the
-    // existing invoices/payments/feeTemplates rules above are untouched.
-    // ════════════════════════════════════════════════════════════════════
-
-    match /studentLedgers/{studentId} {
-      allow read: if isSignedIn() && isFinanceOps() &&
-        sameSchool(resource.data.schoolId);
-
-      allow create: if isSignedIn() && isFinanceOps() && isActive() &&
-        writingSameSchool();
-
-      allow update: if isSignedIn() && isFinanceOps() && isActive() &&
-        sameSchool(resource.data.schoolId);
-
-      // Never deleted — Archive is a status transition, not a removal.
-      allow delete: if false;
-    }
-
-    match /ledgerEntries/{entryId} {
-      allow read: if isSignedIn() && isFinanceOps() &&
-        sameSchool(resource.data.schoolId);
-
-      allow create: if isSignedIn() && isFinanceOps() && isActive() &&
-        writingSameSchool();
-
-      // Append-only, always — no application code path may ever correct
-      // an entry in place. A correction is a new, offsetting entry.
-      allow update: if false;
-      allow delete: if false;
-    }
-
-    match /billingPlans/{planId} {
-      allow read: if isSignedIn() && isFinanceOps() &&
-        sameSchool(resource.data.schoolId);
-
-      allow create: if isSignedIn() && isFinanceOps() && isActive() &&
-        writingSameSchool();
-
-      allow update: if isSignedIn() && isFinanceOps() && isActive() &&
-        sameSchool(resource.data.schoolId);
-
-      allow delete: if false; // Ended, never removed — explains past invoices.
-    }
-
-    match /financeSettings/{schoolId} {
-      allow read: if isSignedIn() && isFinanceOps() && sameSchool(schoolId);
-
-      allow write: if isSignedIn() && isFinanceOps() && isActive() &&
-        sameSchool(schoolId);
-    }
-
-    match /financeAuditLogs/{logId} {
-      allow read:  if isSignedIn() && isFinanceOps() && sameSchool(resource.data.schoolId);
-      allow write: if false; // backend-only writes, same pattern as tenantAuditLogs
-    }
-
-    match /financeRefunds/{refundId} {
-      allow read:  if isSignedIn() && isFinanceOps() && sameSchool(resource.data.schoolId);
-      // Backend-only writes — the Requested -> Approved/Rejected -> Processed
-      // workflow (Sprint 4, M4.5) must never be reachable via a direct client
-      // write, only through financeRefundReversalService.js's own approval
-      // and threshold logic.
-      allow write: if false;
-    }
-
-    // ════════════════════════════════════════════════════════════════════
     // SETTINGS
     // ────────────────────────────────────────────────────────────────────
-    // NOTE: The settings collection currently uses per-section documents
-    // (e.g. settings/branding, settings/notifications) without a schoolId
-    // field, because the backend is the sole writer (Admin SDK).
-    // These rules lock down client-side access defensively.
-    // Future: restructure as settings/{schoolId}/sections/{section}.
+    // Backend only. The collection holds every school's settings side by side
+    // (school_<schoolId>, feeRules_<schoolId>, billing, ...), so a client read
+    // would cross schools and expose billing details. The app reads and saves
+    // through /api/settings and the billing routes, which use the Admin SDK.
     // ════════════════════════════════════════════════════════════════════
 
     match /settings/{section} {
-      // Any authenticated staff member can read settings.
-      allow read: if isSignedIn() && isStaff();
-
-      // Only admins may write settings from the client.
-      // In practice, all settings writes go through the backend (Admin SDK).
-      allow write: if isSignedIn() && isAdmin() && isActive();
+      allow read, write: if false;
     }
 
     // ════════════════════════════════════════════════════════════════════

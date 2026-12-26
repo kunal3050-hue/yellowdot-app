@@ -1,7 +1,7 @@
 /**
  * settingsService.js — Firestore-backed Settings & User management
  * ─────────────────────────────────────────────────────────────────
- * Settings:  one Firestore doc per section  →  settings/{section}
+ * Settings:  one Firestore doc per school and section  →  settings/{section}_{schoolId}
  * Users:     users/{uid}  (Firebase Auth uid as doc ID)
  *
  * NOTE: Full user CRUD is handled by userService.js.
@@ -9,6 +9,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const store = require("./schoolSettingsStore");
 const { assertEmailNotTaken, _resolveAssignableRole } = require("./userService");
 
 /**
@@ -49,27 +50,69 @@ function nowISO() { return new Date().toISOString(); }
 // ── Settings ───────────────────────────────────────────────────────
 
 /**
- * Load all settings.
+ * The sections /api/settings may read or write. The `settings` collection also
+ * holds documents owned by other services (billing_<schoolId>, billingAutoRun,
+ * cctv_parent_<schoolId>, feeRules_<schoolId>, tallyExport_<schoolId>); those
+ * have their own guarded routes and must never be reachable from here.
+ */
+const SECTIONS = Object.freeze([
+  "school", "academic", "attendance", "branding", "notifications", "parent",
+]);
+
+/** What every signed-in user's topbar needs, and nothing more. */
+const IDENTITY_FIELDS = Object.freeze({
+  school:   ["name", "logoUrl"],
+  branding: ["reportHeader", "logoUrl"],
+});
+
+const isSection = section => SECTIONS.includes(section);
+
+/**
+ * Load one school's settings.
+ * @param {string} schoolId
  * @returns {{ [section: string]: { [key: string]: string } }}
  */
-async function getAllSettings() {
-  const snap = await db.collection("settings").get();
-  const out  = {};
-  snap.docs.forEach(doc => { out[doc.id] = doc.data() || {}; });
+async function getAllSettings(schoolId) {
+  store.requireSchool(schoolId);
+  const out = {};
+  await Promise.all(SECTIONS.map(async section => {
+    const data = await store.readSection(schoolId, section);
+    if (data) out[section] = data;
+  }));
+  return out;
+}
+
+/** The school's name and logo, for users who cannot open the Settings page. */
+async function getIdentitySettings(schoolId) {
+  const all = await getAllSettings(schoolId);
+  const out = {};
+  for (const [section, fields] of Object.entries(IDENTITY_FIELDS)) {
+    out[section] = {};
+    for (const field of fields) {
+      if (all[section]?.[field] !== undefined) out[section][field] = all[section][field];
+    }
+  }
   return out;
 }
 
 /**
- * Save one section of settings (merge/upsert).
- * @param {string} section
+ * Save one section of one school's settings (merge/upsert).
+ * @param {string} schoolId
+ * @param {string} section  one of SECTIONS
  * @param {{ [key: string]: string }} data
  */
-async function saveSection(section, data) {
-  await db.collection("settings").doc(section).set(
-    { ...data, updatedAt: nowISO() },
+async function saveSection(schoolId, section, data) {
+  store.requireSchool(schoolId);
+  if (!isSection(section)) {
+    const err = new Error(`Unknown settings section "${section}".`);
+    err.code = "UNKNOWN_SECTION";
+    throw err;
+  }
+  await store.sectionRef(schoolId, section).set(
+    { ...data, schoolId, updatedAt: nowISO() },
     { merge: true }
   );
-  console.log(`[settings-svc] Saved section '${section}'.`);
+  console.log(`[settings-svc] Saved section '${section}' for ${schoolId}.`);
 }
 
 // ── Users ──────────────────────────────────────────────────────────
@@ -168,4 +211,7 @@ async function createUser(data, { actorUserId = "system" } = {}) {
   return doc;
 }
 
-module.exports = { getAllSettings, saveSection, getUsers, updateUser, createUser };
+module.exports = {
+  SECTIONS, isSection, getAllSettings, getIdentitySettings, saveSection,
+  getUsers, updateUser, createUser,
+};

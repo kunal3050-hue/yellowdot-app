@@ -40,10 +40,13 @@ function allRoutes() {
       })));
 }
 
-const PARENT_PATH = "/api/parent/billing";
+const PARENT_PATH         = "/api/parent/billing";
+const PARENT_INVOICE_PATH = "/api/parent/billing/invoices/:invoiceId/document";
+const PARENT_RECEIPT_PATH = "/api/parent/billing/receipts/:paymentId";
+const isParentPath = p => p.startsWith("/api/parent/");
 
-const staffRoutes  = () => allRoutes().filter(r => r.path !== PARENT_PATH);
-const parentRoutes = () => allRoutes().filter(r => r.path === PARENT_PATH);
+const staffRoutes  = () => allRoutes().filter(r => !isParentPath(r.path));
+const parentRoutes = () => allRoutes().filter(r => isParentPath(r.path));
 
 const EXPECTED = [
   ["get",    "/api/billing/summary"],
@@ -66,6 +69,8 @@ const EXPECTED = [
   ["post",   "/api/billing/payments/:paymentId/reverse"],
   ["get",    "/api/billing/receipts/:paymentId"],
   ["get",    PARENT_PATH],
+  ["get",    PARENT_INVOICE_PATH],
+  ["get",    PARENT_RECEIPT_PATH],
 ];
 
 test("the router declares every endpoint the module needs", () => {
@@ -116,16 +121,21 @@ test("authenticate runs first on every route, the parent one included", () => {
   }
 });
 
-test("the parent route is guarded by requireOwnChild and is not staffOnly", () => {
+test("every parent route is guarded by requireOwnChild and is not staffOnly", () => {
   const routes = parentRoutes();
-  assert.equal(routes.length, 1, "exactly one parent-facing route");
+  assert.deepEqual(
+    routes.map(r => r.path).sort(),
+    [PARENT_PATH, PARENT_INVOICE_PATH, PARENT_RECEIPT_PATH].sort(),
+    "the parent-facing billing routes are the list, the two documents and nothing else",
+  );
 
-  const [r] = routes;
-  assert.ok(r.names.includes("blockUnknown"));
-  assert.ok(r.names.includes("requireOwnChild"),
-    "a client-supplied studentId must not be able to pick the child");
-  assert.ok(!r.names.includes("staffOnly"),
-    "staffOnly would reject the only role this route exists for");
+  for (const r of routes) {
+    assert.ok(r.names.includes("blockUnknown"), `${r.path} lacks blockUnknown`);
+    assert.ok(r.names.includes("requireOwnChild"),
+      `${r.path}: a client-supplied studentId must not be able to pick the child`);
+    assert.ok(!r.names.includes("staffOnly"),
+      `${r.path}: staffOnly would reject the only role this route exists for`);
+  }
 });
 
 test("/generate is declared before /:invoiceId so it is not read as an id", () => {
@@ -240,7 +250,7 @@ test("a teacher is refused 403 with a message, not silently handed an empty list
 
 test("a parent cannot reach any staff billing route", async () => {
   for (const [method, path] of EXPECTED) {
-    if (path === PARENT_PATH) continue;
+    if (isParentPath(path)) continue;
     const layer = findRouteLayer(method, path);
     const { res } = await runChain(layer, reqFor("parent"));
     assert.equal(res._status, 403, `parent was not refused ${method.toUpperCase()} ${path}`);
@@ -379,4 +389,149 @@ test("the parent route ignores a client-supplied studentId", async () => {
 
   assert.equal(sawStudentId, "YD001", "the query's studentId must be ignored");
   assert.notEqual(sawStudentId, "YD999");
+});
+
+// ── The parent document routes ───────────────────────────────────────────────
+//
+// These run the REAL guard chain (requireOwnChild included) and the real
+// handler, with only the service read stubbed. The parent is linked to YD001
+// through req.user.student, exactly as authenticate leaves it.
+
+function parentReq(params, extra = {}) {
+  return {
+    user: {
+      role: "parent", userId: "u-parent", schoolId: "school-a",
+      student: { studentId: "YD001" },
+    },
+    params, query: {}, body: {}, ...extra,
+  };
+}
+
+const invoiceDoc = (over = {}) => ({
+  invoice: {
+    invoiceId: "inv-1", invoiceNumber: "INV-202612-0001", studentId: "YD001",
+    voided: false, createdBy: "u-accountant", voidedBy: "", generatedBy: "manual",
+    adjustments: [{ adjustmentId: "a1", amount: -100, createdBy: "u-admin" }],
+    ...over,
+  },
+  settings: { schoolName: "Yellow Dot", upiId: "yd@upi", updatedBy: "u-admin", mailInvoices: true },
+  school: { name: "Yellow Dot" },
+});
+
+const receiptDoc = (paymentOver = {}, invoiceOver = {}) => ({
+  payment: {
+    paymentId: "pay-1", receiptNumber: "RCP-0001", invoiceId: "inv-1",
+    studentId: "YD001", reversed: false, createdBy: "u-reception", reversedBy: "",
+    ...paymentOver,
+  },
+  invoice: { invoiceId: "inv-1", studentId: "YD001", adjustments: [], ...invoiceOver },
+  settings: { schoolName: "Yellow Dot" },
+  school: { name: "Yellow Dot" },
+});
+
+async function runParentDoc(path, stubName, payload, req) {
+  const layer = findRouteLayer("get", path);
+  assert.ok(layer, `no route layer for GET ${path}`);
+  return withStub(billing, stubName, async () => payload, async () => {
+    const { res, reachedHandler } = await runChain(layer, req);
+    return { res, reachedHandler };
+  });
+}
+
+test("a parent can open their own child's invoice, without staff bookkeeping fields", async () => {
+  const { res } = await runParentDoc(PARENT_INVOICE_PATH, "getInvoiceDocument",
+    invoiceDoc(), parentReq({ invoiceId: "inv-1" }));
+
+  assert.equal(res._status, 200);
+  assert.equal(res.body.success, true);
+  assert.equal(res.body.invoice.invoiceNumber, "INV-202612-0001");
+  assert.equal(res.body.invoice.createdBy, undefined, "who raised the bill is staff data");
+  assert.equal(res.body.invoice.adjustments[0].createdBy, undefined);
+  assert.equal(res.body.settings.updatedBy, undefined);
+  assert.equal(res.body.settings.mailInvoices, undefined);
+  assert.equal(res.body.settings.upiId, "yd@upi", "the payee belongs on the bill");
+});
+
+test("a parent asking for another child's invoice gets 404, not the bill", async () => {
+  const { res } = await runParentDoc(PARENT_INVOICE_PATH, "getInvoiceDocument",
+    invoiceDoc({ studentId: "YD999" }), parentReq({ invoiceId: "inv-other" }));
+
+  assert.equal(res._status, 404, "another family's bill must not be served");
+  assert.equal(res.body.invoice, undefined);
+  assert.equal(res.body.code, "NOT_FOUND");
+});
+
+test("an invoice with no studentId is never treated as the parent's own", async () => {
+  const { res } = await runParentDoc(PARENT_INVOICE_PATH, "getInvoiceDocument",
+    invoiceDoc({ studentId: "" }), parentReq({ invoiceId: "inv-1" }));
+  assert.equal(res._status, 404);
+});
+
+test("a voided invoice is hidden from the family, as the bill list hides it", async () => {
+  const { res } = await runParentDoc(PARENT_INVOICE_PATH, "getInvoiceDocument",
+    invoiceDoc({ voided: true }), parentReq({ invoiceId: "inv-1" }));
+  assert.equal(res._status, 404);
+});
+
+test("a studentId in the query cannot widen a parent's reach", async () => {
+  // requireOwnChild refuses a mismatched studentId outright, before any read.
+  const { res, reachedHandler } = await runParentDoc(PARENT_INVOICE_PATH, "getInvoiceDocument",
+    invoiceDoc({ studentId: "YD999" }),
+    parentReq({ invoiceId: "inv-other" }, { query: { studentId: "YD999" } }));
+  assert.equal(reachedHandler, false);
+  assert.equal(res._status, 403);
+  assert.equal(res.body.code, "CHILD_SCOPE_VIOLATION");
+});
+
+test("a parent can open their own child's receipt", async () => {
+  const { res } = await runParentDoc(PARENT_RECEIPT_PATH, "getReceipt",
+    receiptDoc(), parentReq({ paymentId: "pay-1" }));
+  assert.equal(res._status, 200);
+  assert.equal(res.body.payment.receiptNumber, "RCP-0001");
+  assert.equal(res.body.payment.createdBy, undefined);
+});
+
+test("a parent asking for another child's receipt gets 404", async () => {
+  const { res } = await runParentDoc(PARENT_RECEIPT_PATH, "getReceipt",
+    receiptDoc({ studentId: "YD999" }, { studentId: "YD999" }), parentReq({ paymentId: "pay-x" }));
+  assert.equal(res._status, 404);
+  assert.equal(res.body.payment, undefined);
+});
+
+test("a receipt is refused if the bill it settled is another child's", async () => {
+  const { res } = await runParentDoc(PARENT_RECEIPT_PATH, "getReceipt",
+    receiptDoc({}, { studentId: "YD999" }), parentReq({ paymentId: "pay-1" }));
+  assert.equal(res._status, 404);
+});
+
+test("a reversed payment's receipt is hidden from the family", async () => {
+  const { res } = await runParentDoc(PARENT_RECEIPT_PATH, "getReceipt",
+    receiptDoc({ reversed: true }), parentReq({ paymentId: "pay-1" }));
+  assert.equal(res._status, 404);
+});
+
+test("staff cannot use the parent document routes; a parent with no child is refused", async () => {
+  for (const [path, stub, payload, params] of [
+    [PARENT_INVOICE_PATH, "getInvoiceDocument", invoiceDoc(), { invoiceId: "inv-1" }],
+    [PARENT_RECEIPT_PATH, "getReceipt",         receiptDoc(), { paymentId: "pay-1" }],
+  ]) {
+    for (const role of ALL_STAFF) {
+      const { res } = await runParentDoc(path, stub, payload, reqFor(role, { params }));
+      assert.equal(res._status, 403, `${role} reached ${path}`);
+    }
+    const orphan = parentReq(params);
+    delete orphan.user.student;
+    const { res } = await runParentDoc(path, stub, payload, orphan);
+    assert.equal(res._status, 403);
+    assert.equal(res.body.code, "NO_LINKED_STUDENT");
+  }
+});
+
+test("a missing document surfaces the service's own 404", async () => {
+  const layer = findRouteLayer("get", PARENT_INVOICE_PATH);
+  const notFound = Object.assign(new Error("Invoice not found."), { name: "BillingError", status: 404, code: "NOT_FOUND" });
+  await withStub(billing, "getInvoiceDocument", async () => { throw notFound; }, async () => {
+    const { res } = await runChain(layer, parentReq({ invoiceId: "nope" }));
+    assert.equal(res._status, 404);
+  });
 });

@@ -429,7 +429,7 @@ export default function CCTV() {
     <div style={{ maxWidth: 1060, margin: "0 auto", padding: "4px 0" }}>
 
       {/* Header */}
-      <div style={{ marginBottom: 8 }}>
+      <div className="yd-page-heading" style={{ marginBottom: 8 }}>
         <h1 style={{ fontSize: "clamp(20px,4vw,26px)", fontWeight: 800, color: "#0F172A", letterSpacing: "-0.02em", margin: 0 }}>
           CCTV
         </h1>
@@ -1097,7 +1097,7 @@ export default function CCTV() {
       {/* Toast */}
       {toast && (
         <div style={{
-          position: "fixed", bottom: 24, right: 24, zIndex: 200,
+          position: "fixed", bottom: "calc(24px + var(--yd-dock-space, 0px))", right: 24, zIndex: 200,
           padding: "12px 18px", borderRadius: 12, fontSize: 13, fontWeight: 600, color: "#fff",
           background: toast.type === "success" ? "#16A34A" : "#DC2626",
           boxShadow: "0 8px 24px rgba(0,0,0,0.2)",

@@ -17,16 +17,22 @@ import { useNavigate } from "react-router-dom";
 import useNotifications from "../hooks/useNotifications";
 import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import PushHelp from "../../../components/PushHelp";
+import { formatDate, formatTime as formatClock } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
 
 // ── Filter tab definitions ────────────────────────────────────────
 const FILTER_TABS = [
   { key: "all",           label: "All",           types: null },
   { key: "attendance",    label: "Attendance",     types: ["attendance_checkin","attendance_checkout","attendance_marked"] },
-  { key: "daily_care",    label: "Daily Care",     types: ["nap_started","nap_ended","food_consumption"] },
+  { key: "daily_care",    label: "Daily Care",     types: ["nap_started","nap_ended","food_consumption","medication_given","medication_skipped","medication_cancelled","medication_corrected"] },
   { key: "memories",      label: "Memories",       types: ["new_memory","new_activity"] },
-  { key: "communication", label: "Communication",  types: ["holiday_announced","circular_published","announcement","emergency_closure"] },
-  { key: "billing",       label: "Billing",        types: ["fee_reminder","fee_due_today","fee_overdue","payment_received"] },
+  { key: "communication", label: "Communication",  types: ["holiday_announced","circular_published","announcement","emergency_closure","chat_message","consent_requested","consent_reminder","consent_recorded","lesson_plan_shared","home_activities_sent","home_activity_reminder","progress_report_published"] },
+  { key: "billing",       label: "Billing",        types: ["fee_invoice","fee_invoice_void","fee_reminder","fee_due_today","fee_overdue","payment_received","payment_reversed"] },
   { key: "security",     label: "Security",       types: ["pickup_request"] },
+  { key: "transport",    label: "Transport",      types: ["transport_boarded","transport_dropped","transport_near_stop"] },
+  { key: "health",       label: "Health",         types: ["vaccine_due","vaccine_overdue","vaccine_record_returned"] },
 ];
 
 // ── Priority colours ──────────────────────────────────────────────
@@ -38,23 +44,44 @@ const PRIORITY_DOT = {
 
 // ── Type icons (emoji-based, no extra dep) ────────────────────────
 const TYPE_ICON = {
+  chat_message:        "💬",
   attendance_checkin:  "🏫",
   attendance_checkout: "👋",
   attendance_marked:   "✅",
   nap_started:         "😴",
   nap_ended:           "☀️",
   food_consumption:    "🍱",
+  medication_given:    "💊",
+  medication_skipped:  "💊",
+  medication_cancelled:"💊",
+  medication_corrected:"💊",
   new_memory:          "📸",
   new_activity:        "🎨",
   holiday_announced:   "🗓️",
   circular_published:  "📋",
   announcement:        "📢",
   emergency_closure:   "⚠️",
+  fee_invoice:         "🧾",
   fee_reminder:        "💰",
   fee_due_today:       "💳",
   fee_overdue:         "🔴",
   payment_received:    "✅",
+  fee_invoice_void:    "🚫",
+  payment_reversed:    "↩️",
   pickup_request:      "🚨",
+  consent_requested:   "✍️",
+  consent_reminder:    "✍️",
+  consent_recorded:    "📝",
+  lesson_plan_shared:  "📚",
+  home_activities_sent:   "🏡",
+  home_activity_reminder: "🏡",
+  progress_report_published: "📊",
+  transport_boarded:   "🚌",
+  transport_dropped:   "🏠",
+  transport_near_stop: "📍",
+  vaccine_due:             "💉",
+  vaccine_overdue:         "💉",
+  vaccine_record_returned: "💉",
 };
 
 // ── Date grouping helpers ─────────────────────────────────────────
@@ -86,10 +113,10 @@ function formatTime(isoDate) {
   if (isNaN(d)) return "";
   const now  = new Date();
   const diff = now - d;
-  if (diff < 60_000)   return "Just now";
-  if (diff < 3600_000) return `${Math.floor(diff / 60_000)}m ago`;
-  if (diff < 86400_000) return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  if (diff < 60_000)   return i18n.t("common:time.justNow");
+  if (diff < 3600_000) return i18n.t("common:time.minutesAgo", { count: Math.floor(diff / 60_000) });
+  if (diff < 86400_000) return formatClock(d, { hour: "2-digit", minute: "2-digit" });
+  return formatDate(d, { day: "numeric", month: "short" });
 }
 
 // ── Tokens ────────────────────────────────────────────────────────
@@ -106,6 +133,7 @@ const T = {
 };
 
 export default function Notifications() {
+  const { t } = useTranslation("parent");
   const navigate                    = useNavigate();
   const { children: linkedChildren } = useParentProfile();
   const [activeTab, setActiveTab]   = useState("all");
@@ -151,7 +179,7 @@ export default function Notifications() {
           <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
             <span style={{ fontSize: 22 }}>🔔</span>
             <span style={{ fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: T.text }}>
-              Notifications
+              {t("notifications.title")}
             </span>
             {unreadCount > 0 && (
               <span style={{
@@ -178,15 +206,19 @@ export default function Notifications() {
                 borderRadius: radius.sm,
               }}
             >
-              Mark all read
+              {t("notifications.markAllRead")}
             </button>
           )}
+        </div>
+
+        <div style={{ marginBottom: spacing.xs, marginLeft: -6 }}>
+          <PushHelp />
         </div>
 
         {/* Child filter (only for multi-child families) */}
         {children.length > 1 && (
           <div style={{ display: "flex", gap: spacing.xs, marginBottom: spacing.sm, overflowX: "auto", paddingBottom: 2 }}>
-            <ChildChip label="All children" selected={!childFilter} onClick={() => setChildFilter(null)} />
+            <ChildChip label={t("notifications.allChildren")} selected={!childFilter} onClick={() => setChildFilter(null)} />
             {children.map(c => (
               <ChildChip
                 key={c.studentId}
@@ -203,7 +235,7 @@ export default function Notifications() {
           {FILTER_TABS.map(tab => (
             <TabChip
               key={tab.key}
-              label={tab.label}
+              label={t(`notifications.tab.${tab.key}`)}
               active={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
             />
@@ -217,7 +249,7 @@ export default function Notifications() {
         {loading && !notifications.length && (
           <div style={{ textAlign: "center", padding: `${spacing["4xl"]}px 0`, color: T.text3 }}>
             <div style={{ fontSize: 36, marginBottom: spacing.sm }}>🔔</div>
-            <div style={{ fontSize: typography.size.sm }}>Loading notifications…</div>
+            <div style={{ fontSize: typography.size.sm }}>{t("notifications.loading")}</div>
           </div>
         )}
 
@@ -249,7 +281,7 @@ export default function Notifications() {
                 cursor: "pointer",
               }}
             >
-              Retry
+              {t("common:actions.retry")}
             </button>
           </div>
         )}
@@ -269,7 +301,7 @@ export default function Notifications() {
               marginBottom: spacing.sm,
               paddingLeft: 2,
             }}>
-              {group.label}
+              {t(`notifications.group.${group.label}`)}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
               {group.items.map(n => (
@@ -285,6 +317,7 @@ export default function Notifications() {
 
 // ── NotificationCard ──────────────────────────────────────────────
 function NotificationCard({ n, onTap }) {
+  const { t } = useTranslation("parent");
   const [pressed, setPressed] = useState(false);
 
   return (
@@ -355,7 +388,7 @@ function NotificationCard({ n, onTap }) {
           {n.deepLink && (
             <>
               <span>·</span>
-              <span style={{ color: colors.yellow700 }}>Tap to view →</span>
+              <span style={{ color: colors.yellow700 }}>{t("notifications.tapToView")} →</span>
             </>
           )}
         </div>
@@ -422,17 +455,9 @@ const EMPTY_ICONS = {
   billing:       "💰",
   security:      "🚨",
 };
-const EMPTY_MSG = {
-  all:           "No notifications yet. You'll be notified when there are updates for your child.",
-  attendance:    "No attendance notifications yet.",
-  daily_care:    "No daily care updates yet.",
-  memories:      "No new memories yet.",
-  communication: "No school communications yet.",
-  billing:       "No billing notifications yet.",
-  security:      "No security alerts. You'll be notified if an unknown person arrives to collect your child.",
-};
 
 function EmptyState({ tab }) {
+  const { t } = useTranslation("parent");
   return (
     <div style={{
       textAlign: "center",
@@ -441,7 +466,7 @@ function EmptyState({ tab }) {
     }}>
       <div style={{ fontSize: 48, marginBottom: spacing.md }}>{EMPTY_ICONS[tab] || "🔔"}</div>
       <div style={{ fontSize: typography.size.sm, lineHeight: typography.lineHeight.relaxed, maxWidth: 280, margin: "0 auto" }}>
-        {EMPTY_MSG[tab] || "No notifications here."}
+        {t(`notifications.empty.${tab}`, { defaultValue: t("notifications.empty.other") })}
       </div>
     </div>
   );

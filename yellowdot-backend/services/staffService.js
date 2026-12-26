@@ -426,6 +426,7 @@ async function dashboardStats({ schoolId = SCHOOL_ID, centerId } = {}) {
   };
   let teachers = 0, nonTeaching = 0;
   let newJoiningsThisMonth = 0;
+  const baseRoles = new Map();   // role -> built-in role it is based on
   const birthdaysThisMonth         = [];
   const workAnniversariesThisMonth = [];
 
@@ -440,7 +441,7 @@ async function dashboardStats({ schoolId = SCHOOL_ID, centerId } = {}) {
       inactive++;
     }
 
-    const cat = s.category || "unassigned";
+    const cat = (await _roleCategory(s.role, schoolId, baseRoles)) || s.category || "unassigned";
     if (byCategory[cat] !== undefined) byCategory[cat]++;
     else byCategory.unassigned++;
 
@@ -485,6 +486,24 @@ async function dashboardStats({ schoolId = SCHOOL_ID, centerId } = {}) {
     birthdaysThisMonth,
     workAnniversariesThisMonth,
   };
+}
+
+/**
+ * Teaching or non-teaching, from the employee's role: designations are gone,
+ * so the role is what says who teaches. A custom role counts as its base role.
+ * No role gives "" (the caller falls back to any stored category).
+ */
+async function _roleCategory(role, schoolId, cache) {
+  if (!role) return "";
+  if (!cache.has(role)) {
+    let base = "";
+    try {
+      const r = await roleSvc.resolveAssignable(role, schoolId);
+      base = (r && r.baseRole) || "";
+    } catch { /* unknown role: counted as non-teaching below */ }
+    cache.set(role, base || role);
+  }
+  return cache.get(role) === "teacher" ? "teaching" : "non_teaching";
 }
 
 // ── Helper: pull category off a designation (denormalised onto staff) ──

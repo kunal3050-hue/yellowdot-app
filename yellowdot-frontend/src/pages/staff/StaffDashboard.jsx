@@ -16,16 +16,30 @@ import { PageShell, PageHeader, KpiRow, KpiCard, QuickActionCard, ActivityFeed, 
 const EVENT_META = {
   STAFF_CREATED:        { label: "New staff joined",      category: "created" },
   STAFF_UPDATED:        { label: "Staff updated",         category: "updated" },
-  DEPARTMENT_CHANGED:   { label: "Department changed",    category: "org" },
-  DESIGNATION_CHANGED:  { label: "Designation changed",   category: "org" },
+  STAFF_RESTORED:       { label: "Staff restored",        category: "created" },
+  STAFF_DELETED:        { label: "Staff removed",         category: "status" },
+  STATUS_CHANGED:       { label: "Status changed",        category: "status" },
   STAFF_STATUS_CHANGED: { label: "Status changed",        category: "status" },
+  DEPARTMENT_CHANGED:   { label: "Department changed",    category: "updated" },
+  DESIGNATION_CHANGED:  { label: "Designation changed",   category: "updated" },
   DOCUMENT_UPLOADED:    { label: "Documents uploaded",    category: "docs" },
+  USER_INVITED:         { label: "Login invite sent",     category: "login" },
+  USER_ACCOUNT_LINKED:  { label: "Login account linked",  category: "login" },
+  USER_UNLINKED:        { label: "Login account removed", category: "login" },
+  USER_DISABLED:        { label: "Login disabled",        category: "status" },
 };
+
+/** "SOME_NEW_EVENT" -> "Some new event", for a type this page does not know yet. */
+function humanise(type) {
+  if (!type) return "Event";
+  const t = String(type).toLowerCase().replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
 
 const ACTIVITY_CATEGORIES = [
   { key: "created", label: "Joined",       color: "var(--yd-success)",    bg: "var(--yd-success-soft)" },
   { key: "updated", label: "Updated",      color: "var(--yd-info)",       bg: "var(--yd-info-soft)" },
-  { key: "org",     label: "Org changes",  color: "var(--yd-yellow-dark)",bg: "var(--yd-yellow-light, #FFF9E0)" },
+  { key: "login",   label: "Login",        color: "var(--yd-yellow-dark)",bg: "var(--yd-yellow-light, #FFF9E0)" },
   { key: "status",  label: "Status",       color: "var(--yd-danger)",     bg: "var(--yd-danger-soft)" },
   { key: "docs",    label: "Documents",    color: "var(--yd-info)",       bg: "var(--yd-info-soft)" },
 ];
@@ -101,11 +115,16 @@ export default function StaffDashboard() {
   const s = stats || {};
 
   const feedItems = activity.map((ev) => {
-    const meta = EVENT_META[ev.type] || { label: ev.type || "Event" };
+    const meta = EVENT_META[ev.type] || { label: humanise(ev.type) };
+    const name = ev.staffName || "";
+    const desc = ev.description || "";
+    // Say whose record it was, unless the description already names them.
+    const body = name && !desc.includes(name) ? (desc ? `${name} · ${desc}` : name) : desc;
     return {
       id: ev.eventId || `${ev.staffId}-${ev.createdAt}`,
       title: meta.label,
-      body: ev.description || "",
+      body,
+      avatar: name ? { name, photoUrl: ev.staffPhotoUrl || undefined } : undefined,
       timestamp: ev.createdAt,
       category: meta.category,
     };

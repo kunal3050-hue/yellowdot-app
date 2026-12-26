@@ -11,14 +11,20 @@
 // ─────────────────────────────────────────────────────────────────
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useLocation } from "react-router-dom";
 import MenuEntryModal, { MEAL_TYPES } from "../components/food/MenuEntryModal";
 import DeleteConfirmModal from "../components/food/DeleteConfirmModal";
 import foodMenuService    from "../services/foodMenuService";
 import { useAuth }        from "../contexts/AuthContext";
+import { useIsMobile }    from "../hooks/useIsMobile";
+import PhoneMenus         from "../staffMobile/screens/PhoneMenus";
+import { schoolDaysAgo, schoolToday } from "../utils/schoolDate";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "../i18n/format";
 
 // ── Helpers ───────────────────────────────────────────────────────
 
-function todayISO() { return new Date().toISOString().split("T")[0]; }
+function todayISO() { return schoolToday(); }
 
 function cutoffISO() {
   const d = new Date();
@@ -34,10 +40,7 @@ function fmtTableDate(iso) {
 }
 
 function isToday(iso)     { return iso === todayISO(); }
-function isYesterday(iso) {
-  const y = new Date(); y.setDate(y.getDate() - 1);
-  return iso === y.toISOString().split("T")[0];
-}
+function isYesterday(iso) { return iso === schoolDaysAgo(1); }
 
 // ── Toast hook ────────────────────────────────────────────────────
 
@@ -204,6 +207,9 @@ function MealCell({ mealType, itemName, unitType }) {
 // ── Main page ─────────────────────────────────────────────────────
 
 export default function FoodMenu() {
+  const isMobile = useIsMobile();
+  const { t } = useTranslation("staff");
+  const longDate = iso => formatDate(`${iso}T00:00:00`, { weekday: "short", day: "numeric", month: "short" });
   const { canDo } = useAuth();
   const perm = {
     create: canDo("food_menu", "create"),
@@ -216,6 +222,9 @@ export default function FoodMenu() {
 
   // Modal state
   const [showEntryModal, setShowEntryModal] = useState(false);
+  const [enterFor,       setEnterFor]       = useState(null);  // phone: { date, mealMap } to start from
+  const location = useLocation();
+  const [day,            setDay]            = useState(() => location.state?.day || todayISO());  // phone: the day on screen
   const [editTarget,     setEditTarget]     = useState(null);  // { date, mealMap }
   const [deleteTarget,   setDeleteTarget]   = useState(null);  // { date, count }
 
@@ -280,6 +289,16 @@ export default function FoodMenu() {
       .map(([date, mealMap]) => ({ date, mealMap }));
   }, [menus]);
 
+  /** Every day that has a menu, however old: the phone screen can open any date. */
+  const menuByDay = useMemo(() => {
+    const map = {};
+    menus.forEach(m => {
+      if (m.itemName) (map[m.date] ||= {})[m.mealType] = { itemName: m.itemName, unitType: m.unitType };
+    });
+    return map;
+  }, [menus]);
+  const rowFor = date => ({ date, mealMap: menuByDay[date] });
+
   // ── Stats ───────────────────────────────────────────────────────
   const totalMenus   = tableRows.length;
   const thisWeekCount = useMemo(() => {
@@ -291,19 +310,23 @@ export default function FoodMenu() {
 
   // ── Enter Menu ──────────────────────────────────────────────────
 
-  const openEnterModal = () => {
+  const openEnterModal = (start) => {
     setEditTarget(null);
+    setEnterFor(start?.date ? start : null);
     setShowEntryModal(true);
   };
 
   const handleEnterSave = async (date, mealsArray) => {
     try {
-      const result = await foodMenuService.saveMenu({ date, meals: mealsArray });
-      toast.success(result.message || "Menu saved! 🍽️");
+      // Saving only ever adds rows, so a day that has a menu must be updated instead.
+      if (menus.some(m => m.date === date)) await foodMenuService.updateMenu(date, { meals: mealsArray });
+      else await foodMenuService.saveMenu({ date, meals: mealsArray });
+      toast.success(t("menuForm.saved", { date: longDate(date) }));
       setShowEntryModal(false);
+      setDay(date);
       await loadMenus();
     } catch (err) {
-      toast.error(err.message || "Could not save menu.");
+      toast.error(err.message || t("menuForm.saveFailed"));
       throw err;  // keep modal open
     }
   };
@@ -317,12 +340,12 @@ export default function FoodMenu() {
 
   const handleEditSave = async (date, mealsArray) => {
     try {
-      const result = await foodMenuService.updateMenu(date, { meals: mealsArray });
-      toast.success(result.message || "Menu updated! ✓");
+      await foodMenuService.updateMenu(date, { meals: mealsArray });
+      toast.success(t("menuForm.updated", { date: longDate(date) }));
       setEditTarget(null);
       await loadMenus();
     } catch (err) {
-      toast.error(err.message || "Could not update menu.");
+      toast.error(err.message || t("menuForm.updateFailed"));
       throw err;
     }
   };
@@ -337,11 +360,11 @@ export default function FoodMenu() {
   const handleDeleteConfirm = async () => {
     try {
       await foodMenuService.deleteMenu(deleteTarget.date);
-      toast.success(`Menu for ${deleteTarget.date} deleted.`);
+      toast.success(t("menuForm.deleted", { date: longDate(deleteTarget.date) }));
       setDeleteTarget(null);
       await loadMenus();
     } catch (err) {
-      toast.error(err.message || "Could not delete menu.");
+      toast.error(err.message || t("menuForm.deleteFailed"));
       throw err;
     }
   };
@@ -353,6 +376,18 @@ export default function FoodMenu() {
   return (
     <div className="min-w-0">
 
+      {isMobile ? (
+        <PhoneMenus
+          loading={loading && menus.length === 0} error={bootError} onRetry={loadMenus}
+          days={Object.fromEntries(Object.entries(menuByDay).map(([date, mealMap]) => [
+            date, MEAL_TYPES.filter(m => mealMap[m.type]).map(m => ({ type: m.type, item: mealMap[m.type].itemName })),
+          ]))}
+          today={todayISO()} day={day} maxDay={schoolDaysAgo(-30)} onDay={setDay}
+          onAdd={perm.create ? (date, copyFrom) => openEnterModal({ date, mealMap: menuByDay[copyFrom] || null }) : null}
+          onEdit={perm.edit ? date => openEditModal(rowFor(date)) : null}
+          onDelete={perm.delete ? date => openDeleteModal(rowFor(date)) : null}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* ── STICKY HEADER ──────────────────────────────────────── */}
@@ -361,7 +396,7 @@ export default function FoodMenu() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 
               {/* Left: title */}
-              <div className="flex-shrink-0">
+              <div className="yd-page-heading flex-shrink-0">
                 <div className="flex items-center gap-2.5">
                   <svg width="30" height="30" viewBox="0 0 24 24" fill="none"
                     stroke="#c79b12" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -570,6 +605,7 @@ export default function FoodMenu() {
           </div>
         </div>
       </div>
+      )}
 
       {/* ── MODALS ─────────────────────────────────────────────────── */}
 
@@ -577,8 +613,8 @@ export default function FoodMenu() {
       {showEntryModal && (
         <MenuEntryModal
           mode="enter"
-          initialDate={todayISO()}
-          initialMeals={null}
+          initialDate={enterFor?.date || todayISO()}
+          initialMeals={enterFor?.mealMap || null}
           allMenus={menus}
           onSave={handleEnterSave}
           onClose={() => setShowEntryModal(false)}
@@ -594,6 +630,7 @@ export default function FoodMenu() {
           allMenus={menus}
           onSave={handleEditSave}
           onClose={() => setEditTarget(null)}
+          onDelete={isMobile && perm.delete ? () => { setEditTarget(null); openDeleteModal(editTarget); } : undefined}
         />
       )}
 

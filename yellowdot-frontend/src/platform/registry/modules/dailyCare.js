@@ -5,17 +5,16 @@
 import { defineModule } from "../defineModule.js";
 
 /**
- * Student attendance, including the Gate Register.
+ * Student attendance, kept from the Gate Register.
  *
- * Both routes now sit side by side in the sidebar's Safety & Compliance
- * group — fixed 2026-07-30 per the staff UX review (C4/C5/T1). Previously
- * /attendance had no sidebar entry and no MainLayout wrapper at all,
- * reachable only via the Control Center grid, direct URL or search.
+ * Still the `attendance` module underneath: the capability, the routeKey and
+ * the register in Firestore are unchanged, so no role needs a new grant. Only
+ * the separate roll-call screen is gone; /attendance redirects here.
  */
 export const attendanceModule = defineModule({
   id: "attendance",
-  label: "Attendance",
-  icon: "CalendarCheck",
+  label: "Gate Register",
+  icon: "UserCheck",
   category: "presence_safety",
   capability: "attendance.view",
   featureFlag: "ATTENDANCE",
@@ -23,20 +22,13 @@ export const attendanceModule = defineModule({
   keywords: ["attendance", "present", "absent", "roll call", "check in", "gate", "register"],
   surfaces: { care: { order: 10, roles: { teacher: 10, reception: 30 } } },
   routes: [
-    {
-      // Staff review C4/C5/T1 (2026-07-30): no sidebar entry at all, and no
-      // MainLayout wrapper (fixed in App.jsx) — this was the single
-      // highest-frequency screen for a Teacher and the hardest to find.
-      path: "/attendance", routeKey: "attendance", label: "Student Attendance", icon: "CalendarCheck",
-      nav: [{ category: "presence_safety", order: 15 }],
-      grid: { section: "attendance", label: "Student Attendance", icon: "CalendarCheck",
-              description: "Mark attendance and monitor today's presence." },
-    },
+    // Old address, now a redirect. Saved role documents still name it.
+    { path: "/attendance", routeKey: "attendance", capability: "attendance.view" },
     {
       path: "/child-presence", routeKey: "attendance", label: "Gate Register", icon: "UserCheck",
       nav: [{ category: "presence_safety", order: 20 }],
       grid: { section: "attendance", label: "Gate Register", icon: "DoorOpen",
-              description: "Track live check-ins, pickups and gate activity." },
+              description: "Check children in and out, and keep the day's attendance." },
     },
     // One-off migration utility — intentionally unlisted in every nav surface.
     { path: "/pickup-migration", routeKey: "attendance", capability: "attendance.edit" },
@@ -146,7 +138,115 @@ export const careHygieneModule = defineModule({
   ],
 });
 
+/**
+ * Medication Log — parents ask the school to give a medicine, staff record
+ * each dose as given or not. Its own permission module: a dose record is a
+ * consent trail, not a hygiene entry.
+ */
+
+/**
+ * Transport — van routes (stops in order, which child gets on where) and the
+ * trips run on them. The attendant runs a trip on the staff phone, which sends
+ * its GPS position and marks each child on and off; parents get a push for
+ * each and see the van on a map (/parent-transport). Admins set routes up on
+ * a computer.
+ */
+export const transportModule = defineModule({
+  id: "transport",
+  label: "Transport",
+  icon: "Bus",
+  category: "daily_ops",
+  capability: "transport.view",
+  actions: ["view", "create", "edit", "delete", "mark"],
+  keywords: ["transport", "van", "bus", "route", "stop", "driver", "pickup van", "school bus", "gps", "tracking"],
+  surfaces: { care: { order: 24, roles: { teacher: 24, reception: 34, admin: 64 } } },
+  routes: [
+    {
+      path: "/transport", routeKey: "transport", label: "Transport", icon: "Bus",
+      nav: [{ category: "daily_ops", order: 47 }],
+      grid: { section: "daily_care", label: "Transport", icon: "Bus",
+              description: "Van routes and stops, and trips with the van's live location for parents." },
+    },
+  ],
+});
+export const medicationModule = defineModule({
+  id: "medication",
+  label: "Medication Log",
+  icon: "Pill",
+  category: "daily_ops",
+  capability: "medication.view",
+  featureFlag: "DAILY_CARE",
+  actions: ["view", "mark", "edit"],
+  keywords: ["medication", "medicine", "dose", "tablet", "syrup", "prescription", "fever"],
+  surfaces: { care: { order: 22, roles: { teacher: 22 } } },
+  routes: [
+    {
+      path: "/medication", routeKey: "medication", label: "Medication Log", icon: "Pill",
+      nav: [{ category: "daily_ops", order: 45 }],
+      grid: { section: "daily_care", label: "Medication Log", icon: "Pill",
+              description: "Give the medicines parents have asked for." },
+    },
+  ],
+});
+
+/**
+ * Vaccination & growth — each child's vaccines by the IAP schedule (due dates
+ * from date of birth; parents mark doses given with a card photo, staff
+ * verify) and height/weight against the WHO standards, with a staff-only flag
+ * outside the 3rd–97th weight percentile. Teachers measure the class on the
+ * phone; parents see vaccines and the growth chart at /parent-health.
+ */
+export const vaccinationGrowthModule = defineModule({
+  id: "vaccination_growth",
+  label: "Vaccination & Growth",
+  icon: "Syringe",
+  category: "daily_ops",
+  capability: "vaccination_growth.view",
+  actions: ["view", "create", "edit", "delete", "mark", "approve", "export"],
+  keywords: [
+    "vaccination", "vaccine", "vaccines", "immunisation", "immunization", "iap", "shots", "injection",
+    "growth", "height", "weight", "bmi", "who", "percentile", "growth chart", "health",
+  ],
+  surfaces: { care: { order: 26, roles: { teacher: 26, reception: 36, admin: 66 } } },
+  routes: [
+    {
+      path: "/vaccination-growth", routeKey: "vaccination-growth", label: "Vaccination & Growth", icon: "Syringe",
+      nav: [{ category: "people", order: 40 }],
+      grid: { section: "daily_care", label: "Vaccination & Growth", icon: "Syringe",
+              description: "Vaccines due by the IAP schedule, parent reports to verify, and height and weight against WHO." },
+    },
+  ],
+});
+
+/**
+ * Inventory & School Store — consumable stock with stock in/out and low-stock
+ * alerts, the fixed-asset register, and the orders parents place in the
+ * school store (they pay at the office; handing over takes stock off the
+ * shelf). Owners and admins only. Desktop only: no `surfaces.care`.
+ */
+export const inventoryModule = defineModule({
+  id: "inventory",
+  label: "Inventory & Store",
+  icon: "Boxes",
+  category: "daily_ops",
+  capability: "inventory.view",
+  actions: ["view", "create", "edit", "delete", "export"],
+  desktopOnly: true,
+  keywords: [
+    "inventory", "stock", "store", "shop", "school store", "uniform", "uniforms", "books", "kit",
+    "stationery", "supplies", "asset", "assets", "furniture", "reorder", "low stock", "order", "orders",
+  ],
+  routes: [
+    {
+      path: "/inventory", routeKey: "inventory", label: "Inventory & Store", icon: "Boxes",
+      nav: [{ category: "billing", order: 60 }],
+      grid: { section: "daily_care", label: "Inventory & Store", icon: "Boxes",
+              description: "Stock, low-stock alerts, the asset register and school store orders." },
+    },
+  ],
+});
+
 export default [
   attendanceModule, napTrackerModule, foodMenuModule,
-  foodConsumptionModule, careHygieneModule,
+  foodConsumptionModule, careHygieneModule, medicationModule, transportModule, vaccinationGrowthModule, inventoryModule,
 ];

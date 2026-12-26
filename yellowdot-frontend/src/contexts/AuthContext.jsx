@@ -21,6 +21,7 @@
  *   selectCenter(centerId)    — switch active center (multi-center staff)
  *   can(routeKey)             — permission check helper
  *   setDevRole(role)          — developer-only role override for testing
+ *   setLanguage(code)         — change my own app language (module 62)
  */
 
 import {
@@ -29,6 +30,8 @@ import {
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../firebase/firebase";
 import authService from "../services/authService";
+import languageService from "../services/languageService";
+import { applyLanguage } from "../i18n";
 import { checkPermission, isBypassRole, getPermissionsForRole } from "../config/permissions";
 import { checkCapability, resolveLevel, isCapability } from "../platform/permissions/capabilities.js";
 
@@ -60,6 +63,18 @@ export function AuthProvider({ children }) {
   // only in the null case, so an older backend keeps working unchanged.
   const [features,       setFeatures]      = useState(null);
   const [serverScope,    setServerScope]   = useState(null);
+  // Modules the school's subscription plan does not include, from the server:
+  // [{ feature, label, requiredPlan, routeKeys }]. `permissions` already has
+  // them removed; this exists so a direct link can say why.
+  const [planLocks,      setPlanLocks]     = useState([]);
+  // Privacy Policy / Terms acceptance from the server:
+  // { required, privacyVersion, termsVersion, acceptedAt } — or null when
+  // the server did not send it (an older backend), which never gates anyone.
+  const [legal,          setLegal]         = useState(null);
+  // App language from the server: { preferred, effective, school: { enabled, default } },
+  // or null when the server did not send it (an older backend) — the app then
+  // stays in whatever language this device last used.
+  const [language,       setLanguageStatus] = useState(null);
   const [loading,        setLoading]       = useState(true);  // always starts loading (SplashScreen needs true→false)
   const [devRole,        setDevRoleState]  = useState(null);
   const [profileMissing, setProfileMissing] = useState(false);
@@ -79,6 +94,12 @@ export function AuthProvider({ children }) {
   // Declared above the auth listener that calls it, and shared with
   // retryProfile, so the two paths cannot drift — a retry applies exactly the
   // same handling as the first attempt, profile-missing branch included.
+  // Takes the server's language answer and shows the app in it.
+  const adoptLanguage = useCallback(status => {
+    setLanguageStatus(status ?? null);
+    if (status?.effective) applyLanguage(status.effective);
+  }, []);
+
   const loadProfile = useCallback(async () => {
     if (!auth.currentUser) {
       // The session disappeared while we were failing. Nothing to fetch; let
@@ -106,6 +127,8 @@ export function AuthProvider({ children }) {
             setRoleMatrix({});
             setFeatures(null);
             setServerScope(null);
+            setPlanLocks([]);
+            setLegal(null);
             setProfileMissing(false);
             setTenantBlocked(data.tenantBlocked);
           } else if (data.profileMissing) {
@@ -115,6 +138,8 @@ export function AuthProvider({ children }) {
             setRoleMatrix({});
             setFeatures(null);
             setServerScope(null);
+            setPlanLocks([]);
+            setLegal(null);
             setProfileMissing(true);
           } else {
             setUser(data.user);
@@ -122,6 +147,9 @@ export function AuthProvider({ children }) {
             setRoleMatrix(data.roleMatrix || {});
             setFeatures(data.features ?? null);
             setServerScope(data.scope ?? null);
+            setPlanLocks(data.planLocks ?? []);
+            setLegal(data.legal ?? null);
+            adoptLanguage(data.language);
             setProfileMissing(false);
             setTenantBlocked(null);
           }
@@ -150,11 +178,13 @@ export function AuthProvider({ children }) {
           setRoleMatrix({});
           setFeatures(null);
           setServerScope(null);
+          setPlanLocks([]);
+          setLegal(null);
           setProfileMissing(false);
           setTenantBlocked(null);
       }
       setLoading(false);
-  }, []);
+  }, [adoptLanguage]);
 
   /**
    * Re-attempt the boot fetch after the backend was unreachable. Exposed on
@@ -187,6 +217,9 @@ export function AuthProvider({ children }) {
         setRoleMatrix({});
         setFeatures(null);
         setServerScope(null);
+        setPlanLocks([]);
+        setLegal(null);
+        setLanguageStatus(null);   // the device keeps showing its last language
         setDevRoleState(null);
         setProfileMissing(false);
         setTenantBlocked(null);
@@ -266,6 +299,9 @@ export function AuthProvider({ children }) {
     setRoleMatrix(data.roleMatrix || {});
     setFeatures(data.features ?? null);
     setServerScope(data.scope ?? null);
+    setPlanLocks(data.planLocks ?? []);
+    setLegal(data.legal ?? null);
+    adoptLanguage(data.language);
     return data;
   }
 
@@ -277,6 +313,9 @@ export function AuthProvider({ children }) {
     setRoleMatrix(data.roleMatrix || {});
     setFeatures(data.features ?? null);
     setServerScope(data.scope ?? null);
+    setPlanLocks(data.planLocks ?? []);
+    setLegal(data.legal ?? null);
+    adoptLanguage(data.language);
     return data;
   }
 
@@ -300,6 +339,31 @@ export function AuthProvider({ children }) {
     // State is cleared by the onAuthStateChanged listener (Firebase fires it after signOut)
     if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
     window.location.href = "/login" + (reason === "inactivity" ? "?reason=inactivity" : "");
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // PRIVACY POLICY / TERMS ACCEPTANCE
+  // ════════════════════════════════════════════════════════════════════════
+
+  /** Records agreement to the versions the server asked for; lifts the gate. */
+  async function acceptPolicies() {
+    const data = await authService.acceptPolicies({
+      privacyVersion: legal?.privacyVersion,
+      termsVersion:   legal?.termsVersion,
+    });
+    setLegal(data.legal ?? { ...legal, required: false });
+    return data;
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // APP LANGUAGE (module 62)
+  // ════════════════════════════════════════════════════════════════════════
+
+  /** Saves my language on the server, then shows the app in it. Throws on failure. */
+  async function setLanguage(code) {
+    const status = await languageService.setMine(code);
+    adoptLanguage(status);
+    return status;
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -399,10 +463,20 @@ export function AuthProvider({ children }) {
     user:            effectiveUser,
     currentUser:     effectiveUser,
     role:            effectiveRole,
+    // The signed-in role itself, never a devRole being previewed. Use it for
+    // actions the backend checks against the real role (e.g. promoting a
+    // release), so previewing "developer" cannot draw a button that 403s.
+    realRole:        user?.role ?? null,
     permissions,
     roleMatrix,
     features,      // §2c.2 server-resolved flags, or null if the backend is older
     serverScope,   // §2c.1 hierarchical scope, or null
+    planLocks,     // modules outside the school's plan
+    legal,         // { required, privacyVersion, termsVersion, acceptedAt } or null
+    policyAcceptanceRequired: !!legal?.required,
+    acceptPolicies,
+    language,      // { preferred, effective, school: { enabled, default } } or null
+    setLanguage,
     loading,
     isAuthenticated: !!user,
     profileMissing,

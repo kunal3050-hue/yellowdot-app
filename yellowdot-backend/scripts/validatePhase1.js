@@ -97,7 +97,7 @@ async function run() {
   check("academicYear stored", !!stored?.academicYear, `stored=${stored?.academicYear}`);
   check(`academicYear = ${expectedYear}`, stored?.academicYear === expectedYear, `expected=${expectedYear} got=${stored?.academicYear}`);
 
-  // Edge case: February date should still be academic year starting the previous June
+  // Edge case: February date should still be academic year starting the previous April
   const febEntry = await journeyService.createEntry({
     studentId: "VALIDATION_STUDENT_001",
     studentName: "Validation Student",
@@ -111,19 +111,19 @@ async function run() {
   }, { schoolId: SCHOOL_ID, centerId: "CENTER_001", actorUserId: "VALIDATION_SCRIPT" });
   check("academicYear for Feb 2027 = 2026-27", febEntry?.academicYear === "2026-27", `got=${febEntry?.academicYear}`);
 
-  // June date should be the new academic year
-  const junEntry = await journeyService.createEntry({
+  // April date should be the new academic year
+  const aprEntry = await journeyService.createEntry({
     studentId: "VALIDATION_STUDENT_001",
     studentName: "Validation Student",
     kind: "observation",
     sourceModule: "observation",
     domain: "communication",
     level: 2,
-    observationText: "Edge case test for June transition.",
-    date: "2027-06-01",
+    observationText: "Edge case test for April transition.",
+    date: "2027-04-01",
     visibility: "staff_only",
   }, { schoolId: SCHOOL_ID, centerId: "CENTER_001", actorUserId: "VALIDATION_SCRIPT" });
-  check("academicYear for Jun 1 2027 = 2027-28", junEntry?.academicYear === "2027-28", `got=${junEntry?.academicYear}`);
+  check("academicYear for Apr 1 2027 = 2027-28", aprEntry?.academicYear === "2027-28", `got=${aprEntry?.academicYear}`);
 
   // ─────────────────────────────────────────────────────────────────
   // 4. Confirm sourceModule is stored

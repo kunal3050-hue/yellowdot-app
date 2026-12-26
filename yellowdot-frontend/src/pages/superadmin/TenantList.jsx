@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { tenantService } from "../../services/tenantService";
 import { useAuth } from "../../contexts/AuthContext";
+import { planName } from "../../config/plans";
+import { usePlans } from "../../hooks/usePlans";
 import { canManageTenants, canImpersonateTenant, canSetTenantStatus } from "../../config/permissions";
 
 const STATUS_COLORS = {
@@ -9,13 +11,6 @@ const STATUS_COLORS = {
   trial:     { bg: "#FEF9C3", text: "#A16207" },
   suspended: { bg: "#FEE2E2", text: "#DC2626" },
   cancelled: { bg: "#F3F4F6", text: "#6B7280" },
-};
-
-const PLAN_LABELS = {
-  trial:        "Trial",
-  starter:      "Starter",
-  professional: "Professional",
-  enterprise:   "Enterprise",
 };
 
 function StatusBadge({ status }) {
@@ -40,6 +35,7 @@ export default function TenantList() {
   const mayImpersonate = canImpersonateTenant(role);
   const maySetStatus   = canSetTenantStatus(role);
 
+  const plans = usePlans()?.plans;
   const [tenants, setTenants]   = useState([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState(null);
@@ -142,10 +138,8 @@ export default function TenantList() {
           style={{ padding: "8px 14px", border: "1.5px solid #E7E2D9", borderRadius: 8, fontSize: 14 }}
         >
           <option value="">All plans</option>
-          <option value="trial">Trial</option>
-          <option value="starter">Starter</option>
-          <option value="professional">Professional</option>
-          <option value="enterprise">Enterprise</option>
+          {(plans || []).map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+          <option value="full">Full access</option>
         </select>
       </div>
 
@@ -206,7 +200,7 @@ export default function TenantList() {
                     {t.tenantId}
                   </td>
                   <td style={{ padding: "14px 16px", color: "#57534E" }}>
-                    {PLAN_LABELS[t.subscriptionPlan] || t.subscriptionPlan}
+                    {planName(t, plans)}
                   </td>
                   <td style={{ padding: "14px 16px" }}>
                     <StatusBadge status={t.status} />

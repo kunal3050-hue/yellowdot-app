@@ -8,6 +8,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { schoolToday } = require("../utils/schoolDate");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const col = () => db.collection("pickupLogs");
@@ -56,12 +57,12 @@ async function getOne(entryId) {
 }
 
 async function record(data, { schoolId = SCHOOL_ID, centerId = "", actorUserId = "system" } = {}) {
-  const entryId        = `HIST-${Date.now()}`;
+  const entryId        = `HIST-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const resolvedCenter = centerId || data.centerId || data.center || "";
   const doc = {
     entryId,
     type:           "history",
-    date:           data.date           || new Date().toISOString().slice(0, 10),
+    date:           data.date           || schoolToday(),
     studentId:      data.studentId      || "",
     studentName:    data.studentName    || "",
     pickupName:     data.pickupName     || "",

@@ -17,15 +17,8 @@ import { api } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
 import securityService from "../services/securityService";
 import pickupAuthorizationService from "../services/pickupAuthorizationService";
-
-// ── Image capture utility ─────────────────────────────────────────
-function dataUrlFromVideo(videoEl, w = 480, h = 360) {
-  const canvas = document.createElement("canvas");
-  canvas.width  = w;
-  canvas.height = h;
-  canvas.getContext("2d").drawImage(videoEl, 0, 0, w, h);
-  return canvas.toDataURL("image/jpeg", 0.75);
-}
+import capturePhotoFrom from "../utils/capturePhoto";
+import ChildFace from "../components/ui/ChildFace";
 
 // ── Helpers ────────────────────────────────────────────────────────
 function initials(name) {
@@ -105,7 +98,7 @@ export default function StaffCheckout() {
     const id   = stu.Student_ID || stu.id;
     const name = stu.Student_Name || stu.name;
     const cls  = stu.Class || stu.class;
-    setSelectedStu({ id, name, cls });
+    setSelectedStu({ id, name, cls, photo: stu.Profile_Image });
     setStep("status");
     setStatusLoading(true);
     setChildStatus(null);
@@ -137,12 +130,11 @@ export default function StaffCheckout() {
       await api.post("/api/parent-attendance", {
         studentId:    selectedStu.id,
         studentName:  selectedStu.name,
+        pickupPersonId: person.entryId || person.id,
         parentName:   person.pickupName,
         relation:     person.relation,
         action:       "Check_Out",
         gate:         "",
-        selfieImage:  person.photoUrl || "staff-checkout",
-        faceDetected: true,
         gps:          "unavailable",
       });
       setStep("done");
@@ -179,7 +171,7 @@ export default function StaffCheckout() {
 
   const capturePhoto = useCallback(() => {
     if (!videoRef.current) return;
-    const dataUrl = dataUrlFromVideo(videoRef.current);
+    const dataUrl = capturePhotoFrom(videoRef.current);
     setCapturedPhoto(dataUrl);
     stopCamera();
   }, [stopCamera]);
@@ -310,7 +302,7 @@ export default function StaffCheckout() {
                         fontSize: 13, fontWeight: 800, color: "#1E40AF",
                         flexShrink: 0,
                       }}>
-                        {initials(name)}
+                        <ChildFace photo={s.Profile_Image}>{initials(name)}</ChildFace>
                       </div>
                       <div>
                         <p style={{ fontSize: 13, fontWeight: 700, color: "#111", margin: 0 }}>{name}</p>
@@ -342,7 +334,7 @@ export default function StaffCheckout() {
                   display: "flex", alignItems: "center", justifyContent: "center",
                   fontSize: 18, fontWeight: 800, color: "#1E40AF",
                 }}>
-                  {initials(selectedStu?.name)}
+                  <ChildFace photo={selectedStu?.photo}>{initials(selectedStu?.name)}</ChildFace>
                 </div>
                 <div>
                   <h2 style={{ fontSize: 16, fontWeight: 800, color: "#111", margin: 0 }}>

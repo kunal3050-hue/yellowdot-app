@@ -99,6 +99,24 @@ export function canImpersonateTenant(role) {
   return PLATFORM_WRITE_ROLES.has(role);
 }
 
+/**
+ * See the Staged Releases and Release & Build pages. Mirrors the backend's
+ * authorize("developer", "super_admin") on GET /api/releases/*. Not granted
+ * to platform_admin.
+ */
+export function canViewReleases(role) {
+  return PLATFORM_WRITE_ROLES.has(role);
+}
+
+/**
+ * Promote or roll back a module. That changes what EVERY tenant runs, so it
+ * is developer only, super_admin included in the refusal. Mirrors the
+ * backend's developerOnly guard on POST /api/releases/promote and /rollback.
+ */
+export function canPromoteReleases(role) {
+  return role === "developer";
+}
+
 // ── Route keys (must match backend ROLE_PERMISSIONS keys exactly) ─────────────
 export const ROUTES = {
   DASHBOARD:             "dashboard",
@@ -108,6 +126,8 @@ export const ROUTES = {
   FOOD_MENU:             "food-menu",
   FOOD_CONSUMPTION:      "food-consumption",
   CARE_HYGIENE:          "care-hygiene",
+  MEDICATION:            "medication",
+  PARENT_CHAT:           "parent-chat",
   PARENT_CHECKIN:        "parent-checkin",
   PICKUP_AUTHORIZATION:  "pickup-authorization",
   PICKUP_HISTORY:        "pickup-history",
@@ -133,6 +153,21 @@ export const ROUTES = {
   CHILD_JOURNEY:                 "child-journey",
   CERTIFICATES:                  "certificates",
   BILLING:                       "billing",
+  VISITORS:                      "visitors",
+  CONSENT_FORMS:                 "consent-forms",
+  LESSON_PLANS:                  "lesson-plans",
+  HOME_ACTIVITIES:               "home-activities",
+  TIMETABLE:                     "timetable",
+  TRANSPORT:                     "transport",
+  VACCINATION_GROWTH:            "vaccination-growth",
+  ASSESSMENTS:                   "assessments",
+  ADMISSIONS:                    "admissions",
+  REPORT_CENTER:                 "report-center",
+  MULTI_BRANCH:                  "multi-branch",
+  EXPENSE_PROFIT:                "expense-profit",
+  INVENTORY:                     "inventory",
+  REEL_MAKER:                    "reel-maker",
+  FEE_ADJUSTMENTS:               "fee-adjustments",
   TENANT_MANAGEMENT:             "tenant-management",
   STAFF_DASHBOARD:               "staff-dashboard",
   STAFF_MANAGEMENT:              "staff-management",
@@ -144,6 +179,11 @@ export const ROUTES = {
   STAFF_LEAVE:                   "staff-leave",
   STAFF_LEAVE_APPROVE:           "staff-leave-approve",
   STAFF_LEAVE_TYPES:             "staff-leave-types",
+  STAFF_CHECKLISTS:              "staff-checklists",
+  STAFF_CHECKLISTS_MANAGE:       "staff-checklists-manage",
+  STAFF_HIRING:                  "staff-hiring",
+  STAFF_TRAINING:                "staff-training",
+  STAFF_TRAINING_MANAGE:         "staff-training-manage",
   STAFF_PAYROLL:                 "staff-payroll",
   STAFF_PAYROLL_PROCESS:         "staff-payroll-process",
   STAFF_PERFORMANCE:             "staff-performance",
@@ -165,7 +205,7 @@ export const ROLE_PERMISSIONS = {
 
   admin: [              // alias for center_admin
     ROUTES.DASHBOARD, ROUTES.STUDENTS, ROUTES.ATTENDANCE, ROUTES.NAP_TRACKER, ROUTES.FOOD_MENU,
-    ROUTES.FOOD_CONSUMPTION, ROUTES.CARE_HYGIENE,
+    ROUTES.FOOD_CONSUMPTION, ROUTES.CARE_HYGIENE, ROUTES.MEDICATION, ROUTES.PARENT_CHAT,
     ROUTES.PARENT_CHECKIN, ROUTES.PICKUP_AUTHORIZATION, ROUTES.PICKUP_HISTORY,
     ROUTES.STAFF_CHECKOUT,
     ROUTES.PROFILE, ROUTES.SETTINGS, ROUTES.ROLES_PERMISSIONS,
@@ -174,17 +214,19 @@ export const ROLE_PERMISSIONS = {
     ROUTES.ACADEMICS_TEACHER_ALLOCATION, ROUTES.ACADEMICS_CLASSROOM_ALLOCATION,
     ROUTES.ACADEMICS_STUDENT_ALLOCATION,
     ROUTES.FAMILIES,
-    ROUTES.CHILD_JOURNEY, ROUTES.CERTIFICATES, ROUTES.BILLING,
+    ROUTES.CHILD_JOURNEY, ROUTES.CERTIFICATES, ROUTES.BILLING, ROUTES.VISITORS, ROUTES.CONSENT_FORMS, ROUTES.LESSON_PLANS, ROUTES.HOME_ACTIVITIES, ROUTES.TIMETABLE, ROUTES.TRANSPORT, ROUTES.VACCINATION_GROWTH, ROUTES.ASSESSMENTS, ROUTES.ADMISSIONS, ROUTES.REPORT_CENTER, ROUTES.EXPENSE_PROFIT, ROUTES.INVENTORY, ROUTES.FEE_ADJUSTMENTS, ROUTES.REEL_MAKER,
     ROUTES.STAFF_DASHBOARD, ROUTES.STAFF_MANAGEMENT,
     ROUTES.STAFF_ATTENDANCE, ROUTES.STAFF_ATTENDANCE_MANAGE, ROUTES.STAFF_SHIFTS,
     ROUTES.STAFF_LEAVE, ROUTES.STAFF_LEAVE_APPROVE, ROUTES.STAFF_LEAVE_TYPES,
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
+    ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
+    ROUTES.STAFF_HIRING, ROUTES.STAFF_TRAINING, ROUTES.STAFF_TRAINING_MANAGE,
   ],
 
   center_admin: [
     ROUTES.DASHBOARD, ROUTES.STUDENTS, ROUTES.ATTENDANCE, ROUTES.NAP_TRACKER, ROUTES.FOOD_MENU,
-    ROUTES.FOOD_CONSUMPTION, ROUTES.CARE_HYGIENE,
+    ROUTES.FOOD_CONSUMPTION, ROUTES.CARE_HYGIENE, ROUTES.MEDICATION, ROUTES.PARENT_CHAT,
     ROUTES.PARENT_CHECKIN, ROUTES.PICKUP_AUTHORIZATION, ROUTES.PICKUP_HISTORY,
     ROUTES.STAFF_CHECKOUT,
     ROUTES.PROFILE, ROUTES.SETTINGS, ROUTES.ROLES_PERMISSIONS,
@@ -193,19 +235,21 @@ export const ROLE_PERMISSIONS = {
     ROUTES.ACADEMICS_TEACHER_ALLOCATION, ROUTES.ACADEMICS_CLASSROOM_ALLOCATION,
     ROUTES.ACADEMICS_STUDENT_ALLOCATION,
     ROUTES.FAMILIES,
-    ROUTES.CHILD_JOURNEY, ROUTES.CERTIFICATES, ROUTES.BILLING,
+    ROUTES.CHILD_JOURNEY, ROUTES.CERTIFICATES, ROUTES.BILLING, ROUTES.VISITORS, ROUTES.CONSENT_FORMS, ROUTES.LESSON_PLANS, ROUTES.HOME_ACTIVITIES, ROUTES.TIMETABLE, ROUTES.TRANSPORT, ROUTES.VACCINATION_GROWTH, ROUTES.ASSESSMENTS, ROUTES.ADMISSIONS, ROUTES.REPORT_CENTER, ROUTES.EXPENSE_PROFIT, ROUTES.INVENTORY, ROUTES.FEE_ADJUSTMENTS, ROUTES.REEL_MAKER,
     ROUTES.STAFF_DASHBOARD, ROUTES.STAFF_MANAGEMENT,
     ROUTES.STAFF_ATTENDANCE, ROUTES.STAFF_ATTENDANCE_MANAGE, ROUTES.STAFF_SHIFTS,
     ROUTES.STAFF_LEAVE, ROUTES.STAFF_LEAVE_APPROVE, ROUTES.STAFF_LEAVE_TYPES,
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
+    ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
+    ROUTES.STAFF_HIRING, ROUTES.STAFF_TRAINING, ROUTES.STAFF_TRAINING_MANAGE,
     // deliberately excludes center_admin (server-validated, not client-trusted).
   ],
 
   // center_owner — same privilege as center_admin; separate role for clarity
   center_owner: [
     ROUTES.DASHBOARD, ROUTES.STUDENTS, ROUTES.ATTENDANCE, ROUTES.NAP_TRACKER, ROUTES.FOOD_MENU,
-    ROUTES.FOOD_CONSUMPTION, ROUTES.CARE_HYGIENE,
+    ROUTES.FOOD_CONSUMPTION, ROUTES.CARE_HYGIENE, ROUTES.MEDICATION, ROUTES.PARENT_CHAT,
     ROUTES.PARENT_CHECKIN, ROUTES.PICKUP_AUTHORIZATION, ROUTES.PICKUP_HISTORY,
     ROUTES.STAFF_CHECKOUT,
     ROUTES.PROFILE, ROUTES.SETTINGS, ROUTES.ROLES_PERMISSIONS,
@@ -214,24 +258,37 @@ export const ROLE_PERMISSIONS = {
     ROUTES.ACADEMICS_TEACHER_ALLOCATION, ROUTES.ACADEMICS_CLASSROOM_ALLOCATION,
     ROUTES.ACADEMICS_STUDENT_ALLOCATION,
     ROUTES.FAMILIES,
-    ROUTES.CHILD_JOURNEY, ROUTES.CERTIFICATES, ROUTES.BILLING,
+    ROUTES.CHILD_JOURNEY, ROUTES.CERTIFICATES, ROUTES.BILLING, ROUTES.VISITORS, ROUTES.CONSENT_FORMS, ROUTES.LESSON_PLANS, ROUTES.HOME_ACTIVITIES, ROUTES.TIMETABLE, ROUTES.TRANSPORT, ROUTES.VACCINATION_GROWTH, ROUTES.ASSESSMENTS, ROUTES.ADMISSIONS, ROUTES.REPORT_CENTER, ROUTES.EXPENSE_PROFIT, ROUTES.INVENTORY, ROUTES.FEE_ADJUSTMENTS, ROUTES.REEL_MAKER,
     ROUTES.STAFF_DASHBOARD, ROUTES.STAFF_MANAGEMENT,
     ROUTES.STAFF_ATTENDANCE, ROUTES.STAFF_ATTENDANCE_MANAGE, ROUTES.STAFF_SHIFTS,
     ROUTES.STAFF_LEAVE, ROUTES.STAFF_LEAVE_APPROVE, ROUTES.STAFF_LEAVE_TYPES,
     ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PAYROLL_PROCESS,
     ROUTES.STAFF_PERFORMANCE, ROUTES.STAFF_PERFORMANCE_MANAGE,
+    ROUTES.STAFF_CHECKLISTS, ROUTES.STAFF_CHECKLISTS_MANAGE,
+    ROUTES.STAFF_HIRING, ROUTES.STAFF_TRAINING, ROUTES.STAFF_TRAINING_MANAGE,
+    // Multi-branch dashboard: owners only, not center_admin (Dec 2026 scope).
+    ROUTES.MULTI_BRANCH,
   ],
 
   teacher: [
     ROUTES.DASHBOARD, ROUTES.ATTENDANCE, ROUTES.NAP_TRACKER, ROUTES.FOOD_MENU,
-    ROUTES.FOOD_CONSUMPTION, ROUTES.CARE_HYGIENE, ROUTES.STUDENTS, ROUTES.PARENT_CHECKIN,
+    ROUTES.FOOD_CONSUMPTION, ROUTES.CARE_HYGIENE, ROUTES.MEDICATION, ROUTES.PARENT_CHAT, ROUTES.STUDENTS, ROUTES.PARENT_CHECKIN,
     ROUTES.STAFF_CHECKOUT, ROUTES.CCTV,    // Live View — classroom-scoped in resolver
     ROUTES.PROFILE, ROUTES.HOLIDAYS, ROUTES.NOTICES, ROUTES.ANNOUNCEMENTS, ROUTES.EVENTS, ROUTES.PTM, ROUTES.INCIDENTS,
     ROUTES.ACADEMICS_CLASSES, ROUTES.ACADEMICS_BATCHES,
     ROUTES.ACADEMICS_STUDENT_ALLOCATION,
     ROUTES.CHILD_JOURNEY, ROUTES.CERTIFICATES,
+    ROUTES.CONSENT_FORMS,   // Forms & Consent — sees who has signed, reminds the rest
+    ROUTES.LESSON_PLANS,    // Lesson Plans — plans the class's weeks, ticks and shares them
+    ROUTES.HOME_ACTIVITIES, // Home activities — sends the class ideas to try at home
+    ROUTES.TIMETABLE,       // Timetable — reads the class's daily schedule
+    ROUTES.TRANSPORT,       // Transport — runs a van trip as the attendant
+    ROUTES.VACCINATION_GROWTH, // Vaccination & growth — measures the class, records doses from the card
+    ROUTES.ASSESSMENTS,     // Assessments — rates the class, writes remarks, submits reports
     // Self-service: view own attendance/leave/payslip/performance
     ROUTES.STAFF_ATTENDANCE, ROUTES.STAFF_LEAVE, ROUTES.STAFF_PAYROLL, ROUTES.STAFF_PERFORMANCE,
+    ROUTES.STAFF_CHECKLISTS,  // Staff Checklists — ticks the duty lists assigned to them
+    ROUTES.STAFF_TRAINING,    // Staff Training — own training, certificates and courses
   ],
 
   accountant: [
@@ -241,17 +298,24 @@ export const ROLE_PERMISSIONS = {
     // reversal) is gated on the billing.delete capability, not on this
     // routeKey, and the API enforces it independently with authorize().
     ROUTES.BILLING,
+    ROUTES.STAFF_CHECKLISTS,  // Staff Checklists — ticks the duty lists assigned to them
+    ROUTES.STAFF_TRAINING,    // Staff Training — own training, certificates and courses
   ],
 
   reception: [
     ROUTES.DASHBOARD, ROUTES.STUDENTS, ROUTES.ATTENDANCE, ROUTES.PARENT_CHECKIN,
     ROUTES.PICKUP_AUTHORIZATION, ROUTES.PICKUP_HISTORY,
     ROUTES.STAFF_CHECKOUT,
+    ROUTES.VISITORS,      // Visitor Management — the front desk's gate log
+    ROUTES.TRANSPORT,     // Transport — runs a van trip as the attendant
+    ROUTES.VACCINATION_GROWTH, // Vaccination & growth — collects cards, records and verifies doses
     ROUTES.PROFILE,
     // Front desk: reads what a family owes and records the cash or UPI just
     // handed over at pickup. Raising invoices needs billing.edit, which this
     // role does not hold.
     ROUTES.BILLING,
+    ROUTES.STAFF_CHECKLISTS,  // Staff Checklists — ticks the duty lists assigned to them
+    ROUTES.STAFF_TRAINING,    // Staff Training — own training, certificates and courses
   ],
 
   // Parent Module V1 — CCTV & self check-in intentionally excluded.

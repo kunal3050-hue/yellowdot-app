@@ -9,9 +9,15 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import pickupAuthorizationService from "../services/pickupAuthorizationService";
 import { api } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { PhoneAdults, PhoneChildren } from "../staffMobile/screens/PhonePickupPeople";
+import ChildFace from "../components/ui/ChildFace";
+import { Trans, useTranslation } from "react-i18next";
+import i18n from "../i18n";
 
 const RELATIONS = ["Father","Mother","Grandmother","Grandfather","Uncle","Aunt","Driver","Guardian","Other"];
 
@@ -88,6 +94,7 @@ function ToastStack({ toasts, onDismiss }) {
 
 // ── Add / Edit Modal ──────────────────────────────────────────────
 function PersonModal({ student, person, onSave, onClose, saving }) {
+  const { t } = useTranslation("staff");
   const isEdit = !!person?.entryId;
   const fileInputRef = useRef(null);
 
@@ -112,7 +119,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setErrors(er => ({ ...er, photo:"Please select an image file." }));
+      setErrors(er => ({ ...er, photo: t("pickup.imageOnly") }));
       return;
     }
     setPhotoLoading(true);
@@ -122,7 +129,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
       setForm(f => ({ ...f, photoUrl: compressed }));
       setErrors(er => ({ ...er, photo:"" }));
     } catch {
-      setErrors(er => ({ ...er, photo:"Failed to process image." }));
+      setErrors(er => ({ ...er, photo: t("pickup.imageFailed") }));
     } finally {
       setPhotoLoading(false);
     }
@@ -130,10 +137,10 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
 
   function validate() {
     const e = {};
-    if (!form.pickupName.trim()) e.pickupName = "Name is required.";
-    if (!form.relation)          e.relation   = "Relation is required.";
+    if (!form.pickupName.trim()) e.pickupName = t("pickup.errName");
+    if (!form.relation)          e.relation   = t("pickup.errRelation");
     if (form.mobile && !/^\d{10}$/.test(form.mobile.replace(/\s/g,"")))
-      e.mobile = "Enter a valid 10-digit mobile number.";
+      e.mobile = t("pickup.errMobile");
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -145,16 +152,16 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[95vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div>
             <h2 className="text-xl font-black text-gray-900">
-              {isEdit ? "Edit Pickup Person" : "Add Pickup Person"}
+              {isEdit ? t("pickup.editTitle") : t("pickup.addTitle")}
             </h2>
             <p className="text-sm text-gray-500 mt-0.5">
-              For <span className="font-semibold text-yd-navy">{student?.name}</span>
+              <Trans t={t} i18nKey="pickup.forChild" values={{ name: student?.name }} components={{ b: <span className="font-semibold text-yd-navy" /> }} />
             </p>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 transition-colors font-bold">✕</button>
@@ -165,7 +172,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
           <div className="flex flex-col items-center gap-3">
             <div className="relative">
               {photoPreview ? (
-                <img src={photoPreview} alt="Photo"
+                <img src={photoPreview} alt={t("pickup.photoAlt")}
                   className="w-24 h-24 rounded-2xl object-cover border-4 border-yd-navy/20 shadow-lg"/>
               ) : (
                 <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-blue-100 to-indigo-100
@@ -184,7 +191,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
             <button type="button" onClick={() => fileInputRef.current?.click()}
               className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-yd-navy
                          bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors border border-blue-200">
-              📷 {photoPreview ? "Change Photo" : "Upload Photo"}
+              {photoPreview ? t("pickup.changePhoto") : t("pickup.uploadPhoto")}
             </button>
             <input ref={fileInputRef} type="file" accept="image/*" capture="user"
               className="hidden" onChange={handleFileChange}/>
@@ -194,10 +201,10 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
           {/* Name */}
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
-              Full Name *
+              {t("pickup.fullName")}
             </label>
             <input value={form.pickupName} onChange={e => set("pickupName", e.target.value)}
-              placeholder="e.g. Rajesh Sharma"
+              placeholder={t("pickup.namePh")}
               className={`w-full border rounded-xl px-4 py-2.5 text-sm font-medium text-gray-800
                          focus:outline-none focus:ring-2 focus:ring-yd-navy/30 focus:border-yd-navy
                          ${errors.pickupName ? "border-rose-400 bg-rose-50" : "border-gray-200"}`}/>
@@ -207,7 +214,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
           {/* Relation */}
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
-              Relation *
+              {t("pickup.relation")}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {RELATIONS.map(r => (
@@ -216,7 +223,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
                     ${form.relation === r
                       ? "bg-yd-yellow text-yd-navy border-yd-yellow shadow-md"
                       : "bg-gray-50 text-gray-600 border-gray-200 hover:border-gray-400"}`}>
-                  {r}
+                  {t(`pickup.relations.${r}`)}
                 </button>
               ))}
             </div>
@@ -226,10 +233,10 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
           {/* Mobile */}
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
-              Mobile Number
+              {t("pickup.mobileLabel")}
             </label>
             <input value={form.mobile} onChange={e => set("mobile", e.target.value.replace(/\D/g,"").slice(0,10))}
-              placeholder="10-digit mobile number"
+              placeholder={t("pickup.mobilePh")}
               className={`w-full border rounded-xl px-4 py-2.5 text-sm font-medium text-gray-800
                          focus:outline-none focus:ring-2 focus:ring-yd-navy/30 focus:border-yd-navy
                          ${errors.mobile ? "border-rose-400 bg-rose-50" : "border-gray-200"}`}/>
@@ -248,7 +255,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
                 ${form.emergency ? "bg-amber-400 border-amber-400" : "border-gray-300"}`}>
                 {form.emergency && <span className="text-white text-[10px] font-black">✓</span>}
               </div>
-              🚨 Emergency
+              {t("pickup.emergencyToggle")}
             </button>
 
             {/* Status toggle */}
@@ -259,7 +266,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
                   : "bg-gray-50 border-gray-200 text-gray-500"}`}>
               <div className={`w-4 h-4 rounded-full border-2
                 ${form.status === "Active" ? "bg-emerald-400 border-emerald-400" : "border-gray-300"}`}/>
-              {form.status === "Active" ? "✅ Active" : "⭕ Inactive"}
+              {form.status === "Active" ? t("pickup.active") : t("pickup.inactiveToggle")}
             </button>
           </div>
 
@@ -267,7 +274,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose}
               className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold text-sm hover:bg-gray-50 transition-colors">
-              Cancel
+              {t("form.cancel")}
             </button>
             <button type="submit" disabled={saving}
               className="flex-1 py-3 rounded-xl bg-yd-yellow text-yd-navy font-black text-sm
@@ -276,10 +283,10 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
               {saving ? (
                 <>
                   <div className="w-4 h-4 border-2 border-yd-navy/30 border-t-yd-navy rounded-full animate-spin"/>
-                  Saving…
+                  {t("pickup.saving")}
                 </>
               ) : (
-                isEdit ? "Update Person" : "Add Person"
+                isEdit ? t("pickup.update") : t("pickup.addPersonBtn")
               )}
             </button>
           </div>
@@ -291,25 +298,25 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
 
 // ── Delete Confirm Modal ──────────────────────────────────────────
 function DeleteConfirmModal({ person, onConfirm, onClose, deleting }) {
+  const { t } = useTranslation("staff");
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center">
         <div className="text-5xl mb-4">🗑️</div>
-        <h2 className="text-xl font-black text-gray-900 mb-2">Remove Pickup Person?</h2>
+        <h2 className="text-xl font-black text-gray-900 mb-2">{t("pickup.removeTitle")}</h2>
         <p className="text-gray-500 text-sm mb-6 leading-relaxed">
-          This will remove <span className="font-bold text-gray-800">{person?.pickupName}</span> from the
-          authorized pickup list. This action cannot be undone.
+          <Trans t={t} i18nKey="pickup.removeBody" values={{ name: person?.pickupName }} components={{ b: <span className="font-bold text-gray-800" /> }} />
         </p>
         <div className="flex gap-3">
           <button onClick={onClose}
             className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold text-sm hover:bg-gray-50">
-            Cancel
+            {t("form.cancel")}
           </button>
           <button onClick={onConfirm} disabled={deleting}
             className="flex-1 py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-black text-sm
                        transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
             {deleting ? <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"/> : null}
-            Remove
+            {t("pickup.removeBtn")}
           </button>
         </div>
       </div>
@@ -432,6 +439,7 @@ function PersonCard({ person, onEdit, onDelete }) {
 // ═══════════════════════════════════════════════════════════════════
 export default function PickupAuthorization() {
   const toast     = useToast();
+  const { t } = useTranslation("staff");
   const { canDo } = useAuth();
   const perm = {
     create:  canDo("pickup_auth", "create"),
@@ -444,7 +452,19 @@ export default function PickupAuthorization() {
   const [students,        setStudents       ] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(true);
   const [studentSearch,   setStudentSearch  ] = useState("");
-  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [deskStudent,     setSelectedStudent] = useState(null);
+
+  // On a phone the child is in the address (?student=…), so the list and one
+  // child's people are two screens and Back goes from one to the other.
+  const isMobile = useIsMobile();
+  const [params, setParams] = useSearchParams();
+  const phoneStudent = isMobile && students.find(s => String(s.Student_ID || s.id) === params.get("student"));
+  const selectedStudent = !isMobile ? deskStudent : !phoneStudent ? null : {
+    id:   phoneStudent.Student_ID || phoneStudent.id,
+    name: phoneStudent.Student_Name || phoneStudent.name,
+    cls:  phoneStudent.Class || phoneStudent.class,
+  };
+  const selectedId = selectedStudent?.id;
 
   // Pickup persons
   const [persons,        setPersons       ] = useState([]);
@@ -473,7 +493,7 @@ export default function PickupAuthorization() {
           s => (s.Status || s.status || "Active") === "Active"
         );
         setStudents(list);
-        if (list.length > 0 && !selectedStudent) {
+        if (list.length > 0 && !deskStudent) {
           const first = list[0];
           setSelectedStudent({
             id:   first.Student_ID || first.id,
@@ -482,27 +502,31 @@ export default function PickupAuthorization() {
           });
         }
       })
-      .catch(() => toast.error("Failed to load students."))
+      .catch(() => toast.error(i18n.t("staff:pickup.studentsFailed")))
       .finally(() => { if (mountedRef.current) setStudentsLoading(false); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load pickup persons for selected student ────────────────────
+  const wantedRef = useRef(null);
   const loadPersons = useCallback(async (studentId) => {
-    if (!studentId) { setPersons([]); return; }
+    // Never leave one child's people on screen under another child's name.
+    if (wantedRef.current !== studentId) setPersons([]);
+    wantedRef.current = studentId;
+    if (!studentId) return;
     setPersonsLoading(true);
     try {
       const result = await pickupAuthorizationService.getPersons({ studentId });
-      if (mountedRef.current) setPersons(result.entries || []);
+      if (mountedRef.current && wantedRef.current === studentId) setPersons(result.entries || []);
     } catch (e) {
-      if (mountedRef.current) toast.error("Failed to load pickup persons.");
+      if (mountedRef.current) toast.error(i18n.t("staff:pickup.peopleFailed"));
     } finally {
-      if (mountedRef.current) setPersonsLoading(false);
+      if (mountedRef.current && wantedRef.current === studentId) setPersonsLoading(false);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    loadPersons(selectedStudent?.id);
-  }, [selectedStudent, loadPersons]);
+    loadPersons(selectedId);
+  }, [selectedId, loadPersons]);
 
   // ── Filtered student list ───────────────────────────────────────
   const filteredStudents = students.filter(s => {
@@ -522,7 +546,7 @@ export default function PickupAuthorization() {
       if (editPerson?.entryId) {
         // Update
         await pickupAuthorizationService.updatePerson(editPerson.entryId, formData);
-        toast.success(`${formData.pickupName} updated successfully.`);
+        toast.success(t("pickup.updated", { name: formData.pickupName }));
       } else {
         // Create
         await pickupAuthorizationService.addPerson({
@@ -530,13 +554,13 @@ export default function PickupAuthorization() {
           studentName: selectedStudent.name,
           ...formData,
         });
-        toast.success(`${formData.pickupName} added as authorized pickup person.`);
+        toast.success(t("pickup.added", { name: formData.pickupName }));
       }
       setModalOpen(false);
       setEditPerson(null);
       await loadPersons(selectedStudent.id);
     } catch (e) {
-      toast.error(e.message || "Failed to save.");
+      toast.error(e.message || t("pickup.saveFailed"));
     } finally {
       if (mountedRef.current) setSaving(false);
     }
@@ -547,22 +571,22 @@ export default function PickupAuthorization() {
     if (!deletePerson) return;
     // Guard: protected records cannot be deleted
     if (deletePerson.isProtected) {
-      toast.error("Father and Mother are protected records. Disable them instead of deleting.");
+      toast.error(t("pickup.protectedNote"));
       setDeletePerson(null);
       return;
     }
     setDeleting(true);
     try {
       await pickupAuthorizationService.deletePerson(deletePerson.entryId);
-      toast.success(`${deletePerson.pickupName} removed.`);
+      toast.success(t("pickup.removed", { name: deletePerson.pickupName }));
       setDeletePerson(null);
       await loadPersons(selectedStudent?.id);
     } catch (e) {
       const code = e?.response?.data?.code || e?.code;
       if (code === "PROTECTED_RECORD") {
-        toast.error("Father and Mother are protected records and cannot be deleted. Disable them instead.");
+        toast.error(t("pickup.protectedErr"));
       } else {
-        toast.error(e.message || "Failed to remove.");
+        toast.error(e.message || t("pickup.removeFailed"));
       }
     } finally {
       if (mountedRef.current) setDeleting(false);
@@ -575,7 +599,7 @@ export default function PickupAuthorization() {
   const inactiveCount   = persons.filter(p => p.status === "Inactive").length;
 
   return (
-    <div className="flex h-full bg-gray-50 overflow-hidden">
+    <div className={isMobile ? undefined : "flex h-full bg-gray-50 overflow-hidden"}>
       <ToastStack toasts={toast.toasts} onDismiss={toast.dismiss}/>
 
       {/* Modals */}
@@ -597,6 +621,20 @@ export default function PickupAuthorization() {
         />
       )}
 
+      {isMobile ? (selectedStudent ? (
+        <PhoneAdults
+          child={selectedStudent} loading={personsLoading} people={persons}
+          onAdd={perm.create ? () => { setEditPerson(null); setModalOpen(true); } : null}
+          onEdit={perm.edit ? p => { setEditPerson(p); setModalOpen(true); } : null}
+          onRemove={perm.approve ? setDeletePerson : null}
+        />
+      ) : (
+        <PhoneChildren
+          loading={studentsLoading} students={filteredStudents} allStudents={students}
+          search={studentSearch} onSearch={setStudentSearch}
+          onOpen={id => setParams({ student: id })}
+        />
+      )) : (<>
       {/* -- Sidebar ------------------------------------------------- */}
       <div className="w-[240px] flex-shrink-0 bg-white border-r border-gray-100 flex flex-col h-full">
 
@@ -631,7 +669,7 @@ export default function PickupAuthorization() {
                   ${sel ? "bg-yd-yellow text-yd-navy shadow-md" : "text-gray-700 hover:bg-gray-50"}`}>
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black flex-shrink-0
                   ${sel ? "bg-white/40 text-yd-navy" : "bg-blue-100 text-yd-navy"}`}>
-                  {initials(name)}
+                  <ChildFace photo={s.Profile_Image}>{initials(name)}</ChildFace>
                 </div>
                 <div className="min-w-0">
                   <p className={`text-xs font-bold truncate ${sel ? "text-yd-navy" : "text-gray-800"}`}>{name}</p>
@@ -746,7 +784,7 @@ export default function PickupAuthorization() {
           )}
         </div>
       </div>
+      </>)}
     </div>
   );
 }
-

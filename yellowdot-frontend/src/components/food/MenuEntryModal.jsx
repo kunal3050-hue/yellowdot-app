@@ -5,13 +5,17 @@
 //   mode          "enter" | "edit"
 //   initialDate   string (YYYY-MM-DD) — pre-selected date
 //   initialMeals  { [mealType]: { itemName, unitType } } | null
+//                 in "enter" mode: dishes copied from another day, for initialDate
 //   allMenus      flat array of all saved meal rows (for date-change auto-fill)
 //   onSave        (date, mealsArray) => Promise<void>
 //   onClose       () => void
+//   onDelete      () => void, optional: offers "Delete menu" in the footer
 // ─────────────────────────────────────────────────────────────────
 
 import { useState, useCallback, useEffect } from "react";
 import MealRow from "./MealRow";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "../../i18n/format";
 
 export const MEAL_TYPES = [
   { type: "Breakfast",   emoji: "🍳", defaultUnit: "plate" },
@@ -34,9 +38,7 @@ function maxFutureDate() {
 
 function fmtDateLabel(iso) {
   if (!iso) return "";
-  return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", {
-    weekday: "long", day: "numeric", month: "long", year: "numeric",
-  });
+  return formatDate(iso + "T00:00:00", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
 // Build a fresh 6-row meal state from a map of existing data (or null for empty)
@@ -59,7 +61,8 @@ function extractMealMap(allMenus, date) {
   return map;
 }
 
-export default function MenuEntryModal({ mode, initialDate, initialMeals, allMenus, onSave, onClose }) {
+export default function MenuEntryModal({ mode, initialDate, initialMeals, allMenus, onSave, onClose, onDelete }) {
+  const { t } = useTranslation("staff");
   const [date,      setDate]      = useState(initialDate || todayISO());
   const [meals,     setMeals]     = useState(() => buildMeals(initialMeals));
   const [validated, setValidated] = useState(false);
@@ -71,9 +74,9 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
   useEffect(() => {
     if (isEdit) return;  // in edit mode, date is fixed
     const existingMap = extractMealMap(allMenus, date);
-    setMeals(buildMeals(existingMap));
+    setMeals(buildMeals(existingMap || (date === initialDate ? initialMeals : null)));
     setValidated(false);
-  }, [date, isEdit, allMenus]);
+  }, [date, isEdit, allMenus, initialDate, initialMeals]);
 
   const dateHasMenu = !isEdit && allMenus?.some(m => m.date === date);
 
@@ -111,7 +114,7 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "rgba(31,26,23,0.52)", backdropFilter: "blur(6px)" }}
       onClick={handleBackdrop}
     >
@@ -132,14 +135,14 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
           <div className="relative flex items-start justify-between gap-4">
             <div>
               <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-1">
-                {isEdit ? "Edit Menu" : "Menu Builder"}
+                {isEdit ? t("menuForm.edit") : t("menuForm.builder")}
               </p>
               <h2 className="text-[#3a2a08] font-bold text-xl leading-tight">
-                {isEdit ? fmtDateLabel(date) : "Enter Daily Menu"}
+                {isEdit ? fmtDateLabel(date) : t("menuForm.enter")}
               </h2>
               {dateHasMenu && (
                 <p className="flex items-center gap-1.5 text-[#8b6a18] text-xs font-medium mt-1.5">
-                  <span>⚡</span> Menu exists for this date — saving will replace it
+                  <span>⚡</span> {t("menuForm.exists")}
                 </p>
               )}
             </div>
@@ -163,14 +166,14 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
           {/* Date picker (only in enter mode) */}
           {!isEdit && (
             <div className="relative mt-4">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9a7a18] text-sm pointer-events-none select-none">📅</span>
+              <span className="hidden sm:inline absolute left-3 top-1/2 -translate-y-1/2 text-[#9a7a18] text-sm pointer-events-none select-none">📅</span>
               <input
                 type="date"
                 value={date}
                 max={maxFutureDate()}
                 onChange={e => setDate(e.target.value)}
                 className="
-                  bg-white/80 rounded-xl pl-9 pr-4 py-2
+                  bg-white/80 rounded-xl pl-4 sm:pl-9 pr-4 py-2
                   text-[#3a2a08] text-sm font-medium
                   outline-none border border-[#F1F1F1] focus:border-[#c9a830] focus:bg-white
                   transition-all cursor-pointer shadow-sm
@@ -182,17 +185,17 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
 
         {/* ── Column labels ── */}
         <div className="flex-shrink-0 hidden sm:grid grid-cols-[auto_1fr_auto_auto] gap-3 px-7 pt-4 pb-1 border-b border-[#f0ebe0]">
-          <span className="w-44 text-[10px] font-bold text-[#a3957e] uppercase tracking-widest">Meal Type</span>
-          <span className="text-[10px] font-bold text-[#a3957e] uppercase tracking-widest">Food Item</span>
-          <span className="w-28 text-[10px] font-bold text-[#a3957e] uppercase tracking-widest">Unit</span>
+          <span className="w-44 text-[10px] font-bold text-[#a3957e] uppercase tracking-widest">{t("menuForm.mealType")}</span>
+          <span className="text-[10px] font-bold text-[#a3957e] uppercase tracking-widest">{t("menuForm.foodItem")}</span>
+          <span className="w-28 text-[10px] font-bold text-[#a3957e] uppercase tracking-widest">{t("menuForm.unit")}</span>
           <span className="w-8" />
         </div>
 
         {/* ── Meal rows (scrollable) ── */}
-        <div className="flex-1 overflow-y-auto px-7 py-4 space-y-2.5">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-7 py-4 space-y-2.5">
           {validated && filledCount === 0 && (
             <div className="flex items-center gap-2.5 p-3.5 bg-[#fee8e2] border border-[#e0a898] rounded-2xl text-sm text-[#7a2018] font-medium">
-              <span>⚠️</span> Add at least one food item before saving.
+              <span>⚠️</span> {t("menuForm.needOne")}
             </div>
           )}
 
@@ -225,17 +228,23 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
               />
             ))}
             <span className="ml-1.5 text-xs text-[#a3957e] font-medium">
-              {filledCount} / {MEAL_TYPES.length} meals filled
+              {t("menuForm.filled", { done: filledCount, total: MEAL_TYPES.length })}
             </span>
             {filledCount > 0 && (
               <button
                 onClick={clearAll}
                 className="ml-auto text-xs text-[#a3957e] hover:text-[#c0402a] underline underline-offset-2 transition-colors"
               >
-                Clear all
+                {t("menuForm.clearAll")}
               </button>
             )}
           </div>
+
+          {onDelete && (
+            <button onClick={onDelete} disabled={saving} className="w-full py-2.5 mb-2 text-sm font-semibold text-[#c0402a] disabled:opacity-50">
+              {t("menuForm.deleteMenu")}
+            </button>
+          )}
 
           <div className="flex gap-3">
             {/* Cancel */}
@@ -248,7 +257,7 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
                 disabled:opacity-50
               "
             >
-              Cancel
+              {t("form.cancel")}
             </button>
 
             {/* Save */}
@@ -283,10 +292,10 @@ export default function MenuEntryModal({ mode, initialDate, initialMeals, allMen
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3"/>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
                     </svg>
-                    Saving…
+                    {t("form.saving")}
                   </>
                 ) : (
-                  <>{isEdit ? "✓ Save Changes" : "Save Menu"}</>
+                  <>{isEdit ? t("menuForm.saveChanges") : t("menuForm.save")}</>
                 )}
               </span>
             </button>

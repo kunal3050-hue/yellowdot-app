@@ -1,78 +1,20 @@
-import { useState, useMemo, useCallback } from "react";
+/**
+ * Batch Management — named sessions of a class (e.g. Playgroup morning batch).
+ *
+ * Saved on the server (/api/academics/batches). A batch belongs to a class
+ * name the school's students carry. Occupancy counts the children put in the
+ * batch on Student Enrollment (the server sends `children`). Its room is picked
+ * from Classroom Allocation's rooms and is information only; room bookings
+ * stay there. Everyone with the page can see batches; only the centre's
+ * leaders can change them (the server says which, as canEdit).
+ */
+import { useState, useMemo, useCallback, useEffect } from "react";
+import { Link } from "react-router-dom";
+import batchService from "../../services/batchService";
+import { allocationError } from "../../services/teacherAllocationService";
 
-// ── Reference data (mirrors Phase 1 seed classes) ─────────────────────────────
-const CLASS_OPTIONS = [
-  { id: "1", name: "Playgroup",   code: "PG001" },
-  { id: "2", name: "Nursery",     code: "NR001" },
-  { id: "3", name: "Junior KG",   code: "JKG01" },
-  { id: "4", name: "Senior KG",   code: "SKG01" },
-  { id: "5", name: "Daycare",     code: "DC001" },
-  { id: "6", name: "Abacus",      code: "AB001" },
-  { id: "7", name: "Handwriting", code: "HW001" },
-];
-
-const CLASSROOM_OPTIONS = [
-  "Room A", "Room B", "Room C", "Room D", "Room E",
-  "Room F", "Room G", "Room H", "Hall 1", "Hall 2", "Online",
-];
-
-// ── Seed data ─────────────────────────────────────────────────────────────────
-const SEED_BATCHES = [
-  {
-    id: "1", code: "PGB-AM", name: "Morning Batch",
-    classId: "1", className: "Playgroup", classCode: "PG001",
-    startTime: "09:00", endTime: "12:00",
-    capacity: 12, enrolled: 9,
-    classroom: "Room A",
-    description: "Morning session for Playgroup students with focused play-based learning.",
-    status: "Active",
-  },
-  {
-    id: "2", code: "PGB-PM", name: "Afternoon Batch",
-    classId: "1", className: "Playgroup", classCode: "PG001",
-    startTime: "13:00", endTime: "16:00",
-    capacity: 12, enrolled: 9,
-    classroom: "Room B",
-    description: "Afternoon session for Playgroup students.",
-    status: "Active",
-  },
-  {
-    id: "3", code: "NRB-AM", name: "Morning Batch",
-    classId: "2", className: "Nursery", classCode: "NR001",
-    startTime: "09:00", endTime: "12:00",
-    capacity: 15, enrolled: 12,
-    classroom: "Room C",
-    description: "Morning nursery session focused on early literacy and numeracy.",
-    status: "Active",
-  },
-  {
-    id: "4", code: "NRB-PM", name: "Afternoon Batch",
-    classId: "2", className: "Nursery", classCode: "NR001",
-    startTime: "13:00", endTime: "16:00",
-    capacity: 15, enrolled: 10,
-    classroom: "Room D",
-    description: "Afternoon nursery session.",
-    status: "Active",
-  },
-  {
-    id: "5", code: "JKB-AM", name: "Morning Batch",
-    classId: "3", className: "Junior KG", classCode: "JKG01",
-    startTime: "09:00", endTime: "12:00",
-    capacity: 20, enrolled: 15,
-    classroom: "Room E",
-    description: "Morning Junior KG session with structured curriculum activities.",
-    status: "Active",
-  },
-  {
-    id: "6", code: "SKB-AM", name: "Morning Batch",
-    classId: "4", className: "Senior KG", classCode: "SKG01",
-    startTime: "09:00", endTime: "12:00",
-    capacity: 20, enrolled: 14,
-    classroom: "Room F",
-    description: "Morning Senior KG session preparing students for primary school.",
-    status: "Active",
-  },
-];
+const sameClass = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const studentsIn = (classes, name) => classes.find(c => sameClass(c.name, name))?.students ?? 0;
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
@@ -83,6 +25,14 @@ function fmt12(time24) {
   const ampm = h >= 12 ? "PM" : "AM";
   const h12  = h % 12 || 12;
   return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
+}
+
+/** "3h", "2h 30m" or "45m" between two "HH:mm" times. */
+function duration(start, end) {
+  const [sh, sm] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  const m = (eh * 60 + em) - (sh * 60 + sm);
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ""}`.trim() : `${m}m`;
 }
 
 function occupancyColor(pct) {
@@ -151,7 +101,8 @@ function SortIcon({ active, dir }) {
   return <span style={{ fontSize: 9, color: "#D97706", marginLeft: 3 }}>{dir === "asc" ? "↑" : "↓"}</span>;
 }
 
-// ── Capacity bar ──────────────────────────────────────────────────────────────
+
+// ── Children in the batch vs capacity ─────────────────────────────────────────
 function CapacityBar({ enrolled, capacity, showLabel = false }) {
   const pct = capacity > 0 ? Math.round((enrolled / capacity) * 100) : 0;
   const color = occupancyColor(pct);
@@ -164,7 +115,9 @@ function CapacityBar({ enrolled, capacity, showLabel = false }) {
         <span style={{ fontSize: 11, fontWeight: 700, color, minWidth: 30, textAlign: "right" }}>{pct}%</span>
       </div>
       {showLabel && (
-        <div style={{ fontSize: 11, color: "#A8A29E" }}>{enrolled} enrolled · {Math.max(0, capacity - enrolled)} available</div>
+        <div style={{ fontSize: 11, color: "#A8A29E" }}>
+          {enrolled} {enrolled === 1 ? "child" : "children"} in this batch · {capacity} places
+        </div>
       )}
     </div>
   );
@@ -214,9 +167,8 @@ function InfoRow({ label, value }) {
     </div>
   );
 }
-
 // ── Batch Drawer (view + edit/add) ────────────────────────────────────────────
-function BatchDrawer({ batch, mode, existingCodes, onSave, onClose, onEdit }) {
+function BatchDrawer({ batch, mode, batches, rooms, classes, canEdit, maxCapacity, onSaved, onClose, onEdit }) {
   const isView = mode === "view";
   const isEdit = mode === "edit";
   const isAdd  = mode === "add";
@@ -224,94 +176,81 @@ function BatchDrawer({ batch, mode, existingCodes, onSave, onClose, onEdit }) {
   const [form, setForm] = useState({
     code:        batch?.code        || "",
     name:        batch?.name        || "",
-    classId:     batch?.classId     || "",
+    className:   batch?.className   || "",
     startTime:   batch?.startTime   || "09:00",
     endTime:     batch?.endTime     || "12:00",
     capacity:    batch?.capacity    || 20,
-    classroom:   batch?.classroom   || "",
+    classroomId: batch?.classroomId || "",
     description: batch?.description || "",
     status:      batch?.status      || "Active",
   });
-  const [errors, setErrors] = useState({});
-  const [saving, setSaving] = useState(false);
+  const [errors, setErrors]   = useState({});
+  const [refused, setRefused] = useState(null);
+  const [saving, setSaving]   = useState(false);
 
-  const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setErrors(e => ({ ...e, [k]: "" })); };
+  const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setErrors(e => ({ ...e, [k]: "" })); setRefused(null); };
 
-  const selectedClass = CLASS_OPTIONS.find(c => c.id === form.classId);
-  const availableSeats = Math.max(0, (batch?.capacity || 0) - (batch?.enrolled || 0));
-  const occupancyPct   = batch?.capacity > 0 ? Math.round((batch.enrolled / batch.capacity) * 100) : 0;
+  const room = rooms.find(r => r.id === (isView ? batch.classroomId : form.classroomId));
+  // Active rooms, plus the batch's own room if it has retired since.
+  const roomChoices = rooms.filter(r => r.status === "Active" || r.id === batch?.classroomId);
+  const classSize = studentsIn(classes, isView ? batch.className : form.className);
 
   function validate() {
     const e = {};
-    const code = form.code.trim().toUpperCase();
-    if (!code)                                         e.code      = "Batch code is required.";
-    else if (!/^[A-Z0-9]{2,10}(-[A-Z0-9]{1,6})?$/.test(code))
-                                                        e.code      = "2–10 chars, uppercase letters, digits or hyphens.";
-    else if (isAdd && existingCodes.includes(code))    e.code      = "This code already exists.";
-    if (!form.name.trim())                             e.name      = "Batch name is required.";
-    if (!form.classId)                                 e.classId   = "Please select a class.";
-    if (!form.startTime)                               e.startTime = "Start time is required.";
-    if (!form.endTime)                                 e.endTime   = "End time is required.";
-    else if (form.startTime && form.endTime >= "00:00" && form.endTime <= form.startTime)
-                                                        e.endTime   = "End time must be after start time.";
+    const code = form.code.trim().toUpperCase().replace(/\s+/g, "-");
+    if (!code)                                          e.code      = "Batch code is required.";
+    else if (!/^[A-Z0-9][A-Z0-9-]{0,11}$/.test(code))   e.code      = "Letters, numbers and dashes, up to 12.";
+    else if (batches.some(b => b.code === code && b.id !== batch?.id)) e.code = "Another batch already uses this code.";
+    if (!form.name.trim())                              e.name      = "Batch name is required.";
+    if (!form.className.trim())                         e.className = "Choose or type a class.";
+    if (!form.startTime)                                e.startTime = "Start time is required.";
+    if (!form.endTime)                                  e.endTime   = "End time is required.";
+    else if (form.startTime && form.endTime <= form.startTime) e.endTime = "End time must be after start time.";
     const cap = Number(form.capacity);
-    if (!cap || cap < 1)                               e.capacity  = "Capacity must be at least 1.";
-    else if (isEdit && batch?.enrolled && cap < batch.enrolled)
-                                                        e.capacity  = `Cannot be less than ${batch.enrolled} enrolled students.`;
+    if (!Number.isInteger(cap) || cap < 1 || cap > maxCapacity) e.capacity = `A whole number from 1 to ${maxCapacity}.`;
     setErrors(e);
     return !Object.keys(e).length;
   }
 
   async function handleSubmit(ev) {
     ev.preventDefault();
-    if (!validate()) return;
+    if (!validate() || saving) return;
     setSaving(true);
-    await new Promise(r => setTimeout(r, 280));
-    const cls = CLASS_OPTIONS.find(c => c.id === form.classId);
-    onSave({
-      ...batch,
-      ...form,
-      code:      form.code.trim().toUpperCase(),
-      name:      form.name.trim(),
-      className: cls?.name || "",
-      classCode: cls?.code || "",
-      capacity:  Number(form.capacity),
-      enrolled:  batch?.enrolled || 0,
-    });
+    try {
+      const body = { ...form, code: form.code.trim().toUpperCase(), name: form.name.trim(),
+        className: form.className.trim(), capacity: Number(form.capacity) };
+      const res = batch ? await batchService.update(batch.id, body) : await batchService.create(body);
+      onSaved(res.batch, !batch);
+    } catch (err) {
+      setRefused(allocationError(err));
+      setSaving(false);
+    }
   }
 
   return (
     <>
       <div className="yd-drawer-overlay" onClick={onClose} />
-      <div className="yd-drawer" style={{ width: "min(500px, 96vw)" }}>
+      <div className="yd-drawer" style={{ width: "min(500px, 96vw)" }} role="dialog" aria-label={isAdd ? "Add batch" : "Batch"}>
 
         {/* ── Header ── */}
         <div className="yd-drawer-header">
           <div style={{ minWidth: 0 }}>
             <h2 style={{ fontSize: 15, fontWeight: 700, color: "#1C1917" }}>
-              {isAdd  ? "Add Batch" :
-               isEdit ? "Edit Batch" :
-               batch?.name}
+              {isAdd ? "Add Batch" : isEdit ? "Edit Batch" : batch?.name}
             </h2>
             <p style={{ fontSize: 11, color: "#A8A29E", marginTop: 2 }}>
-              {isAdd  ? "Create a new batch for an existing class" :
-               isEdit ? `${batch?.code} — ${batch?.className}` :
-               `${batch?.code} · ${batch?.className}`}
+              {isAdd ? "Create a new batch for one of your classes" : `${batch?.code} · ${batch?.className}`}
             </p>
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-            {isView && (
-              <button onClick={onEdit} className="btn btn-primary btn-sm">Edit</button>
-            )}
-            <button onClick={onClose} className="btn btn-ghost btn-icon" style={{ width: 30, height: 30 }}>✕</button>
+            {isView && canEdit && <button type="button" onClick={onEdit} className="btn btn-primary btn-sm">Edit</button>}
+            <button type="button" onClick={onClose} className="btn btn-ghost btn-icon" style={{ width: 30, height: 30 }} aria-label="Close">✕</button>
           </div>
         </div>
 
         {/* ── View Mode ── */}
         {isView && (
           <div className="yd-drawer-body" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-
-            {/* Status + class chip */}
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <StatusBadge status={batch.status} />
               <span style={{ fontSize: 12, background: "#F5F3EF", color: "#57534E", borderRadius: 6, padding: "3px 9px", fontWeight: 600 }}>
@@ -319,24 +258,22 @@ function BatchDrawer({ batch, mode, existingCodes, onSave, onClose, onEdit }) {
               </span>
             </div>
 
-            {/* Batch info */}
             <div>
               <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.09em", color: "#A8A29E", marginBottom: 6 }}>
                 Batch Information
               </div>
               <div className="yd-card" style={{ padding: "4px 16px" }}>
-                <InfoRow label="Batch Code"   value={
+                <InfoRow label="Batch Code" value={
                   <span style={{ fontFamily: "monospace", fontSize: 12, fontWeight: 700, background: "#FEF9C3", color: "#92400E", borderRadius: 5, padding: "2px 7px" }}>
                     {batch.code}
                   </span>
                 } />
-                <InfoRow label="Batch Name"   value={batch.name} />
-                <InfoRow label="Linked Class" value={`${batch.className} (${batch.classCode})`} />
-                <InfoRow label="Classroom"    value={batch.classroom || "Not assigned"} />
+                <InfoRow label="Batch Name" value={batch.name} />
+                <InfoRow label="Class"      value={batch.className} />
+                <InfoRow label="Room"       value={room ? `${room.name}${room.status === "Retired" ? " (retired)" : ""}` : "Not assigned"} />
               </div>
             </div>
 
-            {/* Timings */}
             <div>
               <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.09em", color: "#A8A29E", marginBottom: 6 }}>
                 Timings
@@ -349,12 +286,7 @@ function BatchDrawer({ batch, mode, existingCodes, onSave, onClose, onEdit }) {
                   </div>
                   <div style={{ flex: 1, height: 2, background: "#F0EDE8", borderRadius: 1, position: "relative" }}>
                     <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", background: "#F5F3EF", padding: "2px 8px", borderRadius: 10, fontSize: 10, color: "#A8A29E", fontWeight: 600, whiteSpace: "nowrap" }}>
-                      {(() => {
-                        const [sh, sm] = batch.startTime.split(":").map(Number);
-                        const [eh, em] = batch.endTime.split(":").map(Number);
-                        const mins = (eh * 60 + em) - (sh * 60 + sm);
-                        return mins >= 60 ? `${Math.floor(mins/60)}h ${mins%60 ? `${mins%60}m` : ""}`.trim() : `${mins}m`;
-                      })()}
+                      {duration(batch.startTime, batch.endTime)}
                     </div>
                   </div>
                   <div style={{ textAlign: "center" }}>
@@ -365,17 +297,15 @@ function BatchDrawer({ batch, mode, existingCodes, onSave, onClose, onEdit }) {
               </div>
             </div>
 
-            {/* Enrollment summary */}
             <div>
               <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.09em", color: "#A8A29E", marginBottom: 6 }}>
-                Enrollment Summary
+                Capacity
               </div>
               <div className="yd-card" style={{ padding: "16px" }}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 14 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 14 }}>
                   {[
-                    { label: "Capacity",   value: batch.capacity,                      color: "#1C1917" },
-                    { label: "Enrolled",   value: batch.enrolled,                      color: "#3B82F6" },
-                    { label: "Available",  value: availableSeats,                      color: availableSeats === 0 ? "#EF4444" : "#10B981" },
+                    { label: "Places in batch",   value: batch.capacity, color: "#1C1917" },
+                    { label: "Children in batch", value: batch.children || 0, color: "#3B82F6" },
                   ].map(s => (
                     <div key={s.label} style={{ textAlign: "center" }}>
                       <div style={{ fontSize: 24, fontWeight: 800, color: s.color, lineHeight: 1 }}>{s.value}</div>
@@ -383,7 +313,11 @@ function BatchDrawer({ batch, mode, existingCodes, onSave, onClose, onEdit }) {
                     </div>
                   ))}
                 </div>
-                <CapacityBar enrolled={batch.enrolled} capacity={batch.capacity} showLabel />
+                <CapacityBar enrolled={batch.children || 0} capacity={batch.capacity} showLabel />
+                <p style={{ fontSize: 11, color: "#A8A29E", margin: "8px 0 0" }}>
+                  {classSize} children in {batch.className} altogether. Put children in this batch on{" "}
+                  <Link to="/academics/student-allocation">Student Enrollment</Link>.
+                </p>
               </div>
             </div>
 
@@ -406,126 +340,87 @@ function BatchDrawer({ batch, mode, existingCodes, onSave, onClose, onEdit }) {
             <div className="yd-drawer-body">
               <form id="batch-form" onSubmit={handleSubmit}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+                  {refused && (
+                    <div role="alert" style={{ fontSize: 12, color: "#92400E", background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px" }}>
+                      {refused}
+                    </div>
+                  )}
 
-                  {/* Code + Name */}
                   <div style={{ display: "grid", gridTemplateColumns: "130px 1fr", gap: 12 }}>
                     <FormField label="Batch Code *" error={errors.code}>
-                      <input
-                        className={`yd-input${errors.code ? " error" : ""}`}
-                        value={form.code}
-                        onChange={e => set("code", e.target.value.toUpperCase())}
-                        placeholder="PGB-AM"
-                        maxLength={12}
-                        disabled={isEdit}
-                        style={isEdit ? { opacity: 0.6, cursor: "not-allowed" } : {}}
-                      />
+                      <input className={`yd-input${errors.code ? " error" : ""}`} value={form.code}
+                        onChange={e => set("code", e.target.value.toUpperCase())} placeholder="PG-AM" maxLength={12} />
                     </FormField>
                     <FormField label="Batch Name *" error={errors.name}>
-                      <input
-                        className={`yd-input${errors.name ? " error" : ""}`}
-                        value={form.name}
-                        onChange={e => set("name", e.target.value)}
-                        placeholder="e.g. Morning Batch"
-                      />
+                      <input className={`yd-input${errors.name ? " error" : ""}`} value={form.name} maxLength={40}
+                        onChange={e => set("name", e.target.value)} placeholder="e.g. Morning Batch" />
                     </FormField>
                   </div>
 
-                  {/* Linked Class */}
-                  <FormField label="Linked Class *" error={errors.classId}>
-                    <select
-                      className={`yd-input${errors.classId ? " error" : ""}`}
-                      value={form.classId}
-                      onChange={e => set("classId", e.target.value)}
-                    >
-                      <option value="">Select class…</option>
-                      {CLASS_OPTIONS.map(c => (
-                        <option key={c.id} value={c.id}>{c.name} ({c.code})</option>
-                      ))}
-                    </select>
+                  <FormField label="Class *" error={errors.className}
+                    hint={form.className.trim() && !classes.some(c => sameClass(c.name, form.className))
+                      ? `No child is in “${form.className.trim()}” yet. It must match the class on the children’s profiles.` : undefined}>
+                    <input className={`yd-input${errors.className ? " error" : ""}`} list="batch-classes" value={form.className}
+                      maxLength={60} onChange={e => set("className", e.target.value)} placeholder="Choose or type a class" />
+                    <datalist id="batch-classes">
+                      {classes.map(c => <option key={c.name} value={c.name}>{c.students} children</option>)}
+                    </datalist>
                   </FormField>
 
-                  {/* Start + End Time */}
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                     <FormField label="Start Time *" error={errors.startTime}>
-                      <input
-                        type="time"
-                        className={`yd-input${errors.startTime ? " error" : ""}`}
-                        value={form.startTime}
-                        onChange={e => set("startTime", e.target.value)}
-                      />
+                      <input type="time" className={`yd-input${errors.startTime ? " error" : ""}`} value={form.startTime}
+                        onChange={e => set("startTime", e.target.value)} />
                     </FormField>
                     <FormField label="End Time *" error={errors.endTime}>
-                      <input
-                        type="time"
-                        className={`yd-input${errors.endTime ? " error" : ""}`}
-                        value={form.endTime}
-                        onChange={e => set("endTime", e.target.value)}
-                      />
+                      <input type="time" className={`yd-input${errors.endTime ? " error" : ""}`} value={form.endTime}
+                        onChange={e => set("endTime", e.target.value)} />
                     </FormField>
                   </div>
 
-                  {/* Capacity + Classroom */}
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                    <FormField
-                      label="Capacity *"
-                      error={errors.capacity}
-                      hint={isEdit && batch?.enrolled ? `${batch.enrolled} students currently enrolled` : undefined}
-                    >
-                      <input
-                        type="number"
-                        className={`yd-input${errors.capacity ? " error" : ""}`}
-                        value={form.capacity}
-                        onChange={e => set("capacity", e.target.value)}
-                        min={isEdit && batch?.enrolled ? batch.enrolled : 1}
-                        max={200}
-                        placeholder="20"
-                      />
+                    <FormField label="Capacity *" error={errors.capacity}
+                      hint={form.className.trim() ? `${classSize} children in ${form.className.trim()}` : undefined}>
+                      <input type="number" className={`yd-input${errors.capacity ? " error" : ""}`} value={form.capacity}
+                        onChange={e => set("capacity", e.target.value)} min={1} max={maxCapacity} step={1} placeholder="20" />
                     </FormField>
-                    <FormField label="Classroom">
-                      <select
-                        className="yd-input"
-                        value={form.classroom}
-                        onChange={e => set("classroom", e.target.value)}
-                      >
+                    <FormField label="Room"
+                      hint={rooms.length ? "For information; book rooms on Classroom Allocation." : undefined}>
+                      <select className="yd-input" value={form.classroomId} onChange={e => set("classroomId", e.target.value)}>
                         <option value="">Not assigned</option>
-                        {CLASSROOM_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
+                        {roomChoices.map(r => <option key={r.id} value={r.id}>{r.name}{r.status === "Retired" ? " (retired)" : ""}</option>)}
                       </select>
+                      {!rooms.length && (
+                        <p style={{ fontSize: 11, color: "#A8A29E", marginTop: 4 }}>
+                          No rooms yet. Add them on <Link to="/academics/classroom-allocation">Classroom Allocation</Link>.
+                        </p>
+                      )}
                     </FormField>
                   </div>
 
-                  {/* Description */}
                   <FormField label="Description">
-                    <textarea
-                      className="yd-input"
-                      value={form.description}
-                      onChange={e => set("description", e.target.value)}
-                      placeholder="Brief description of this batch…"
-                      rows={3}
-                      style={{ resize: "vertical", minHeight: 72 }}
-                    />
+                    <textarea className="yd-input" value={form.description} maxLength={300}
+                      onChange={e => set("description", e.target.value)} placeholder="Brief description of this batch…"
+                      rows={3} style={{ resize: "vertical", minHeight: 72 }} />
                   </FormField>
 
-                  {/* Status */}
                   <FormField label="Status">
                     <div style={{ display: "flex", gap: 16, paddingTop: 2 }}>
                       {["Active", "Inactive"].map(s => (
                         <label key={s} style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer", fontSize: 13, color: "#57534E" }}>
-                          <input type="radio" name="batch-status" value={s}
-                            checked={form.status === s}
-                            onChange={() => set("status", s)}
-                            style={{ accentColor: "#F5C518" }} />
+                          <input type="radio" name="batch-status" value={s} checked={form.status === s}
+                            onChange={() => set("status", s)} style={{ accentColor: "#F5C518" }} />
                           <span style={{ fontWeight: form.status === s ? 700 : 400 }}>{s}</span>
                         </label>
                       ))}
                     </div>
                   </FormField>
-
                 </div>
               </form>
             </div>
 
             <div className="yd-drawer-footer">
-              <button onClick={onClose} className="btn btn-ghost btn-sm" type="button">Cancel</button>
+              <button onClick={onClose} className="btn btn-ghost btn-sm" type="button" disabled={saving}>Cancel</button>
               <button form="batch-form" type="submit" className="btn btn-primary btn-sm" disabled={saving}
                 style={{ minWidth: 110, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
                 {saving && <span className="yd-spinner yd-spinner-sm" />}
@@ -534,14 +429,13 @@ function BatchDrawer({ batch, mode, existingCodes, onSave, onClose, onEdit }) {
             </div>
           </>
         )}
-
       </div>
     </>
   );
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyState({ isFiltered, onAdd }) {
+function EmptyState({ isFiltered, onAdd, canEdit }) {
   return (
     <tr>
       <td colSpan={10}>
@@ -559,10 +453,10 @@ function EmptyState({ isFiltered, onAdd }) {
           <div style={{ fontSize: 13, color: "#A8A29E", maxWidth: 300, lineHeight: 1.6, marginBottom: 20 }}>
             {isFiltered
               ? "No batches match your search or filter. Try adjusting your criteria."
-              : "Start by creating your first batch."}
+              : canEdit ? "Start by creating your first batch." : "No batches have been set up yet."}
           </div>
-          {!isFiltered && (
-            <button onClick={onAdd} className="btn btn-primary btn-sm">+ Add Batch</button>
+          {!isFiltered && canEdit && (
+            <button type="button" onClick={onAdd} className="btn btn-primary btn-sm">+ Add Batch</button>
           )}
         </div>
       </td>
@@ -631,11 +525,6 @@ const ExportIcon = () => (
     <path d="M10 13V3M6 9l4 4 4-4M4 16h12"/>
   </svg>
 );
-const ImportIcon = () => (
-  <svg viewBox="0 0 20 20" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-    <path d="M10 7v10M6 11l4-4 4 4M4 16h12"/>
-  </svg>
-);
 function FilterField({ label, children }) {
   return (
     <div>
@@ -644,25 +533,24 @@ function FilterField({ label, children }) {
     </div>
   );
 }
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // MAIN PAGE
 // ═══════════════════════════════════════════════════════════════════════════════
 const COLS = [
-  { key: "code",      label: "Batch Code",      width: 110 },
-  { key: "name",      label: "Batch Name",       width: null },
-  { key: "className", label: "Class",            width: 110 },
-  { key: "startTime", label: "Start Time",       width: 100 },
-  { key: "endTime",   label: "End Time",         width: 100 },
-  { key: "capacity",  label: "Capacity",         width: 90, align: "center" },
-  { key: "enrolled",  label: "Enrolled",         width: 130, nosort: true },
-  { key: "classroom", label: "Classroom",        width: 110 },
-  { key: "status",    label: "Status",           width: 90 },
-  { key: null,        label: "Actions",          width: 100, nosort: true },
+  { key: "code",      label: "Batch Code",        width: 110 },
+  { key: "name",      label: "Batch Name",        width: null },
+  { key: "className", label: "Class",             width: 110 },
+  { key: "startTime", label: "Start Time",        width: 100 },
+  { key: "endTime",   label: "End Time",          width: 100 },
+  { key: "capacity",  label: "Capacity",          width: 90, align: "center" },
+  { key: null,        label: "Children", width: 150, nosort: true },
+  { key: "roomName",  label: "Room",              width: 110 },
+  { key: "status",    label: "Status",            width: 90 },
 ];
 
 export default function AcademicsBatches() {
-  const [batches,       setBatches]       = useState(SEED_BATCHES);
+  const [data,          setData]          = useState(null);   // { batches, rooms, classes, canEdit, maxCapacity }
+  const [loadError,     setLoadError]     = useState(null);
   const [search,        setSearch]        = useState("");
   const [filterClass,   setFilterClass]   = useState("All");
   const [filterStatus,  setFilterStatus]  = useState("All");
@@ -677,13 +565,31 @@ export default function AcademicsBatches() {
   const [filterOpen,    setFilterOpen]    = useState(false);
   const toast = useToast();
 
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try { setData(await batchService.load()); }
+    catch (err) { setLoadError(allocationError(err)); }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
+    load();
+  }, [load]);
+
+  const rooms   = useMemo(() => data?.rooms || [], [data]);
+  const classes = useMemo(() => data?.classes || [], [data]);
+  const canEdit = !!data?.canEdit;
+  // Room names resolved from ids, so a rename on Classroom Allocation shows here.
+  const batches = useMemo(() => {
+    const names = new Map(rooms.map(r => [r.id, r.name]));
+    return (data?.batches || []).map(b => ({ ...b, roomName: names.get(b.classroomId) || "" }));
+  }, [data, rooms]);
+
   // ── Derived stats ───────────────────────────────────────────────────────────
-  const totalBatches       = batches.length;
-  const activeBatches      = batches.filter(b => b.status === "Active").length;
-  const totalCapacity      = batches.reduce((s, b) => s + (b.capacity || 0), 0);
-  const totalEnrolled      = batches.reduce((s, b) => s + (b.enrolled || 0), 0);
-  const availableCapacity  = Math.max(0, totalCapacity - totalEnrolled);
-  const occupancyRate      = totalCapacity > 0 ? Math.round((totalEnrolled / totalCapacity) * 100) : 0;
+  const active        = batches.filter(b => b.status === "Active");
+  const totalPlaces   = active.reduce((s, b) => s + (b.capacity || 0), 0);
+  const classesRun    = new Set(active.map(b => b.className.trim().toLowerCase())).size;
+  const withoutBatch  = classes.filter(c => !active.some(b => sameClass(b.className, c.name)));
 
   const classOptions = useMemo(() => {
     const names = [...new Set(batches.map(b => b.className))].sort();
@@ -698,7 +604,7 @@ export default function AcademicsBatches() {
         b.name.toLowerCase().includes(q)      ||
         b.code.toLowerCase().includes(q)      ||
         b.className.toLowerCase().includes(q) ||
-        (b.classroom || "").toLowerCase().includes(q)
+        b.roomName.toLowerCase().includes(q)
       )) return false;
       if (filterClass  !== "All" && b.className !== filterClass)  return false;
       if (filterStatus !== "All" && b.status    !== filterStatus) return false;
@@ -726,26 +632,26 @@ export default function AcademicsBatches() {
   function openAdd()       { setDrawer({ batch: null, mode: "add" }); }
   function closeDrawer()   { setDrawer(null); }
 
-  function handleSave(data) {
-    if (data.id) {
-      setBatches(prev => prev.map(b => b.id === data.id ? { ...b, ...data } : b));
-      toast.success(`"${data.name}" updated.`);
-    } else {
-      setBatches(prev => [...prev, { ...data, id: String(Date.now()), enrolled: 0 }]);
-      toast.success(`"${data.name}" created.`);
-    }
+  function handleSaved(saved, created) {
+    toast.success(`"${saved.name}" ${created ? "created" : "updated"}.`);
     closeDrawer();
+    load(); // class list can change when a class name is first used
   }
 
-  function handleDelete(batch) {
-    setBatches(prev => prev.filter(b => b.id !== batch.id));
-    toast.success(`"${batch.name}" deleted.`);
+  async function handleDelete(batch) {
     setConfirmDelete(null);
+    try {
+      await batchService.remove(batch.id);
+      setData(d => ({ ...d, batches: d.batches.filter(b => b.id !== batch.id) }));
+      toast.success(`"${batch.name}" deleted.`);
+    } catch (err) {
+      toast.error(allocationError(err));
+    }
   }
 
   function handleExport() {
-    const headers = ["Code","Name","Class","Start Time","End Time","Capacity","Enrolled","Available","Classroom","Status"];
-    const rows = filtered.map(b => [b.code, b.name, b.className, fmt12(b.startTime), fmt12(b.endTime), b.capacity, b.enrolled, Math.max(0, b.capacity - b.enrolled), b.classroom || "", b.status]);
+    const headers = ["Code","Name","Class","Start Time","End Time","Capacity","Children in Batch","Room","Status"];
+    const rows = filtered.map(b => [b.code, b.name, b.className, fmt12(b.startTime), fmt12(b.endTime), b.capacity, b.children || 0, b.roomName, b.status]);
     const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -756,9 +662,9 @@ export default function AcademicsBatches() {
 
   function clearFilters() { setSearch(""); setFilterClass("All"); setFilterStatus("All"); setPage(1); setFilterOpen(false); }
 
-  const hasFilters       = !!search || filterClass !== "All" || filterStatus !== "All";
+  const hasFilters        = !!search || filterClass !== "All" || filterStatus !== "All";
   const activeFilterCount = [filterClass !== "All", filterStatus !== "All"].filter(Boolean).length;
-  const existingCodes    = batches.map(b => b.code);
+  const cols = canEdit ? [...COLS, { key: null, label: "Actions", width: 100, nosort: true }] : COLS;
 
   return (
     <div style={{ padding: "24px", maxWidth: 1200, margin: "0 auto" }}>
@@ -766,208 +672,196 @@ export default function AcademicsBatches() {
       {/* ── Page Header ─────────────────────────────────────────────── */}
       <div style={{ marginBottom: 24 }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-          <div>
+          <div className="yd-page-heading">
             <h1 style={{ fontSize: 22, fontWeight: 800, color: "#1C1917", letterSpacing: "-0.025em", margin: 0, lineHeight: 1.2 }}>
               Batch Management
             </h1>
             <p style={{ fontSize: 13, color: "#A8A29E", margin: "5px 0 0" }}>
-              Manage batch timings, capacity and classroom allocation.
+              Set up each class’s sessions: timings, capacity and room.
+              {data && !canEdit && " Only the principal and centre admins can change them."}
             </p>
           </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
-            <button onClick={handleExport} className="btn btn-ghost btn-sm" style={{ gap: 5 }}>
-              <ExportIcon /> Export
-            </button>
-            <button onClick={() => toast.success("Import feature coming soon.")} className="btn btn-ghost btn-sm" style={{ gap: 5 }}>
-              <ImportIcon /> Import Batches
-            </button>
-            <button onClick={openAdd} className="btn btn-primary btn-sm">+ Add Batch</button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Stat Tiles ──────────────────────────────────────────────── */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 24 }}>
-        <StatTile label="Total Batches"      value={totalBatches}      desc="Total batches created across all classes"   accent="#F5C518" icon="📦" />
-        <StatTile label="Active Batches"     value={activeBatches}     desc="Batches currently running"                  accent="#10B981" icon="✅" />
-        <StatTile label="Available Capacity" value={availableCapacity} desc="Remaining seats across all batches"         accent="#3B82F6" icon="💺" />
-        <StatTile label="Occupancy Rate"     value={`${occupancyRate}%`} desc="Current batch utilization percentage"     accent={occupancyColor(occupancyRate)} icon="📊" />
-      </div>
-
-      {/* ── Table Card ──────────────────────────────────────────────── */}
-      <div className="yd-card" style={{ overflow: "hidden" }}>
-
-        {/* Toolbar */}
-        <div style={{ padding: "12px 16px", borderBottom: "1px solid #F0EDE8", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <div style={{ position: "relative", flex: "1 1 180px", minWidth: 160, maxWidth: 300 }}>
-            <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "#A8A29E", pointerEvents: "none", display: "flex" }}>
-              <SearchIcon />
-            </span>
-            <input
-              className="yd-input"
-              style={{ paddingLeft: 32, width: "100%", fontSize: 13 }}
-              placeholder="Search batches…"
-              value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1); }}
-            />
-          </div>
-
-          {/* Filter dropdown */}
-          <div style={{ position: "relative" }}>
-            <button
-              className={`btn btn-sm ${activeFilterCount > 0 ? "btn-soft" : "btn-ghost"}`}
-              onClick={() => setFilterOpen(o => !o)}
-              style={{ gap: 5, display: "flex", alignItems: "center" }}
-            >
-              <FilterIcon />
-              Filters
-              {activeFilterCount > 0 && (
-                <span style={{ background: "#F5C518", color: "#78350F", borderRadius: "50%", width: 16, height: 16, fontSize: 10, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-
-            {filterOpen && (
-              <>
-                <div style={{ position: "fixed", inset: 0, zIndex: 40 }} onClick={() => setFilterOpen(false)} />
-                <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 50, background: "#fff", border: "1px solid #E7E3DC", borderRadius: 12, boxShadow: "0 8px 32px rgba(0,0,0,0.10)", padding: 16, minWidth: 250 }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.09em", color: "#A8A29E", marginBottom: 12 }}>Filter Options</div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                    <FilterField label="Class">
-                      <select className="yd-input" value={filterClass} onChange={e => { setFilterClass(e.target.value); setPage(1); }}>
-                        {classOptions.map(c => <option key={c} value={c}>{c === "All" ? "All Classes" : c}</option>)}
-                      </select>
-                    </FilterField>
-                    <FilterField label="Status">
-                      <select className="yd-input" value={filterStatus} onChange={e => { setFilterStatus(e.target.value); setPage(1); }}>
-                        <option value="All">All Statuses</option>
-                        <option value="Active">Active</option>
-                        <option value="Inactive">Inactive</option>
-                      </select>
-                    </FilterField>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 14, paddingTop: 12, borderTop: "1px solid #F0EDE8" }}>
-                    <button className="btn btn-ghost btn-xs" onClick={clearFilters}>Clear All</button>
-                    <button className="btn btn-primary btn-xs" onClick={() => setFilterOpen(false)}>Apply</button>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-
-          {hasFilters && (
-            <button className="btn btn-ghost btn-xs" onClick={clearFilters} style={{ color: "#EF4444", borderColor: "#FECACA" }}>
-              ✕ Clear
-            </button>
+          {data && (
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
+              <button type="button" onClick={handleExport} className="btn btn-ghost btn-sm" style={{ gap: 5 }}>
+                <ExportIcon /> Export
+              </button>
+              {canEdit && <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">+ Add Batch</button>}
+            </div>
           )}
-          <div style={{ marginLeft: "auto", fontSize: 12, color: "#A8A29E", whiteSpace: "nowrap" }}>
-            {filtered.length} {filtered.length === 1 ? "batch" : "batches"}
-          </div>
         </div>
-
-        {/* Table */}
-        <div className="yd-table-wrap">
-          <table className="yd-table" style={{ minWidth: 900 }}>
-            <thead>
-              <tr>
-                {COLS.map(col => (
-                  <th key={col.label}
-                    style={{ width: col.width || undefined, textAlign: col.align || "left", cursor: col.nosort || !col.key ? "default" : "pointer", userSelect: "none" }}
-                    onClick={(!col.nosort && col.key) ? () => handleSort(col.key) : undefined}
-                  >
-                    {col.label}
-                    {!col.nosort && col.key && <SortIcon active={sortKey === col.key} dir={sortDir} />}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {paginated.length === 0
-                ? <EmptyState isFiltered={hasFilters} onAdd={openAdd} />
-                : paginated.map(batch => {
-                    const available = Math.max(0, batch.capacity - batch.enrolled);
-                    const pct = batch.capacity > 0 ? Math.round((batch.enrolled / batch.capacity) * 100) : 0;
-                    return (
-                      <tr key={batch.id} onClick={() => openView(batch)} style={{ cursor: "pointer" }}>
-                        {/* Batch Code */}
-                        <td>
-                          <span style={{ fontFamily: "monospace", fontSize: 11.5, fontWeight: 700, background: "#EFF6FF", color: "#1E40AF", borderRadius: 5, padding: "2px 7px", letterSpacing: "0.04em" }}>
-                            {batch.code}
-                          </span>
-                        </td>
-                        {/* Batch Name */}
-                        <td>
-                          <div style={{ fontWeight: 600, color: "#1C1917", fontSize: 13 }}>{batch.name}</div>
-                          {batch.description && (
-                            <div style={{ fontSize: 11, color: "#A8A29E", marginTop: 1, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {batch.description}
-                            </div>
-                          )}
-                        </td>
-                        {/* Class */}
-                        <td>
-                          <span style={{ fontSize: 12, background: "#F5F3EF", color: "#57534E", borderRadius: 6, padding: "3px 8px", fontWeight: 600, whiteSpace: "nowrap" }}>
-                            {batch.className}
-                          </span>
-                        </td>
-                        {/* Start Time */}
-                        <td style={{ fontSize: 13, fontWeight: 600, color: "#1C1917", whiteSpace: "nowrap" }}>
-                          {fmt12(batch.startTime)}
-                        </td>
-                        {/* End Time */}
-                        <td style={{ fontSize: 13, fontWeight: 600, color: "#1C1917", whiteSpace: "nowrap" }}>
-                          {fmt12(batch.endTime)}
-                        </td>
-                        {/* Capacity */}
-                        <td style={{ textAlign: "center" }}>
-                          <span style={{ fontSize: 14, fontWeight: 700, color: "#1C1917" }}>{batch.capacity}</span>
-                        </td>
-                        {/* Enrolled / Available */}
-                        <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <div style={{ flex: 1, minWidth: 60 }}>
-                              <CapacityBar enrolled={batch.enrolled} capacity={batch.capacity} />
-                            </div>
-                            <div style={{ fontSize: 11, color: "#57534E", whiteSpace: "nowrap", flexShrink: 0 }}>
-                              <span style={{ fontWeight: 700 }}>{batch.enrolled}</span>
-                              <span style={{ color: "#A8A29E" }}> / </span>
-                              <span style={{ color: available === 0 ? "#EF4444" : "#10B981", fontWeight: 600 }}>{available} left</span>
-                            </div>
-                          </div>
-                        </td>
-                        {/* Classroom */}
-                        <td style={{ fontSize: 12, color: batch.classroom ? "#57534E" : "#D1C9BF" }}>
-                          {batch.classroom || "—"}
-                        </td>
-                        {/* Status */}
-                        <td><StatusBadge status={batch.status} /></td>
-                        {/* Actions */}
-                        <td onClick={e => e.stopPropagation()}>
-                          <div style={{ display: "flex", gap: 5 }}>
-                            <button className="btn btn-ghost btn-xs" onClick={() => openEdit(batch)} title="Edit" style={{ padding: "4px 8px" }}>✏️</button>
-                            <button className="btn btn-xs" onClick={() => setConfirmDelete(batch)} title="Delete"
-                              style={{ padding: "4px 8px", background: "#FEF2F2", color: "#EF4444", border: "1px solid #FECACA" }}>🗑</button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-              }
-            </tbody>
-          </table>
-        </div>
-
-        <Pagination page={page} pageSize={pageSize} total={filtered.length} onPage={p => setPage(p)} onPageSize={n => setPageSize(n)} />
       </div>
+
+      {loadError && (
+        <div className="yd-card" role="alert" style={{ padding: "18px 20px", marginBottom: 24, display: "flex",
+          justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <span style={{ fontSize: 13, color: "#B91C1C" }}>Could not load batches. {loadError}</span>
+          <button type="button" className="btn btn-soft btn-sm" onClick={load}>Retry</button>
+        </div>
+      )}
+      {!data && !loadError && <div style={{ fontSize: 13, color: "#A8A29E", padding: "24px 0" }}>Loading batches…</div>}
+
+      {data && (
+        <>
+          {/* ── Stat Tiles ──────────────────────────────────────────────── */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 24 }}>
+            <StatTile label="Total Batches"  value={batches.length} desc="Across all classes" accent="#F5C518" icon="📦" />
+            <StatTile label="Active Batches" value={active.length}  desc="Batches currently running" accent="#10B981" icon="✅" />
+            <StatTile label="Places"         value={totalPlaces}    desc={`In active batches, across ${classesRun} class${classesRun === 1 ? "" : "es"}`} accent="#3B82F6" icon="💺" />
+            <StatTile label="Classes Without a Batch" value={withoutBatch.length}
+              desc={withoutBatch.length ? withoutBatch.map(c => c.name).join(", ") : "Every class has an active batch"}
+              accent={withoutBatch.length ? "#F59E0B" : "#A8A29E"} icon="🗂️" />
+          </div>
+
+          {/* ── Table Card ──────────────────────────────────────────────── */}
+          <div className="yd-card" style={{ overflow: "hidden" }}>
+
+            {/* Toolbar */}
+            <div style={{ padding: "12px 16px", borderBottom: "1px solid #F0EDE8", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ position: "relative", flex: "1 1 180px", minWidth: 160, maxWidth: 300 }}>
+                <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "#A8A29E", pointerEvents: "none", display: "flex" }}>
+                  <SearchIcon />
+                </span>
+                <input className="yd-input" style={{ paddingLeft: 32, width: "100%", fontSize: 13 }} aria-label="Search batches"
+                  placeholder="Search batches…" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+              </div>
+
+              <div style={{ position: "relative" }}>
+                <button type="button" className={`btn btn-sm ${activeFilterCount > 0 ? "btn-soft" : "btn-ghost"}`}
+                  onClick={() => setFilterOpen(o => !o)} style={{ gap: 5, display: "flex", alignItems: "center" }}>
+                  <FilterIcon />
+                  Filters
+                  {activeFilterCount > 0 && (
+                    <span style={{ background: "#F5C518", color: "#78350F", borderRadius: "50%", width: 16, height: 16, fontSize: 10, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+
+                {filterOpen && (
+                  <>
+                    <div style={{ position: "fixed", inset: 0, zIndex: 40 }} onClick={() => setFilterOpen(false)} />
+                    <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 50, background: "#fff", border: "1px solid #E7E3DC", borderRadius: 12, boxShadow: "0 8px 32px rgba(0,0,0,0.10)", padding: 16, minWidth: 250 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.09em", color: "#A8A29E", marginBottom: 12 }}>Filter Options</div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                        <FilterField label="Class">
+                          <select className="yd-input" value={filterClass} onChange={e => { setFilterClass(e.target.value); setPage(1); }}>
+                            {classOptions.map(c => <option key={c} value={c}>{c === "All" ? "All Classes" : c}</option>)}
+                          </select>
+                        </FilterField>
+                        <FilterField label="Status">
+                          <select className="yd-input" value={filterStatus} onChange={e => { setFilterStatus(e.target.value); setPage(1); }}>
+                            <option value="All">All Statuses</option>
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                          </select>
+                        </FilterField>
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 14, paddingTop: 12, borderTop: "1px solid #F0EDE8" }}>
+                        <button type="button" className="btn btn-ghost btn-xs" onClick={clearFilters}>Clear All</button>
+                        <button type="button" className="btn btn-primary btn-xs" onClick={() => setFilterOpen(false)}>Apply</button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {hasFilters && (
+                <button type="button" className="btn btn-ghost btn-xs" onClick={clearFilters} style={{ color: "#EF4444", borderColor: "#FECACA" }}>
+                  ✕ Clear
+                </button>
+              )}
+              <div style={{ marginLeft: "auto", fontSize: 12, color: "#A8A29E", whiteSpace: "nowrap" }}>
+                {filtered.length} {filtered.length === 1 ? "batch" : "batches"}
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="yd-table-wrap">
+              <table className="yd-table" style={{ minWidth: 900 }}>
+                <thead>
+                  <tr>
+                    {cols.map(col => (
+                      <th key={col.label}
+                        style={{ width: col.width || undefined, textAlign: col.align || "left", cursor: col.nosort || !col.key ? "default" : "pointer", userSelect: "none" }}
+                        onClick={(!col.nosort && col.key) ? () => handleSort(col.key) : undefined}>
+                        {col.label}
+                        {!col.nosort && col.key && <SortIcon active={sortKey === col.key} dir={sortDir} />}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginated.length === 0
+                    ? <EmptyState isFiltered={hasFilters} onAdd={openAdd} canEdit={canEdit} />
+                    : paginated.map(batch => {
+                        const size = batch.children || 0;
+                        return (
+                          <tr key={batch.id} onClick={() => openView(batch)} style={{ cursor: "pointer" }}>
+                            <td>
+                              <span style={{ fontFamily: "monospace", fontSize: 11.5, fontWeight: 700, background: "#EFF6FF", color: "#1E40AF", borderRadius: 5, padding: "2px 7px", letterSpacing: "0.04em" }}>
+                                {batch.code}
+                              </span>
+                            </td>
+                            <td>
+                              <div style={{ fontWeight: 600, color: "#1C1917", fontSize: 13 }}>{batch.name}</div>
+                              {batch.description && (
+                                <div style={{ fontSize: 11, color: "#A8A29E", marginTop: 1, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                  {batch.description}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <span style={{ fontSize: 12, background: "#F5F3EF", color: "#57534E", borderRadius: 6, padding: "3px 8px", fontWeight: 600, whiteSpace: "nowrap" }}>
+                                {batch.className}
+                              </span>
+                            </td>
+                            <td style={{ fontSize: 13, fontWeight: 600, color: "#1C1917", whiteSpace: "nowrap" }}>{fmt12(batch.startTime)}</td>
+                            <td style={{ fontSize: 13, fontWeight: 600, color: "#1C1917", whiteSpace: "nowrap" }}>{fmt12(batch.endTime)}</td>
+                            <td style={{ textAlign: "center" }}>
+                              <span style={{ fontSize: 14, fontWeight: 700, color: "#1C1917" }}>{batch.capacity}</span>
+                            </td>
+                            <td>
+                              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                <div style={{ flex: 1, minWidth: 60 }}>
+                                  <CapacityBar enrolled={size} capacity={batch.capacity} />
+                                </div>
+                                <span style={{ fontSize: 11, fontWeight: 700, color: "#57534E", flexShrink: 0 }}>{size}</span>
+                              </div>
+                            </td>
+                            <td style={{ fontSize: 12, color: batch.roomName ? "#57534E" : "#D1C9BF" }}>{batch.roomName || "—"}</td>
+                            <td><StatusBadge status={batch.status} /></td>
+                            {canEdit && (
+                              <td onClick={e => e.stopPropagation()}>
+                                <div style={{ display: "flex", gap: 5 }}>
+                                  <button type="button" className="btn btn-ghost btn-xs" onClick={() => openEdit(batch)} title="Edit" aria-label={`Edit ${batch.name}`} style={{ padding: "4px 8px" }}>✏️</button>
+                                  <button type="button" className="btn btn-xs" onClick={() => setConfirmDelete(batch)} title="Delete" aria-label={`Delete ${batch.name}`}
+                                    style={{ padding: "4px 8px", background: "#FEF2F2", color: "#EF4444", border: "1px solid #FECACA" }}>🗑</button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination page={page} pageSize={pageSize} total={filtered.length} onPage={p => setPage(p)} onPageSize={n => setPageSize(n)} />
+          </div>
+        </>
+      )}
 
       {/* ── Batch Drawer ─────────────────────────────────────────────── */}
       {drawer && (
         <BatchDrawer
+          key={`${drawer.batch?.id || "new"}-${drawer.mode}`}
           batch={drawer.batch}
           mode={drawer.mode}
-          existingCodes={existingCodes}
-          onSave={handleSave}
+          batches={batches} rooms={rooms} classes={classes} canEdit={canEdit}
+          maxCapacity={data?.maxCapacity || 500}
+          onSaved={handleSaved}
           onClose={closeDrawer}
           onEdit={() => setDrawer(d => ({ ...d, mode: "edit" }))}
         />

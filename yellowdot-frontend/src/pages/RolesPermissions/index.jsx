@@ -63,19 +63,15 @@ function Toasts({ list }) {
 }
 
 /* ── The workspace for one role ────────────────────────────────────── */
-function RoleWorkspace({ role, onRoleChange, toast }) {
+function RoleWorkspace({ role, permissions, setPermissions, changedModules, changedCount, onRoleChange, toast }) {
   const [tab, setTab]                 = useState("permissions");
-  const [permissions, setPermissions] = useState(() => normalizePermissions(role.permissions));
   const [query, setQuery]             = useState("");
   const [saving, setSaving]           = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [showClone, setShowClone]     = useState(false);
   const [confirm, setConfirm]         = useState(null);   // "archive" | "delete"
 
-  const isDirty = useMemo(
-    () => JSON.stringify(permissions) !== JSON.stringify(normalizePermissions(role.permissions)),
-    [permissions, role.permissions],
-  );
+  const isDirty = changedCount > 0;
 
   const save = async () => {
     setSaving(true);
@@ -143,7 +139,7 @@ function RoleWorkspace({ role, onRoleChange, toast }) {
 
       {tab === "permissions" && (
         <div className="yd-rp-split">
-          <div style={{ minWidth: 0 }}>
+          <div className={isDirty ? "yd-rp-matrix has-savebar" : "yd-rp-matrix"} style={{ minWidth: 0 }}>
             <Input
               value={query}
               placeholder="Filter permissions…"
@@ -153,11 +149,19 @@ function RoleWorkspace({ role, onRoleChange, toast }) {
               style={{ marginBottom: "var(--yd-space-3)" }}
             />
 
-            <PermissionMatrix permissions={permissions} onChange={setPermissions} query={query} />
+            <PermissionMatrix
+              permissions={permissions}
+              onChange={setPermissions}
+              query={query}
+              changedModules={changedModules}
+            />
 
             {isDirty && (
               <div className="yd-rp-savebar" role="region" aria-label="Unsaved changes">
-                <span className="yd-rp-savebar-text">You have unsaved permission changes.</span>
+                <span className="yd-rp-savebar-text">
+                  <strong>{changedCount}</strong>{" "}
+                  {changedCount === 1 ? "permission changed" : "permissions changed"}, not saved yet.
+                </span>
                 <Button
                   variant="outline"
                   size="sm"
@@ -244,6 +248,46 @@ export default function RolesPermissions() {
     () => roles.find(r => r.roleId === selectedId) || null,
     [roles, selectedId],
   );
+
+  /* The permission draft lives here rather than in the workspace, so the
+     rail can mark the role you are editing. It carries its own roleId: a
+     draft for another role simply does not apply, which is how switching
+     roles resets the editor without an effect. */
+  const [draft, setDraft] = useState(null);
+
+  const permissions = useMemo(
+    () => (draft && draft.roleId === selectedId
+      ? draft.permissions
+      : normalizePermissions(selected?.permissions)),
+    [draft, selectedId, selected?.permissions],
+  );
+
+  const setPermissions = useCallback(
+    next => setDraft({ roleId: selectedId, permissions: next }),
+    [selectedId],
+  );
+
+  /* What is pending, module by module. The page saves in one go, so it has
+     to say plainly what has changed — a switch that looks live while
+     nothing has been written would be the dishonest version of this UI. */
+  const { changedModules, changedCount } = useMemo(() => {
+    const saved = normalizePermissions(selected?.permissions);
+    const mods  = new Set();
+    let count   = 0;
+    for (const moduleId of new Set([...Object.keys(saved), ...Object.keys(permissions)])) {
+      const before = saved[moduleId] || {};
+      const after  = permissions[moduleId] || {};
+      for (const action of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        if (Boolean(before[action]) !== Boolean(after[action])) {
+          mods.add(moduleId);
+          count++;
+        }
+      }
+    }
+    return { changedModules: mods, changedCount: count };
+  }, [permissions, selected?.permissions]);
+
+  const dirtyRoleId = changedCount > 0 ? selectedId : null;
 
   const handleRoleChange = useCallback(updated => {
     if (!updated) {
@@ -346,11 +390,20 @@ export default function RolesPermissions() {
           />
         ) : (
           <div className="yd-rp">
-            <RoleRail roles={roles} selectedId={selectedId} onSelect={setSelectedId} />
+            <RoleRail
+              roles={roles}
+              selectedId={selectedId}
+              dirtyRoleId={dirtyRoleId}
+              onSelect={setSelectedId}
+            />
             {selected ? (
               <RoleWorkspace
                 key={selected.roleId}
                 role={selected}
+                permissions={permissions}
+                setPermissions={setPermissions}
+                changedModules={changedModules}
+                changedCount={changedCount}
                 onRoleChange={handleRoleChange}
                 toast={toast}
               />

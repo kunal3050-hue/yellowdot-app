@@ -5,8 +5,13 @@
  * Premium reception dashboard: live status cards, activity timeline,
  * student presence cards with ⋮ menus, Speed Dial FAB, and filter chips.
  *
- * All business logic (check-in, check-out, QR scan, pickup approval flow)
- * is identical to the original implementation — only the rendering layer changed.
+ * This is the school's attendance screen. Checking a child in here marks them
+ * Present on the register the parent app reads, and "Mark Absent" records the
+ * rest, so there is no separate roll call.
+ *
+ * Who may collect a child is decided by the server
+ * (backend services/pickupReleaseService.js), not here: this screen sends the id
+ * of the person or of the parent's approval and shows what comes back.
  */
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -16,9 +21,16 @@ import { useAuth } from "../contexts/AuthContext";
 import { api } from "../services/authService";
 import parentAttendanceService    from "../services/parentAttendanceService";
 import pickupAuthorizationService from "../services/pickupAuthorizationService";
-import pickupHistoryService       from "../services/pickupHistoryService";
 import securityService            from "../services/securityService";
 import attendanceService         from "../services/attendanceService";
+import { schoolToday }           from "../utils/schoolDate";
+import capturePhotoFrom          from "../utils/capturePhoto";
+import { useIsMobile }           from "../hooks/useIsMobile";
+import PhoneRegister             from "./gateRegister/PhoneRegister";
+import {
+  initials, avatarGradient, emptyStateFor, fmtTime,
+  stuId, stuName, stuCls, stuPhoto, stuPhone, stuParent, stuAdmNo,
+} from "./gateRegister/helpers";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -58,48 +70,6 @@ const SPRING = "cubic-bezier(0.22,1,0.36,1)";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function initials(name = "") {
-  return (name || "?").trim().split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
-}
-
-// Curated soft gradient pairs for photo-less avatars — a child always gets
-// the same one (deterministic hash of their name), so colors stay
-// consistent across visits rather than looking random.
-const AVATAR_GRADIENTS = [
-  ["var(--yd-yellow-light)", "#FBBF24"], // warm yellow
-  ["#BFDBFE", "#60A5FA"], // sky blue
-  ["#FBCFE8", "#F472B6"], // pink
-  ["#C7D2FE", "#818CF8"], // indigo
-  ["#BBF7D0", "#34D399"], // mint
-  ["var(--yd-warning-soft)", "#FB923C"], // peach
-  ["#DDD6FE", "var(--yd-info)"], // lavender
-  ["#99F6E4", "#2DD4BF"], // teal
-];
-function hashStr(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) { h = (h << 5) - h + s.charCodeAt(i); h |= 0; }
-  return Math.abs(h);
-}
-function avatarGradient(name) {
-  const [from, to] = AVATAR_GRADIENTS[hashStr(name || "?") % AVATAR_GRADIENTS.length];
-  return `linear-gradient(135deg, ${from}, ${to})`;
-}
-
-// Contextual "nothing to show" copy per active filter, so an empty grid
-// reads as good news ("everyone's arrived!") rather than a dead end.
-function emptyStateFor(statusFilter, search, classFilter) {
-  if (search || classFilter) return { icon: "🔍", text: "No students match your search." };
-  switch (statusFilter) {
-    case "NOT_ARRIVED":      return { icon: "🎉", text: "Everyone has checked in!" };
-    case "CHECKED_IN":       return { icon: "🌙", text: "No one has arrived yet." };
-    case "CHECKED_OUT":      return { icon: "🏡", text: "No pickups yet today." };
-    case "PENDING_APPROVAL": return { icon: "✨", text: "No pending approvals — all clear!" };
-    default:                 return { icon: "📋", text: "No students found." };
-  }
-}
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
 function todayLabel() {
   return new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 }
@@ -113,24 +83,24 @@ function firstName(user) {
   const n = user?.displayName || user?.name || "";
   return n.trim().split(" ")[0] || "there";
 }
-function fmtTime(iso) {
-  if (!iso) return "";
-  return new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
-}
-function snapVideo(video, w = 480, h = 360) {
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
-  c.getContext("2d").drawImage(video, 0, 0, w, h);
-  return c.toDataURL("image/jpeg", 0.75);
+const REFRESH_MS = 20_000;
+const reqId = (r) => r.requestId || r.id;
+
+/** What the server said, when it said something; it explains a refused release. */
+function errText(e, fallback) {
+  return e?.response?.data?.error || fallback;
 }
 
-function stuId(s)     { return s.Student_ID  || s.id          || ""; }
-function stuName(s)   { return s.Student_Name || s.name        || "—"; }
-function stuCls(s)    { return s.Class        || s.class       || "—"; }
-function stuPhoto(s)  { return s.Photo        || s.photoUrl    || s.photo || ""; }
-function stuPhone(s)  { return s.Phone        || s.phone       || s.Parent_Phone || s.Mobile || ""; }
-function stuParent(s) { return s.Parent_Name  || s.parentName  || s.Father_Name  || s.Mother_Name || ""; }
-function stuAdmNo(s)  { return s.Admission_No || s.admissionNo || stuId(s); }
+/** Map<studentId, request[]>, newest first as the server sends them. */
+function byStudent(requests) {
+  const map = new Map();
+  for (const r of requests) {
+    if (!r.studentId) continue;
+    if (!map.has(r.studentId)) map.set(r.studentId, []);
+    map.get(r.studentId).push(r);
+  }
+  return map;
+}
 
 // Sort by relation priority; emergency contacts go last
 function sortPersons(persons) {
@@ -146,8 +116,10 @@ function sortPersons(persons) {
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function ChildPresence() {
-  const { user } = useAuth();
+  const { user, canDo, can } = useAuth();
+  const canMark = canDo("attendance", "mark");
   const navigate  = useNavigate();
+  const isMobile  = useIsMobile();
   const mountedRef = useRef(true);
 
   // ── Core data ──────────────────────────────────────────────────────────────
@@ -156,6 +128,7 @@ export default function ChildPresence() {
   const [register,         setRegister]         = useState([]);   // today's attendance register
   const [approvedRequests, setApprovedRequests] = useState([]);   // pickup requests: approved by parent
   const [pendingRequests,  setPendingRequests]  = useState([]);   // pickup requests: awaiting parent
+  const [rejectedRequests, setRejectedRequests] = useState([]);   // today's requests the parent refused
   const [loading,          setLoading]          = useState(true);
   const [dataError,        setDataError]        = useState(null);
 
@@ -181,6 +154,7 @@ export default function ChildPresence() {
   const [unknownRelation,  setUnknownRelation]  = useState("Unknown");
   const [sending,          setSending]          = useState(false);
   const [pendingRequestId, setPendingRequestId] = useState(null);
+  const [approvedRequest,  setApprovedRequest]  = useState(null); // the answer to pendingRequestId
 
   const videoRef        = useRef(null);
   const streamRef       = useRef(null);
@@ -211,8 +185,12 @@ export default function ChildPresence() {
     };
   }, []);
 
-  // Auto-focus search on mount for rapid sequential morning arrivals
-  useEffect(() => { searchRef.current?.focus(); }, []);
+  // Keep the cursor in search for rapid morning arrivals. Not on a touch screen,
+  // where it would throw the keyboard over the list after every check-in.
+  function focusSearch() {
+    if (window.matchMedia("(pointer: fine)").matches) searchRef.current?.focus();
+  }
+  useEffect(() => { focusSearch(); }, []);
 
   // "/" focuses search from anywhere on the page (skip while typing elsewhere)
   useEffect(() => {
@@ -228,41 +206,50 @@ export default function ChildPresence() {
   }, []);
 
   // ── Load ──────────────────────────────────────────────────────────────────
+  // Everything that changes through the day. Reads only, so it is safe to repeat.
+  const loadToday = useCallback(async () => {
+    const date = schoolToday();
+    const [recRes, reqRes, pendRes, rejRes, attRes] = await Promise.all([
+      parentAttendanceService.getRecords({ date }),
+      securityService.getPickupRequests({ status: "approved" }).catch(() => null),
+      securityService.getPickupRequests({ status: "pending"  }).catch(() => null),
+      securityService.getPickupRequests({ status: "rejected", date }).catch(() => null),
+      // The register: a child marked by any other route still reads correctly here.
+      attendanceService.getAttendance({ date }).catch(() => null),
+    ]);
+    if (!mountedRef.current) return;
+    setRecords(Array.isArray(recRes) ? recRes : (recRes.records || recRes.entries || recRes.data || []));
+    if (attRes)  setRegister(attRes.entries || []);
+    if (reqRes)  setApprovedRequests(reqRes.requests || []);
+    if (pendRes) setPendingRequests(pendRes.requests || []);
+    if (rejRes)  setRejectedRequests(rejRes.requests || []);
+  }, []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setDataError(null);
     try {
-      const [stuRes, recRes, reqRes, pendRes, attRes] = await Promise.all([
-        api.get("/students"),
-        parentAttendanceService.getRecords({ date: todayIso() }),
-        securityService.getPickupRequests({ status: "approved" }).catch(() => ({ requests: [] })),
-        securityService.getPickupRequests({ status: "pending"  }).catch(() => ({ requests: [] })),
-        // The register. This screen used to answer "is she here?" from gate
-        // events alone, so a child marked Present on the Attendance page still
-        // read as Not Arrived here, and the two screens disagreed all day.
-        attendanceService.getAttendance({ date: todayIso() }).catch(() => ({ entries: [] })),
-      ]);
+      const [stuRes] = await Promise.all([api.get("/students"), loadToday()]);
       if (!mountedRef.current) return;
-      const raw    = Array.isArray(stuRes.data) ? stuRes.data : [];
-      const active = raw.filter(s => (s.Status || s.status || "Active") === "Active");
-      const recs   = Array.isArray(recRes) ? recRes
-                   : (recRes.records || recRes.entries || recRes.data || []);
-      setStudents(active);
-      setRecords(recs);
-      setRegister(attRes?.entries || attRes || []);
-      setApprovedRequests(reqRes.requests || []);
-      setPendingRequests(pendRes.requests || []);
+      const raw = Array.isArray(stuRes.data) ? stuRes.data : [];
+      setStudents(raw.filter(s => (s.Status || s.status || "Active") === "Active"));
     } catch {
       if (mountedRef.current) setDataError("Could not load data. Check your connection and retry.");
     } finally {
-      if (mountedRef.current) {
-        setLoading(false);
-        setTimeout(() => searchRef.current?.focus(), 50);
-      }
+      if (mountedRef.current) setLoading(false);
     }
-  }, []);
+  }, [loadToday]);
 
   useEffect(() => { loadData(); }, [loadData]);
+
+  // A parent's answer, and a child handled at another gate, show up here without
+  // anyone pressing Refresh. Skipped while the tab is hidden.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!document.hidden) loadToday().catch(() => { /* the next tick retries */ });
+    }, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [loadToday]);
 
   // ── Background preload of authorized persons (opens pickup modal instantly) ─
   useEffect(() => {
@@ -301,21 +288,11 @@ export default function ChildPresence() {
     return map;
   }, [records]);
 
-  // Map<studentId, approved request>
-  const approvedMap = useMemo(() => {
-    const map = new Map();
-    for (const r of approvedRequests) { if (r.studentId) map.set(r.studentId, r); }
-    return map;
-  }, [approvedRequests]);
+  const approvedMap = useMemo(() => byStudent(approvedRequests), [approvedRequests]);
+  const pendingMap  = useMemo(() => byStudent(pendingRequests),  [pendingRequests]);
+  const rejectedMap = useMemo(() => byStudent(rejectedRequests), [rejectedRequests]);
 
-  // Map<studentId, pending request>
-  const pendingMap = useMemo(() => {
-    const map = new Map();
-    for (const r of pendingRequests) { if (r.studentId) map.set(r.studentId, r); }
-    return map;
-  }, [pendingRequests]);
-
-  /** Register rows by student, so a mark made on the Attendance page counts here. */
+  /** Register rows by student, so a mark made anywhere else counts here. */
   const registerMap = useMemo(() => {
     const map = new Map();
     for (const e of register) { if (e.studentId) map.set(e.studentId, e); }
@@ -325,14 +302,13 @@ export default function ChildPresence() {
   function getStatusDetail(sid) {
     const recs = statusMap.get(sid) || [];
     if (!recs.length) {
-      // No gate event. The register still knows: a teacher may have marked the
-      // child Present on the Attendance page, which is the same fact.
+      // No gate event, but the register may still know.
       const reg = registerMap.get(sid);
       if (reg?.checkOut) return { status: "CHECKED_OUT", time: reg.checkOutAt || null, collector: null };
       if (reg?.status === "Present" || reg?.status === "Late" || reg?.checkIn) {
         return { status: "CHECKED_IN", time: reg.checkInAt || null, collector: null };
       }
-      return { status: "NOT_ARRIVED", time: null, collector: null };
+      return { status: "NOT_ARRIVED", time: null, collector: null, absent: reg?.status === "Absent" };
     }
     const latest = recs.reduce((a, b) =>
       new Date(a.timestamp || a.createdAt || 0) >= new Date(b.timestamp || b.createdAt || 0) ? a : b
@@ -344,6 +320,11 @@ export default function ChildPresence() {
 
   function getStatus(sid) { return getStatusDetail(sid).status; }
 
+  /** An open pickup request only matters while the child is still here. */
+  function hasOpenRequest(sid) {
+    return (approvedMap.has(sid) || pendingMap.has(sid)) && getStatus(sid) === "CHECKED_IN";
+  }
+
   // ── Counts ────────────────────────────────────────────────────────────────
   const counts = useMemo(() => {
     let notArrived = 0, present = 0, pickedUp = 0, pendingApproval = 0;
@@ -353,10 +334,15 @@ export default function ChildPresence() {
       if      (st === "NOT_ARRIVED") notArrived++;
       else if (st === "CHECKED_IN")  present++;
       else                           pickedUp++;
-      if (approvedMap.has(sid) || pendingMap.has(sid)) pendingApproval++;
+      if (hasOpenRequest(sid)) pendingApproval++;
     }
     return { notArrived, present, pickedUp, pendingApproval, total: students.length };
-  }, [students, statusMap, approvedMap, pendingMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [students, statusMap, registerMap, approvedMap, pendingMap]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const countFor = (key) => ({
+    ALL: counts.total, CHECKED_IN: counts.present, NOT_ARRIVED: counts.notArrived,
+    CHECKED_OUT: counts.pickedUp, PENDING_APPROVAL: counts.pendingApproval,
+  })[key] ?? null;
 
   // ── Classes ───────────────────────────────────────────────────────────────
   const classes = useMemo(() => {
@@ -388,7 +374,7 @@ export default function ChildPresence() {
       if (statusFilter === "CHECKED_IN"      && getStatus(sid) !== "CHECKED_IN")  return false;
       if (statusFilter === "NOT_ARRIVED"      && getStatus(sid) !== "NOT_ARRIVED") return false;
       if (statusFilter === "CHECKED_OUT"      && getStatus(sid) !== "CHECKED_OUT") return false;
-      if (statusFilter === "PENDING_APPROVAL" && !approvedMap.has(sid) && !pendingMap.has(sid)) return false;
+      if (statusFilter === "PENDING_APPROVAL" && !hasOpenRequest(sid)) return false;
       // Class filter
       if (classFilter && stuCls(s) !== classFilter) return false;
       // Search: name, class, ID, parent name, phone, admission number
@@ -408,13 +394,13 @@ export default function ChildPresence() {
       if (oa !== ob) return oa - ob;
       return stuName(a).localeCompare(stuName(b));
     });
-  }, [students, search, classFilter, statusFilter, statusMap, approvedMap, pendingMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [students, search, classFilter, statusFilter, statusMap, registerMap, approvedMap, pendingMap]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Toast ─────────────────────────────────────────────────────────────────
-  function showToast(msg, type = "success") {
+  function showToast(msg, type = "success", onUndo = null) {
     clearTimeout(toastTimer.current);
-    setToast({ msg, type });
-    toastTimer.current = setTimeout(() => setToast(null), 3500);
+    setToast({ msg, type, onUndo });
+    toastTimer.current = setTimeout(() => setToast(null), onUndo ? 7000 : 3500);
   }
 
   // ── Optimistic record push ─────────────────────────────────────────────────
@@ -431,22 +417,62 @@ export default function ChildPresence() {
     const name = stuName(stu);
     setBusyIds(b => ({ ...b, [sid]: true }));
     try {
-      await parentAttendanceService.create({
+      const { entry } = await parentAttendanceService.create({
         studentId: sid, studentName: name,
         parentName: user?.displayName || user?.name || "Staff",
         relation: "Staff", action: "Check_In",
         gate: "", selfieImage: "staff-checkin", faceDetected: true, gps: "unavailable",
       });
       if (!mountedRef.current) return;
-      pushRecord(sid, name, "Check_In");
-      showToast(`${name} — arrived`);
-    } catch {
-      showToast("Check-in failed. Try again.", "error");
+      pushRecord(sid, name, "Check_In", { entryId: entry?.entryId });
+      showToast(`${name} checked in`, "success", entry?.entryId ? () => handleUndoCheckIn(stu, entry.entryId) : null);
+    } catch (e) {
+      showToast(errText(e, "Check-in failed. Try again."), "error");
     } finally {
       if (mountedRef.current) {
         setBusyIds(b => ({ ...b, [sid]: false }));
-        setTimeout(() => searchRef.current?.focus(), 50);
+        setTimeout(focusSearch, 50);
       }
+    }
+  }
+
+  async function handleUndoCheckIn(stu, entryId) {
+    const sid  = stuId(stu);
+    const name = stuName(stu);
+    clearTimeout(toastTimer.current);
+    setToast(null);
+    setBusyIds(b => ({ ...b, [sid]: true }));
+    try {
+      await parentAttendanceService.undoCheckIn(entryId);
+      if (!mountedRef.current) return;
+      setRecords(prev => prev.filter(r => r.entryId !== entryId));
+      // The register may hold an earlier mark again, such as an absence.
+      await loadToday().catch(() => { /* the next refresh retries */ });
+      showToast(`${name}'s check-in was undone`);
+    } catch (e) {
+      showToast(errText(e, "Could not undo. Try again."), "error");
+    } finally {
+      if (mountedRef.current) setBusyIds(b => ({ ...b, [sid]: false }));
+    }
+  }
+
+  // ── Mark absent — the half of attendance the gate cannot see ───────────────
+  async function handleMarkAbsent(stu) {
+    const sid  = stuId(stu);
+    const name = stuName(stu);
+    setBusyIds(b => ({ ...b, [sid]: true }));
+    try {
+      const res = await attendanceService.markAttendance({
+        studentId: sid, studentName: name, class: stuCls(stu) === "—" ? "" : stuCls(stu),
+        status: "Absent", date: schoolToday(), attendanceMethod: "Gate",
+      });
+      if (!mountedRef.current) return;
+      setRegister(prev => [...prev.filter(e => e.studentId !== sid), res.entry]);
+      showToast(`${name} — marked absent`);
+    } catch (e) {
+      showToast(errText(e, "Could not mark absent. Try again."), "error");
+    } finally {
+      if (mountedRef.current) setBusyIds(b => ({ ...b, [sid]: false }));
     }
   }
 
@@ -477,38 +503,45 @@ export default function ChildPresence() {
 
   function closeCheckout() {
     setCheckoutStu(null); setUnknownStep("select");
-    setCapturedPhoto(""); setPendingRequestId(null); stopCamera();
+    setCapturedPhoto(""); setPendingRequestId(null); setApprovedRequest(null); stopCamera();
   }
 
-  // ── Checkout — authorized person ───────────────────────────────────────────
-  async function handleCheckoutPerson(person) {
-    const stu   = checkoutStu;
-    const sid   = stuId(stu);
-    const name  = stuName(stu);
-    const staff = user?.displayName || user?.name || "Staff";
-    const now   = new Date().toISOString();
-    closeCheckout();
+  // ── Release — one path for everyone who may collect ────────────────────────
+  // `who` is { person } from the pickup list or { request } the parent approved.
+  // The server checks it, spends the approval and writes Pickup History.
+  async function releaseChild(stu, who) {
+    const sid       = stuId(stu);
+    const name      = stuName(stu);
+    const collector = who.person ? who.person.pickupName : who.request.personName;
+    setSending(true);
     setBusyIds(b => ({ ...b, [sid]: true }));
     try {
       await parentAttendanceService.create({
-        studentId: sid, studentName: name,
-        parentName: person.pickupName, relation: person.relation,
-        action: "Check_Out", gate: "",
-        selfieImage: person.photoUrl || "staff-checkout", faceDetected: true, gps: "unavailable",
-      });
-      await pickupHistoryService.addHistory({
-        studentId: sid, studentName: name,
-        pickupName: person.pickupName, relation: person.relation,
-        selfieImage: person.photoUrl || "", approvalStatus: "Authorized",
-        verifiedBy: staff, hasSelfie: false, checkoutTime: now, date: todayIso(),
+        studentId: sid, studentName: name, action: "Check_Out",
+        pickupPersonId:  who.person  ? (who.person.entryId || who.person.id) : undefined,
+        pickupRequestId: who.request ? reqId(who.request) : undefined,
+        parentName: collector,
+        relation: who.person ? who.person.relation : who.request.relation,
+        gate: "", gps: "unavailable",
       });
       if (!mountedRef.current) return;
-      pushRecord(sid, name, "Check_Out", { parentName: person.pickupName });
-      showToast(`${name} — picked up by ${person.pickupName}`);
-    } catch {
-      showToast("Checkout failed. Try again.", "error");
+      if (who.request) {
+        setApprovedRequests(prev => prev.filter(r => reqId(r) !== reqId(who.request)));
+      }
+      closeCheckout();
+      pushRecord(sid, name, "Check_Out", { parentName: collector });
+      showToast(`${name} — picked up by ${collector}`);
+    } catch (e) {
+      if (!mountedRef.current) return;
+      showToast(errText(e, "Checkout failed. Try again."), "error");
+      // A refusal means this screen is out of date, e.g. the approval was used
+      // at another gate. Show the truth rather than the same button again.
+      loadToday().catch(() => {});
     } finally {
-      if (mountedRef.current) setBusyIds(b => ({ ...b, [sid]: false }));
+      if (mountedRef.current) {
+        setSending(false);
+        setBusyIds(b => ({ ...b, [sid]: false }));
+      }
     }
   }
 
@@ -534,7 +567,7 @@ export default function ChildPresence() {
 
   function capturePhoto() {
     if (!videoRef.current) return;
-    setCapturedPhoto(snapVideo(videoRef.current));
+    setCapturedPhoto(capturePhotoFrom(videoRef.current));
     stopCamera(); setUnknownStep("preview");
   }
 
@@ -560,8 +593,9 @@ export default function ChildPresence() {
       if (!mountedRef.current) return;
       setPendingRequestId(res?.request?.requestId || res?.requestId || null);
       setUnknownStep("sent");
-    } catch {
-      showToast("Could not send request. Try again.", "error");
+      loadToday().catch(() => {});
+    } catch (e) {
+      showToast(errText(e, "Could not send request. Try again."), "error");
     } finally {
       if (mountedRef.current) setSending(false);
     }
@@ -577,7 +611,7 @@ export default function ChildPresence() {
         if (!mountedRef.current) return;
         const req = (res.requests || []).find(r => (r.requestId || r.id) === pendingRequestId);
         if (!req) return;
-        if (req.status === "approved") setUnknownStep("approved");
+        if (req.status === "approved") { setApprovedRequest(req); setUnknownStep("approved"); }
         if (req.status === "rejected") setUnknownStep("rejected");
       } catch { /* keep polling */ }
     }
@@ -586,91 +620,38 @@ export default function ChildPresence() {
     return () => clearInterval(id);
   }, [unknownStep, pendingRequestId, checkoutStu]);
 
-  // ── Release after parent approval (via modal) ──────────────────────────────
-  async function handleReleaseApproved() {
-    const stu    = checkoutStu;
-    const sid    = stuId(stu);
-    const name   = stuName(stu);
-    const staff  = user?.displayName || user?.name || "Staff";
-    const now    = new Date().toISOString();
-    const pName  = unknownName || "Unknown";
-    const pRel   = unknownRelation;
-    const pPhoto = capturedPhoto;
-    const pReqId = pendingRequestId;
-    setSending(true);
-    try {
-      await parentAttendanceService.create({
-        studentId: sid, studentName: name, parentName: pName, relation: pRel,
-        action: "Check_Out", gate: "", selfieImage: pPhoto || "staff-checkout",
-        faceDetected: true, gps: "unavailable",
-      });
-      await pickupHistoryService.addHistory({
-        studentId: sid, studentName: name, pickupName: pName, relation: pRel,
-        selfieImage: pPhoto || "", approvalStatus: "Parent_Approved",
-        verifiedBy: staff, hasSelfie: !!pPhoto, checkoutTime: now, date: todayIso(),
-      });
-      if (!mountedRef.current) return;
-      if (pReqId) setApprovedRequests(prev => prev.filter(r => (r.requestId || r.id) !== pReqId));
-      closeCheckout();
-      pushRecord(sid, name, "Check_Out", { parentName: pName });
-      showToast(`${name} — released (parent approved)`);
-    } catch {
-      showToast("Checkout failed. Try again.", "error");
-    } finally {
-      if (mountedRef.current) setSending(false);
-    }
-  }
-
-  // ── Row-level release for pre-approved requests (no modal needed) ──────────
-  async function handleReleaseFromRow(stu, request) {
-    const sid   = stuId(stu);
-    const name  = stuName(stu);
-    const staff = user?.displayName || user?.name || "Staff";
-    const now   = new Date().toISOString();
-    setBusyIds(b => ({ ...b, [sid]: true }));
-    try {
-      await parentAttendanceService.create({
-        studentId: sid, studentName: name,
-        parentName: request.personName || "Unknown", relation: request.relation || "Unknown",
-        action: "Check_Out", gate: "", selfieImage: request.personPhoto || "parent-approved",
-        faceDetected: true, gps: "unavailable",
-      });
-      await pickupHistoryService.addHistory({
-        studentId: sid, studentName: name,
-        pickupName: request.personName || "Unknown", relation: request.relation || "Unknown",
-        selfieImage: request.personPhoto || "", approvalStatus: "Parent_Approved",
-        verifiedBy: staff, hasSelfie: !!(request.personPhoto), checkoutTime: now, date: todayIso(),
-      });
-      if (!mountedRef.current) return;
-      setApprovedRequests(prev => prev.filter(r => (r.requestId || r.id) !== (request.requestId || request.id)));
-      pushRecord(sid, name, "Check_Out", { parentName: request.personName || "Unknown" });
-      showToast(`${name} — released (parent approved)`);
-    } catch {
-      showToast("Checkout failed. Try again.", "error");
-    } finally {
-      if (mountedRef.current) setBusyIds(b => ({ ...b, [sid]: false }));
-    }
-  }
-
   // ── QR Scanner ────────────────────────────────────────────────────────────
-  const onQrDecode = useCallback(async (text) => {
+  // A badge checks a child in. For a child already here it only says who is
+  // leaving, so it opens the "who is collecting?" list.
+  async function handleQrText(text) {
     if (processingRef.current) return;
     processingRef.current = true;
     try {
-      const res = await api.post("/api/attendance/qr-scan", { qrData: text });
-      const { action, message, student } = res.data || {};
+      const res = await attendanceService.processQRScan(text);
+      const { action, message, student } = res || {};
       if (!mountedRef.current) return;
-      setScanResult({ action, message, student });
-      if (student?.studentId) {
-        if      (action === "check-in")  pushRecord(student.studentId, student.studentName || student.name || "", "Check_In");
-        else if (action === "check-out") pushRecord(student.studentId, student.studentName || student.name || "", "Check_Out");
+      if (action === "choose_collector") {
+        const stu = students.find(s => stuId(s) === student.studentId);
+        if (stu) {
+          await stopQr();
+          setScannerOpen(false); setScanResult(null);
+          openCheckout(stu);
+          return;
+        }
       }
-    } catch {
-      if (mountedRef.current) setScanResult({ action: "error", message: "Invalid QR code." });
+      setScanResult({ action, message });
+      if (action === "checkin") pushRecord(student.studentId, student.studentName, "Check_In");
+    } catch (e) {
+      if (mountedRef.current) setScanResult({ action: "error", message: errText(e, "Could not read that badge. Try again.") });
     } finally {
       setTimeout(() => { processingRef.current = false; }, 2000);
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }
+
+  // The camera keeps the first callback it is given, so hand it a ref that
+  // always points at the current one.
+  const qrHandlerRef = useRef(null);
+  useEffect(() => { qrHandlerRef.current = handleQrText; });
 
   async function startQr() {
     setScanErr(null);
@@ -680,13 +661,13 @@ export default function ChildPresence() {
       await qr.start(
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 250, height: 250 } },
-        onQrDecode, () => {}
+        text => qrHandlerRef.current?.(text), () => {}
       );
     } catch (e) {
-      const m = e?.message || "";
-      setScanErr(m.includes("permission") || m.includes("NotAllowed")
+      const m = String(e?.message || e || "");   // the library often rejects with a plain string
+      setScanErr(/permission/i.test(m) || m.includes("NotAllowed")
         ? "Camera permission denied. Allow camera access and try again."
-        : `Camera error: ${m}`);
+        : "The camera could not start. Close the scanner and try again.");
     }
   }
 
@@ -711,9 +692,10 @@ export default function ChildPresence() {
     setMoreMenuId(null);
     const sid = stuId(stu);
     if      (action === "view")     navigate(`/student-profile/${sid}`);
-    else if (action === "attHist")  navigate(`/attendance?studentId=${sid}`);
+    else if (action === "attHist")  navigate(`/student-profile/${sid}?tab=attendance`);
+    else if (action === "absent")   handleMarkAbsent(stu);
     else if (action === "pickHist") navigate(`/pickup-history?studentId=${sid}`);
-    else if (action === "emergency" || action === "checkout") openCheckout(stu);
+    else if (action === "emergency") openCheckout(stu);
   }
 
   // Close ⋮ menus and FAB when anything else is clicked
@@ -802,14 +784,12 @@ export default function ChildPresence() {
         @media (min-width:900px)  { .cp-grid { grid-template-columns:repeat(3,1fr) !important; } }
         @media (min-width:1200px) { .cp-grid { grid-template-columns:repeat(4,1fr) !important; } }
 
-        /* Dashboard scrolls horizontally on narrow screens */
-        @media (max-width:599px) {
-          .cp-dash { flex-wrap:nowrap !important; overflow-x:auto; padding-bottom:6px; -webkit-overflow-scrolling:touch; }
-          .cp-dash > * { flex-shrink:0; }
-        }
-        /* Filter chips scroll on mobile */
-        @media (max-width:599px) {
-          .cp-chips { flex-wrap:nowrap !important; overflow-x:auto; padding-bottom:4px; }
+        /* On a phone "who is collecting?" slides up from the bottom edge. */
+        @media (max-width:768px) {
+          .cp-overlay { align-items:flex-end !important; padding:0 !important; }
+          .cp-modal   { max-width:none !important; border-radius:24px 24px 0 0 !important; padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px)) !important; }
+          .cp-modal .cp-closebtn { width:44px !important; height:44px !important; top:12px !important; right:12px !important; }
+          .cp-modal h2 { padding-right:48px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -819,6 +799,37 @@ export default function ChildPresence() {
         }
       `}</style>
 
+      {isMobile ? (
+        <PhoneRegister
+          loading={loading}
+          error={dataError}
+          onRetry={loadData}
+          total={students.length}
+          arrived={counts.present + counts.pickedUp}
+          here={counts.present}
+          rows={filtered.map(stu => {
+            const sid = stuId(stu);
+            return {
+              stu, detail: getStatusDetail(sid), busy: !!busyIds[sid],
+              approved: approvedMap.get(sid)?.[0], pending: pendingMap.get(sid)?.[0], rejected: rejectedMap.get(sid)?.[0],
+            };
+          })}
+          filters={FILTER_TABS.map(t => ({ ...t, count: countFor(t.key) }))}
+          statusFilter={statusFilter}
+          onStatusFilter={setStatusFilter}
+          classes={classes}
+          classFilter={classFilter}
+          onClassFilter={setClassFilter}
+          search={search}
+          onSearch={setSearch}
+          canMark={canMark}
+          onCheckIn={handleCheckIn}
+          onPickUp={openCheckout}
+          onAction={handleMoreAction}
+          activity={activityFeed}
+          scanner={{ open: scannerOpen, result: scanResult, error: scanErr, onToggle: toggleScanner }}
+        />
+      ) : (
       <div style={S.page} onClick={handlePageClick}>
 
         {/* ── Header ──────────────────────────────────────────────────────── */}
@@ -829,7 +840,7 @@ export default function ChildPresence() {
               <h1 style={S.title}>Gate Register</h1>
               <span style={S.dateStr}>{todayLabel()}</span>
             </div>
-            <p style={S.subtitle}>Monitor student arrivals, pickups and live attendance throughout the day.</p>
+            <p className="cp-subtitle" style={S.subtitle}>Monitor student arrivals, pickups and live attendance throughout the day.</p>
           </div>
           <button className="cp-headbtn" style={{ ...S.btn, ...S.btnGhost }} onClick={loadData} aria-label="Refresh gate register data">
             <IcoRefresh /> Refresh
@@ -844,17 +855,14 @@ export default function ChildPresence() {
               <div id="cp-qr-viewport" style={S.scanViewport} />
               {scanErr && <p style={S.scanErrTxt}>{scanErr}</p>}
               {scanResult && (
-                <div style={{
+                <div role="status" style={{
                   ...S.scanRes,
-                  background: scanResult.action === "check-in"  ? "var(--yd-success-soft)"
-                            : scanResult.action === "check-out" ? "var(--yd-danger-soft)" : "var(--yd-soft)",
-                  color: scanResult.action === "check-in"  ? "var(--yd-success)"
-                       : scanResult.action === "check-out" ? "var(--yd-danger)" : "var(--yd-text)",
+                  background: scanResult.action === "checkin" ? "var(--yd-success-soft)"
+                            : scanResult.action === "error"   ? "var(--yd-danger-soft)" : "var(--yd-soft)",
+                  color: scanResult.action === "checkin" ? "var(--yd-success)"
+                       : scanResult.action === "error"   ? "var(--yd-danger)" : "var(--yd-text)",
                 }}>
-                  {scanResult.action === "check-in"     ? "✓ Arrived"
-                 : scanResult.action === "check-out"    ? "✓ Picked Up"
-                 : scanResult.action === "already-done" ? "Already recorded" : "⚠ Error"}
-                  {scanResult.student && ` — ${scanResult.student.studentName || scanResult.student.name || ""}`}
+                  {scanResult.message}
                 </div>
               )}
             </div>
@@ -924,12 +932,7 @@ export default function ChildPresence() {
         {/* ── Filter chips ─────────────────────────────────────────────────── */}
         <div className="cp-chips" style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center" }}>
           {FILTER_TABS.map(tab => {
-            const count = tab.key === "ALL"               ? counts.total
-                        : tab.key === "CHECKED_IN"         ? counts.present
-                        : tab.key === "NOT_ARRIVED"        ? counts.notArrived
-                        : tab.key === "CHECKED_OUT"        ? counts.pickedUp
-                        : tab.key === "PENDING_APPROVAL"   ? counts.pendingApproval
-                        : null;
+            const count = countFor(tab.key);
             const active = statusFilter === tab.key;
             const Icon = FILTER_ICONS[tab.key];
             return (
@@ -1023,8 +1026,6 @@ export default function ChildPresence() {
             {filtered.map((stu, i) => {
               const sid      = stuId(stu);
               const detail   = getStatusDetail(sid);
-              const approved = approvedMap.get(sid) || null;
-              const pending  = pendingMap.get(sid)  || null;
               return (
                 <StudentCard
                   key={sid}
@@ -1032,12 +1033,13 @@ export default function ChildPresence() {
                   stu={stu}
                   detail={detail}
                   busy={!!busyIds[sid]}
-                  approvedRequest={approved}
-                  pendingRequest={pending}
+                  approvedRequest={approvedMap.get(sid)?.[0] || null}
+                  pendingRequest={pendingMap.get(sid)?.[0] || null}
+                  rejectedRequest={rejectedMap.get(sid)?.[0] || null}
+                  canMark={canMark}
                   moreOpen={moreMenuId === sid}
                   onCheckIn={e => { e.stopPropagation(); handleCheckIn(stu); }}
                   onCheckOut={e => { e.stopPropagation(); openCheckout(stu); }}
-                  onRelease={e => { e.stopPropagation(); handleReleaseFromRow(stu, approved); }}
                   onMoreToggle={e => { e.stopPropagation(); setMoreMenuId(moreMenuId === sid ? null : sid); }}
                   onMoreAction={action => handleMoreAction(stu, action)}
                 />
@@ -1046,12 +1048,14 @@ export default function ChildPresence() {
           </div>
         )}
       </div>
+      )}
 
-      {/* ── Checkout modal (logic unchanged) ─────────────────────────────── */}
+      {/* ── Checkout modal ───────────────────────────────────────────────── */}
       {checkoutStu && (
         <CheckoutModal
           student={checkoutStu}
           persons={authPersons}
+          approvedRequests={approvedMap.get(stuId(checkoutStu)) || []}
           authLoading={authLoading}
           step={unknownStep}
           capturedPhoto={capturedPhoto}
@@ -1059,41 +1063,49 @@ export default function ChildPresence() {
           unknownRelation={unknownRelation}
           sending={sending}
           videoRefCb={videoRefCb}
-          onSelectPerson={handleCheckoutPerson}
+          onSelectPerson={person => releaseChild(checkoutStu, { person })}
+          onSelectRequest={request => releaseChild(checkoutStu, { request })}
           onStartCamera={startCamera}
           onCapture={capturePhoto}
           onRetake={() => { setCapturedPhoto(""); startCamera(); }}
           onUnknownName={setUnknownName}
           onUnknownRelation={setUnknownRelation}
           onSend={sendPickupRequest}
-          onRelease={handleReleaseApproved}
+          onRelease={() => releaseChild(checkoutStu, { request: approvedRequest })}
           capturedPhotoUrl={capturedPhoto}
           onClose={closeCheckout}
         />
       )}
 
-      {/* ── Speed Dial FAB ────────────────────────────────────────────────── */}
-      <SpeedDialFAB
+      {/* ── Speed Dial FAB — a phone has Scan in its title bar instead ────── */}
+      {!isMobile && <SpeedDialFAB
         open={fabOpen}
         onToggle={e => { e.stopPropagation(); setFabOpen(v => !v); }}
         onScanBadge={() => { setFabOpen(false); toggleScanner(); }}
         onManualCheckIn={() => {
           setFabOpen(false);
           setStatusFilter("NOT_ARRIVED");
-          setTimeout(() => searchRef.current?.focus(), 80);
+          setTimeout(focusSearch, 80);
         }}
-        onVisitorEntry={() => { setFabOpen(false); showToast("Visitor log coming soon", "warn"); }}
+        onVisitorEntry={() => {
+          setFabOpen(false);
+          if (can("visitors")) navigate("/visitors?new=1");
+          else showToast("Visitors are signed in by reception", "warn");
+        }}
         onEmergencyPickup={() => { setFabOpen(false); showToast("Select a student card to initiate emergency pickup", "warn"); }}
-      />
+      />}
 
       {/* ── Toast ────────────────────────────────────────────────────────── */}
       {toast && (
         <div style={{
           ...S.toast,
-          background: toast.type === "error" ? "var(--yd-danger)"
+          ...(toast.onUndo && S.toastUndo),
+          background: toast.onUndo ? "var(--yd-charcoal)"
+                    : toast.type === "error" ? "var(--yd-danger)"
                     : toast.type === "warn"  ? "#F59E0B" : "var(--yd-success)",
         }}>
           {toast.msg}
+          {toast.onUndo && <button style={S.toastBtn} onClick={toast.onUndo}>Undo</button>}
         </div>
       )}
     </>
@@ -1133,12 +1145,14 @@ function DashCard({ icon, label, n, color, bg, sub, pulse }) {
 }
 
 // ── StudentCard ───────────────────────────────────────────────────────────────
-function StudentCard({ stu, detail, busy, approvedRequest, pendingRequest, moreOpen, onCheckIn, onCheckOut, onRelease, onMoreToggle, onMoreAction, index = 0 }) {
-  const { status, time, collector } = detail;
-  const hasApproval = status === "CHECKED_IN" && !!approvedRequest;
-  const hasPending  = !!pendingRequest;
+function StudentCard({ stu, detail, busy, approvedRequest, pendingRequest, rejectedRequest, canMark, moreOpen, onCheckIn, onCheckOut, onMoreToggle, onMoreAction, index = 0 }) {
+  const { status, time, collector, absent } = detail;
+  const here        = status === "CHECKED_IN";
+  const hasApproval = here && !!approvedRequest;
+  const hasPending  = here && !hasApproval && !!pendingRequest;
+  // The latest answer wins: a fresh request or approval replaces an old "no".
+  const hasRejected = here && !hasApproval && !hasPending && !!rejectedRequest;
   const canIn       = status === "NOT_ARRIVED";
-  const canOut      = status === "CHECKED_IN" && !hasApproval;
   const photo       = stuPhoto(stu);
   const name        = stuName(stu);
 
@@ -1192,9 +1206,11 @@ function StudentCard({ stu, detail, busy, approvedRequest, pendingRequest, moreO
               <MoreItem icon="📋" label="Attendance History" onClick={() => onMoreAction("attHist")} />
               <MoreItem icon="🚗" label="Pickup History"     onClick={() => onMoreAction("pickHist")} />
               <div style={{ height: 1, background: "var(--yd-soft)", margin: "4px 0" }} />
-              <MoreItem icon="🚨" label="Emergency Pickup"   onClick={() => onMoreAction("emergency")} red />
-              {status === "CHECKED_IN" && (
-                <MoreItem icon="✓"  label="Manual Checkout"  onClick={() => onMoreAction("checkout")} />
+              {here && (
+                <MoreItem icon="🚨" label="Emergency Pickup" onClick={() => onMoreAction("emergency")} red />
+              )}
+              {canIn && canMark && !absent && (
+                <MoreItem icon="✕" label="Mark Absent"       onClick={() => onMoreAction("absent")} />
               )}
             </div>
           )}
@@ -1209,13 +1225,19 @@ function StudentCard({ stu, detail, busy, approvedRequest, pendingRequest, moreO
         {hasApproval && (
           <span style={S.cardNote}>
             <IcoCheckCircle size={13} color="var(--yd-success)" />
-            Approved — {approvedRequest.personName || "Unknown"}{approvedRequest.deviceAuthenticated ? " · 🔒" : ""}
+            Parent approved {approvedRequest.personName || "Unknown"}{approvedRequest.deviceAuthenticated ? " · 🔒" : ""}
           </span>
         )}
-        {hasPending && !hasApproval && (
+        {absent && <span style={S.cardNote}>Marked absent today</span>}
+        {hasRejected && (
+          <span style={{ ...S.cardNote, color: "var(--yd-danger)" }}>
+            Parent said no to {rejectedRequest.personName || "Unknown"}
+          </span>
+        )}
+        {hasPending && (
           <span style={S.cardNote}><IcoHourglass size={13} color="#8B5CF6" /> Waiting on parent</span>
         )}
-        {subText && !hasApproval && (
+        {subText && !hasApproval && !hasPending && !hasRejected && (
           <span style={S.cardNote}>
             {status === "CHECKED_IN" ? <IcoClock size={13} /> : <IcoLogOut size={13} />}
             {subText}
@@ -1224,18 +1246,14 @@ function StudentCard({ stu, detail, busy, approvedRequest, pendingRequest, moreO
       </div>
 
       {/* Hero action — the one thing this card asks of you */}
-      <div key={hasApproval ? "release" : status} className="cp-heropop">
+      <div key={status} className="cp-heropop">
         {busy ? (
           <div style={{ display: "flex", justifyContent: "center", padding: "14px 0" }}><Spin size={22} /></div>
-        ) : hasApproval ? (
-          <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "var(--yd-success)" }} onClick={onRelease} aria-label={`Release ${name}`}>
-            <IcoCheckCircle size={19} /> Release Child
-          </button>
         ) : canIn ? (
           <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "var(--yd-success)" }} onClick={onCheckIn} aria-label={`Check in ${name}`}>
             <IcoCheckCircle size={19} /> Check In
           </button>
-        ) : canOut ? (
+        ) : here ? (
           <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "var(--yd-warning)" }} onClick={onCheckOut} aria-label={`Start pickup for ${name}`}>
             <IcoLogOut size={19} /> Pick Up
           </button>
@@ -1327,18 +1345,18 @@ function SpeedDialFAB({ open, onToggle, onScanBadge, onManualCheckIn, onVisitorE
   );
 }
 
-// ── CheckoutModal (unchanged) ─────────────────────────────────────────────────
+// ── CheckoutModal ─────────────────────────────────────────────────
 function CheckoutModal({
-  student, persons, authLoading, step, capturedPhoto, capturedPhotoUrl,
+  student, persons, approvedRequests, authLoading, step, capturedPhoto, capturedPhotoUrl,
   unknownName, unknownRelation, sending, videoRefCb,
-  onSelectPerson, onStartCamera, onCapture, onRetake,
+  onSelectPerson, onSelectRequest, onStartCamera, onCapture, onRetake,
   onUnknownName, onUnknownRelation, onSend, onRelease, onClose,
 }) {
   const name  = stuName(student);
   const photo = capturedPhotoUrl || capturedPhoto;
   return (
-    <div style={S.overlay} onClick={step === "select" ? onClose : undefined}>
-      <div style={S.modal} onClick={e => e.stopPropagation()}>
+    <div className="cp-overlay" style={S.overlay} onClick={step === "select" ? onClose : undefined}>
+      <div className="cp-modal" role="dialog" aria-modal="true" aria-label={`Pickup for ${name}`} style={S.modal} onClick={e => e.stopPropagation()}>
 
         {!["sent", "approved", "rejected"].includes(step) && (
           <button className="cp-closebtn" style={S.closeBtn} onClick={onClose} aria-label="Close">✕</button>
@@ -1352,13 +1370,31 @@ function CheckoutModal({
               <div style={S.centered}><Spin /></div>
             ) : (
               <div style={S.pList}>
-                {persons.length === 0 && (
+                {approvedRequests.map(r => (
+                  <button
+                    key={reqId(r)}
+                    style={{ ...S.pRow, background: "var(--yd-success-soft)", borderColor: "var(--yd-success)" }}
+                    onClick={() => onSelectRequest(r)}
+                    disabled={sending}
+                  >
+                    {r.personPhoto
+                      ? <img src={r.personPhoto} alt="" style={S.pPhoto} />
+                      : <div style={S.pFallback}>{initials(r.personName)}</div>
+                    }
+                    <div style={S.pInfo}>
+                      <span style={S.pName}>{r.personName || "Unknown"}</span>
+                      <span style={S.pRel}>Parent approved today · match the photo</span>
+                    </div>
+                    <span style={S.chev}>›</span>
+                  </button>
+                ))}
+                {persons.length === 0 && approvedRequests.length === 0 && (
                   <p style={{ ...S.muted, textAlign: "center", padding: "12px 0" }}>
                     No authorized persons on file.
                   </p>
                 )}
                 {persons.map(p => (
-                  <button key={p.entryId || p.id} style={S.pRow} onClick={() => onSelectPerson(p)}>
+                  <button key={p.entryId || p.id} style={S.pRow} onClick={() => onSelectPerson(p)} disabled={sending}>
                     {p.photoUrl
                       ? <img src={p.photoUrl} alt="" style={S.pPhoto} />
                       : <div style={S.pFallback}>{initials(p.pickupName)}</div>
@@ -1762,5 +1798,7 @@ const S = {
   muted:    { fontSize: 13, color: "var(--yd-text-muted)", margin: 0, textAlign: "center" },
 
   // Toast
-  toast: { position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", padding: "10px 22px", borderRadius: 30, color: "var(--yd-surface)", fontSize: 14, fontWeight: 600, zIndex: 2000, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", whiteSpace: "nowrap", animation: `cp-in 0.2s ${SPRING} both` },
+  toastUndo: { display: "flex", alignItems: "center", gap: 14, padding: "0 6px 0 18px", borderRadius: 14, textAlign: "left" },
+  toastBtn:  { flexShrink: 0, height: 48, padding: "0 14px", border: "none", background: "none", color: "var(--yd-yellow)", font: "inherit", fontWeight: 700, cursor: "pointer" },
+  toast: { position: "fixed", bottom: "calc(36px + var(--yd-dock-space, 0px))", left: "50%", transform: "translateX(-50%)", padding: "10px 22px", borderRadius: 30, color: "var(--yd-surface)", fontSize: 14, fontWeight: 600, zIndex: 2000, boxShadow: "0 4px 20px rgba(0,0,0,0.15)", width: "max-content", maxWidth: "calc(100vw - 32px)", boxSizing: "border-box", textAlign: "center", animation: "cp-fade 0.2s ease both" },
 };

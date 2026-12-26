@@ -26,6 +26,7 @@
 
 const { db } = require("../firebaseAdmin");
 const { withHrDefaults } = require("../config/hrRoleDefaults");
+const { planVisibleAccess, applyVisibleAccess } = require("./accessVisibility");
 
 const col    = () => db.collection("roles");
 const nowISO = () => new Date().toISOString();
@@ -164,7 +165,23 @@ const STATIC_ROLE_PERMS = {
 const MODULE_ROUTE_MAP = {
   dashboard:         ["dashboard"],
   students:          ["students"],
-  admissions:        ["students"],
+  // Module 37: the Admissions page. Still opens Students too, as it always
+  // has, so a custom role granted only "admissions" keeps what it had.
+  admissions:        ["admissions", "students"],
+  // Report Center: one page, read-only. Each section also needs its own
+  // module's page (see routes/reportCenterRoutes.js).
+  report_center:     ["report-center"],
+  // Expense & Profit: one page (expenses with approval, and the month's profit).
+  expense_profit:    ["expense-profit"],
+  // Multi-branch dashboard: every centre an owner runs, side by side (read-only).
+  multi_branch:      ["multi-branch"],
+  // Reel Maker: one page (make a reel in the browser, keep a library of them).
+  reels:             ["reel-maker"],
+  // Inventory & School Store: one page (stock, assets, store orders). Parents
+  // reach the store through /api/parent/store, not this page.
+  inventory:         ["inventory"],
+  // Discounts, Late Fees, Refunds & GST: one page; changes Billing invoices.
+  fee_adjustments:   ["fee-adjustments"],
   attendance:        ["attendance"],
   nap_tracking:      ["nap-tracker"],
   pickup_auth:       ["pickup-authorization","pickup-history"],
@@ -179,8 +196,18 @@ const MODULE_ROUTE_MAP = {
   parent_app:        ["parent-checkin"],
   documents:         [],
   communications:    ["holidays","notices","announcements"],
+  // Legacy: grants all four academics pages. Kept for older role documents;
+  // the Roles & Permissions page uses the three modules below instead.
   academics:         ["academics-classes","academics-batches",
                       "academics-teacher-allocation","academics-classroom-allocation"],
+  // The page's own academics modules (mirrors rbacConfig.js). Until these were
+  // added here, ticking them on the page granted nothing on the server.
+  classes_batches:     ["academics-classes","academics-batches"],
+  academic_allocation: ["academics-teacher-allocation","academics-classroom-allocation"],
+  student_enrollment:  ["academics-student-allocation"],
+  // Pages no module could grant before: only STATIC_ROLE_PERMS gave them.
+  qr_management:       ["qr-management"],
+  staff_checkout:      ["staff-checkout"],
   family_management: ["families"],
   // Closes the access-diff gap: these three modules were entirely absent from
   // this map, so deriveRouteKeys() could never emit their routeKeys for ANY
@@ -189,9 +216,28 @@ const MODULE_ROUTE_MAP = {
   // always had this entry; this backend copy simply never did.
   incidents:          ["incidents"],
   care_hygiene:       ["care-hygiene"],
+  medication:         ["medication"],
+  parent_chat:        ["parent-chat"],
   observations:       ["child-journey"],
+  journey_media:      ["child-journey"],
+  artwork:            ["child-journey"],
   certificates:       ["certificates"],
   billing:            ["billing"],
+  visitors:           ["visitors"],
+  consent_forms:      ["consent-forms"],
+  lesson_plans:       ["lesson-plans"],
+  home_activities:    ["home-activities"],
+  timetable:          ["timetable"],
+  // Staff Checklists: my lists (every staff role) and building / compliance.
+  staff_checklists:        ["staff-checklists"],
+  staff_checklists_manage: ["staff-checklists-manage"],
+  // Staff Hiring & Training: applicants, my training, and running training.
+  staff_hiring:            ["staff-hiring"],
+  staff_training:          ["staff-training"],
+  staff_training_manage:   ["staff-training-manage"],
+  transport:          ["transport"],
+  vaccination_growth: ["vaccination-growth"],
+  assessments:        ["assessments"],
   // Staff Management module — view grants dashboard + directory + dept/desig.
   // Sub-actions (create/edit/delete) are governed by manage flag in matrix.
   staff_management:  ["staff-dashboard","staff-management","departments","designations"],
@@ -255,13 +301,12 @@ async function _fetchAndCache(roleId, schoolId) {
       const doc = snap.data();
       if (doc.schoolId === schoolId || doc.isSystem) {
         const matrix  = doc.permissions || {};
-        const derived = deriveRouteKeys(matrix);
-        // Union with static baseline: guarantees route keys added to STATIC_ROLE_PERMS
-        // propagate to users whose Firestore role doc predates the module addition.
-        // We only ever ADD permissions here — never subtract — so dynamic restrictions
-        // set via the Roles UI are preserved on every other key.
-        const baseline  = STATIC_ROLE_PERMS[roleId] || [];
-        const routeKeys = [...new Set([...derived, ...baseline])];
+        // The role document alone decides: what is ticked on Roles &
+        // Permissions is exactly what the role gets. STATIC_ROLE_PERMS used to
+        // be merged in here too, adding pages the page never showed and nobody
+        // could switch off; scripts/makeAccessVisible.js ticked those instead.
+        // It remains the fallback below when the document cannot be read.
+        const routeKeys = deriveRouteKeys(matrix);
         _cache.set(key, { routeKeys, matrix, exp: Date.now() + 60_000 });
         return { routeKeys, matrix };
       }
@@ -335,6 +380,11 @@ const SYSTEM_ROLES = [
       dashboard:         { view: true },
       students:          { view: true, create: true, edit: true, delete: true, export: true },
       admissions:        { view: true, create: true, edit: true, approve: true },
+      report_center:     { view: true, export: true },
+      expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+      inventory:         { view: true, create: true, edit: true, delete: true, export: true },
+      reels:             { view: true, create: true, edit: true, delete: true },
+      fee_adjustments:   { view: true, create: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
       pickup_auth:       { view: true, create: true, edit: true, approve: true },
@@ -355,6 +405,8 @@ const SYSTEM_ROLES = [
       // of what STATIC_ROLE_PERMS or the sidebar said.
       incidents:         { view: true, create: true, edit: true, approve: true },
       care_hygiene:      { view: true, mark: true, edit: true },
+      medication:        { view: true, mark: true, edit: true },
+      parent_chat:       { view: true },
       observations:      { view: true, create: true, edit: true, delete: true },
       holidays:      { view: true },
       notices:       { view: true },
@@ -370,6 +422,33 @@ const SYSTEM_ROLES = [
       // invoice, crediting one and reversing a payment, which is why the
       // accountant below has every other action but not this one.
       billing:       { view: true, create: true, edit: true, delete: true },
+      // Visitor Management: the front desk's gate log. One permission: whoever
+      // holds the page signs visitors in and out and books expected ones.
+      visitors:      { view: true },
+      // Digital Forms & Consent: writing, sending and closing forms speaks for
+      // the school (routes/consentFormRoutes.js keeps those to this tier).
+      consent_forms: { view: true, create: true, edit: true, delete: true },
+      // Lesson Plans & Curriculum: the year plan, deleting plans and other
+      // people's library activities are this tier (routes/lessonPlanRoutes.js).
+      lesson_plans:  { view: true, create: true, edit: true, delete: true },
+      // Home activities: weekly ideas sent to a class's families (routes/homeActivityRoutes.js).
+      home_activities: { view: true, create: true, edit: true, delete: true },
+      // Timetable: weekly schedules per class and day changes (routes/timetableRoutes.js).
+      timetable:     { view: true, create: true, edit: true, delete: true },
+      // Staff Checklists: build checklists, start onboarding, see compliance.
+      staff_checklists: { view: true },
+      staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+      // Staff Hiring & Training: openings and applicants, trainings, records, sessions, courses.
+      staff_hiring:   { view: true, create: true, edit: true, approve: true, delete: true },
+      staff_training: { view: true },
+      staff_training_manage: { view: true, create: true, edit: true, delete: true },
+      // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
+      transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+      // Vaccination & growth: IAP schedule, dose records and verification, height/weight vs WHO (routes/vaccinationRoutes.js).
+      vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
+      // Assessments: reviewing, publishing, the checklist and terms are this
+      // tier (routes/assessmentRoutes.js); teachers rate and submit.
+      assessments:   { view: true, create: true, edit: true, delete: true },
     },
   },
   {
@@ -390,6 +469,12 @@ const SYSTEM_ROLES = [
       dashboard:         { view: true },
       students:          { view: true, create: true, edit: true, delete: true, export: true },
       admissions:        { view: true, create: true, edit: true, approve: true },
+      report_center:     { view: true, export: true },
+      expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+      multi_branch:      { view: true, export: true },
+      inventory:         { view: true, create: true, edit: true, delete: true, export: true },
+      reels:             { view: true, create: true, edit: true, delete: true },
+      fee_adjustments:   { view: true, create: true, edit: true, approve: true, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
       pickup_auth:       { view: true, create: true, edit: true, approve: true },
@@ -406,6 +491,8 @@ const SYSTEM_ROLES = [
       communications:    { view: true, create: true, edit: true, delete: true },
       incidents:         { view: true, create: true, edit: true, approve: true },
       care_hygiene:      { view: true, mark: true, edit: true },
+      medication:        { view: true, mark: true, edit: true },
+      parent_chat:       { view: true },
       observations:      { view: true, create: true, edit: true, delete: true },
       holidays:      { view: true },
       notices:       { view: true },
@@ -421,6 +508,33 @@ const SYSTEM_ROLES = [
       // invoice, crediting one and reversing a payment, which is why the
       // accountant below has every other action but not this one.
       billing:       { view: true, create: true, edit: true, delete: true },
+      // Visitor Management: the front desk's gate log. One permission: whoever
+      // holds the page signs visitors in and out and books expected ones.
+      visitors:      { view: true },
+      // Digital Forms & Consent: writing, sending and closing forms speaks for
+      // the school (routes/consentFormRoutes.js keeps those to this tier).
+      consent_forms: { view: true, create: true, edit: true, delete: true },
+      // Lesson Plans & Curriculum: the year plan, deleting plans and other
+      // people's library activities are this tier (routes/lessonPlanRoutes.js).
+      lesson_plans:  { view: true, create: true, edit: true, delete: true },
+      // Home activities: weekly ideas sent to a class's families (routes/homeActivityRoutes.js).
+      home_activities: { view: true, create: true, edit: true, delete: true },
+      // Timetable: weekly schedules per class and day changes (routes/timetableRoutes.js).
+      timetable:     { view: true, create: true, edit: true, delete: true },
+      // Staff Checklists: build checklists, start onboarding, see compliance.
+      staff_checklists: { view: true },
+      staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+      // Staff Hiring & Training: openings and applicants, trainings, records, sessions, courses.
+      staff_hiring:   { view: true, create: true, edit: true, approve: true, delete: true },
+      staff_training: { view: true },
+      staff_training_manage: { view: true, create: true, edit: true, delete: true },
+      // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
+      transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+      // Vaccination & growth: IAP schedule, dose records and verification, height/weight vs WHO (routes/vaccinationRoutes.js).
+      vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
+      // Assessments: reviewing, publishing, the checklist and terms are this
+      // tier (routes/assessmentRoutes.js); teachers rate and submit.
+      assessments:   { view: true, create: true, edit: true, delete: true },
     },
   },
   {
@@ -434,6 +548,11 @@ const SYSTEM_ROLES = [
       dashboard:         { view: true },
       students:          { view: true, create: true, edit: true, delete: false, export: true },
       admissions:        { view: true, create: true, edit: true, approve: true },
+      report_center:     { view: true, export: true },
+      expense_profit:    { view: true, create: true, edit: true, delete: true, approve: false, export: true },
+      inventory:         { view: true, create: true, edit: true, delete: false, export: true },
+      reels:             { view: true, create: true, edit: true, delete: false },
+      fee_adjustments:   { view: true, create: true, edit: true, approve: false, export: true },
       attendance:        { view: true, mark: true, edit: true, export: true },
       nap_tracking:      { view: true, mark: true, edit: true },
       pickup_auth:       { view: true, create: true, edit: true, approve: true },
@@ -450,6 +569,8 @@ const SYSTEM_ROLES = [
       communications:    { view: true, create: true, edit: true, delete: false },
       incidents:         { view: true, create: true, edit: true, approve: true },
       care_hygiene:      { view: true, mark: true, edit: true },
+      medication:        { view: true, mark: true, edit: true },
+      parent_chat:       { view: true },
       observations:      { view: true, create: true, edit: true, delete: true },
       holidays:      { view: true },
       notices:       { view: true },
@@ -465,6 +586,33 @@ const SYSTEM_ROLES = [
       // invoice, crediting one and reversing a payment, which is why the
       // accountant below has every other action but not this one.
       billing:       { view: true, create: true, edit: true, delete: true },
+      // Visitor Management: the front desk's gate log. One permission: whoever
+      // holds the page signs visitors in and out and books expected ones.
+      visitors:      { view: true },
+      // Digital Forms & Consent: writing, sending and closing forms speaks for
+      // the school (routes/consentFormRoutes.js keeps those to this tier).
+      consent_forms: { view: true, create: true, edit: true, delete: true },
+      // Lesson Plans & Curriculum: the year plan, deleting plans and other
+      // people's library activities are this tier (routes/lessonPlanRoutes.js).
+      lesson_plans:  { view: true, create: true, edit: true, delete: true },
+      // Home activities: weekly ideas sent to a class's families (routes/homeActivityRoutes.js).
+      home_activities: { view: true, create: true, edit: true, delete: true },
+      // Timetable: weekly schedules per class and day changes (routes/timetableRoutes.js).
+      timetable:     { view: true, create: true, edit: true, delete: true },
+      // Staff Checklists: build checklists, start onboarding, see compliance.
+      staff_checklists: { view: true },
+      staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+      // Staff Hiring & Training: openings and applicants, trainings, records, sessions, courses.
+      staff_hiring:   { view: true, create: true, edit: true, approve: true, delete: true },
+      staff_training: { view: true },
+      staff_training_manage: { view: true, create: true, edit: true, delete: true },
+      // Transport: routes, stops, riders and trips with the van's live location (routes/transportRoutes.js).
+      transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+      // Vaccination & growth: IAP schedule, dose records and verification, height/weight vs WHO (routes/vaccinationRoutes.js).
+      vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
+      // Assessments: reviewing, publishing, the checklist and terms are this
+      // tier (routes/assessmentRoutes.js); teachers rate and submit.
+      assessments:   { view: true, create: true, edit: true, delete: true },
     },
   },
   {
@@ -473,7 +621,7 @@ const SYSTEM_ROLES = [
     description: "Daily classroom and student care operations",
     color:       "#059669",
     isSystem:    true,
-    homeRoute:   "/attendance",
+    homeRoute:   "/child-presence",
     permissions: {
       dashboard:         { view: true },
       students:          { view: true, create: false, edit: false, delete: false, export: false },
@@ -489,6 +637,28 @@ const SYSTEM_ROLES = [
       // Classroom) — these three were the ones with nowhere to be granted.
       incidents:         { view: true, create: true },
       care_hygiene:      { view: true, mark: true, edit: true },
+      // Teachers give doses; stopping a parent's request is admin-tier.
+      medication:        { view: true, mark: true },
+      // Teachers see who in their class has signed and remind the rest.
+      consent_forms:     { view: true },
+      // Teachers plan their class's weeks, tick activities done and share them.
+      lesson_plans:      { view: true, create: true, edit: true },
+      // Teachers send their class home activities and answer families.
+      home_activities:   { view: true, create: true, edit: true },
+      // Teachers see their class's timetable; admins build it.
+      timetable:         { view: true },
+      // Staff Training: their own training, certificates and courses.
+      staff_training:    { view: true },
+      // Staff Checklists: ticks the duty lists assigned to them.
+      staff_checklists:  { view: true },
+      // Teachers can run a van trip (attendant on the phone) and see the routes.
+      transport:         { view: true, mark: true },
+      // Teachers record doses from the card and measure height and weight.
+      vaccination_growth: { view: true, mark: true },
+      // Teachers rate their class, write remarks and submit for review.
+      assessments:       { view: true, create: true, edit: true },
+      // Conversations belong to the centre: teachers read and reply too.
+      parent_chat:       { view: true },
       observations:      { view: true, create: true, edit: true },
       holidays:      { view: true },
       notices:       { view: true },
@@ -516,6 +686,10 @@ const SYSTEM_ROLES = [
       // and records payments. No "delete", so voiding an invoice, crediting
       // one and reversing a payment stay with the owner/admin tier.
       billing:    { view: true, create: true, edit: true, delete: false },
+      // Staff Training: their own training, certificates and courses.
+      staff_training:    { view: true },
+      // Staff Checklists: ticks the duty lists assigned to them.
+      staff_checklists: { view: true },
     },
   },
   {
@@ -534,6 +708,17 @@ const SYSTEM_ROLES = [
       // cash or UPI payment just handed over. Cannot raise an invoice, edit
       // the catalogue, or unwind a payment once recorded.
       billing:     { view: true, create: true, edit: false, delete: false },
+      // Visitor Management: the front desk's gate log. One permission: whoever
+      // holds the page signs visitors in and out and books expected ones.
+      visitors:      { view: true },
+      // Staff Training: their own training, certificates and courses.
+      staff_training:    { view: true },
+      // Staff Checklists: ticks the duty lists assigned to them.
+      staff_checklists: { view: true },
+      // Transport: the front desk can run a van trip and see the routes.
+      transport:     { view: true, mark: true },
+      // The front desk collects vaccination cards: records and verifies doses.
+      vaccination_growth: { view: true, mark: true, approve: true },
     },
   },
 ];
@@ -541,6 +726,17 @@ const SYSTEM_ROLES = [
 // Default Staff HR access (config/hrRoleDefaults.js) — kept in one place so
 // SYSTEM_ROLES, the emulator seed and the top-up script cannot drift apart.
 for (const r of SYSTEM_ROLES) r.permissions = withHrDefaults(r.roleId, r.permissions);
+
+// Pages a built-in role has always had (STATIC_ROLE_PERMS) are ticked as
+// modules in its default permissions, so new schools see them on Roles &
+// Permissions and can switch them off. See services/accessVisibility.js.
+const VISIBLE_ACCESS_ROLES = new Set(["admin", "center_owner", "center_admin", "teacher", "accountant", "reception"]);
+function withVisibleAccess(roleId, permissions) {
+  if (!VISIBLE_ACCESS_ROLES.has(roleId)) return permissions;
+  const { add } = planVisibleAccess({ permissions, hiddenKeys: STATIC_ROLE_PERMS[roleId] || [], moduleRouteMap: MODULE_ROUTE_MAP });
+  return applyVisibleAccess(permissions, add);
+}
+for (const r of SYSTEM_ROLES) r.permissions = withVisibleAccess(r.roleId, r.permissions);
 
 // ── Seed default roles for a school ──────────────────────────────────────────
 async function seedDefaultRoles(schoolId) {
@@ -847,7 +1043,8 @@ module.exports = {
   invalidateCacheAll,
   deriveRouteKeys,
   SYSTEM_ROLES,
-  // Read-only, for scripts/reportHiddenAccess.js.
+  withVisibleAccess,
+  // Read-only, for scripts/reportHiddenAccess.js and makeAccessVisible.js.
   STATIC_ROLE_PERMS,
   MODULE_ROUTE_MAP,
   getAuditLogs,

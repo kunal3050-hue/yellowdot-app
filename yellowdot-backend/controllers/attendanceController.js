@@ -3,7 +3,6 @@
  *
  * GET  /api/attendance               — list records (date, class filters)
  * POST /api/attendance/mark          — upsert attendance
- * PUT  /api/attendance/:id/checkout  — update check-out time
  * GET  /api/attendance/summary       — live stats for a date
  * GET  /api/attendance/inside        — students currently inside school
  * GET  /api/attendance/history       — historical records (date range filter)
@@ -13,11 +12,14 @@
  */
 
 const svc        = require("../services/attendanceService");
+const milestones = require("../services/milestoneService");
+const gateSvc    = require("../services/parentAttendanceService");
 const { schoolToday } = require("../utils/schoolDate");
 const studentSvc = require("../services/studentService");
 const QRCode     = require("qrcode");
 const notif      = require("../services/notificationService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { text } = require("../services/notificationText");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -46,17 +48,20 @@ async function getAttendance(req, res) {
   try {
     const { schoolId, centerId } = resolveCtx(req);
     const bypassCenter = ["developer", "super_admin", "admin"].includes(req.user?.role);
-    const { date, class: cls } = req.query;
-    const targetDate = date || schoolToday();
+    const { date, class: cls, studentId } = req.query;
+    // One child with no date means that child's history; otherwise it is today.
+    const targetDate = date || (studentId ? undefined : schoolToday());
     const result = await svc.getAttendance({
       date: targetDate,
       class: cls || undefined,
+      studentId: studentId || undefined,
       schoolId,
       centerId: bypassCenter ? undefined : centerId,
     });
     // getAttendance returns { entries } or an array — normalise
     const entries = Array.isArray(result) ? result : (result.entries || []);
-    res.json({ success: true, date: targetDate, entries });
+    if (studentId) entries.sort((a, b) => b.date.localeCompare(a.date));
+    res.json({ success: true, date: targetDate || "", entries });
   } catch (e) {
     logErr("GET /api/attendance", e);
     res.status(500).json({ success: false, error: e.message });
@@ -94,44 +99,18 @@ async function markAttendance(req, res) {
     notif.notifyAsync(() => notif.fireForStudent(studentId, schoolId, {
       type:     notif.TYPES.ATTENDANCE_MARKED,
       childId:  studentId,
-      title:    status === "Present" ? `${studentName || studentId} is at school` : `Attendance update for ${studentName || studentId}`,
-      message:  status === "Present"
-        ? `${studentName || studentId} was marked Present at Yellow Dot Preschool.`
-        : `${studentName || studentId} was marked ${status} today.`,
+      ...(status === "Present"
+        ? text("attendancePresent", { name: studentName || studentId })
+        : text("attendanceOther", { name: studentName || studentId, status })),
       deepLink: "/parent-attendance",
     }));
+
+    // First Day / 30 / 100 Days. Fire-and-forget: never fails or slows the mark.
+    milestones.onAttendanceMarked({ studentId, schoolId, status, date: entry.date });
 
     res.json({ success: true, message: "Attendance saved.", entry });
   } catch (e) {
     logErr("POST /api/attendance/mark", e);
-    res.status(500).json({ success: false, error: e.message });
-  }
-}
-
-// ════════════════════════════════════════════════════════════════════
-// PUT /api/attendance/:id/checkout
-// ════════════════════════════════════════════════════════════════════
-async function checkOut(req, res) {
-  try {
-    const existing = await svc.getEntry(req.params.id);
-    if (!existing || !checkTenantAccess(req, existing).allowed) {
-      return res.status(404).json({ success: false, error: "Entry not found." });
-    }
-    const entry = await svc.checkOut(req.params.id);
-    if (!entry) return res.status(404).json({ success: false, error: "Entry not found." });
-
-    const { schoolId: eSchool } = resolveCtx(req);
-    notif.notifyAsync(() => notif.fireForStudent(entry.studentId, entry.schoolId || eSchool, {
-      type:     notif.TYPES.CHILD_CHECKED_OUT,
-      childId:  entry.studentId,
-      title:    `${entry.studentName || entry.studentId} checked out`,
-      message:  `${entry.studentName || entry.studentId} has checked out at ${entry.checkOut}.`,
-      deepLink: "/parent-attendance",
-    }));
-
-    res.json({ success: true, message: "Check-out recorded.", entry });
-  } catch (e) {
-    logErr("PUT /api/attendance/:id/checkout", e);
     res.status(500).json({ success: false, error: e.message });
   }
 }
@@ -233,53 +212,62 @@ async function processQRScan(req, res) {
 
     // Look up student from Firestore
     const student = await studentSvc.getOne(studentId);
-    if (!student) {
+    if (!checkTenantAccess(req, student).allowed) {
       return res.status(404).json({
         success: false,
         error: `Student '${studentId}' not found in the system.`,
       });
     }
 
-    const result = await svc.processQRScan({
-      studentId:   student.studentId,
-      studentName: student.studentName,
-      class:       student.class,
-      center:      student.center || centerId || "",
-      centerId:    student.centerId || centerId || "",
-      schoolId:    student.schoolId || schoolId,
-      markedBy:    actorUserId,
-    });
+    // A badge says who the child is, never who is taking them. So a scan can
+    // bring a child in, but it can never let one out: the second scan of the
+    // day used to check the child out with no collector recorded at all.
+    const today = await svc.getEntry(svc.buildEntryId(schoolToday(), student.studentId));
+    const here  = today && today.status !== "Absent" && today.checkIn;
+    const who   = {
+      studentId: student.studentId, studentName: student.studentName,
+      id: student.studentId, name: student.studentName, class: student.class,
+    };
 
-    const actionMsg = {
-      checkin:     `✅ ${student.studentName} checked IN at ${result.record.checkIn}`,
-      checkout:    `👋 ${student.studentName} checked OUT at ${result.record.checkOut}`,
-      already_out: `ℹ️  ${student.studentName} already checked in and out today.`,
-    }[result.action] || "Action recorded.";
-
-    if (result.action === "checkin") {
-      notif.notifyAsync(() => notif.fireForStudent(student.studentId, student.schoolId || schoolId, {
-        type:     notif.TYPES.CHILD_CHECKED_IN,
-        childId:  student.studentId,
-        title:    `${student.studentName} arrived at school`,
-        message:  `${student.studentName} has checked in at Yellow Dot Preschool at ${result.record.checkIn}.`,
-        deepLink: "/parent-attendance",
-      }));
-    } else if (result.action === "checkout") {
-      notif.notifyAsync(() => notif.fireForStudent(student.studentId, student.schoolId || schoolId, {
-        type:     notif.TYPES.CHILD_CHECKED_OUT,
-        childId:  student.studentId,
-        title:    `${student.studentName} checked out`,
-        message:  `${student.studentName} has checked out at ${result.record.checkOut}.`,
-        deepLink: "/parent-attendance",
-      }));
+    if (here && today.checkOut) {
+      return res.json({
+        success: true, action: "already_out", student: who, entry: today,
+        message: `${student.studentName} has already been checked in and out today.`,
+      });
+    }
+    if (here) {
+      return res.json({
+        success: true, action: "choose_collector", student: who, entry: today,
+        message: `${student.studentName} is here. Choose who is collecting.`,
+      });
     }
 
+    const event = await gateSvc.record({
+      studentId:    student.studentId,
+      studentName:  student.studentName,
+      studentClass: student.class || "",
+      parentName:   "QR badge",
+      relation:     "Staff",
+      action:       "Check_In",
+      selfieImage:  "staff-checkin",
+      faceDetected: "true",
+      attendanceMethod: "QR",
+    }, { schoolId, centerId: student.centerId || centerId, actorUserId });
+
+    const at = new Date(event.createdAt).toLocaleTimeString("en-IN", {
+      hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata",
+    });
+    notif.notifyAsync(() => notif.fireForStudent(student.studentId, schoolId, {
+      type:     notif.TYPES.CHILD_CHECKED_IN,
+      childId:  student.studentId,
+      ...text("checkedIn", { name: student.studentName, time: at }),
+      deepLink: "/parent-attendance",
+    }));
+
     res.json({
-      success: true,
-      action:  result.action,
-      message: actionMsg,
-      student: { id: student.studentId, name: student.studentName, class: student.class },
-      entry:   result.record,
+      success: true, action: "checkin", student: who,
+      entry: { ...event, selfieImage: "<<stored>>" },
+      message: `${student.studentName} checked in at ${at}.`,
     });
   } catch (e) {
     logErr("POST /api/attendance/qr-scan", e);
@@ -364,7 +352,6 @@ async function generateBatchQR(req, res) {
 module.exports = {
   getAttendance,
   markAttendance,
-  checkOut,
   getSummary,
   getInsideNow,
   getHistory,

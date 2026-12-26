@@ -21,8 +21,10 @@ const incSvc   = require("../services/incidentService");
 const userSvc  = require("../services/userService");
 const { authenticate, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const notif    = require("../services/notificationService");
+const staffNotif = require("../services/staffNotificationService");
 const studentSvc = require("../services/studentService");
 const { checkIncidentAccess } = require("../middleware/incidentAccess");
+const { text } = require("../services/notificationText");
 
 // Staff-only end to end: blockUnknown + staffOnly reject "unknown" and
 // "parent" roles at the door. Parents get incident data exclusively through
@@ -32,12 +34,26 @@ router.use("/api/incidents", authenticate, blockUnknown, staffOnly);
 
 // ── Helpers ────────────────────────────────────────────────────────
 
-async function notifyParentForStudent(studentId, schoolId, type, { title, message, deepLink }) {
+async function notifyParentForStudent(studentId, schoolId, type, { title, message, template, deepLink }) {
   try {
     notif.notifyAsync(() =>
-      notif.fireForStudent(studentId, schoolId, { type, title, message, deepLink })
+      notif.fireForStudent(studentId, schoolId, { type, title, message, template, deepLink })
     );
   } catch { /* non-critical */ }
+}
+
+const VALID_SEVERITIES = ["low", "medium", "high", "critical"];
+
+/**
+ * Resolve a student for an incident, scoped to the caller's school.
+ * Returns null when the student doesn't exist OR belongs to another tenant
+ * (both surface as the same 400 so IDs can't be probed across schools).
+ */
+async function resolveStudentForSchool(studentId, schoolId) {
+  if (!studentId) return null;
+  const student = await studentSvc.getOne(studentId);
+  if (!student || student.schoolId !== schoolId) return null;
+  return student;
 }
 
 // ── Dashboard stats ────────────────────────────────────────────────
@@ -55,8 +71,13 @@ router.get("/api/incidents/dashboard", async (req, res) => {
 
 router.get("/api/incidents/staff", async (req, res) => {
   try {
-    const users = await userSvc.listUsers({ schoolId: req.user.schoolId, status: "active" });
-    const staff = users.filter(u => u.role !== "parent");
+    // userService exposes getAll (there is no listUsers — calling it threw,
+    // so this endpoint always 500'd and the witness selector never rendered).
+    const users = await userSvc.getAll({ schoolId: req.user.schoolId, status: "active" });
+    // Only what the witness selector needs — no emails/phones to every staff role.
+    const staff = users
+      .filter(u => u.role !== "parent" && u.role !== "unknown" && u.name)
+      .map(u => ({ userId: u.userId, name: u.name, role: u.role }));
     res.json({ staff });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -90,18 +111,28 @@ router.post("/api/incidents", async (req, res) => {
     if (!studentId || !incidentType || !incidentDate || !location || !description || !actionTaken) {
       return res.status(400).json({ error: "studentId, incidentType, incidentDate, location, description, actionTaken are required" });
     }
+    if (severity && !VALID_SEVERITIES.includes(severity)) {
+      return res.status(400).json({ error: "Invalid severity" });
+    }
 
-    const incident = await incSvc.createIncident(req.body, { schoolId: req.user.schoolId, actorUserId: req.user?.userId });
+    const student = await resolveStudentForSchool(studentId, req.user.schoolId);
+    if (!student) return res.status(400).json({ error: "Student not found" });
+
+    const incident = await incSvc.createIncident(
+      { ...req.body, studentName: student.studentName, classId: student.class || "" },
+      { schoolId: req.user.schoolId, actorUserId: req.user?.userId },
+    );
 
     if (incident.notifyParent) {
       const isCritical = incident.severity === "critical";
 
       notifyParentForStudent(studentId, req.user.schoolId, isCritical ? notif.TYPES.CRITICAL_INCIDENT : notif.TYPES.INCIDENT_REPORTED, {
-        title:    isCritical ? `⚠️ Critical Incident: ${incident.incidentType}` : `Incident Report: ${incident.incidentType}`,
-        message:  `An incident involving your child was reported on ${incident.incidentDate}. Please check the Parent App for details.`,
+        ...text(isCritical ? "incidentCritical" : "incidentReported", { incidentType: incident.incidentType, date: incident.incidentDate }),
         deepLink: "/parent-incidents",
       });
     }
+
+    staffNotif.incidentReported(incident, { centerId: student.centerId, actor: req.user });
 
     res.status(201).json({ incident });
   } catch (e) {
@@ -130,13 +161,30 @@ router.put("/api/incidents/:id", async (req, res) => {
     const existing = await incSvc.getIncident(req.params.id);
     if (!checkIncidentAccess(req, existing).allowed) return res.status(404).json({ error: "Incident not found" });
 
-    const incident = await incSvc.updateIncident(req.params.id, req.body, { actorUserId: req.user?.userId });
+    if (req.body.severity !== undefined && !VALID_SEVERITIES.includes(req.body.severity)) {
+      return res.status(400).json({ error: "Invalid severity" });
+    }
+
+    const patch = { ...req.body };
+    // Re-assigning the report to a different child (e.g. wrong child picked)
+    // used to be silently dropped. Allow it, tenant-checked, and keep the
+    // denormalised name/class in step.
+    if (patch.studentId !== undefined && patch.studentId !== existing.studentId) {
+      const student = await resolveStudentForSchool(patch.studentId, req.user.schoolId);
+      if (!student) return res.status(400).json({ error: "Student not found" });
+      patch.studentName = student.studentName;
+      patch.classId     = student.class || "";
+    } else {
+      delete patch.studentId;
+      delete patch.studentName;
+    }
+
+    const incident = await incSvc.updateIncident(req.params.id, patch, { actorUserId: req.user?.userId });
     if (!incident) return res.status(404).json({ error: "Incident not found" });
 
     if (incident.notifyParent) {
       notifyParentForStudent(incident.studentId, req.user.schoolId, notif.TYPES.INCIDENT_UPDATED, {
-        title:    `Incident Update: ${incident.incidentType}`,
-        message:  "The incident report for your child has been updated. Please check the Parent App.",
+        ...text("incidentUpdated", { incidentType: incident.incidentType }),
         deepLink: "/parent-incidents",
       });
     }

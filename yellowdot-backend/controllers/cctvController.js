@@ -17,6 +17,7 @@ const svc       = require("../services/cctvService");
 const testSvc   = require("../services/cameraTestService");
 const verifySvc = require("../services/cameraVerifyService");
 const resolver  = require("../services/cctvAccessResolver");
+const { cameraLimitFor } = require("../services/planLimits");
 const session   = require("../services/streamSessionService");
 const securitySvc   = require("../services/securityService");
 const studentSvc    = require("../services/studentService");
@@ -126,6 +127,9 @@ async function addCamera(req, res) {
     if (!timeline.length && !classroom && !(classrooms && classrooms.length))
       return res.status(400).json({ success: false, message: "At least one classroom time slot (timeline) is required." });
     if (!streamUrl)  return res.status(400).json({ success: false, message: "streamUrl is required." });
+
+    const limit = await cameraLimitFor(req.tenant);
+    if (limit) return res.status(409).json({ success: false, ...limit });
 
     const camera = await svc.create(
       {
@@ -455,16 +459,17 @@ async function parentLiveToken(req, res) {
     const linkedId = user.student?.studentId;
     if (!linkedId) { await auditDeny("not-linked"); return res.status(403).json({ success: false, error: "No student linked to this account.", reason: "not-linked" }); }
 
-    // School-hours / master switch
-    const window = await parentSettings.isParentViewingOpen();
+    const child = await studentSvc.getOne(linkedId);
+    if (!child) { await auditDeny("child-missing", linkedId); return res.status(404).json({ success: false, error: "Linked student not found.", reason: "child-missing" }); }
+
+    // School-hours / master switch, as set by the child's own school
+    const window = await parentSettings.isParentViewingOpen(child.schoolId);
     if (!window.open) {
       await auditDeny(window.reason, linkedId);
       return res.status(403).json({ success: false, error: "Live viewing is not available right now.", reason: window.reason });
     }
 
-    // Resolve child + presence
-    const child = await studentSvc.getOne(linkedId);
-    if (!child) { await auditDeny("child-missing", linkedId); return res.status(404).json({ success: false, error: "Linked student not found.", reason: "child-missing" }); }
+    // Presence
     const childCtx = { studentId: linkedId, classroom: child.class || child.Class || "", centerId: child.centerId || child.center || "", schoolId: child.schoolId };
     const presence = await securitySvc.getChildStatus(linkedId, { schoolId: child.schoolId, centerId: childCtx.centerId });
 
@@ -566,12 +571,13 @@ async function parentCameras(req, res) {
 
 // ── GET/PUT /api/cctv/parent/settings (admin) ──────────────────────
 async function getParentSettings(req, res) {
-  try { res.json({ success: true, settings: await parentSettings.getSettings() }); }
+  try { res.json({ success: true, settings: await parentSettings.getSettings(resolveCtx(req).schoolId) }); }
   catch (e) { logErr("GET /api/cctv/parent/settings", e); res.status(500).json({ success: false, error: e.message }); }
 }
 async function updateParentSettings(req, res) {
   try {
-    const saved = await parentSettings.saveSettings(req.body || {}, req.user?.userId || "system");
+    const { schoolId, actorUserId } = resolveCtx(req);
+    const saved = await parentSettings.saveSettings(schoolId, req.body || {}, actorUserId);
     res.json({ success: true, settings: saved });
   } catch (e) { logErr("PUT /api/cctv/parent/settings", e); res.status(500).json({ success: false, error: e.message }); }
 }

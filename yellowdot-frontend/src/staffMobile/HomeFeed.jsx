@@ -29,46 +29,49 @@ import { useNavigate } from "react-router-dom";
 import { colors, spacing, radius, shadows, typography } from "../theme/staffMobile";
 import { useVisibleWidgets, useWidget } from "../platform/widgets";
 import { useAuth } from "../contexts/AuthContext";
-import { ROLE_LABELS } from "../config/permissions";
 import communicationService from "../services/communicationService";
 import FeedCard from "./components/FeedCard";
 import ActivityTimeline from "./components/ActivityTimeline";
 import { schoolToday } from "../utils/schoolDate";
+import { formatDate } from "../i18n/format";
+import { useTranslation } from "react-i18next";
+import { roleName } from "./names";
 
 const todayISO = () => schoolToday();
 
-function greeting() {
+function greeting(t) {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
+  if (h < 12) return t("home.morning");
+  if (h < 17) return t("home.afternoon");
+  return t("home.evening");
 }
 
 /** "15 Aug 2026" */
 function fmtDate(iso) {
   const d = new Date(`${iso}T00:00:00`);
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return isNaN(d.getTime()) ? iso : formatDate(d, { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** "15 days remaining" / "Tomorrow" / "Today" */
-function countdown(startDate) {
+function countdown(startDate, t) {
   const today = new Date(`${todayISO()}T00:00:00`);
   const start = new Date(`${startDate}T00:00:00`);
   const days = Math.round((start - today) / 86400000);
-  if (days > 1) return `${days} days remaining`;
-  if (days === 1) return "Tomorrow";
-  return "Today";
+  if (days > 1) return t("home.daysLeft", { count: days });
+  if (days === 1) return t("common:time.tomorrow");
+  return t("common:time.today");
 }
 
 function holidayTile(iso) {
   const d = new Date(`${iso}T00:00:00`);
   if (isNaN(d.getTime())) return { mon: "", day: "" };
-  return { mon: d.toLocaleDateString("en-US", { month: "short" }).toUpperCase(), day: String(d.getDate()).padStart(2, "0") };
+  return { mon: formatDate(d, { month: "short" }).toUpperCase(), day: String(d.getDate()).padStart(2, "0") };
 }
 
 /** The single nearest upcoming holiday — never past, never more than one. */
 function NextHoliday() {
   const navigate = useNavigate();
+  const { t } = useTranslation("staff");
   const { can } = useAuth();
   // Gated the same way the desktop Holidays sidebar link/page actually is
   // (routeKey "holidays", sidebarConfig.js) — NOT the Holidays module's
@@ -122,19 +125,34 @@ function NextHoliday() {
       </div>
       <div style={{ minWidth: 0 }}>
         <div style={{ ...typography.meta, fontWeight: typography.weight.bold, color: colors.yellow700, textTransform: "uppercase", letterSpacing: typography.tracking.wide }}>
-          Holiday
+          {t("home.holiday")}
         </div>
         <div style={{ ...typography.title, color: colors.text.primary, marginTop: 1 }}>{holiday.title}</div>
         <div style={{ ...typography.caption, color: colors.text.muted, marginTop: 1 }}>
-          {fmtDate(holiday.startDate)} · {countdown(holiday.startDate)}
+          {fmtDate(holiday.startDate)} · {countdown(holiday.startDate, t)}
         </div>
       </div>
     </div>
   );
 }
 
+/** A card's subtitle in the reader's language (widgets.js sends a key and values). */
+function widgetSub(t, view) {
+  const p = view.subParams || {};
+  const who = e => (e.staff ? t("widgets.staffName", { name: e.name }) : e.name);
+  if (view.subKey === "names") return p.list.map(who).join(", ") + (p.more ? ` +${p.more}` : "");
+  if (view.subKey === "nextBirthday") {
+    return t("widgets.sub.nextBirthday", {
+      who: who(p) + (p.others > 0 ? ` +${p.others}` : ""),
+      date: formatDate(new Date(2000, p.month, p.day), { day: "numeric", month: "short" }),
+    });
+  }
+  return t(`widgets.sub.${view.subKey}`, p);
+}
+
 function WidgetCard({ widget }) {
   const navigate = useNavigate();
+  const { t } = useTranslation("staff");
   const { loading, error, view } = useWidget(widget);
 
   if (loading) {
@@ -146,15 +164,16 @@ function WidgetCard({ widget }) {
     );
   }
 
-  const subtitle = error ? "Couldn't load right now" : (view?.sub || widget.description);
-  const meta = error ? "—" : (view?.value ?? "—");
+  const description = t(`widgets.${widget.id}.description`, { defaultValue: widget.description });
+  const subtitle = error ? t("home.loadFailed") : (view?.subKey ? widgetSub(t, view) : (view?.sub || description));
+  const meta = error ? "—" : view?.days != null ? t("widgets.days", { count: view.days }) : (view?.value ?? "—");
   const tone = error ? "neutral" : (view?.tone || "neutral");
 
   return (
     <FeedCard
       icon={widget.icon}
       tone={tone}
-      title={widget.title}
+      title={t(`widgets.${widget.id}.title`, { defaultValue: widget.title })}
       subtitle={subtitle}
       meta={meta}
       onClick={widget.destination ? () => navigate(widget.destination) : undefined}
@@ -166,16 +185,17 @@ export default function HomeFeed() {
   const widgets = useVisibleWidgets();
   const { user, role } = useAuth();
   const firstName = (user?.name || "").split(" ")[0];
-  const roleLabel = ROLE_LABELS[role] || role;
+  const { t } = useTranslation("staff");
+  const roleLabel = roleName(role);
 
   return (
     <div style={{ padding: `${spacing.lg}px ${spacing.lg}px 0` }}>
       <div style={{ marginBottom: spacing.lg }}>
         <div style={{ ...typography.caption, color: colors.text.muted }}>
-          {greeting()}{firstName ? `, ${firstName}` : ""} 👋
+          {greeting(t)}{firstName ? `, ${firstName}` : ""} 👋
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
-          <div style={{ ...typography.hero, color: colors.text.primary }}>Your day</div>
+          <div style={{ ...typography.hero, color: colors.text.primary }}>{t("home.yourDay")}</div>
           {roleLabel && (
             <span style={{
               ...typography.meta, fontWeight: typography.weight.bold,
@@ -197,8 +217,8 @@ export default function HomeFeed() {
           border: `1px dashed ${colors.surface.border}`, borderRadius: 20,
           color: colors.text.muted,
         }}>
-          <div style={{ ...typography.title, marginBottom: 4 }}>Nothing to show here yet</div>
-          <div style={{ ...typography.caption }}>Your account doesn't have access to any dashboard insights.</div>
+          <div style={{ ...typography.title, marginBottom: 4 }}>{t("home.emptyTitle")}</div>
+          <div style={{ ...typography.caption }}>{t("home.emptyBody")}</div>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>

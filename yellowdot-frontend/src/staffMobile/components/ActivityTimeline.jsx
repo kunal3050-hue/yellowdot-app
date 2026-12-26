@@ -26,6 +26,10 @@ import attendanceService from "../../services/attendanceService";
 import { getCareHistory } from "../../services/careService";
 import { getIncidents } from "../../services/incidentService";
 import { schoolToday, schoolDaysAgo } from "../../utils/schoolDate";
+import { formatTime } from "../../i18n/format";
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../../i18n/values";
+import i18n from "../../i18n";
 
 // The school's day. The UTC date names yesterday until 05:30 IST, which
 // asked the server for the previous day's register.
@@ -39,7 +43,7 @@ function fmtTime(iso) {
   // as the office does on the desktop page.
   return isNaN(d.getTime())
     ? ""
-    : d.toLocaleTimeString("en-IN", {
+    : formatTime(d, {
         timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true,
       });
 }
@@ -70,9 +74,9 @@ function dayBucket(iso) {
   // from this morning would file itself under "Yesterday".
   const d = new Date(iso);
   const day = isNaN(d.getTime()) ? (iso || "").slice(0, 10) : schoolToday(d);
-  if (day === todayISO()) return "Today";
-  if (day === yesterdayISO()) return "Yesterday";
-  return "Earlier this week";
+  if (day === todayISO()) return "today";
+  if (day === yesterdayISO()) return "yesterday";
+  return "earlier";
 }
 
 async function loadAttendance(can) {
@@ -83,7 +87,8 @@ async function loadAttendance(can) {
       id: `att-${e.studentId}-${e.checkIn || e.date}`,
       icon: CalendarCheck,
       tone: "good",
-      title: `${e.studentName} marked ${e.status}`,
+      // Titles are worded at render time, so they follow a language change.
+      title: t => t("timeline.marked", { name: e.studentName, status: translateValue("status", e.status) }),
       subtitle: e.class,
       timestamp: attendanceInstant(e),
       // Absent: there is a day but no moment. Sort by the day, print
@@ -104,7 +109,7 @@ async function loadCare(can) {
       id: `care-${r.logId}`,
       icon: Heart,
       tone: "neutral",
-      title: `${r.studentName} — ${r.type}`,
+      title: t => t("timeline.care", { name: r.studentName, type: translateValue("care", r.type) }),
       subtitle: r.notes,
       timestamp: r.loggedAt,
     }));
@@ -122,8 +127,8 @@ async function loadIncidents(can) {
       id: `inc-${i.id}`,
       icon: AlertTriangle,
       tone: "bad",
-      title: i.title || `Incident — ${i.studentName || "student"}`,
-      subtitle: i.status,
+      title: i.title || (t => t("timeline.incident", { name: i.studentName || t("timeline.student") })),
+      subtitle: i18n.t(`staff:incidents.statuses.${i.status}`, { defaultValue: i.status || "" }),
       timestamp: i.createdAt || i.date,
     }));
   } catch {
@@ -138,6 +143,7 @@ const TONE_COLOR = {
 };
 
 function Row({ item }) {
+  const { t } = useTranslation("staff");
   const Icon = item.icon;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: spacing.md, padding: `${spacing.sm}px 0` }}>
@@ -151,7 +157,7 @@ function Row({ item }) {
       </span>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ ...typography.caption, fontWeight: typography.weight.semibold, color: colors.text.primary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {item.title}
+          {typeof item.title === "function" ? item.title(t) : item.title}
         </div>
         {item.subtitle && (
           <div style={{ ...typography.meta, color: colors.text.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -167,6 +173,7 @@ function Row({ item }) {
 }
 
 export default function ActivityTimeline() {
+  const { t } = useTranslation("staff");
   const { can } = useAuth();
   const [items, setItems] = useState(null);
 
@@ -196,14 +203,14 @@ export default function ActivityTimeline() {
   return (
     <div style={{ marginTop: spacing.lg }}>
       <div style={{ ...typography.caption, fontWeight: typography.weight.semibold, color: colors.text.muted, marginBottom: spacing.sm }}>
-        RECENT ACTIVITY
+        {t("timeline.recent")}
       </div>
       <div style={{ background: colors.surface.card, borderRadius: radius.card, padding: `0 ${spacing.lg}px`, boxShadow: "0 1px 3px rgba(31,29,24,0.06)" }}>
         {[...groups.entries()].map(([bucket, rows], gi) => (
           <div key={bucket}>
             {gi > 0 && <div style={{ height: 1, background: colors.surface.border, margin: `${spacing.xs}px 0` }} />}
             <div style={{ ...typography.meta, color: colors.text.faint, fontWeight: typography.weight.bold, paddingTop: spacing.sm }}>
-              {bucket.toUpperCase()}
+              {t(`timeline.${bucket}`)}
             </div>
             {rows.map(item => <Row key={item.id} item={item} />)}
           </div>

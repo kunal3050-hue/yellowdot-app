@@ -248,6 +248,7 @@ function renderInvoice({ invoice, settings, school } = {}, { asOf = today() } = 
       ["Class", invoice.class],
       ["Raised on", prettyDate(invoice.invoiceDate)],
       ["Payable by", prettyDate(invoice.dueDate)],
+      ...(invoice.gstin ? [["GSTIN", invoice.gstin]] : []),
     ]);
 
     lineTable(
@@ -259,11 +260,16 @@ function renderInvoice({ invoice, settings, school } = {}, { asOf = today() } = 
       })),
       {
         totals: [
+          ...((invoice.adjustments || []).length || (invoice.taxRows || []).length
+            ? [{ label: (invoice.taxRows || []).length ? "Before GST" : "Subtotal", amount: invoice.subtotal }]
+            : []),
+          // GST per fee type, CGST and SGST half the rate each (feePricing.computeGst).
+          ...(invoice.taxRows || []).flatMap(t => [
+            { label: `CGST ${t.rate / 2}% on ${t.feeType}`, amount: t.cgst },
+            { label: `SGST ${t.rate / 2}% on ${t.feeType}`, amount: t.sgst },
+          ]),
           ...((invoice.adjustments || []).length
-            ? [
-                { label: "Subtotal", amount: invoice.subtotal },
-                { label: "Credit notes", amount: invoice.adjustmentTotal },
-              ]
+            ? [{ label: "Credit notes", amount: invoice.adjustmentTotal }]
             : []),
           { label: "Total", amount: invoice.totalAmount, strong: true },
           { label: "Received", amount: invoice.paidAmount },

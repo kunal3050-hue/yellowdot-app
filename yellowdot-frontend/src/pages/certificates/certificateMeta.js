@@ -96,16 +96,16 @@ export function todayISO() {
 }
 
 /**
- * Indian preschool academic year (June 1 → May 31), mirroring
+ * The school's academic year (April 1 → March 31), mirroring
  * yellowdot-backend/utils/academicYear.js. Shown as a read-only hint while
  * issuing so staff can see which year a back-dated certificate lands in — a
- * March date and an April date are the same year, a June date is not.
+ * February date and a March date are the same year, an April date is not.
  */
 export function academicYearOf(dateISO) {
   const d = dateISO ? new Date(`${dateISO}T00:00:00`) : new Date();
   if (Number.isNaN(d.getTime())) return "";
   const year  = d.getFullYear();
-  const start = d.getMonth() + 1 >= 6 ? year : year - 1;
+  const start = d.getMonth() + 1 >= 4 ? year : year - 1;
   return `${start}-${String(start + 1).slice(2)}`;
 }
 

@@ -111,7 +111,7 @@ test("Student doesn't exist at all → not_found regardless of caller role", () 
 // ── Role classification ─────────────────────────────────────────────
 
 test("isStaffRole classifies roles correctly", () => {
-  for (const r of ["developer", "super_admin", "admin", "center_admin", "teacher", "accountant", "reception"]) {
+  for (const r of ["developer", "super_admin", "admin", "center_owner", "center_admin", "teacher", "accountant", "reception"]) {
     assert.equal(isStaffRole(r), true, `${r} should be staff`);
   }
   for (const r of ["parent", "unknown", "cctv_viewer", undefined]) {

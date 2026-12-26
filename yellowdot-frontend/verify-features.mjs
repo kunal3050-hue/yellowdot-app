@@ -112,12 +112,12 @@ async function run() {
   if (denied.enabled) { fail("precedence: explicit false override was lost"); precFails++; }
   if (!precFails) pass("Precedence correct", `${cases.length + 1} cases`);
 
-  // ── 3. Plan gating is inert at cutover ─────────────────────────────────────
-  section("3. Plan gating inert at cutover");
+  // ── 3. Plans never touch a school that is not on one ─────────────────────────────────────
+  section("3. Plans leave schools without one alone");
 
   const planGated = catalog.FEATURES.filter(f => f.minPlan != null);
   if (planGated.length) {
-    warn("Flags now plan-gated — every tenant below that plan LOSES them",
+    pass("Plan-limited features (only for schools with a planVersion)",
          planGated.map(f => `${f.key}>=${f.minPlan}`).join(", "));
   } else {
     pass("No flag is plan-gated yet", "licensing switches on deliberately, per flag");
@@ -127,7 +127,7 @@ async function run() {
     const withPlan = resolver.resolveAll({ subscriptionPlan: plan }, "production");
     const without  = resolver.resolveAll(null, "production");
     const diff = Object.keys(withPlan).filter(k => withPlan[k] !== without[k]);
-    if (diff.length) fail(`plan "${plan}" changes resolution at cutover`, diff.join(", "));
+    if (diff.length) fail(`plan "${plan}" limits a school that has no planVersion`, diff.join(", "));
   }
 
   // ── 4. Scope ladder ────────────────────────────────────────────────────────

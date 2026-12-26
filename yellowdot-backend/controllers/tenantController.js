@@ -10,6 +10,9 @@ const tenantSvc = require("../services/tenantService");
 const { auth }  = require("../firebaseAdmin");
 const { invalidateTenantCache } = require("../middleware/tenantMiddleware");
 
+const packages = require("../services/packageService");
+const { planUsage } = require("../services/planLimits");
+
 function actor(req) {
   return {
     actorUserId: req.user?.userId   || "system",
@@ -35,6 +38,36 @@ async function getTenant(req, res) {
     const tenant = await tenantSvc.getById(req.params.tenantId);
     if (!tenant) return res.status(404).json({ error: "Tenant not found" });
     res.json(tenant);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+// ── Plans and prices ───────────────────────────────────────────────────────────
+async function listPlans(req, res) {
+  try {
+    res.json(await packages.describe());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+async function savePlans(req, res) {
+  try {
+    res.json(await packages.save(req.body, actor(req)));
+  } catch (err) {
+    if (err instanceof packages.PackageError) return res.status(400).json({ error: err.message });
+    console.error("[tenantController.savePlans]", err.message);
+    res.status(500).json({ error: "Could not save the packages." });
+  }
+}
+
+// ── What a school uses and what to charge it ───────────────────────────────────
+async function getPlanUsage(req, res) {
+  try {
+    const tenant = await tenantSvc.getById(req.params.tenantId);
+    if (!tenant) return res.status(404).json({ error: "Tenant not found" });
+    res.json(await planUsage(tenant));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -183,6 +216,9 @@ async function impersonateTenant(req, res) {
 }
 
 module.exports = {
+  listPlans,
+  savePlans,
+  getPlanUsage,
   listTenants,
   getTenant,
   createTenant,

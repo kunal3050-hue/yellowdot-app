@@ -12,7 +12,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 import cctvService from "../../../services/cctvService";
 import { createTokenLoader, withStreamToken } from "../../../services/hlsStreamToken";
+import useParentProfile from "../hooks/useParentProfile";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
 
 const REFRESH_INTERVAL_MS = 90_000; // token refresh (30 s before 120 s TTL)
 const RETRY_BASE_MS       = 5_000;  // first retry delay
@@ -43,29 +46,29 @@ function isRetryable(err) {
 
 // ── Error reason → friendly message ─────────────────────────────────
 function friendlyError(err) {
-  if (!err) return "Could not connect to the camera.";
+  if (!err) return i18n.t("parent:live.err.connect");
   const r = err.reason || "";
   const m = err.message || err.error || "";
-  if (r === "parent-cctv-disabled" || r === "master-switch-off") return "Live viewing is currently disabled by the school.";
-  if (r === "outside-hours" || r === "not-school-hours")          return "Live view is only available during school hours.";
-  if (r === "outside-school-hours")                               return "Live view is only available during school hours.";
-  if (r === "child-not-present" || r === "not-checked-in")        return "Your child is not checked in today.";
-  if (r === "child-checked-out")                                  return "Your child has checked out for today.";
-  if (r === "no-camera-in-classroom" || r === "no-camera")        return "No camera is set up for your child's classroom.";
-  if (r === "no-active-slot")                                      return "No session is scheduled for this camera right now.";
-  if (r === "not-linked" || r === "no-linked-child")              return "No student is linked to your account. Contact the school.";
-  if (r === "child-missing")                                      return "Student record not found. Contact the school.";
+  if (r === "parent-cctv-disabled" || r === "master-switch-off") return i18n.t("parent:live.err.disabled");
+  if (r === "outside-hours" || r === "not-school-hours")          return i18n.t("parent:live.err.hours");
+  if (r === "outside-school-hours")                               return i18n.t("parent:live.err.hours");
+  if (r === "child-not-present" || r === "not-checked-in")        return i18n.t("parent:live.err.notCheckedIn");
+  if (r === "child-checked-out")                                  return i18n.t("parent:live.err.checkedOut");
+  if (r === "no-camera-in-classroom" || r === "no-camera")        return i18n.t("parent:live.err.noCamera");
+  if (r === "no-active-slot")                                      return i18n.t("parent:live.err.noSlot");
+  if (r === "not-linked" || r === "no-linked-child")              return i18n.t("parent:live.err.notLinked");
+  if (r === "child-missing")                                      return i18n.t("parent:live.err.childMissing");
   // Reasons the resolver can return that previously had no message at all —
   // they reached the retry branch and were never rendered.
-  if (r === "not-child-classroom")                                return "This camera isn't covering your child's classroom right now.";
-  if (r === "different-center" || r === "different-school")        return "This camera is not available for your child.";
-  if (r === "camera-unavailable")                                 return "This camera is currently unavailable.";
-  if (r === "not-parent")                                         return "This account cannot view live cameras.";
-  if (r === "engine-not-provisioned" || m.includes("ENGINE_NOT_PROVISIONED")) return "Live streaming is not enabled yet.";
+  if (r === "not-child-classroom")                                return i18n.t("parent:live.err.notClassroom");
+  if (r === "different-center" || r === "different-school")        return i18n.t("parent:live.err.differentSchool");
+  if (r === "camera-unavailable")                                 return i18n.t("parent:live.err.unavailable");
+  if (r === "not-parent")                                         return i18n.t("parent:live.err.notParent");
+  if (r === "engine-not-provisioned" || m.includes("ENGINE_NOT_PROVISIONED")) return i18n.t("parent:live.err.notProvisioned");
   // Never surface a raw server exception to a parent.
-  if (r === "server-error")                                       return "Something went wrong on our end. Please try again.";
+  if (r === "server-error")                                       return i18n.t("parent:live.err.serverError");
   if (m) return m;
-  return "Live view is not available right now.";
+  return i18n.t("parent:live.err.fallback");
 }
 
 function errIcon(reason) {
@@ -78,9 +81,29 @@ function errIcon(reason) {
   return "⚠️";
 }
 
+// ── Camera label ─────────────────────────────────────────────────────
+// Names are typed by staff, so "cam 01", "CAm 07" and "Cam 9" all turn up.
+// Bare numbered names read as "Camera 1"; a real name ("Play Area") is kept.
+function cameraLabel(cam) {
+  const name = (cam?.cameraName || "").trim();
+  const numbered = name.match(/^cam(?:era)?[\s._-]*0*(\d+)$/i);
+  if (numbered) return i18n.t("parent:live.cameraN", { n: numbered[1] });
+  return name || i18n.t("parent:live.camera");
+}
+
+// Reasons that hold for every camera, so switching camera changes nothing.
+const CHILD_WIDE_REASONS = new Set([
+  "parent-cctv-disabled", "master-switch-off",
+  "outside-hours", "not-school-hours", "outside-school-hours",
+  "child-not-present", "not-checked-in", "child-checked-out",
+  "not-linked", "no-linked-child", "child-missing", "not-parent",
+  "engine-not-provisioned",
+]);
+
 // ── Main component ───────────────────────────────────────────────────
 
 export default function LiveView() {
+  const { t } = useTranslation("parent");
   const videoRef     = useRef(null);
   const hlsRef       = useRef(null);
   const refreshTimer = useRef(null);
@@ -94,6 +117,14 @@ export default function LiveView() {
   const [cameras,   setCameras]   = useState([]);
   const [classroom, setClassroom] = useState("");
   const [activeCam, setActiveCam] = useState(null);
+
+  // The server streams the account's linked child. With one child that is
+  // certainly the one named here; with siblings it may not be, so say "your child".
+  const { children } = useParentProfile();
+  const childFirst = children?.length === 1
+    ? (children[0].studentName || "").trim().split(" ")[0]
+    : "";
+  const childRef = childFirst || t("medication.yourChild");
 
   // Player state: "loading" | "live" | "reconnecting" | "error"
   const [status,  setStatus]  = useState("loading");
@@ -173,7 +204,7 @@ export default function LiveView() {
           } else {
             destroyPlayer();
             setStatus("error");
-            setErrInfo({ message: "The camera stream keeps dropping. Please try again in a moment." });
+            setErrInfo({ message: i18n.t("parent:live.dropping") });
           }
         }
       });
@@ -187,7 +218,7 @@ export default function LiveView() {
       video.play?.().catch(() => {});
     } else {
       setStatus("error");
-      setErrInfo({ message: "Your browser cannot play this stream." });
+      setErrInfo({ message: i18n.t("parent:live.cannotPlay") });
     }
   }, [scheduleRetry, destroyPlayer]);
 
@@ -232,7 +263,7 @@ export default function LiveView() {
         REFRESH_INTERVAL_MS
       );
     } catch (e) {
-      const info = e?.response?.data || { message: "Could not load live stream." };
+      const info = e?.response?.data || { message: i18n.t("parent:live.streamFailed") };
 
       if (isRetryable(e) && retryCount.current < MAX_RETRIES) {
         // Transient — keep retrying, but hold on to `info` so that if we do give
@@ -266,9 +297,9 @@ export default function LiveView() {
         setActiveCam(first);
         activeCamRef.current = first;
         if (first) startStream(first.cameraId);
-        else { setStatus("error"); setErrInfo({ reason: "no-camera", message: "No camera in classroom." }); }
+        else { setStatus("error"); setErrInfo({ reason: "no-camera", message: t("live.err.noCamera") }); }
       } catch (e) {
-        if (!cancelled) { setStatus("error"); setErrInfo(e?.response?.data || { message: "Could not load cameras." }); }
+        if (!cancelled) { setStatus("error"); setErrInfo(e?.response?.data || { message: t("live.camerasFailed") }); }
       }
     })();
     return () => { cancelled = true; destroyPlayer(); };
@@ -298,7 +329,7 @@ export default function LiveView() {
       <div style={{ padding: `${spacing.lg}px ${spacing.xl}px ${spacing.sm}px`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div>
           <div style={{ fontSize: typography.size.xl, fontWeight: typography.weight.bold, color: colors.text.primary }}>
-            Live Camera
+            {t("modules.liveCamera")}
           </div>
           {classroom && (
             <div style={{ fontSize: typography.size.sm, color: colors.text.secondary, marginTop: 2 }}>{classroom}</div>
@@ -307,13 +338,13 @@ export default function LiveView() {
         {status === "live" && (
           <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: radius.pill, background: "#FEE2E2", border: "1px solid #FCA5A5" }}>
             <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#EF4444", animation: "yd-pulse 1.5s ease-in-out infinite" }} />
-            <span style={{ fontSize: 11, fontWeight: typography.weight.bold, color: "#B91C1C", letterSpacing: "0.05em" }}>LIVE</span>
+            <span style={{ fontSize: 11, fontWeight: typography.weight.bold, color: "#B91C1C", letterSpacing: "0.05em" }}>{t("live.live")}</span>
           </div>
         )}
       </div>
 
       {/* Camera picker — only shown when multiple cameras */}
-      {cameras.length > 1 && (
+      {cameras.length > 1 && !(status === "error" && CHILD_WIDE_REASONS.has(reason)) && (
         <div style={{ display: "flex", gap: spacing.sm, overflowX: "auto", padding: `0 ${spacing.xl}px ${spacing.sm}px`, scrollbarWidth: "none" }}>
           {cameras.map(cam => {
             const sel = cam.cameraId === activeCam?.cameraId;
@@ -327,7 +358,7 @@ export default function LiveView() {
                 boxShadow: sel ? shadows.primary : "none",
                 transition: "all 0.15s",
               }}>
-                {cam.cameraName}
+                {cameraLabel(cam)}
               </button>
             );
           })}
@@ -366,7 +397,7 @@ export default function LiveView() {
         <div style={{ margin: `${spacing.sm}px ${spacing.lg}px 0`, padding: `${spacing.sm}px ${spacing.md}px`, borderRadius: radius.lg, background: colors.surface.raised, border: `1px solid ${colors.surface.border}`, display: "flex", alignItems: "center", gap: spacing.sm }}>
           <span style={{ fontSize: 14 }}>🔒</span>
           <span style={{ fontSize: typography.size.xs, color: colors.text.secondary, lineHeight: 1.5 }}>
-            Secure · School hours only · Your child's classroom
+            {t("live.footer")}
           </span>
         </div>
       )}
@@ -374,25 +405,31 @@ export default function LiveView() {
       {/* Manual retry — only for permanent errors, not transient ones */}
       {status === "error" && !["not-linked", "child-missing"].includes(reason) && (
         <div style={{ margin: `${spacing.lg}px ${spacing.lg}px 0` }}>
+          {/* Nothing the parent can fix, so a quiet link, not a big button. */}
           <button
             onClick={() => { retryCount.current = 0; setStatus("loading"); startStream(activeCam?.cameraId || null); }}
-            style={{ width: "100%", padding: spacing.md, borderRadius: radius.lg, border: "none", background: colors.brand.gradient, color: colors.text.onYellow, fontSize: typography.size.base, fontWeight: typography.weight.semibold, cursor: "pointer", boxShadow: shadows.primary }}
+            style={{ display: "block", margin: "0 auto", padding: `${spacing.sm}px ${spacing.md}px`, border: "none", background: "none", color: colors.text.secondary, fontSize: typography.size.sm, fontWeight: typography.weight.semibold, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}
           >
-            Try Again
+            {t("live.checkAgain")}
           </button>
           {(reason === "outside-hours" || reason === "outside-school-hours") && (
             <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
-              Live view opens when school starts and closes after dismissal.
+              {t("live.opensHours")}
             </p>
           )}
-          {(reason === "child-not-present" || reason === "child-checked-out") && (
+          {(reason === "child-not-present" || reason === "not-checked-in") && (
             <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
-              Your child's attendance is recorded by staff at check-in.
+              {t("live.opensCheckIn", { name: childRef })}
+            </p>
+          )}
+          {reason === "child-checked-out" && (
+            <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
+              {t("live.opensNext", { name: childRef })}
             </p>
           )}
           {reason === "no-active-slot" && (
             <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
-              The camera will connect automatically when the next session begins.
+              {t("live.autoConnect")}
             </p>
           )}
         </div>

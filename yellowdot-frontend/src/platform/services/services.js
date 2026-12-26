@@ -32,6 +32,7 @@ import * as incidentSvc  from "../../services/incidentService";
 import * as careSvc      from "../../services/careService";
 import staffService      from "../../services/staffService";
 import leaveService      from "../../services/leaveService";
+import chatService       from "../../services/chatService";
 
 export const attendance = defineService({
   id: "attendance",
@@ -111,4 +112,13 @@ export const staffLeave = defineService({
   },
 });
 
-export default [attendance, students, pickup, incidents, careHygiene, staff, staffLeave];
+export const parentChat = defineService({
+  id: "parent_chat",
+  capability: "parent_chat.view",
+  reads: {
+    // GET /api/chat/threads — each thread carries `unread` for the caller.
+    threads: () => chatService.getThreads(),
+  },
+});
+
+export default [attendance, students, pickup, incidents, careHygiene, staff, staffLeave, parentChat];

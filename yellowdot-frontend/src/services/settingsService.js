@@ -29,27 +29,15 @@ async function req(path, options = {}) {
 export const DEFAULT_SETTINGS = {
   school: {
     name:              "",
-    tagline:           "Where Little Minds Grow",
+    tagline:           "",
     address:           "",
     phone:             "",
     email:             "",
     website:           "",
     principalName:     "",
     affiliationNumber: "",
-    establishedYear:   "2010",
+    establishedYear:   "",
     logoUrl:           "",
-  },
-  academic: {
-    yearLabel:   "2024-25",
-    startDate:   "2024-04-01",
-    endDate:     "2025-03-31",
-    termCount:   "2",
-    term1Start:  "2024-04-01",
-    term1End:    "2024-09-30",
-    term2Start:  "2024-10-01",
-    term2End:    "2025-03-31",
-    term3Start:  "",
-    term3End:    "",
   },
   fees: {
     gstEnabled:       "true",
@@ -63,45 +51,18 @@ export const DEFAULT_SETTINGS = {
     remindDaysBefore: "3",
   },
   attendance: {
-    workingDays:          "mon,tue,wed,thu,fri",
-    checkinOpens:         "07:30",
+    lateMarking:          "false",
     lateAfter:            "09:30",
-    absentAfter:          "11:00",
-    earlyLeaveBefore:     "14:00",
     minAttendancePercent: "75",
   },
   branding: {
     logoUrl:      "",
-    faviconUrl:   "",
-    accentColor:  "#F4C400",
     reportHeader: "",
-    reportFooter: "Thank you for trusting us with your child's education.",
-    motto:        "Where Little Minds Grow",
-  },
-  notifications: {
-    attendanceEmail:     "true",
-    attendanceWhatsapp:  "false",
-    attendanceSms:       "false",
-    feeReminderEmail:    "true",
-    feeReminderWhatsapp: "true",
-    feeReminderSms:      "false",
-    pickupEmail:         "false",
-    pickupWhatsapp:      "true",
-    pickupSms:           "false",
-    lowAttendanceEmail:    "true",
-    lowAttendanceWhatsapp: "false",
-    lowAttendanceSms:      "false",
   },
   parent: {
-    showAttendance:     "true",
-    showFees:           "true",
-    showCctv:           "false",
-    showFoodMenu:       "true",
-    showNapLog:         "true",
-    showSiblingInfo:    "false",
-    allowCheckinSelfie: "true",
-    showPickupHistory:  "true",
-    parentNotifications:"true",
+    showAttendance: "true",
+    showFoodMenu:   "true",
+    showNapLog:     "true",
   },
   payment: {
     upiId:            "",
@@ -121,22 +82,29 @@ export const DEFAULT_SETTINGS = {
   },
 };
 
+/** Fired on window after a section is saved. */
+export const SETTINGS_SAVED_EVENT = "yd:settings-saved";
+
 /* ── Service methods ────────────────────────────────────────────── */
 const settingsService = {
 
   /**
-   * Load all settings from the backend.
-   * Returns DEFAULT_SETTINGS (merged) on failure — page always renders.
+   * Load all settings, merged over the defaults so missing keys have values.
+   * Throws when they cannot be loaded: a screen that can save must know.
    */
+  async load() {
+    const remote = await req("/api/settings");
+    const merged = {};
+    for (const section of Object.keys(DEFAULT_SETTINGS)) {
+      merged[section] = { ...DEFAULT_SETTINGS[section], ...(remote?.[section] || {}) };
+    }
+    return merged;
+  },
+
+  /** For display only: the defaults stand in when settings cannot be loaded. */
   async getAll() {
     try {
-      const remote = await req("/api/settings");
-      // Deep merge remote into defaults so missing keys still have values
-      const merged = {};
-      for (const section of Object.keys(DEFAULT_SETTINGS)) {
-        merged[section] = { ...DEFAULT_SETTINGS[section], ...(remote[section] || {}) };
-      }
-      return merged;
+      return await settingsService.load();
     } catch {
       return { ...DEFAULT_SETTINGS };
     }
@@ -147,11 +115,13 @@ const settingsService = {
    * @param {string} section  e.g. "school", "fees"
    * @param {object} data     flat key-value object
    */
-  save(section, data) {
-    return req(`/api/settings/${encodeURIComponent(section)}`, {
+  async save(section, data) {
+    const res = await req(`/api/settings/${encodeURIComponent(section)}`, {
       method: "PUT",
       body:   JSON.stringify({ data }),
     });
+    window.dispatchEvent(new Event(SETTINGS_SAVED_EVENT));   // the top bar shows the name and logo
+    return res;
   },
 
   /* ── User Management ──────────────────────────────────────────── */

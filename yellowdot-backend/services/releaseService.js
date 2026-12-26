@@ -37,7 +37,7 @@ const MODULE_REGISTRY = {
   STUDENT_REPORTS_V2: { name: 'Student Reports V2',  description: 'Enhanced analytics and reports',          version: '1.2.0'  },
   CHILD_JOURNEY:      { name: 'Child Journey',       description: 'Milestones and learning timeline',        version: '1.2.0'  },
   MESSAGING:          { name: 'Messaging',           description: 'Parent-staff direct messaging',           version: null     },
-  TIMETABLE:          { name: 'Timetable',           description: 'Class schedules and timetables',          version: null     },
+  TIMETABLE:          { name: 'Timetable',           description: 'Class schedules and timetables',          version: '1.0.0'  },
   PAYROLL:            { name: 'Payroll',             description: 'Staff payroll management',                version: null     },
 };
 
@@ -57,7 +57,7 @@ const DEFAULT_STATUS = {
   STUDENT_REPORTS_V2: 'testing',
   CHILD_JOURNEY:      'testing',
   MESSAGING:          'development',
-  TIMETABLE:          'development',
+  TIMETABLE:          'testing',
   PAYROLL:            'development',
 };
 

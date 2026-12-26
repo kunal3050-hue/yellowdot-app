@@ -4,7 +4,6 @@ const { authenticate, staffOnly } = require("../middleware/authMiddleware");
 const {
   getAttendance,
   markAttendance,
-  checkOut,
   getSummary,
   getInsideNow,
   getHistory,
@@ -22,7 +21,8 @@ router.use(["/api/attendance", "/api/qr"], authenticate, staffOnly);
 // ── Attendance records ──────────────────────────────────────────
 router.get ("/api/attendance",               getAttendance);   // ?date=&class=
 router.post("/api/attendance/mark",          markAttendance);
-router.put ("/api/attendance/:id/checkout",  checkOut);
+// No check-out here on purpose. A child leaves only through
+// POST /api/parent-attendance, which requires an authorised collector.
 
 // ── Stats / live views ──────────────────────────────────────────
 router.get ("/api/attendance/summary",       getSummary);   // ?date=&class=

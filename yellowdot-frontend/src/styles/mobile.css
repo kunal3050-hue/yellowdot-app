@@ -640,27 +640,6 @@ html, body {
   outline-offset: 2px;
 }
 
-/* ── Quick Navigation Dashboard — responsive ─────────────────────────── */
-
-@media (max-width: 768px) {
-  .qnd-root { width: auto; padding: var(--yd-space-4) var(--yd-space-4) var(--yd-space-12); gap: var(--yd-space-6); }
-  .qnd-hero-title { font-size: var(--yd-font-size-3xl); }
-  .qnd-hero-search { max-width: 100%; }
-}
-
-@media (max-width: 640px) {
-  /* One card per row — comfortable thumb reach, no cramped columns */
-  .qnd-grid { grid-template-columns: 1fr; }
-  .qnd-section--row .qnd-row > * { flex-basis: 132px; }
-  .qnd-card { padding: var(--yd-space-5) var(--yd-space-4) var(--yd-space-4); }
-  /* List rows: stack label/description instead of truncating side-by-side */
-  .qnd-listitem-text { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .qnd-listitem-desc { white-space: normal; }
-  /* Section header: allow the "Show more" toggle to wrap under a long title */
-  .qnd-section-header { flex-wrap: wrap; row-gap: var(--yd-space-1); }
-  .qnd-section-title { white-space: normal; }
-}
-
 /* ── Reduce animation on mobile for performance ──────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1201,6 +1180,32 @@ html, body {
   object-fit: cover;
 }
 
+/* "Turn on alerts" (PushAlertsPrompt.jsx): the install card's look, at the
+   top of the screen so the two can never sit on top of each other. */
+.yd-push-prompt {
+  top: max(16px, env(safe-area-inset-top, 16px));
+  bottom: auto;
+  animation-name: yd-push-slide-down;
+}
+@keyframes yd-push-slide-down {
+  from { opacity: 0; transform: translateY(-24px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0)     scale(1);    }
+}
+@media (min-width: 640px) {
+  .yd-push-prompt { animation-name: yd-push-slide-down-center; }
+  @keyframes yd-push-slide-down-center {
+    from { opacity: 0; transform: translateX(-50%) translateY(-24px) scale(0.97); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0)     scale(1);    }
+  }
+}
+.yd-push-prompt-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFF8D6;
+  color: #1E1B4B;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════
    IOS "ADD TO HOME SCREEN" GUIDE  (IosInstallGuide.jsx, rendered via Modal)
    ═══════════════════════════════════════════════════════════════════════ */
@@ -1312,3 +1317,95 @@ html, body {
 }
 .yd-ig-done-btn:hover  { opacity: 0.9; }
 .yd-ig-done-btn:active { transform: scale(0.98); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   STAFF PHONE APP FRAME  (MainLayout on a phone: .yd-app-frame)
+   A slim title bar, the page, and the Home / Care / Profile dock.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.yd-app-frame {
+  height: 100vh;
+  height: 100dvh;   /* the visible height, not the one behind the address bar */
+}
+
+/* On :root so toasts drawn outside the frame clear the dock too. */
+:root:has(.yd-app-frame--dock) {
+  --yd-dock-space: calc(62px + env(safe-area-inset-bottom, 0px));
+}
+
+.yd-mbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 56px;
+  padding: 0 6px;
+  background: var(--yd-surface);
+  border-bottom: 1px solid var(--yd-border-light);
+}
+.yd-mbar-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--yd-charcoal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yd-mbar-actions { display: flex; align-items: center; }
+.yd-mbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--yd-charcoal);
+  cursor: pointer;
+}
+.yd-mbar-btn:active { background: var(--yd-soft); }
+.yd-mbar-btn[aria-pressed="true"] { background: var(--yd-yellow-light); }
+.yd-mbar-btn:focus-visible { outline: 2px solid var(--yd-yellow); outline-offset: -2px; }
+
+/* 24px is the Care button standing proud of the dock. */
+.yd-app-frame .yd-scroll-area {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+  scrollbar-width: none;
+}
+.yd-app-frame--dock .yd-scroll-area {
+  padding-bottom: calc(var(--yd-dock-space) + 40px) !important;
+}
+.yd-app-frame .yd-scroll-area::-webkit-scrollbar { display: none; }
+
+/* The bar already shows the module's name. */
+.yd-app-frame .yd-page-heading { display: none !important; }
+
+/* Floating buttons and toasts sit above the dock, not behind it. */
+.yd-app-frame--dock .fixed.bottom-0:not(.inset-0),
+.yd-app-frame--dock .fixed.bottom-5,
+.yd-app-frame--dock .fixed.bottom-6,
+.yd-app-frame--dock .fixed.bottom-8 { bottom: calc(var(--yd-dock-space) + 12px); }
+:root:has(.yd-app-frame--dock) .yd-toast-container { bottom: calc(var(--yd-dock-space) + 28px); }
+
+.yd-app-loading {
+  width: 28px;
+  height: 28px;
+  margin: 72px auto;
+  border-radius: 50%;
+  border: 3px solid var(--yd-border);
+  border-top-color: var(--yd-yellow);
+  animation: yd-app-spin 0.8s linear infinite;
+}
+@keyframes yd-app-spin { to { transform: rotate(360deg); } }
+
+/* ── Child Journey entry forms ─────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .no-page, .na-page, .nm-page { padding: 16px !important; }
+  .yd-tiles { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)) !important; }
+}

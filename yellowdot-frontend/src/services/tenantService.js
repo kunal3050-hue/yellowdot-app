@@ -35,6 +35,9 @@ export const tenantService = {
     return _req("GET", `/api/tenants${qs ? `?${qs}` : ""}`);
   },
   get:    (tenantId) => _req("GET",    `/api/tenants/${tenantId}`),
+  plans:     ()         => _req("GET", "/api/tenants/plans"),
+  savePlans: (data)     => _req("PUT", "/api/tenants/plans", data),
+  planUsage: (tenantId) => _req("GET", `/api/tenants/${tenantId}/plan-usage`),
   create: (data)     => _req("POST",   "/api/tenants", data),
   update: (id, data) => _req("PUT",    `/api/tenants/${id}`, data),
   delete: (id)       => _req("DELETE", `/api/tenants/${id}`),
@@ -50,6 +53,15 @@ export const tenantService = {
   upsertAcademicYear: (id, year) => _req("POST", `/api/tenants/${id}/academic-years`, year),
 
   analytics: () => _req("GET", "/api/tenants/analytics"),
+
+  // Centre groups — which schools one owner runs together (Multi-branch
+  // Dashboard). developer / super_admin only, like the other writes here.
+  centreGroups: {
+    list:   ()         => _req("GET",    "/api/centre-groups").then(d => d.groups || []),
+    create: (data)     => _req("POST",   "/api/centre-groups", data).then(d => d.group),
+    update: (id, data) => _req("PUT",    `/api/centre-groups/${encodeURIComponent(id)}`, data).then(d => d.group),
+    remove: (id)       => _req("DELETE", `/api/centre-groups/${encodeURIComponent(id)}`),
+  },
   auditLogs: (tenantId, limit = 50) => {
     const path = tenantId
       ? `/api/tenants/${tenantId}/audit-logs?limit=${limit}`

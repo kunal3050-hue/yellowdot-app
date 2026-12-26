@@ -87,12 +87,22 @@ async function upsertConsumption(data, { schoolId = SCHOOL_ID, centerId = "", ac
   return doc;
 }
 
-async function deleteEntry(entryId) {
-  const ref  = col().doc(entryId);
-  const snap = await ref.get();
-  if (!snap.exists) return false;
-  await ref.delete();
-  return true;
+/**
+ * Removes what was logged for one child and meal, as if it never was. Returns
+ * how many rows went; none is fine, the amount may not have been saved yet.
+ */
+async function clearConsumption({ date, studentId, mealType, schoolId = SCHOOL_ID, centerId }) {
+  const snap = await col()
+    .where("schoolId",  "==", schoolId)
+    .where("date",      "==", date)
+    .where("studentId", "==", studentId)
+    .get();
+  const rows = snap.docs.filter(d => {
+    const e = docToEntry(d);
+    return e.mealType === mealType && (!centerId || e.centerId === centerId);
+  });
+  await Promise.all(rows.map(d => col().doc(d.id).delete()));
+  return rows.length;
 }
 
-module.exports = { getConsumption, upsertConsumption, deleteEntry };
+module.exports = { getConsumption, upsertConsumption, clearConsumption };

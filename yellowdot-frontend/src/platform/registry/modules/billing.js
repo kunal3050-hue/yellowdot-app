@@ -28,6 +28,7 @@
  */
 
 import { defineModule } from "../defineModule.js";
+import { sectionMatchPaths } from "../../../config/pageSections.js";
 
 export const billingModule = defineModule({
   id: "billing",
@@ -56,22 +57,17 @@ export const billingModule = defineModule({
   routes: [
     {
       path: "/billing", routeKey: "billing", label: "Billing", icon: "Wallet",
-      nav: [{ category: "billing", order: 10, exact: true }],
+      nav: [{ category: "billing", order: 10, matchPaths: sectionMatchPaths("billing") }],
       grid: { section: "students", label: "Billing", icon: "Wallet",
               description: "Fee plans, invoices, payments and who still owes what." },
     },
     {
       path: "/billing/invoices", routeKey: "billing", label: "Invoices", icon: "Receipt",
-      nav: [{
-        category: "billing", order: 20,
-        // A receipt is reached from an invoice, so the Invoices item stays lit
-        // while one is open rather than the sidebar losing its place.
-        matchPaths: ["/billing/invoices", "/billing/receipts"],
-      }],
+      // A tab of Billing — config/pageSections.js.
     },
     {
       path: "/billing/plans", routeKey: "billing", label: "Fee Plans", icon: "ListChecks",
-      nav: [{ category: "billing", order: 30 }],
+      // A tab of Billing — config/pageSections.js.
     },
     // Detail and form routes: reached from the list screens, so no nav entry
     // and no grid card. All read-tier as far as the routeKey goes — the write
@@ -95,4 +91,62 @@ export const billingModule = defineModule({
   ],
 });
 
-export default [billingModule];
+/**
+ * Expense & Profit — the school's expenses (each waits for an owner or admin
+ * to approve it) and the month's profit: fee payments from Billing minus
+ * approved expenses and payroll. Reads Billing and Payroll, never writes to
+ * them. Desktop only: no `surfaces.care`, so the phone Care tab never lists
+ * it, and the page asks for a computer on a phone-sized screen.
+ */
+export const expenseProfitModule = defineModule({
+  id: "expense_profit",
+  label: "Expense & Profit",
+  icon: "PiggyBank",
+  category: "billing",
+  capability: "expense_profit.view",
+  actions: ["view", "create", "edit", "delete", "approve", "export"],
+  desktopOnly: true,
+  keywords: [
+    "expense", "expenses", "spend", "spending", "cost", "costs", "profit", "loss",
+    "p&l", "profit and loss", "margin", "rent", "electricity", "bills", "receipt",
+    "vendor", "approve expense", "income", "money",
+  ],
+  routes: [
+    {
+      path: "/expense-profit", routeKey: "expense-profit", label: "Expense & Profit", icon: "PiggyBank",
+      nav: [{ category: "billing", order: 40 }],
+      grid: { section: "students", label: "Expense & Profit", icon: "PiggyBank",
+              description: "Record expenses with receipts, approve them, and see the month's profit." },
+    },
+  ],
+});
+
+/**
+ * Discounts, Late Fees, Refunds & GST — rules Billing applies when it raises a
+ * bill (sibling discount, concessions, GST per fee type), the late fee it adds
+ * to overdue bills, and refunds against payments with approval. Desktop only.
+ */
+export const feeAdjustmentsModule = defineModule({
+  id: "fee_adjustments",
+  label: "Discounts, Late Fees, Refunds & GST",
+  icon: "BadgePercent",
+  category: "billing",
+  capability: "fee_adjustments.view",
+  actions: ["view", "create", "edit", "approve", "export"],
+  desktopOnly: true,
+  keywords: [
+    "discount", "discounts", "sibling discount", "concession", "scholarship", "staff child",
+    "late fee", "late fees", "fine", "penalty", "overdue", "waive", "refund", "refunds",
+    "gst", "tax", "cgst", "sgst", "gstin", "sac",
+  ],
+  routes: [
+    {
+      path: "/fee-adjustments", routeKey: "fee-adjustments", label: "Discounts & GST", icon: "BadgePercent",
+      nav: [{ category: "billing", order: 50 }],
+      grid: { section: "students", label: "Discounts & GST", icon: "BadgePercent",
+              description: "Sibling discounts, concessions, late fees, refunds and GST on fees." },
+    },
+  ],
+});
+
+export default [billingModule, expenseProfitModule, feeAdjustmentsModule];

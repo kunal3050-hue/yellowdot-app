@@ -25,6 +25,13 @@ export const authModule = defineModule({
     { path: "/login",              public: true },
     { path: "/profile-incomplete", public: true },
     { path: "/account-blocked",    public: true },
+    // Privacy Policy and Terms: readable before sign-in. /accept-terms needs a
+    // session but no permission key — ProtectedRoute sends people there.
+    { path: "/privacy",            public: true },
+    { path: "/terms",              public: true },
+    // A job opening's apply page (Staff Hiring): the link schools share.
+    { path: "/jobs/:openingId",    public: true },
+    { path: "/accept-terms",       public: true },
     { path: "/unauthorized",       public: true },
     { path: "/select-center",      public: true },
     { path: "/impersonate",        public: true },
@@ -58,7 +65,7 @@ export const dashboardModule = defineModule({
       // the sidebarConfig.js entry, and Dashboard.jsx's own docblock already
       // calls this page "insights only."
       path: "/dashboard", routeKey: "dashboard", label: "Insights", icon: "TrendingUp",
-      nav: [{ category: "overview", order: 15 }],
+      nav: [{ category: "overview", order: 35 }],
     },
     {
       // §7 — Care. C2, Care experience review (2026-07-31): given a real
@@ -100,6 +107,56 @@ export const dashboardModule = defineModule({
 // no planned rebuild in docs/. If Analytics returns, it needs a route in
 // App.jsx and a category in categories.js before it is re-registered here.
 
+/**
+ * Report Center — the school's reports in one place: student attendance,
+ * fees, staff and admissions, each with CSV downloads. Desktop only: no
+ * `surfaces.care`, so the phone app's Care tab never lists it, and the
+ * page asks for a computer on a phone-sized screen.
+ */
+export const reportCenterModule = defineModule({
+  id: "report_center",
+  label: "Report Center",
+  icon: "FileBarChart",
+  category: "overview",
+  capability: "report_center.view",
+  actions: ["view", "export"],
+  desktopOnly: true,
+  keywords: ["reports", "report center", "export", "download", "csv", "excel", "attendance report", "fees report", "dues", "staff report", "leave report", "admissions report", "enrolment"],
+  routes: [
+    {
+      path: "/report-center", routeKey: "report-center", label: "Report Center", icon: "FileBarChart",
+      nav: [{ category: "overview", order: 40 }],
+      grid: { section: "dashboard", label: "Report Center", icon: "FileBarChart",
+              description: "Attendance, fees, staff and admissions reports in one place, with downloads." },
+    },
+  ],
+});
+
+/**
+ * Multi-branch Dashboard — every centre an owner runs, side by side. Each
+ * centre is its own school; other centres appear only through a centre group
+ * the platform made (centreGroups). Read-only, owners only, desktop only: no
+ * `surfaces.care`, and the page asks for a computer on a phone-sized screen.
+ */
+export const multiBranchModule = defineModule({
+  id: "multi_branch",
+  label: "Multi-branch Dashboard",
+  icon: "Network",
+  category: "overview",
+  capability: "multi_branch.view",
+  actions: ["view", "export"],
+  desktopOnly: true,
+  keywords: ["branches", "branch", "centres", "centers", "multi-branch", "multi branch", "compare centres", "all schools", "group", "chain", "franchise", "owner dashboard"],
+  routes: [
+    {
+      path: "/multi-branch", routeKey: "multi-branch", label: "Multi-branch Dashboard", icon: "Network",
+      nav: [{ category: "overview", order: 45 }],
+      grid: { section: "dashboard", label: "Multi-branch Dashboard", icon: "Network",
+              description: "Every centre you run side by side: children, attendance, fees, profit, admissions and staff." },
+    },
+  ],
+});
+
 export const profileModule = defineModule({
   id: "profile",
   label: "Profile",
@@ -111,6 +168,8 @@ export const profileModule = defineModule({
   keywords: ["profile", "my account", "me"],
   routes: [
     { path: "/profile", routeKey: "profile" },
+    // The signed-in person's own alerts. Reached from the bell, not the sidebar.
+    { path: "/notifications", routeKey: "profile", label: "Notifications" },
   ],
 });
 
@@ -135,5 +194,5 @@ export const settingsModule = defineModule({
 });
 
 export default [
-  authModule, dashboardModule, profileModule, settingsModule,
+  authModule, dashboardModule, reportCenterModule, multiBranchModule, profileModule, settingsModule,
 ];

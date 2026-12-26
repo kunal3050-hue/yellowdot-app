@@ -144,6 +144,7 @@ async function getHighlights({ schoolId, studentId } = {}) {
       out.push({
         id: `birthday-${child.studentId}-${bday}`, kind: "birthday", priority: PRIORITY.birthday,
         title: `${first}'s Birthday`,
+        titleKey: "birthday", titleParams: { name: first },   // module 62: worded by the app
         body: `It's almost ${first}'s birthday — let's make it special! 🎉`,
         date: bday, postedAt: "", type: "Birthday",
       });

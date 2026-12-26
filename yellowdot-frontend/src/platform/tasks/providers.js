@@ -86,12 +86,12 @@ export const openIncidents = defineTaskProvider({
     const list = all.filter(i => i.status === "open" || i.status === "under_review");
     return list.map(i => ({
       id: `incident:${i.id ?? i.incidentId}`,
-      title: i.severity === "high" ? "Serious incident awaiting review" : "Incident awaiting acknowledgement",
-      context: [i.studentName || i.childName, i.type || i.category].filter(Boolean).join(" · ")
+      title: (i.severity === "high" || i.severity === "critical") ? "Serious incident awaiting review" : "Incident awaiting review",
+      context: [i.studentName || i.childName, i.incidentType || i.type || i.category].filter(Boolean).join(" · ")
                || "Reported and not yet resolved",
       // The incidents model has a real middle state, so Care reflects it (§3c).
       status: i.status === "under_review" ? "in_progress" : "pending",
-      basePriority: i.severity === "high" ? "critical" : "high",
+      basePriority: (i.severity === "high" || i.severity === "critical") ? "critical" : "high",
       dueAt: i.dueAt ?? null,
       owner: { type: "role", id: "admin", label: "Principal", capability: "incidents.view" },
       createdAt: i.createdAt ?? i.reportedAt ?? null,
@@ -107,7 +107,7 @@ export const attendancePending = defineTaskProvider({
   capability: "attendance.view",
   featureFlag: "ATTENDANCE",
   basePriority: "medium",
-  deepLink: "/attendance",
+  deepLink: "/child-presence",
   reads: {
     summary:  { service: "attendance", read: "summary", args: () => ({ date: todayISO() }) },
     students: { service: "students",   read: "listRaw" },
@@ -116,14 +116,14 @@ export const attendancePending = defineTaskProvider({
     if (!summary?.success) return [];
     const total = asStudents(students).length;
     const s = summary.summary || {};
-    const marked = (s.present ?? 0) + (s.absent ?? 0);
+    const marked = (s.present ?? 0) + (s.absent ?? 0) + (s.late ?? 0);
     const unmarked = total - marked;
     if (!total || unmarked <= 0) return [];
 
     return [{
       id: `attendance:${todayISO()}`,
-      title: "Attendance not marked",
-      context: `${unmarked} of ${total} children still unmarked`,
+      title: "Attendance not complete",
+      context: `${unmarked} of ${total} children not checked in or marked absent`,
       // Binary: either today's register is complete or it is not.
       status: "pending",
       // Escalates once the 9:30 cutoff passes — the rule the worked example
@@ -131,7 +131,7 @@ export const attendancePending = defineTaskProvider({
       dueAt: todayAt(9, 30),
       owner: { type: "role", id: "teacher", label: "Teacher", capability: "attendance.view" },
       createdAt: todayAt(8, 0),
-      deepLink: "/attendance",
+      deepLink: "/child-presence",
     }];
   },
 });

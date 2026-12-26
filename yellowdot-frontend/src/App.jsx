@@ -8,16 +8,17 @@ import { AuthProvider }  from "./contexts/AuthContext";
 import { InstallProvider } from "./contexts/InstallContext";
 import ProtectedRoute    from "./components/auth/ProtectedRoute";
 import PlatformRoute     from "./components/auth/PlatformRoute";
-import { canManageTenants } from "./config/permissions";
+import { canManageTenants, canViewReleases } from "./config/permissions";
 import Login             from "./pages/auth/Login";
 import MainLayout        from "./layouts/MainLayout";
 import PlatformLayout    from "./layouts/PlatformLayout";
 import { parentRoutes } from "./modules/parent";
 import DevRoleSwitch     from "./components/DevRoleSwitch";
 import InstallPrompt     from "./components/InstallPrompt";
+import StaffPushRegistrar from "./components/staffNotifications/StaffPushRegistrar";
 import IosInstallGuide   from "./components/IosInstallGuide";
 import SplashScreen      from "./components/SplashScreen";
-import { StaffSection } from "./components/staff/StaffSectionTabs";
+import { PageSection } from "./components/PageSectionTabs";
 
 // ── Lazy-loaded pages (each becomes its own chunk) ───────────────────────────
 const SelectCenter        = lazy(() => import("./pages/auth/SelectCenter"));
@@ -25,6 +26,9 @@ const Profile             = lazy(() => import("./pages/auth/Profile"));
 const SecuritySettings    = lazy(() => import("./pages/auth/SecuritySettings"));
 const ProfileIncomplete   = lazy(() => import("./pages/auth/ProfileIncomplete"));
 const AccountBlocked      = lazy(() => import("./pages/auth/AccountBlocked"));
+const AcceptTerms         = lazy(() => import("./pages/auth/AcceptTerms"));
+const PrivacyPolicyPage   = lazy(() => import("./pages/legal/LegalPage").then(m => ({ default: m.PrivacyPolicyPage })));
+const TermsPage           = lazy(() => import("./pages/legal/LegalPage").then(m => ({ default: m.TermsPage })));
 const PlatformLogin       = lazy(() => import("./pages/platform/PlatformLogin"));
 const Unauthorized        = lazy(() => import("./pages/Unauthorized"));
 
@@ -39,20 +43,22 @@ const Students            = lazy(() => import("./pages/Students"));
 const StudentWizard       = lazy(() => import("./pages/Students/StudentWizard"));
 const StudentProfile      = lazy(() => import("./pages/StudentProfile"));
 
-const Attendance          = lazy(() => import("./pages/Attendance"));
-const MobileAttendance    = lazy(() => import("./staffMobile/screens/MobileAttendance"));
+const StaffNotifications  = lazy(() => import("./pages/StaffNotifications"));
 const MobileCareHygiene   = lazy(() => import("./staffMobile/screens/MobileCareHygiene"));
 const ChildPresence       = lazy(() => import("./pages/ChildPresence"));
 const NapTracker          = lazy(() => import("./pages/NapTracker"));
 const FoodMenu            = lazy(() => import("./pages/FoodMenu"));
 const FoodConsumption     = lazy(() => import("./pages/FoodConsumption"));
 const CareHygiene         = lazy(() => import("./pages/CareHygiene"));
+const Medication          = lazy(() => import("./pages/Medication"));
+const ParentChat          = lazy(() => import("./pages/ParentChat"));
 
 
 
 
 // Parent screens are defined in src/modules/parent (see parentRoutes).
-// (Self check-in is staff-only via the backend; not exposed in the parent app.)
+// Parent Check-In is a gate screen run by staff; it is not part of the parent app.
+const ParentCheckIn       = lazy(() => import("./pages/ParentCheckIn"));
 const PickupAuthorization = lazy(() => import("./pages/PickupAuthorization"));
 const PickupHistory       = lazy(() => import("./pages/PickupHistory"));
 const StaffCheckout       = lazy(() => import("./pages/StaffCheckout"));
@@ -84,6 +90,7 @@ const BillingFeePlanForm   = lazy(() => import("./pages/billing/FeePlanForm"));
 const BillingInvoiceForm   = lazy(() => import("./pages/billing/InvoiceForm"));
 const NewObservation      = lazy(() => import("./pages/NewObservation"));
 const NewArtwork          = lazy(() => import("./pages/NewArtwork"));
+const NewMedia            = lazy(() => import("./pages/NewMedia"));
 const NewMilestone        = lazy(() => import("./pages/NewMilestone"));
 
 const Holidays            = lazy(() => import("./pages/Holidays"));
@@ -92,6 +99,24 @@ const Announcements       = lazy(() => import("./pages/Announcements"));
 const Events              = lazy(() => import("./pages/Events"));
 const PTM                 = lazy(() => import("./pages/PTM"));
 const Incidents           = lazy(() => import("./pages/Incidents"));
+const Visitors            = lazy(() => import("./pages/visitors/Visitors"));
+const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms"));
+const HomeActivities      = lazy(() => import("./pages/homeActivities/HomeActivities"));
+const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans"));
+const MyClasses           = lazy(() => import("./pages/academics/MyClasses"));
+const Timetable           = lazy(() => import("./pages/timetable/Timetable"));
+const Transport           = lazy(() => import("./pages/transport/Transport"));
+const VaccinationGrowth   = lazy(() => import("./pages/vaccination/VaccinationGrowth"));
+const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
+const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
+const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
+const MultiBranch         = lazy(() => import("./pages/multiBranch/MultiBranch"));
+const ReelMaker           = lazy(() => import("./pages/reelMaker/ReelMaker"));
+const ExpenseProfit       = lazy(() => import("./pages/expenseProfit/ExpenseProfit"));
+const Inventory           = lazy(() => import("./pages/inventory/Inventory"));
+const FeeAdjustments      = lazy(() => import("./pages/feeAdjustments/FeeAdjustments"));
+const Families            = lazy(() => import("./pages/families/Families"));
+const FamilyProfile       = lazy(() => import("./pages/families/FamilyProfile"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
@@ -111,6 +136,10 @@ const LeaveApply          = lazy(() => import("./pages/staff/leave/LeaveApply"))
 const LeaveApprovals      = lazy(() => import("./pages/staff/leave/LeaveApprovals"));
 const LeaveCalendarPage   = lazy(() => import("./pages/staff/leave/LeaveCalendar"));
 const LeaveReports        = lazy(() => import("./pages/staff/leave/LeaveReports"));
+const StaffChecklists     = lazy(() => import("./pages/staffChecklists/StaffChecklists"));
+const StaffHiring         = lazy(() => import("./pages/staffHiring/StaffHiring"));
+const StaffTraining       = lazy(() => import("./pages/staffTraining/StaffTraining"));
+const JobApply            = lazy(() => import("./pages/public/JobApply"));
 // Phase 4 — Payroll
 const PayrollDashboard    = lazy(() => import("./pages/staff/payroll/PayrollDashboard"));
 const SalaryComponents    = lazy(() => import("./pages/staff/payroll/SalaryComponents"));
@@ -134,6 +163,10 @@ const TenantCreate        = lazy(() => import("./pages/superadmin/TenantCreate")
 const TenantDetail        = lazy(() => import("./pages/superadmin/TenantDetail"));
 const PlatformAnalytics   = lazy(() => import("./pages/superadmin/PlatformAnalytics"));
 const AuditLogs           = lazy(() => import("./pages/superadmin/AuditLogs"));
+const CentreGroups        = lazy(() => import("./pages/superadmin/CentreGroups"));
+const Packages            = lazy(() => import("./pages/superadmin/Packages"));
+const ReleasesDashboard   = lazy(() => import("./pages/releases/ReleasesDashboard"));
+const ReleaseBuild        = lazy(() => import("./pages/platform/ReleaseBuild"));
 const ImpersonateLogin    = lazy(() => import("./pages/superadmin/ImpersonateLogin"));
 
 /**
@@ -157,6 +190,8 @@ function App() {
         <DevRoleSwitch />
         {/* PWA install banner (shows after 2.5s, respects 30-day dismissal) */}
         <InstallPrompt />
+        {/* Staff only: urgent alerts also reach this device as pushes */}
+        <StaffPushRegistrar />
         {/* iOS "Add to Home Screen" guide — opened from the banner, Login,
             Sidebar footer, or Settings → About; all share InstallContext */}
         <IosInstallGuide />
@@ -171,6 +206,14 @@ function App() {
             {/* ── Profile incomplete (Firebase auth OK, but no Firestore profile) */}
             <Route path="/profile-incomplete" element={<ProfileIncomplete />} />
             <Route path="/account-blocked" element={<AccountBlocked />} />
+
+            {/* ── Legal: public, readable before signing in ───────────────── */}
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms"   element={<TermsPage />} />
+            {/* A job opening's apply page: the link schools share, no sign-in. */}
+            <Route path="/jobs/:openingId" element={<JobApply />} />
+            {/* One-time agreement step; ProtectedRoute sends people here */}
+            <Route path="/accept-terms" element={<ProtectedRoute><AcceptTerms /></ProtectedRoute>} />
 
             <Route
               path="/unauthorized"
@@ -204,6 +247,17 @@ function App() {
               element={
                 <ProtectedRoute routeKey="settings">
                   <SecuritySettings />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* The staff bell. "profile" is the one key every staff role holds:
+                the list is the person's own. */}
+            <Route
+              path="/notifications"
+              element={
+                <ProtectedRoute routeKey="profile">
+                  <MainLayout><StaffNotifications /></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -248,7 +302,7 @@ function App() {
               path="/staff-mobile"
               element={
                 <ProtectedRoute routeKey="dashboard">
-                  <StaffHome />
+                  <StaffMobileRoute />
                 </ProtectedRoute>
               }
             />
@@ -346,6 +400,14 @@ function App() {
               }
             />
             <Route
+              path="/child-journey/media"
+              element={
+                <ProtectedRoute routeKey="child-journey">
+                  <MainLayout><NewMedia /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/child-journey/milestone"
               element={
                 <ProtectedRoute routeKey="child-journey">
@@ -386,7 +448,7 @@ function App() {
               path="/billing"
               element={
                 <ProtectedRoute routeKey="billing">
-                  <MainLayout><BillingOverview /></MainLayout>
+                  <MainLayout><PageSection><BillingOverview /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -394,7 +456,7 @@ function App() {
               path="/billing/invoices"
               element={
                 <ProtectedRoute routeKey="billing">
-                  <MainLayout><BillingInvoices /></MainLayout>
+                  <MainLayout><PageSection><BillingInvoices /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -404,7 +466,7 @@ function App() {
               path="/billing/plans"
               element={
                 <ProtectedRoute routeKey="billing">
-                  <MainLayout><BillingFeePlans /></MainLayout>
+                  <MainLayout><PageSection><BillingFeePlans /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -465,7 +527,9 @@ function App() {
               path="/attendance"
               element={
                 <ProtectedRoute routeKey="attendance">
-                  <AttendanceRoute />
+                  {/* Attendance is kept from the Gate Register now. The old address
+                      stays because saved role documents and bookmarks use it. */}
+                  <Navigate to="/child-presence" replace />
                 </ProtectedRoute>
               }
             />
@@ -498,6 +562,22 @@ function App() {
               element={
                 <ProtectedRoute routeKey="care-hygiene">
                   <CareHygieneRoute />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/medication"
+              element={
+                <ProtectedRoute routeKey="medication">
+                  <MainLayout><Medication /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/chat"
+              element={
+                <ProtectedRoute routeKey="parent-chat">
+                  <MainLayout><ParentChat /></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -552,6 +632,16 @@ function App() {
               }
             />
 
+            {/* Full-page gate screen with its own header, so no MainLayout. */}
+            <Route
+              path="/parent-checkin"
+              element={
+                <ProtectedRoute routeKey="parent-checkin">
+                  <ParentCheckInRoute />
+                </ProtectedRoute>
+              }
+            />
+
             <Route
               path="/staff-checkout"
               element={
@@ -575,7 +665,7 @@ function App() {
               path="/academics/classes"
               element={
                 <ProtectedRoute routeKey="academics-classes">
-                  <MainLayout><AcademicsClasses /></MainLayout>
+                  <MainLayout><PageSection><AcademicsClasses /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -583,7 +673,7 @@ function App() {
               path="/academics/batches"
               element={
                 <ProtectedRoute routeKey="academics-batches">
-                  <MainLayout><AcademicsBatches /></MainLayout>
+                  <MainLayout><PageSection><AcademicsBatches /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -591,7 +681,7 @@ function App() {
               path="/academics/teacher-allocation"
               element={
                 <ProtectedRoute routeKey="academics-teacher-allocation">
-                  <MainLayout><AcademicsTeacherAllocation /></MainLayout>
+                  <MainLayout><PageSection><AcademicsTeacherAllocation /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -599,7 +689,7 @@ function App() {
               path="/academics/classroom-allocation"
               element={
                 <ProtectedRoute routeKey="academics-classroom-allocation">
-                  <MainLayout><AcademicsClassroomAllocation /></MainLayout>
+                  <MainLayout><PageSection><AcademicsClassroomAllocation /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -607,7 +697,7 @@ function App() {
               path="/academics/student-allocation"
               element={
                 <ProtectedRoute routeKey="academics-student-allocation">
-                  <MainLayout><AcademicsStudentAllocation /></MainLayout>
+                  <MainLayout><PageSection><AcademicsStudentAllocation /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -658,6 +748,161 @@ function App() {
               element={
                 <ProtectedRoute routeKey="incidents">
                   <MainLayout><Incidents /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/visitors"
+              element={
+                <ProtectedRoute routeKey="visitors">
+                  <MainLayout><Visitors /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/consent-forms"
+              element={
+                <ProtectedRoute routeKey="consent-forms">
+                  <MainLayout><ConsentForms /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/my-classes"
+              element={
+                <ProtectedRoute routeKey="academics-classes">
+                  <MainLayout><MyClasses /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/lesson-plans"
+              element={
+                <ProtectedRoute routeKey="lesson-plans">
+                  <MainLayout><LessonPlans /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Home activities — teachers pick and send on the phone too. */}
+            <Route
+              path="/home-activities"
+              element={
+                <ProtectedRoute routeKey="home-activities">
+                  <MainLayout><HomeActivities /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Transport — routes set up on a computer; on a phone, the attendant runs a trip. */}
+            <Route
+              path="/transport"
+              element={
+                <ProtectedRoute routeKey="transport">
+                  <MainLayout><Transport /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Vaccination & growth — on a phone, teachers measure the class and record doses. */}
+            <Route
+              path="/vaccination-growth"
+              element={
+                <ProtectedRoute routeKey="vaccination-growth">
+                  <MainLayout><VaccinationGrowth /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Timetable — admins edit on a computer; on a phone, a day's schedule. */}
+            <Route
+              path="/timetable"
+              element={
+                <ProtectedRoute routeKey="timetable">
+                  <MainLayout><Timetable /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/assessments"
+              element={
+                <ProtectedRoute routeKey="assessments">
+                  <MainLayout><Assessments /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admissions"
+              element={
+                <ProtectedRoute routeKey="admissions">
+                  <MainLayout><Admissions /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Desktop only: the page asks for a computer on a phone-sized screen. */}
+            <Route
+              path="/report-center"
+              element={
+                <ProtectedRoute routeKey="report-center">
+                  <MainLayout><ReportCenter /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Reel Maker — owners/admins; the reel is rendered in the browser. */}
+            <Route
+              path="/reel-maker"
+              element={
+                <ProtectedRoute routeKey="reel-maker">
+                  <MainLayout><ReelMaker /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Multi-branch Dashboard — owners only, desktop only. */}
+            <Route
+              path="/multi-branch"
+              element={
+                <ProtectedRoute routeKey="multi-branch">
+                  <MainLayout><MultiBranch /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Inventory & School Store — desktop only, like Expense & Profit. */}
+            <Route
+              path="/inventory"
+              element={
+                <ProtectedRoute routeKey="inventory">
+                  <MainLayout><Inventory /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Expense & Profit — desktop only, like Report Center. */}
+            <Route
+              path="/expense-profit"
+              element={
+                <ProtectedRoute routeKey="expense-profit">
+                  <MainLayout><ExpenseProfit /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Discounts, Late Fees, Refunds & GST — desktop only. */}
+            <Route
+              path="/fee-adjustments"
+              element={
+                <ProtectedRoute routeKey="fee-adjustments">
+                  <MainLayout><FeeAdjustments /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Families — brothers and sisters linked to one set of parents; desktop only. */}
+            <Route
+              path="/families"
+              element={
+                <ProtectedRoute routeKey="families">
+                  <MainLayout><Families /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/families/:familyId"
+              element={
+                <ProtectedRoute routeKey="families">
+                  <MainLayout><FamilyProfile /></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -723,7 +968,7 @@ function App() {
               path="/staff/employees"
               element={
                 <ProtectedRoute routeKey="staff-management">
-                  <MainLayout><StaffSection><StaffDirectory /></StaffSection></MainLayout>
+                  <MainLayout><PageSection><StaffDirectory /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -731,7 +976,7 @@ function App() {
               path="/staff/employees/new"
               element={
                 <ProtectedRoute routeKey="staff-management">
-                  <MainLayout><StaffSection><StaffProfilePage /></StaffSection></MainLayout>
+                  <MainLayout><PageSection><StaffProfilePage /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -739,44 +984,55 @@ function App() {
               path="/staff/employees/:staffId"
               element={
                 <ProtectedRoute routeKey="staff-management">
-                  <MainLayout><StaffSection><StaffProfilePage /></StaffSection></MainLayout>
+                  <MainLayout><PageSection><StaffProfilePage /></PageSection></MainLayout>
                 </ProtectedRoute>
               }
             />
 
             {/* ── Staff Attendance (Phase 2) ─────────────────────────────── */}
-            <Route path="/staff/attendance"          element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><StaffSection><AttendanceDashboard /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/attendance/today"    element={<ProtectedRoute routeKey="staff-attendance-manage"><MainLayout><StaffSection><AttendanceToday /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/attendance/calendar" element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><StaffSection><AttendanceCalendar /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/attendance/history"  element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><StaffSection><AttendanceHistory /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/attendance/reports"  element={<ProtectedRoute routeKey="staff-attendance-manage"><MainLayout><StaffSection><AttendanceReports /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/shifts"              element={<ProtectedRoute routeKey="staff-shifts"><MainLayout><StaffSection><StaffShifts /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance"          element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><PageSection><AttendanceDashboard /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance/today"    element={<ProtectedRoute routeKey="staff-attendance-manage"><MainLayout><PageSection><AttendanceToday /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance/calendar" element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><PageSection><AttendanceCalendar /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance/history"  element={<ProtectedRoute routeKey="staff-attendance"><MainLayout><PageSection><AttendanceHistory /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/attendance/reports"  element={<ProtectedRoute routeKey="staff-attendance-manage"><MainLayout><PageSection><AttendanceReports /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/shifts"              element={<ProtectedRoute routeKey="staff-shifts"><MainLayout><PageSection><StaffShifts /></PageSection></MainLayout></ProtectedRoute>} />
 
             {/* ── Leave Management (Phase 3) ───────────────────────────── */}
-            <Route path="/staff/leave"             element={<ProtectedRoute routeKey="staff-leave"><MainLayout><StaffSection><LeaveDashboard /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/types"       element={<ProtectedRoute routeKey="staff-leave-types"><MainLayout><StaffSection><LeaveTypes /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/apply"       element={<ProtectedRoute routeKey="staff-leave"><MainLayout><StaffSection><LeaveApply /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/approvals"   element={<ProtectedRoute routeKey="staff-leave"><MainLayout><StaffSection><LeaveApprovals /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/calendar"    element={<ProtectedRoute routeKey="staff-leave-approve"><MainLayout><StaffSection><LeaveCalendarPage /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/leave/reports"     element={<ProtectedRoute routeKey="staff-leave-approve"><MainLayout><StaffSection><LeaveReports /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave"             element={<ProtectedRoute routeKey="staff-leave"><MainLayout><PageSection><LeaveDashboard /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/types"       element={<ProtectedRoute routeKey="staff-leave-types"><MainLayout><PageSection><LeaveTypes /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/apply"       element={<ProtectedRoute routeKey="staff-leave"><MainLayout><PageSection><LeaveApply /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/approvals"   element={<ProtectedRoute routeKey="staff-leave"><MainLayout><PageSection><LeaveApprovals /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/calendar"    element={<ProtectedRoute routeKey="staff-leave-approve"><MainLayout><PageSection><LeaveCalendarPage /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/leave/reports"     element={<ProtectedRoute routeKey="staff-leave-approve"><MainLayout><PageSection><LeaveReports /></PageSection></MainLayout></ProtectedRoute>} />
+
+            {/* ── Staff Checklists — everyone ticks their lists; managers build them (desktop). ── */}
+            <Route path="/staff/checklists"        element={<ProtectedRoute routeKey="staff-checklists"><MainLayout><StaffChecklists /></MainLayout></ProtectedRoute>} />
+            {/* Managers' view of everyone's lists today (the overdue alert opens it). */}
+            <Route path="/staff/checklists/today"  element={<ProtectedRoute routeKey="staff-checklists-manage"><Navigate to="/staff/checklists?tab=today" replace /></ProtectedRoute>} />
+
+            {/* ── Hiring (owners and admins, desktop) and Training (everyone sees their own). ── */}
+            <Route path="/staff/hiring"            element={<ProtectedRoute routeKey="staff-hiring"><MainLayout><StaffHiring /></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/training"          element={<ProtectedRoute routeKey="staff-training"><MainLayout><StaffTraining /></MainLayout></ProtectedRoute>} />
+            {/* Managers' view of who is missing what (the Monday alert opens it). */}
+            <Route path="/staff/training/manage"   element={<ProtectedRoute routeKey="staff-training-manage"><Navigate to="/staff/training?tab=compliance" replace /></ProtectedRoute>} />
 
             {/* ── Payroll (Phase 4) ─────────────────────────────────────── */}
-            <Route path="/staff/payroll"            element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><StaffSection><PayrollDashboard /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/components" element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><StaffSection><SalaryComponents /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/structures" element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><StaffSection><SalaryStructures /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/staff"      element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><StaffSection><StaffSalaryPage /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/run"        element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><StaffSection><PayrollRun /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/history"    element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><StaffSection><PayrollHistory /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/payroll/bank"       element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><StaffSection><BankReport /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll"            element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><PageSection><PayrollDashboard /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/components" element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><PageSection><SalaryComponents /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/structures" element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><PageSection><SalaryStructures /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/staff"      element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><PageSection><StaffSalaryPage /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/run"        element={<ProtectedRoute routeKey="staff-payroll-process"><MainLayout><PageSection><PayrollRun /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/history"    element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><PageSection><PayrollHistory /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/payroll/bank"       element={<ProtectedRoute routeKey="staff-payroll"><MainLayout><PageSection><BankReport /></PageSection></MainLayout></ProtectedRoute>} />
 
             {/* ── Performance Management (Phase 5) ─────────────────────── */}
-            <Route path="/staff/performance"          element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><PerformanceDashboard /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/kpis"     element={<ProtectedRoute routeKey="staff-performance-manage"><MainLayout><StaffSection><PerformanceKpis /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/reviews"  element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><PerformanceReviews /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/goals"    element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><PerformanceGoals /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/feedback" element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><ParentFeedback /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/awards"   element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><AwardsPromotions /></StaffSection></MainLayout></ProtectedRoute>} />
-            <Route path="/staff/performance/timeline" element={<ProtectedRoute routeKey="staff-performance"><MainLayout><StaffSection><PerformanceTimelinePage /></StaffSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance"          element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PageSection><PerformanceDashboard /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/kpis"     element={<ProtectedRoute routeKey="staff-performance-manage"><MainLayout><PageSection><PerformanceKpis /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/reviews"  element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PageSection><PerformanceReviews /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/goals"    element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PageSection><PerformanceGoals /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/feedback" element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PageSection><ParentFeedback /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/awards"   element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PageSection><AwardsPromotions /></PageSection></MainLayout></ProtectedRoute>} />
+            <Route path="/staff/performance/timeline" element={<ProtectedRoute routeKey="staff-performance"><MainLayout><PageSection><PerformanceTimelinePage /></PageSection></MainLayout></ProtectedRoute>} />
 
             {/* ── Platform operator console ─────────────────────────────────
                 These manage preschools ACROSS tenants — which are live, what
@@ -811,12 +1067,50 @@ function App() {
               element={<PlatformRoute><PlatformLayout><TenantDetail /></PlatformLayout></PlatformRoute>}
             />
             <Route
+              path="/platform/centre-groups"
+              element={
+                /* /api/centre-groups is super_admin / developer only, so a
+                   platform_admin is refused here rather than shown a 403. */
+                <PlatformRoute requires={canManageTenants}>
+                  <PlatformLayout><CentreGroups /></PlatformLayout>
+                </PlatformRoute>
+              }
+            />
+            <Route
+              path="/platform/packages"
+              element={
+                <PlatformRoute requires={canManageTenants}>
+                  <PlatformLayout><Packages /></PlatformLayout>
+                </PlatformRoute>
+              }
+            />
+            <Route
               path="/platform/analytics"
               element={<PlatformRoute><PlatformLayout><PlatformAnalytics /></PlatformLayout></PlatformRoute>}
             />
             <Route
               path="/platform/audit"
               element={<PlatformRoute><PlatformLayout><AuditLogs /></PlatformLayout></PlatformRoute>}
+            />
+            {/* Release tooling, moved here from the school's Settings: it
+                describes and changes the whole platform, not one school.
+                Readable by developer and super_admin (not platform_admin);
+                promote/rollback inside it is developer only. */}
+            <Route
+              path="/platform/releases"
+              element={
+                <PlatformRoute requires={canViewReleases}>
+                  <PlatformLayout><ReleasesDashboard /></PlatformLayout>
+                </PlatformRoute>
+              }
+            />
+            <Route
+              path="/platform/build"
+              element={
+                <PlatformRoute requires={canViewReleases}>
+                  <PlatformLayout><ReleaseBuild /></PlatformLayout>
+                </PlatformRoute>
+              }
             />
 
             {/* The old paths stay as redirects. They are in the sidebar, in
@@ -856,9 +1150,11 @@ function AuthSplash() {
 }
 
 // ── Smart root redirect ───────────────────────────────────────────────────────
-// Parents → /parent-home  |  Staff → /staff-mobile  |  Super Admin → platform analytics
+// Parents → /parent-home  |  Super Admin → Control Center
+// Other staff → Staff Home on a phone, Control Center on anything wider.
 function RootRedirect() {
   const { role, isAuthenticated, loading } = useAuth();
+  const isMobile = useIsMobile();   // hooks before the early returns
   if (loading) return null; // splash handles the loading UI
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (role === "parent") return <Navigate to="/parent-home" replace />;
@@ -899,15 +1195,31 @@ function RootRedirect() {
   // page rather than a path that forwards somewhere else. That last part is
   // what broke this the first time: the target must not itself be a redirect.
   if (role === "super_admin") return <Navigate to="/quick-navigation" replace />;
-  // Staff Home plan (2026-07-31): Staff Home is now THE landing page for
-  // every Staff login, desktop included — same as Parent Home is the one
-  // landing page for every Parent login regardless of window size.
-  // Explicit user decision, confirmed after live-comparing Parent Home
-  // (which has no viewport gating at all) against the previous
-  // mobile-viewport-only redirect here. Control Center (/quick-navigation)
-  // remains fully intact and reachable via its own sidebar link — this
-  // only changes what a fresh login lands on.
-  return <Navigate to="/staff-mobile" replace />;
+  // Staff Home is a phone-shaped screen (bottom tab bar, no sidebar). The
+  // 2026-07-31 plan made it the landing page for every staff login, desktop
+  // included. Reversed 2026-12-14 by the owner: on a laptop or desktop it
+  // reads as a mobile app stretched across the screen, with none of the
+  // management surface. So phones (≤768px, useIsMobile) keep Staff Home and
+  // everything wider lands on Control Center, the same hub Super Admin uses.
+  // Both routes require routeKey "dashboard", which every staff role holds,
+  // so this changes where people land, never what they can open.
+  return <Navigate to={isMobile ? "/staff-mobile" : "/quick-navigation"} replace />;
+}
+
+// /staff-mobile on a desktop-width screen (a bookmark, history, or a window
+// resized wider) goes to Control Center rather than drawing the phone shell
+// across a desktop. On a phone it renders Staff Home exactly as before.
+function StaffMobileRoute() {
+  const isMobile = useIsMobile();
+  return isMobile ? <StaffHome /> : <Navigate to="/quick-navigation" replace />;
+}
+
+// The server still grants parents the "parent-checkin" key, so the route key
+// alone would let them in. Self check-in was removed from the parent app on
+// purpose (docs/PARENT_MODULE_ROADMAP.md), so parents go to their own home.
+function ParentCheckInRoute() {
+  const { role } = useAuth();
+  return role === "parent" ? <Navigate to="/parent-home" replace /> : <ParentCheckIn />;
 }
 
 // ── Viewport-aware Attendance / Care & Hygiene routes ──────────────────────
@@ -916,14 +1228,10 @@ function RootRedirect() {
 // the existing desktop page (MainLayout + all its current views) completely
 // unchanged. Same useIsMobile() hook the Phase 1 mobile-only RootRedirect
 // gate used before the universal-landing decision removed that use.
-function AttendanceRoute() {
-  const isMobile = useIsMobile();
-  return isMobile ? <MobileAttendance /> : <MainLayout><Attendance /></MainLayout>;
-}
 function CareHygieneRoute() {
   const isMobile = useIsMobile();
   // Desktop goes through MainLayout like every other screen. It used to render
   // CareHygiene bare, which is why that page shipped its own <Sidebar> and had
-  // no topbar at all. Mobile keeps its own full-screen shell.
-  return isMobile ? <MobileCareHygiene /> : <MainLayout><CareHygiene /></MainLayout>;
+  // no topbar at all. On a phone MainLayout supplies the app frame instead.
+  return <MainLayout>{isMobile ? <MobileCareHygiene /> : <CareHygiene />}</MainLayout>;
 }

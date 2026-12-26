@@ -11,38 +11,12 @@ function mockRes() {
   return { _status: 200, status(c) { this._status = c; return this; }, json(b) { this.body = b; return this; } };
 }
 
-// ── attendanceController: checkOut + generateStudentQR ──────────────────
+// ── attendanceController: no bare check-out + generateStudentQR ──────────
 
-test("attendance: checkOut blocks cross-tenant entry, never calls svc.checkOut", async () => {
-  const ctrl = require("../controllers/attendanceController");
-  const svc  = require("../services/attendanceService");
-  const orig = { getEntry: svc.getEntry, checkOut: svc.checkOut };
-  svc.getEntry = async () => ({ entryId: "ATT-1", schoolId: "school-B", studentId: "YD1" });
-  let called = false;
-  svc.checkOut = async () => { called = true; return { entryId: "ATT-1" }; };
-
-  const req = { params: { id: "ATT-1" }, user: { schoolId: "school-A" } };
-  const res = mockRes();
-  await ctrl.checkOut(req, res);
-
-  assert.equal(res._status, 404);
-  assert.equal(called, false);
-  Object.assign(svc, orig);
-});
-
-test("attendance: checkOut allows a same-school entry", async () => {
-  const ctrl = require("../controllers/attendanceController");
-  const svc  = require("../services/attendanceService");
-  const orig = { getEntry: svc.getEntry, checkOut: svc.checkOut };
-  svc.getEntry = async () => ({ entryId: "ATT-2", schoolId: "school-A", studentId: "YD1" });
-  svc.checkOut = async () => ({ entryId: "ATT-2", studentId: "YD1", checkOut: "10:00" });
-
-  const req = { params: { id: "ATT-2" }, user: { schoolId: "school-A" } };
-  const res = mockRes();
-  await ctrl.checkOut(req, res);
-
-  assert.equal(res._status, 200);
-  Object.assign(svc, orig);
+test("attendance: there is no check-out route that skips the collector", () => {
+  const router = require("../routes/attendanceRoutes");
+  const paths  = router.stack.filter(l => l.route).map(l => l.route.path);
+  assert.ok(!paths.some(p => /checkout/i.test(p)), "a child must only leave through /api/parent-attendance");
 });
 
 test("attendance: generateStudentQR blocks a cross-tenant student, never returns a QR payload", async () => {
