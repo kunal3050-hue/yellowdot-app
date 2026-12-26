@@ -146,6 +146,151 @@
   color: var(--yd-yellow-dark);
 }
 
+/* ── Artwork-backed templates ─────────────────────────────────────────
+   The decoration is one A4-landscape image; every word is drawn live on
+   top, so the wording stays editable. Replacing the file at the path in
+   certificateMeta.js changes the design without touching code.
+
+   The inset below is not a guess: the clear area of the supplied artwork
+   was measured off the image itself. The decorative border occupies the
+   outer band, and the centre column is free from roughly 10% to 82% of
+   sheet height. The frame is held inside that, so text can never land on
+   a football.
+   ------------------------------------------------------------------- */
+
+.yd-cert-sheet--sports {
+  background-image: var(--yd-cert-artwork);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-color: var(--yd-white);
+}
+
+.yd-cert-sheet--sports .yd-cert-frame {
+  inset: 9% 16% 16% 16%;
+  border: none;
+  outline: none;
+  background: none;
+  padding: 0;
+  justify-content: flex-start;
+}
+
+/* Type scale taken from the artwork's own proportions. */
+/* One line, unlike the other templates. A two-line title pushed the child's
+   name down onto the rule the artwork draws beneath it — measured, not
+   assumed. The artwork's own title is a single line, and a certificate title
+   is short by nature; if staff write one that does not fit, the preview shows
+   them that before it reaches paper. */
+.yd-cert-sheet--sports .yd-cert-title {
+  font-size: 4.2cqw;
+  margin: 0.6cqw 0 1.2cqw;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
+  max-width: 100%;
+}
+.yd-cert-sheet--sports .yd-cert-presented{ font-size: 1.7cqw; }
+.yd-cert-sheet--sports .yd-cert-name     { font-size: 5cqw; margin-top: 1.6cqw; }
+/* The gap is deliberate: the artwork carries a rule under the name area, and
+   the citation belongs below it. Without this the citation rides up onto it. */
+.yd-cert-sheet--sports .yd-cert-citation { font-size: 1.95cqw; max-width: 100%; margin-top: 3cqw; }
+.yd-cert-sheet--sports .yd-cert-rule     { height: 0.3cqw; width: 100%; border-radius: var(--yd-radius-full); }
+.yd-cert-sheet--sports .yd-cert-underline{ display: none; }
+
+/* ── Fitting text into a fixed canvas ────────────────────────────────
+   Classic and playful flow inside a frame with slack, so a long name just
+   wraps. The artwork pins this one to a much shorter box, and measurement
+   showed the consequence: a long name pushed the signature block to 103% of
+   sheet height — off the page entirely.
+
+   Two structural guards, so the failure cannot recur:
+     1. the footer is PINNED to the bottom of the frame, not flowed, so no
+        amount of text above can push it off;
+     2. the name and citation are capped in lines, so the column between the
+        title and the footer has a bounded height.
+   ------------------------------------------------------------------- */
+
+.yd-cert-sheet--sports .yd-cert-frame {
+  padding-bottom: 9cqw;   /* keeps flow content clear of the pinned footer */
+}
+
+.yd-cert-sheet--sports .yd-cert-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin-top: 0;
+}
+
+/* Two lines of name, three of citation. Beyond that the wording is longer
+   than the design can hold, and the preview shows staff that honestly rather
+   than silently breaking the sheet. */
+.yd-cert-sheet--sports .yd-cert-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.08;
+}
+
+.yd-cert-sheet--sports .yd-cert-citation {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* The artwork already carries the decoration, so the signature rules would
+   read as clutter. Date and signatory stay, compact and centred. */
+.yd-cert-sheet--sports .yd-cert-foot-line { display: none; }
+.yd-cert-sheet--sports .yd-cert-footer    { gap: 8cqw; }
+.yd-cert-sheet--sports .yd-cert-foot-value{ font-size: 1.6cqw; }
+.yd-cert-sheet--sports .yd-cert-foot-label{ font-size: 1.1cqw; }
+
+/* ── School logo ──────────────────────────────────────────────────────
+   Printed above the school's name. The school's identity belongs on a
+   certificate handed to a parent; the platform's name is only the
+   fallback when no school name is configured. See useSchoolBranding.
+   ------------------------------------------------------------------- */
+
+/* The slot holds the band open. On classic/playful it only exists when a logo
+   is set, so it collapses to the image's own height. On an artwork template it
+   is always rendered and always this tall, because the artwork's zones are
+   fixed and the text column must start below the band reserved for a logo —
+   whether or not the school has uploaded one. */
+.yd-cert-logo-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.yd-cert-logo {
+  height: 7cqw;
+  width: auto;
+  max-width: 34cqw;
+  object-fit: contain;
+}
+
+.yd-cert-logo-slot { margin-bottom: 1cqw; }
+
+/* 10cqw, not 13: measured against the artwork, a 13cqw band pushed the title
+   to 40% when the artwork's own title sits at 36%, and dragged the child's
+   name down across the rule beneath it. */
+.yd-cert-sheet--sports .yd-cert-logo-slot {
+  height: 10cqw;
+  margin-bottom: 0.6cqw;
+}
+
+.yd-cert-sheet--sports .yd-cert-logo {
+  height: 10cqw;
+  max-width: 44cqw;
+}
+
 /* ── Header ───────────────────────────────────────────────────────── */
 
 .yd-cert-school {

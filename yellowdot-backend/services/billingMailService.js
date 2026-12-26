@@ -17,6 +17,26 @@
  * address to the other, which is nobody's business to decide for a separated
  * family. The cost is twice the volume, which the throttle below absorbs.
  *
+ * ── Who the mail is from, and who a reply reaches ───────────────────────────
+ * The envelope sender is the platform's own address (`MAIL_FROM`), the same
+ * for every tenant: one sending domain to authenticate with SPF and DKIM
+ * instead of one per school, and no school has to hand over mailbox
+ * credentials to be billed through this. But the platform is the wrong place
+ * for the conversation that follows — a parent asking why the bill is what it
+ * is needs the school, not us. So each message carries:
+ *
+ *   Reply-To: the school's own address, so "Reply" reaches the school.
+ *   Cc:       the school's own address, so the school holds the thread from
+ *             the start and can see exactly what the family was sent.
+ *
+ * The Cc goes on **one** message per document, not on each parent's copy: a
+ * 500-invoice run would otherwise copy the school a thousand times. Which
+ * parent's copy carries it does not matter — the school gets one of each.
+ *
+ * With no address on file for the school, the mail still goes out; `Reply-To`
+ * falls back to `MAIL_REPLY_TO` if that is set, and there is no Cc. Silence is
+ * worse than a reply that lands at the platform.
+ *
  * ── Why a queue at all ───────────────────────────────────────────────────────
  * `generateForPeriod` raises up to MAX_GENERATION (500) invoices in one
  * request. Mailing inline would mean up to a thousand SMTP round trips inside
@@ -60,6 +80,17 @@ let draining = false;
 /** A plausible address. Deliberately loose: the mail server is the real judge. */
 function isEmail(v) {
   return typeof v === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+}
+
+/**
+ * The school's own address, from the letterhead (`school.email` on the
+ * document payload, which `getLetterhead` fills from the school record and
+ * falls back to the tenant's contact address). "" when there is none or it is
+ * not an address — see the header for what happens then.
+ */
+function schoolAddress(school) {
+  const addr = String(school?.email || "").trim();
+  return isEmail(addr) ? addr : "";
 }
 
 /**
@@ -169,6 +200,16 @@ function wrapText({ heading, intro, rows, link, linkLabel, footNote }) {
   return lines.join("\n");
 }
 
+/**
+ * One sentence telling the family where a reply lands. Worth saying: the
+ * message arrives from the platform's address, so without it a parent has no
+ * reason to believe "Reply" reaches the people who teach their child.
+ */
+function replyNote(school) {
+  if (!schoolAddress(school)) return "";
+  return `A reply to this message goes straight to ${school.name || "the school"}.`;
+}
+
 function invoiceMail({ invoice, school }, asOf) {
   const heading = `Fees for ${invoice.studentName || "your child"}`;
   const period  = pdf.prettyPeriod(invoice.period);
@@ -185,9 +226,12 @@ function invoiceMail({ invoice, school }, asOf) {
     ],
     link: appLink("/parent-fees"),
     linkLabel: "View fees in the app",
-    footNote: `The attached invoice shows the balance as at ${pdf.prettyDate(asOf)}. `
-      + "If you have paid since, the app has the current figure. "
-      + "Please do not reply to this message with card or bank details.",
+    footNote: [
+      `The attached invoice shows the balance as at ${pdf.prettyDate(asOf)}.`,
+      "If you have paid since, the app has the current figure.",
+      replyNote(school),
+      "Please do not send card or bank details by email.",
+    ].filter(Boolean).join(" "),
   };
   return {
     subject: `${period} fees for ${invoice.studentName || "your child"}`
@@ -212,8 +256,11 @@ function receiptMail({ payment, invoice, school }) {
     ],
     link: appLink("/parent-fees"),
     linkLabel: "View fees in the app",
-    footNote: "This receipt is a record of a payment already received. "
-      + "Please do not reply to this message with card or bank details.",
+    footNote: [
+      "This receipt is a record of a payment already received.",
+      replyNote(school),
+      "Please do not send card or bank details by email.",
+    ].filter(Boolean).join(" "),
   };
   return {
     subject: `Receipt for ${pdf.inr(payment.amount)}`
@@ -295,10 +342,19 @@ async function sendFor(kind, id, { schoolId = SCHOOL_ID, asOf = today() } = {}) 
       ? `invoice-${subject.invoiceNumber || id}.pdf`
       : `receipt-${subject.receiptNumber || id}.pdf`;
 
+    // Reply-To on every copy, Cc on exactly one — see the header. A school
+    // that happens to use a parent's address is not copied twice.
+    const reply = schoolAddress(doc.school);
+    const copyTo = reply && !emails.some(e => e.toLowerCase() === reply.toLowerCase())
+      ? reply
+      : "";
+
     const results = [];
-    for (const to of emails) {
+    for (const [i, to] of emails.entries()) {
       results.push(await mail.sendMail({
         to,
+        ...(i === 0 && copyTo ? { cc: copyTo } : {}),
+        ...(reply ? { replyTo: reply } : {}),
         subject: built.subject,
         text: built.text,
         html: built.html,
@@ -486,5 +542,5 @@ module.exports = {
   drainOne, tick, start, stop,
   RATE_MS, MAX_ATTEMPTS, MAX_QUEUE,
   // exported for tests
-  _reset, _queue: queue, isEmail, invoiceMail, receiptMail,
+  _reset, _queue: queue, isEmail, schoolAddress, invoiceMail, receiptMail,
 };
