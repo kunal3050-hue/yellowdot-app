@@ -24,8 +24,8 @@
  *   an incremented count and revised message.
  *
  * FCM Push:
- *   If a parent has an fcmToken stored in their parents/{uid} doc, a push
- *   notification is also sent via firebase-admin messaging.
+ *   A push is also sent to every device in the parent's parents/{uid} doc
+ *   (fcmTokens), via firebase-admin messaging.
  */
 
 const { db } = require("../firebaseAdmin");
@@ -262,27 +262,60 @@ async function languageForParent(parent) {
   return (await languagesFor([parent])).get(parent.uid) || "en";
 }
 
-// ── Send FCM push if parent has a token ──────────────────────────
+// ── A parent's phones ─────────────────────────────────────────────
+// parents/{uid}.fcmTokens: newest last, at most MAX_DEVICES. Docs written
+// before a parent could have more than one device hold a single `fcmToken`;
+// it is still pushed to, and folded into the list by the next storeFcmToken.
+const MAX_DEVICES = 5;
+const tokensOf = parent =>
+  [...new Set([parent.fcmToken, ...(parent.fcmTokens || [])].filter(Boolean))];
+
+// Replaced by tests, which must never reach FCM.
+let messaging = () => getMessaging();
+function setMessagingForTests(fn) { messaging = fn || (() => getMessaging()); }
+
+/** Forgets one device of a parent, wherever it is stored. */
+async function forgetToken(parentId, token) {
+  const ref = db.collection("parents").doc(parentId);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return;
+    const { fcmToken, fcmTokens = [] } = snap.data();
+    const update = {};
+    if (fcmTokens.includes(token)) update.fcmTokens = fcmTokens.filter(t => t !== token);
+    if (fcmToken === token) update.fcmToken = FieldValue.delete();
+    if (Object.keys(update).length) tx.update(ref, update);
+  });
+}
+
+// ── Send an FCM push to every device the parent has ──────────────
 async function sendPush(parent, payload, lang = "en") {
-  const token = parent.fcmToken;
-  if (!token) return;
+  const tokens = tokensOf(parent);
+  if (!tokens.length) return;
   const { type, deepLink } = payload;
   const { title, message } = payload.template && lang !== "en"
     ? render(lang, payload.template.key, payload.template.params, payload)
     : payload;
+  // One device failing must not stop the others.
+  await Promise.all(tokens.map(token =>
+    pushToDevice(parent, token, { type, title, message, deepLink })));
+}
+
+async function pushToDevice(parent, token, { type, title, message, deepLink }) {
   // Data-only: the service worker shows it once (see pushMessage.js).
   const pushId = newPushId();
   try {
-    await getMessaging().send({ token, ...webPushMessage({ type, title, message, deepLink, pushId }) });
+    await messaging().send({ token, ...webPushMessage({ type, title, message, deepLink, pushId }) });
     console.log(`[push] sent id=${pushId} to=parent type=${type || "-"} accepted=1`);
   } catch (e) {
     // A token FCM calls dead is cleared so we stop trying. Logged, because
     // it is the only trace of a push that never left: usually the phone
     // signed out of this account and its browser now pushes for another.
     if (DEAD_TOKEN.has(e.code)) {
-      await db.collection("parents").doc(parent.uid).update({ fcmToken: FieldValue.delete() });
       console.warn(`[push] dropped id=${pushId} to=parent parent=${parent.uid} type=${type || "-"} ` +
         `reason=${e.code} tokenSavedAt=${parent.fcmTokenUpdatedAt || "-"}`);
+      await forgetToken(parent.uid, token)
+        .catch(err => console.warn(`[push] could not forget a dead device: ${err.message}`));
     } else {
       console.warn(`[push] failed id=${pushId} to=parent parent=${parent.uid} type=${type || "-"} error=${e.code || e.message}`);
     }
@@ -430,9 +463,36 @@ async function markAllRead(parentId) {
 }
 
 // ── Store FCM device token for a parent ──────────────────────────
+// This device is added to the parent's others (phone, tablet, laptop) and
+// taken from any other parent: a phone handed on must not keep getting alerts
+// about the previous parent's child.
 async function storeFcmToken(parentId, fcmToken) {
   if (!parentId || !fcmToken) return;
-  await db.collection("parents").doc(parentId).update({ fcmToken, fcmTokenUpdatedAt: nowISO() });
+  const parents = db.collection("parents");
+  const [inList, single] = await Promise.all([
+    parents.where("fcmTokens", "array-contains", fcmToken).get(),
+    parents.where("fcmToken", "==", fcmToken).get(),
+  ]);
+  const others = new Set([...inList.docs, ...single.docs].map(d => d.id).filter(id => id !== parentId));
+  await Promise.all([...others].map(id => forgetToken(id, fcmToken)));
+
+  const ref = parents.doc(parentId);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new Error("Parent profile not found.");
+    const kept = tokensOf(snap.data()).filter(t => t !== fcmToken);
+    tx.update(ref, {
+      fcmTokens: [...kept, fcmToken].slice(-MAX_DEVICES),
+      fcmToken: FieldValue.delete(),
+      fcmTokenUpdatedAt: nowISO(),
+    });
+  });
+}
+
+/** Signing out on a device: it gets no more of this parent's alerts. */
+async function removeFcmToken(parentId, fcmToken) {
+  if (!parentId || !fcmToken) return;
+  await forgetToken(parentId, fcmToken);
 }
 
 module.exports = {
@@ -447,6 +507,9 @@ module.exports = {
   markRead,
   markAllRead,
   storeFcmToken,
+  removeFcmToken,
+  setMessagingForTests,
+  MAX_DEVICES,
   getParentsByStudentId,
   languagesFor,
   languageForParent,
