@@ -363,6 +363,31 @@ export default function LiveView() {
         )}
       </header>
 
+      {/* Camera picker — only shown when multiple cameras. A grid, so every
+          camera is in view instead of running off the side of the screen. */}
+      {cameras.length > 1 && !(status === "error" && CHILD_WIDE_REASONS.has(reason)) && (
+        <section>
+          <h2 style={{ ...typography.caption, fontWeight: typography.weight.bold, color: colors.text.secondary, margin: `0 0 ${spacing.sm}px` }}>{t("live.cameras")}</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))", gap: spacing.sm }}>
+            {cameras.map(cam => {
+              const sel = cam.cameraId === activeCam?.cameraId;
+              return (
+                <button key={cam.cameraId} type="button" onClick={() => switchCam(cam)} aria-pressed={sel} style={{
+                  minHeight: touchTarget.min, minWidth: 0, padding: `${spacing.xs}px ${spacing.sm}px`,
+                  borderRadius: radius.md, cursor: "pointer", overflowWrap: "anywhere",
+                  fontSize: 14, lineHeight: 1.3, fontWeight: sel ? typography.weight.bold : typography.weight.medium,
+                  border: `1.5px solid ${sel ? colors.yellow500 : colors.surface.border}`,
+                  background: sel ? colors.yellow100 : colors.surface.card,
+                  color: sel ? colors.text.onYellow : colors.text.secondary,
+                }}>
+                  {cameraLabel(cam)}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Video player. Small corners and "contain": the recorder prints the time
           and camera name at the edges, and rounder corners or a crop cut them off. */}
       <div ref={frameRef} style={{
@@ -445,31 +470,6 @@ export default function LiveView() {
             </p>
           )}
         </div>
-      )}
-
-      {/* Camera picker — only shown when multiple cameras. A grid, so every
-          camera is in view instead of running off the side of the screen. */}
-      {cameras.length > 1 && !(status === "error" && CHILD_WIDE_REASONS.has(reason)) && (
-        <section>
-          <h2 style={{ ...typography.caption, fontWeight: typography.weight.bold, color: colors.text.secondary, margin: `0 0 ${spacing.sm}px` }}>{t("live.cameras")}</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))", gap: spacing.sm }}>
-            {cameras.map(cam => {
-              const sel = cam.cameraId === activeCam?.cameraId;
-              return (
-                <button key={cam.cameraId} type="button" onClick={() => switchCam(cam)} aria-pressed={sel} style={{
-                  minHeight: touchTarget.min, minWidth: 0, padding: `${spacing.xs}px ${spacing.sm}px`,
-                  borderRadius: radius.md, cursor: "pointer", overflowWrap: "anywhere",
-                  fontSize: 14, lineHeight: 1.3, fontWeight: sel ? typography.weight.bold : typography.weight.medium,
-                  border: `1.5px solid ${sel ? colors.yellow500 : colors.surface.border}`,
-                  background: sel ? colors.yellow100 : colors.surface.card,
-                  color: sel ? colors.text.onYellow : colors.text.secondary,
-                }}>
-                  {cameraLabel(cam)}
-                </button>
-              );
-            })}
-          </div>
-        </section>
       )}
 
       {status === "live" && (
