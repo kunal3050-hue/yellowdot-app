@@ -13,7 +13,7 @@ import Hls from "hls.js";
 import cctvService from "../../../services/cctvService";
 import { createTokenLoader, withStreamToken } from "../../../services/hlsStreamToken";
 import useParentProfile from "../hooks/useParentProfile";
-import { colors, spacing, radius, shadows, typography } from "../theme";
+import { colors, spacing, radius, shadows, touchTarget, typography } from "../theme";
 import { useTranslation } from "react-i18next";
 import i18n from "../../../i18n";
 
@@ -104,6 +104,7 @@ const CHILD_WIDE_REASONS = new Set([
 
 export default function LiveView() {
   const { t } = useTranslation("parent");
+  const frameRef     = useRef(null); // the video and its overlays — what goes full screen
   const videoRef     = useRef(null);
   const hlsRef       = useRef(null);
   const refreshTimer = useRef(null);
@@ -317,67 +318,70 @@ export default function LiveView() {
     startStream(cam.cameraId);
   }, [activeCam, destroyPlayer, startStream]);
 
+  // ── Full screen ───────────────────────────────────────────────────
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!frameRef.current && document.fullscreenElement === frameRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const frame = frameRef.current;
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+      if (frame?.requestFullscreen) {
+        await frame.requestFullscreen();
+        // Turn the picture sideways where the phone allows it (not on desktop).
+        await window.screen?.orientation?.lock?.("landscape");
+      } else {
+        videoRef.current?.webkitEnterFullscreen?.(); // iPhone: only the video itself can
+      }
+    } catch { /* refused by the browser — the picture simply stays as it is */ }
+  }, []);
+
   const reason = errInfo?.reason || "";
   const isReconnecting = status === "reconnecting";
   const isLoading      = status === "loading";
 
   // ── Render ────────────────────────────────────────────────────────
   return (
-    <div style={{ minHeight: "100vh", background: colors.surface.background }}>
+    <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
 
-      {/* Header */}
-      <div style={{ padding: `${spacing.lg}px ${spacing.xl}px ${spacing.sm}px`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div>
-          <div style={{ fontSize: typography.size.xl, fontWeight: typography.weight.bold, color: colors.text.primary }}>
-            {t("modules.liveCamera")}
-          </div>
+      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("modules.liveCamera")}</h1>
           {classroom && (
-            <div style={{ fontSize: typography.size.sm, color: colors.text.secondary, marginTop: 2 }}>{classroom}</div>
+            <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>{classroom}</p>
           )}
         </div>
         {status === "live" && (
-          <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: radius.pill, background: "#FEE2E2", border: "1px solid #FCA5A5" }}>
-            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#EF4444", animation: "yd-pulse 1.5s ease-in-out infinite" }} />
-            <span style={{ fontSize: 11, fontWeight: typography.weight.bold, color: "#B91C1C", letterSpacing: "0.05em" }}>{t("live.live")}</span>
+          <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: `${spacing.xs}px ${spacing.md}px`, borderRadius: radius.pill, background: colors.dangerSoft, border: `1px solid ${colors.dangerBorder}` }}>
+            <span style={{ width: 7, height: 7, borderRadius: "50%", background: colors.danger, animation: "yd-pulse 1.5s ease-in-out infinite" }} />
+            <span style={{ fontSize: typography.size.xs, fontWeight: typography.weight.bold, color: colors.dangerStrong, letterSpacing: "0.05em" }}>{t("live.live")}</span>
           </div>
         )}
-      </div>
+      </header>
 
-      {/* Camera picker — only shown when multiple cameras */}
-      {cameras.length > 1 && !(status === "error" && CHILD_WIDE_REASONS.has(reason)) && (
-        <div style={{ display: "flex", gap: spacing.sm, overflowX: "auto", padding: `0 ${spacing.xl}px ${spacing.sm}px`, scrollbarWidth: "none" }}>
-          {cameras.map(cam => {
-            const sel = cam.cameraId === activeCam?.cameraId;
-            return (
-              <button key={cam.cameraId} onClick={() => switchCam(cam)} style={{
-                flexShrink: 0,
-                padding: "6px 14px", borderRadius: radius.pill, border: "none", cursor: "pointer",
-                fontSize: typography.size.xs, fontWeight: typography.weight.semibold,
-                background: sel ? colors.brand.gradient : colors.surface.raised,
-                color: sel ? colors.text.onYellow : colors.text.secondary,
-                boxShadow: sel ? shadows.primary : "none",
-                transition: "all 0.15s",
-              }}>
-                {cameraLabel(cam)}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Video player */}
-      <div style={{ margin: `0 ${spacing.lg}px`, borderRadius: radius.xl, overflow: "hidden", background: "#0F172A", position: "relative", aspectRatio: "16/9", boxShadow: shadows.lg }}>
+      {/* Video player. Small corners and "contain": the recorder prints the time
+          and camera name at the edges, and rounder corners or a crop cut them off. */}
+      <div ref={frameRef} style={{
+        position: "relative", overflow: "hidden", background: "#0F172A",
+        ...(fullscreen
+          ? { width: "100%", height: "100%" }
+          : { aspectRatio: "16/9", borderRadius: radius.md, boxShadow: shadows.card }),
+      }}>
         <video
           ref={videoRef}
-          style={{ width: "100%", height: "100%", display: "block", objectFit: "cover" }}
+          style={{ width: "100%", height: "100%", display: "block", objectFit: "contain" }}
           playsInline muted controls={false}
         />
 
         {(isLoading || isReconnecting) && (
-          <div style={overlayStyle}>
+          <div style={overlayStyle} role="status">
             <Spinner />
             <span style={{ color: "#94A3B8", fontSize: typography.size.sm, marginTop: spacing.sm }}>
-              {isReconnecting ? "Reconnecting…" : "Connecting…"}
+              {isReconnecting ? t("live.reconnecting") : t("live.connecting")}
             </span>
           </div>
         )}
@@ -390,21 +394,29 @@ export default function LiveView() {
             </div>
           </div>
         )}
-      </div>
 
-      {/* Security strip */}
-      {status === "live" && (
-        <div style={{ margin: `${spacing.sm}px ${spacing.lg}px 0`, padding: `${spacing.sm}px ${spacing.md}px`, borderRadius: radius.lg, background: colors.surface.raised, border: `1px solid ${colors.surface.border}`, display: "flex", alignItems: "center", gap: spacing.sm }}>
-          <span style={{ fontSize: 14 }}>🔒</span>
-          <span style={{ fontSize: typography.size.xs, color: colors.text.secondary, lineHeight: 1.5 }}>
-            {t("live.footer")}
-          </span>
-        </div>
-      )}
+        {/* Top right: the only corner the recorder leaves empty. */}
+        {(status === "live" || fullscreen) && (
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label={fullscreen ? t("live.exitFullscreen") : t("live.fullscreen")}
+            style={{
+              position: "absolute", top: spacing.xs, right: spacing.xs,
+              width: touchTarget.min, height: touchTarget.min, padding: 0, border: "none", background: "none", cursor: "pointer",
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}
+          >
+            <span style={{ width: 34, height: 34, borderRadius: radius.sm, background: "rgba(15,23,42,0.6)", color: colors.white, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <FullscreenIcon exit={fullscreen} />
+            </span>
+          </button>
+        )}
+      </div>
 
       {/* Manual retry — only for permanent errors, not transient ones */}
       {status === "error" && !["not-linked", "child-missing"].includes(reason) && (
-        <div style={{ margin: `${spacing.lg}px ${spacing.lg}px 0` }}>
+        <div>
           {/* Nothing the parent can fix, so a quiet link, not a big button. */}
           <button
             onClick={() => { retryCount.current = 0; setStatus("loading"); startStream(activeCam?.cameraId || null); }}
@@ -413,32 +425,73 @@ export default function LiveView() {
             {t("live.checkAgain")}
           </button>
           {(reason === "outside-hours" || reason === "outside-school-hours") && (
-            <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
+            <p style={{ textAlign: "center", fontSize: typography.size.sm, color: colors.text.muted, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
               {t("live.opensHours")}
             </p>
           )}
           {(reason === "child-not-present" || reason === "not-checked-in") && (
-            <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
+            <p style={{ textAlign: "center", fontSize: typography.size.sm, color: colors.text.muted, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
               {t("live.opensCheckIn", { name: childRef })}
             </p>
           )}
           {reason === "child-checked-out" && (
-            <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
+            <p style={{ textAlign: "center", fontSize: typography.size.sm, color: colors.text.muted, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
               {t("live.opensNext", { name: childRef })}
             </p>
           )}
           {reason === "no-active-slot" && (
-            <p style={{ textAlign: "center", fontSize: typography.size.xs, color: colors.text.faint, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
+            <p style={{ textAlign: "center", fontSize: typography.size.sm, color: colors.text.muted, margin: `${spacing.sm}px 0 0`, padding: `0 ${spacing.xl}px` }}>
               {t("live.autoConnect")}
             </p>
           )}
         </div>
+      )}
+
+      {/* Camera picker — only shown when multiple cameras. A grid, so every
+          camera is in view instead of running off the side of the screen. */}
+      {cameras.length > 1 && !(status === "error" && CHILD_WIDE_REASONS.has(reason)) && (
+        <section>
+          <h2 style={{ ...typography.caption, fontWeight: typography.weight.bold, color: colors.text.secondary, margin: `0 0 ${spacing.sm}px` }}>{t("live.cameras")}</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))", gap: spacing.sm }}>
+            {cameras.map(cam => {
+              const sel = cam.cameraId === activeCam?.cameraId;
+              return (
+                <button key={cam.cameraId} type="button" onClick={() => switchCam(cam)} aria-pressed={sel} style={{
+                  minHeight: touchTarget.min, minWidth: 0, padding: `${spacing.xs}px ${spacing.sm}px`,
+                  borderRadius: radius.md, cursor: "pointer", overflowWrap: "anywhere",
+                  fontSize: 14, lineHeight: 1.3, fontWeight: sel ? typography.weight.bold : typography.weight.medium,
+                  border: `1.5px solid ${sel ? colors.yellow500 : colors.surface.border}`,
+                  background: sel ? colors.yellow100 : colors.surface.card,
+                  color: sel ? colors.text.onYellow : colors.text.secondary,
+                }}>
+                  {cameraLabel(cam)}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {status === "live" && (
+        <p style={{ margin: 0, textAlign: "center", fontSize: typography.size.sm, color: colors.text.muted, lineHeight: 1.5 }}>
+          🔒 {t("live.footer")}
+        </p>
       )}
     </div>
   );
 }
 
 const overlayStyle = { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" };
+
+function FullscreenIcon({ exit }) {
+  return (
+    <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={exit
+        ? "M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6"
+        : "M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"} />
+    </svg>
+  );
+}
 
 function Spinner() {
   return <div style={{ width: 36, height: 36, border: "3px solid rgba(255,255,255,0.15)", borderTop: "3px solid #FBBF24", borderRadius: "50%", animation: "yd-spin 0.8s linear infinite" }} />;
