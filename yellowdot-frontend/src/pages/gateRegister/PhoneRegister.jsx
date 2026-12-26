@@ -10,24 +10,8 @@ import { createPortal } from "react-dom";
 import { X, ScanLine, MoreVertical, RefreshCw } from "lucide-react";
 import { MobileBarActions } from "../../staffMobile/components/MobileBar";
 import { Avatar, BarButton, Chip, ClassSelect, GhostList, PhoneTools, Problem, Sheet, useSearch } from "../../staffMobile/components/PhoneUI";
-import { emptyStateFor, fmtTime, stuCls, stuId, stuName, stuPhoto } from "./helpers";
+import { emptyStateFor, fmtTime, noteFor, stuCls, stuId, stuName, stuPhoto } from "./helpers";
 import "./phoneRegister.css";
-
-/** What the row says under the name, and how loudly. The parent's answer wins. */
-function noteFor({ detail, approved, pending, rejected }) {
-  const { status, time, collector, absent } = detail;
-  if (status === "CHECKED_IN") {
-    if (approved) return { tone: "good", text: `Parent approved ${approved.personName || "Unknown"}` };
-    if (pending)  return { tone: "wait", text: "Waiting on parent" };
-    if (rejected) return { tone: "bad",  text: `Parent said no to ${rejected.personName || "Unknown"}` };
-    return { good: true, text: time ? `In at ${fmtTime(time)}` : "Present" };
-  }
-  if (status === "CHECKED_OUT") {
-    const by = collector && collector !== "Staff" ? ` by ${collector}` : "";
-    return { text: `Picked up${by}${time ? ` · ${fmtTime(time)}` : ""}` };
-  }
-  return absent ? { tone: "bad", text: "Absent today" } : null;
-}
 
 function Row({ row, onCheckIn, onPickUp, onMore }) {
   const { stu, detail, busy } = row;

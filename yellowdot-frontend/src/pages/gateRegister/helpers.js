@@ -1,6 +1,6 @@
 /**
  * helpers.js — reading and labelling a child on the Gate Register.
- * Shared by the desktop cards (pages/ChildPresence.jsx) and the phone list.
+ * Shared by DesktopRegister.jsx and PhoneRegister.jsx.
  */
 
 export function initials(name = "") {
@@ -33,19 +33,35 @@ export function avatarGradient(name) {
 // Contextual "nothing to show" copy per active filter, so an empty grid
 // reads as good news ("everyone's arrived!") rather than a dead end.
 export function emptyStateFor(statusFilter, search, classFilter) {
-  if (search || classFilter) return { icon: "🔍", text: "No students match your search." };
+  if (search || classFilter) return { text: "No students match your search." };
   switch (statusFilter) {
-    case "NOT_ARRIVED":      return { icon: "🎉", text: "Everyone has checked in!" };
-    case "CHECKED_IN":       return { icon: "🌙", text: "No one has arrived yet." };
-    case "CHECKED_OUT":      return { icon: "🏡", text: "No pickups yet today." };
-    case "PENDING_APPROVAL": return { icon: "✨", text: "No pending approvals — all clear!" };
-    default:                 return { icon: "📋", text: "No students found." };
+    case "NOT_ARRIVED":      return { text: "Everyone has checked in!" };
+    case "CHECKED_IN":       return { text: "No one has arrived yet." };
+    case "CHECKED_OUT":      return { text: "No pickups yet today." };
+    case "PENDING_APPROVAL": return { text: "No pickup requests waiting." };
+    default:                 return { text: "No students found." };
   }
 }
 
 export function fmtTime(iso) {
   if (!iso) return "";
   return new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+}
+
+/** What the row says under the name, and how loudly. The parent's answer wins. */
+export function noteFor({ detail, approved, pending, rejected }) {
+  const { status, time, collector, absent } = detail;
+  if (status === "CHECKED_IN") {
+    if (approved) return { tone: "good", text: `Parent approved ${approved.personName || "Unknown"}` };
+    if (pending)  return { tone: "wait", text: "Waiting on parent" };
+    if (rejected) return { tone: "bad",  text: `Parent said no to ${rejected.personName || "Unknown"}` };
+    return { good: true, text: time ? `In at ${fmtTime(time)}` : "Present" };
+  }
+  if (status === "CHECKED_OUT") {
+    const by = collector && collector !== "Staff" ? ` by ${collector}` : "";
+    return { text: `Picked up${by}${time ? ` · ${fmtTime(time)}` : ""}` };
+  }
+  return absent ? { tone: "bad", text: "Absent today" } : null;
 }
 
 export function stuId(s)     { return s.Student_ID  || s.id          || ""; }
