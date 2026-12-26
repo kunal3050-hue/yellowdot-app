@@ -27,7 +27,7 @@ function logErr(route, e) { console.error(`[${route}]`, e.message); }
 
 async function getPickupPersons(req, res) {
   try {
-    const { schoolId, centerId } = resolveCtx(req);
+    const { schoolId, centerId, actorUserId } = resolveCtx(req);
     const role         = req.user?.role;
     const bypassCenter = ["developer", "super_admin", "admin"].includes(role);
     const { status }   = req.query;
@@ -41,10 +41,10 @@ async function getPickupPersons(req, res) {
       studentId = linkedId;
     }
 
-    let entries = await svc.getAll(
-      studentId || null,
-      { schoolId, centerId: bypassCenter ? undefined : centerId }
-    );
+    const scope = { schoolId, centerId: bypassCenter ? undefined : centerId };
+    let entries = studentId
+      ? await svc.getForStudent(studentId, { ...scope, actorUserId })
+      : await svc.getAll(null, scope);
 
     if (status) entries = entries.filter(e => e.status === status);
 
@@ -88,7 +88,7 @@ async function createPickupPerson(req, res) {
     if (!relation)    return res.status(400).json({ success: false, error: "relation required." });
 
     // Duplicate check: same studentId + pickupName (case-insensitive)
-    const all = await svc.getAll(studentId, { schoolId });
+    const all = await svc.getForStudent(studentId, { schoolId, actorUserId });
     const dup = all.some(e => e.pickupName.toLowerCase() === (pickupName || "").toLowerCase());
     if (dup) {
       return res.status(409).json({

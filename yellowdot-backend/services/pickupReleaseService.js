@@ -54,7 +54,7 @@ async function authoriseRelease({
 
   if (pickupRequestId) return fromRequest(pickupRequestId, ctx);
 
-  const persons = (await pickupAuthSvc.getAll(studentId, { schoolId }))
+  const persons = (await pickupAuthSvc.getForStudent(studentId, { schoolId, actorUserId }))
     .filter(p => p.status === "Active");
 
   if (pickupPersonId) {
