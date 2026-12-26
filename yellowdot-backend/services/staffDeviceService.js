@@ -20,17 +20,11 @@
 const { db } = require("../firebaseAdmin");
 const { FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
-const { webPushMessage, newPushId } = require("./pushMessage");
+const { webPushMessage, newPushId, isDeadToken, DEAD_TOKEN: DEAD } = require("./pushMessage");
 
 const MAX_DEVICES = 5;
 const MAX_TOKEN_LENGTH = 4096;
 const FCM_BATCH = 500;          // sendEachForMulticast takes at most 500 tokens
-
-// FCM's answer for a token that will never work again.
-const DEAD = new Set([
-  "messaging/registration-token-not-registered",
-  "messaging/invalid-registration-token",
-]);
 
 const devices = () => db.collection("staffDevices");
 
@@ -58,6 +52,15 @@ async function storeToken({ userId, token }) {
       updatedAt: new Date().toISOString(),
     });
   });
+  return true;
+}
+
+/** True, forgetting the device, when FCM has already cancelled its token. */
+async function dropIfExpired({ userId, token }) {
+  if (!userId || !isToken(token)) return false;
+  if (!(await isDeadToken(messaging(), token))) return false;
+  console.warn(`[push] expired registration refused to=staff owner=${userId}`);
+  await removeToken({ userId, token });
   return true;
 }
 
@@ -103,4 +106,4 @@ async function push(userIds, { type, title, message, deepLink }) {
   return delivered;
 }
 
-module.exports = { storeToken, removeToken, push, setMessagingForTests, MAX_DEVICES };
+module.exports = { storeToken, removeToken, dropIfExpired, push, setMessagingForTests, MAX_DEVICES };

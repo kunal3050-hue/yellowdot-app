@@ -39,6 +39,12 @@ let sent = [];
 let answer = () => ({});          // per token: {} delivered, or { code } refused
 let broken = null;                // an Error FCM itself throws
 devices.setMessagingForTests(() => ({
+  async send(msg, dryRun) {
+    assert.equal(dryRun, true, "a single send is only ever a check");
+    const { code } = answer(msg.token);
+    if (code) throw Object.assign(new Error("refused"), { code });
+    return "ok";
+  },
   async sendEachForMulticast(msg) {
     if (broken) throw broken;
     sent.push(msg);
@@ -85,6 +91,15 @@ test("a Google sign-in stores the device on the original login, never the mirror
 
   await call("delete", google, { token: tok("owner-phone") });
   assert.deepEqual(await tokensOf("owner"), [tok("owner")]);
+});
+
+test("a device whose registration FCM has cancelled is told so and not kept", async () => {
+  const user = { role: "teacher", schoolId: S, userId: id("expired"), accountId: id("expired") };
+  await call("post", user, { token: tok("expired") });
+  answer = () => ({ code: "messaging/registration-token-not-registered" });
+  const res = await call("post", user, { token: tok("expired") });
+  assert.deepEqual([res.body.stored, res.body.expired], [false, true]);
+  assert.deepEqual(await tokensOf("expired"), []);
 });
 
 test("a save without a token is refused, and a platform operator stores nothing", async () => {

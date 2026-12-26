@@ -115,8 +115,9 @@ router.post("/api/parent/notifications/fcm-token", loadParent, async (req, res) 
   try {
     const { token } = req.body || {};
     if (!isToken(token)) return res.status(400).json({ error: "token is required." });
-    await notifSvc.storeFcmToken(req.parent.uid, token);
-    res.json({ success: true });
+    const stored = await notifSvc.storeFcmToken(req.parent.uid, token);
+    // expired: FCM has cancelled this token; the app gets a new one and tries again.
+    res.json({ success: true, expired: !stored });
   } catch (e) {
     console.error("[POST /api/parent/notifications/fcm-token]", e.message);
     res.status(500).json({ error: "Failed to store FCM token." });

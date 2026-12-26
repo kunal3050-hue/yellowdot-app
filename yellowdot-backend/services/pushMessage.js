@@ -38,4 +38,26 @@ function webPushMessage({ type, title, message, deepLink, pushId = newPushId() }
   };
 }
 
-module.exports = { webPushMessage, newPushId };
+// FCM's answer for a token that will never work again.
+const DEAD_TOKEN = new Set([
+  "messaging/registration-token-not-registered",
+  "messaging/invalid-registration-token",
+]);
+
+/**
+ * Whether FCM has already cancelled this token. A dry run: FCM checks the token
+ * and delivers nothing. Browsers need telling, because the Firebase SDK keeps
+ * its token for a week and hands it back without asking FCM, so a phone whose
+ * token was cancelled registers the same dead one every time the app opens.
+ * Any other failure is no verdict on the token, so it counts as alive.
+ */
+async function isDeadToken(messaging, token) {
+  try {
+    await messaging.send({ token, ...webPushMessage({ type: "check" }) }, true);
+    return false;
+  } catch (e) {
+    return DEAD_TOKEN.has(e.code);
+  }
+}
+
+module.exports = { webPushMessage, newPushId, isDeadToken, DEAD_TOKEN };

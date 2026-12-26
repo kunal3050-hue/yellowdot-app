@@ -17,7 +17,7 @@
  */
 import { useEffect } from "react";
 import { useAuth } from "../../contexts/AuthContext";
-import { obtainPushToken, onForegroundPush } from "../../services/pushDevice";
+import { obtainPushToken, onForegroundPush, saveDevice } from "../../services/pushDevice";
 import { rememberStaffPushToken } from "../../services/authService";
 import { registerDevice } from "../../services/staffNotificationService";
 import { setStaffUnread } from "../../hooks/useStaffUnread";
@@ -30,10 +30,11 @@ let stopListening = null;
 
 /** Resolves to true once this device is stored for `me`. */
 async function registerFor(me, { prompt = false } = {}) {
-  const device = await obtainPushToken({ prompt });
-  if (!device || registeredFor !== me) return false;
+  const found = await obtainPushToken({ prompt });
+  if (!found || registeredFor !== me) return false;
   try {
-    await registerDevice(device.token);
+    const device = await saveDevice(found, async token => (await registerDevice(token)).data);
+    if (!device) return false;
     rememberStaffPushToken(device.token);
     console.info("[StaffPushRegistrar] Device registered for staff alerts. ✅");
     // The app is open: the push is not shown, so let the bell catch up now
