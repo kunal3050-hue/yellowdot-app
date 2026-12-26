@@ -648,6 +648,8 @@
   },
   "meals": {
     "howMuch": "How much {{name}} ate",
+    "allergy": "Allergy: {{list}}",
+    "allergiesFailed": "Could not load allergies. Check with the office before serving.",
     "didntEat": "Didn't eat",
     "clear": "Clear entry",
     "noDish": "No dish is set for this meal",

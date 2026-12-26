@@ -20,6 +20,10 @@ const foodConsumptionService = {
   getConsumption: (params = {}) =>
     request(`/api/food-consumption${qs(params)}`),
 
+  // GET /api/food-consumption/allergies → { studentId: "peanuts" }
+  getAllergies: () =>
+    request("/api/food-consumption/allergies").then(r => r.allergies),
+
   // POST /api/food-consumption
   saveConsumption: (data) =>
     request("/api/food-consumption", {

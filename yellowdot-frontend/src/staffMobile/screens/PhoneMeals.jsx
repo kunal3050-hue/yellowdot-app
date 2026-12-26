@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, History, UtensilsCrossed } from "lucide-react";
+import { Check, History, TriangleAlert, UtensilsCrossed } from "lucide-react";
 import { Avatar, BarButton, ClassSelect, Empty, GhostList, Problem, Sheet } from "../components/PhoneUI";
 import { DayHead, DayPicker } from "../components/PhoneDay";
 import { MEAL_ICONS } from "../components/phoneFood";
@@ -62,6 +62,7 @@ function MealLog({ rows, mealInfo, quantities, onQuantity, onClear }) {
                 <Avatar name={r.name} photo={r.photo} />
                 <span className="pu-info">
                   <span className="pu-name">{r.name}</span>
+                  {r.allergy && <span className="fc-allergy"><TriangleAlert size={14} strokeWidth={2.5} aria-hidden="true" /><span>{t("meals.allergy", { list: r.allergy })}</span></span>}
                   <span className={`pu-meta${r.failed && !r.saving ? " fc-failed" : ""}`} aria-live="polite">{note}</span>
                 </span>
                 {!r.status ? !open && <span className="fc-value fc-value--add">{t("meals.add")}</span>
@@ -80,7 +81,7 @@ function MealLog({ rows, mealInfo, quantities, onQuantity, onClear }) {
 export default function PhoneMeals({
   loading, error, onRetry, canCreateMenu, refreshing,
   date, today, onDate, classes, cls, onClass,
-  meals, meal, mealInfo, onMeal, quantities, rows, onQuantity, onClear, summary,
+  meals, meal, mealInfo, onMeal, quantities, rows, onQuantity, onClear, summary, allergiesFailed, onRetryAllergies,
 }) {
   const { t } = useTranslation("staff");
   const [showSummary, setShowSummary] = useState(false);
@@ -118,6 +119,7 @@ export default function PhoneMeals({
               );
             })}
           </div>
+          {allergiesFailed && <Problem text={t("meals.allergiesFailed")} onRetry={onRetryAllergies} />}
           {refreshing ? <GhostList /> : rows.length === 0 ? <Empty>{t("meals.noStudents")}</Empty> : (
             <MealLog key={`${date} ${cls} ${meal}`} rows={rows} mealInfo={mealInfo} quantities={quantities} onQuantity={onQuantity} onClear={onClear} />
           )}

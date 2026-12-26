@@ -2,12 +2,15 @@
  * foodConsumptionController.js — Firestore-backed
  *
  * GET  /api/food-consumption?date=&class=  — read entries with filters
+ * GET  /api/food-consumption/allergies     — { studentId: allergy text } for the serving list
  * POST /api/food-consumption               — upsert a consumption entry
  * PUT  /api/food-consumption               — alias for POST (same upsert)
  * DELETE /api/food-consumption?date=&studentId=&mealType= — clear one entry
  */
 
 const svc   = require("../services/foodConsumptionService");
+const studentSvc = require("../services/studentService");
+const medicalSvc = require("../services/studentMedicalService");
 const notif = require("../services/notificationService");
 const { text } = require("../services/notificationText");
 
@@ -44,6 +47,20 @@ async function getConsumption(req, res) {
   } catch (e) {
     logErr("GET /api/food-consumption", e);
     res.status(500).json({ error: "Failed to fetch consumption data.", details: e.message });
+  }
+}
+
+// ── GET /api/food-consumption/allergies ───────────────────────────
+
+async function getAllergies(req, res) {
+  try {
+    const { schoolId } = resolveCtx(req);
+    const students = await studentSvc.getAll({ schoolId, centerId: centreScope(req) });
+    const allergies = await medicalSvc.allergiesFor(students.map(s => s.studentId));
+    res.json({ success: true, allergies });
+  } catch (e) {
+    logErr("GET /api/food-consumption/allergies", e);
+    res.status(500).json({ success: false, error: "Could not load allergies." });
   }
 }
 
@@ -132,4 +149,4 @@ async function clearConsumption(req, res) {
   }
 }
 
-module.exports = { getConsumption, saveConsumption, updateConsumption, clearConsumption };
+module.exports = { getConsumption, getAllergies, saveConsumption, updateConsumption, clearConsumption };

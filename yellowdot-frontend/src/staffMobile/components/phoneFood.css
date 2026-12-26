@@ -59,6 +59,9 @@
 .fc-row .pu-open { width: 100%; min-height: 66px; box-sizing: border-box; padding: 8px 16px; }
 .fc-row .pu-meta:empty { display: none; }
 .fc-row .fc-failed { color: var(--yd-danger); font-weight: 600; white-space: normal; }
+/* An allergy is never cut short: its end may be the food being served. */
+.fc-allergy { display: flex; align-items: flex-start; gap: 5px; margin-top: 3px; font-size: 13.5px; font-weight: 700; line-height: 1.35; color: var(--yd-danger); overflow-wrap: anywhere; }
+.fc-allergy svg { flex-shrink: 0; margin-top: 2px; }
 .fc-row--open { background: #FFFCF0; }
 .fc-value { flex-shrink: 0; padding: 8px 13px; border-radius: 11px; background: var(--yd-yellow-light); font-size: 14px; font-weight: 700; color: #7A5E00; }
 .fc-value--add { background: var(--yd-soft); color: var(--yd-charcoal); }
