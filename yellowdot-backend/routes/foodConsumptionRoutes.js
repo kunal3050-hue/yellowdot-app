@@ -3,6 +3,7 @@ const { authenticate, staffOnly } = require("../middleware/authMiddleware");
 
 const {
   getConsumption,
+  getAllergies,
   saveConsumption,
   updateConsumption,
   clearConsumption,
@@ -15,6 +16,7 @@ const router = express.Router();
 router.use("/api/food-consumption", authenticate, staffOnly);
 
 router.get ("/api/food-consumption", getConsumption);
+router.get ("/api/food-consumption/allergies", getAllergies);
 router.post("/api/food-consumption", saveConsumption);
 router.put ("/api/food-consumption", updateConsumption);
 router.delete("/api/food-consumption", clearConsumption);

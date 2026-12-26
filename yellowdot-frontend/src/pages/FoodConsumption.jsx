@@ -21,6 +21,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
+import { TriangleAlert } from "lucide-react";
 import foodMenuService        from "../services/foodMenuService";
 import foodConsumptionService from "../services/foodConsumptionService";
 import { api } from "../services/authService";
@@ -392,7 +393,7 @@ function ErrorState({ onRetry }) {
 // The nine quantity chips need ~330px, so below xl they wrap to their own line.
 // On one line they squeeze the student's name to nothing on a phone.
 
-function StudentCard({ student, meal, entry, saving, saved, onQuantityChange, onClear }) {
+function StudentCard({ student, allergy, meal, entry, saving, saved, onQuantityChange, onClear }) {
   const grad   = avatarGradient(student.Student_Name);
   const qty    = entry?.quantity ?? null;
   const status = entry?.status  ?? "";
@@ -417,6 +418,13 @@ function StudentCard({ student, meal, entry, saving, saved, onQuantityChange, on
       {/* Name only */}
       <div className="flex-1 min-w-0">
         <p className="text-sm font-bold text-[#2a1c06] truncate leading-tight">{student.Student_Name}</p>
+        {/* Never cut short: the end of the list may be the food being served. */}
+        {allergy && (
+          <p className="mt-1 flex items-start gap-1 text-xs font-bold leading-snug text-[var(--yd-danger)] [overflow-wrap:anywhere]">
+            <TriangleAlert size={13} strokeWidth={2.5} className="mt-px flex-shrink-0" aria-hidden="true" />
+            <span>Allergy: {allergy}</span>
+          </p>
+        )}
       </div>
 
       {/* Quantity chips */}
@@ -514,6 +522,11 @@ export default function FoodConsumption() {
   const [studentsLoading, setStudentsLoading] = useState(true);
   const [bootError,       setBootError]       = useState(false);
 
+  // { studentId: "peanuts" }. A failed load must be said out loud: without
+  // it, "no warning" would look like "no allergy".
+  const [allergies,       setAllergies]       = useState({});
+  const [allergiesFailed, setAllergiesFailed] = useState(false);
+
   // Food menu for selected date
   const [menuSlots,   setMenuSlots]   = useState([]);
   const [menuLoading, setMenuLoading] = useState(true);
@@ -576,6 +589,18 @@ export default function FoodConsumption() {
     }
   }, []);
 
+  const loadAllergies = useCallback(async () => {
+    try {
+      const data = await foodConsumptionService.getAllergies();
+      if (!mountedRef.current) return;
+      if (!data) throw new Error("no allergies in reply");
+      setAllergies(data);
+      setAllergiesFailed(false);
+    } catch {
+      if (mountedRef.current) setAllergiesFailed(true);
+    }
+  }, []);
+
   // ── Load food menu for date (stable, receives date as arg) ───────────────
 
   const loadMenu = useCallback(async (date) => {
@@ -623,7 +648,7 @@ export default function FoodConsumption() {
 
   // ── Effects ───────────────────────────────────────────────────────────────
 
-  useEffect(() => { loadStudents(); }, [loadStudents]);
+  useEffect(() => { loadStudents(); loadAllergies(); }, [loadStudents, loadAllergies]);
 
   // Date change: clear menu + reset active meal tab
   useEffect(() => {
@@ -825,13 +850,14 @@ export default function FoodConsumption() {
             const key = `${s.Student_ID}__${activeMeal}`;
             const entry = consumptionMap[key];
             return {
-              id: s.Student_ID, name: s.Student_Name, photo: s.Profile_Image, quantity: entry?.quantity, status: entry?.status || "",
+              id: s.Student_ID, name: s.Student_Name, photo: s.Profile_Image, allergy: allergies[s.Student_ID], quantity: entry?.quantity, status: entry?.status || "",
               saving: savingCells.has(key), saved: savedCells.has(key), failed: failedCells.has(`${selectedDate}__${key}`),
             };
           })}
           onQuantity={(id, qty) => handleQuantityChange(filteredStudents.find(s => s.Student_ID === id), activeMealSlot, qty)}
           onClear={id => handleClear(filteredStudents.find(s => s.Student_ID === id), activeMealSlot)}
           summary={recentEntries}
+          allergiesFailed={allergiesFailed} onRetryAllergies={loadAllergies}
         />
       ) : (
       <div className="min-w-0">
@@ -944,6 +970,15 @@ export default function FoodConsumption() {
                 </div>
               )}
 
+              {allergiesFailed && (
+                <div role="alert" className="mb-2.5 flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold
+                                bg-[var(--yd-danger-soft)] border-[var(--yd-danger-border)] text-[var(--yd-danger)]">
+                  <TriangleAlert size={16} strokeWidth={2.5} className="flex-shrink-0" aria-hidden="true" />
+                  <span className="flex-1">Could not load allergies. Check with the office before serving.</span>
+                  <button type="button" onClick={loadAllergies} className="underline">Try again</button>
+                </div>
+              )}
+
               {/* Student rows */}
               <div className="space-y-1.5">
                 {filteredStudents.map(student => {
@@ -954,6 +989,7 @@ export default function FoodConsumption() {
                     <StudentCard
                       key={student.Student_ID}
                       student={student}
+                      allergy={allergies[student.Student_ID]}
                       meal={fallbackMeal}
                       entry={entry}
                       saving={savingCells.has(key)}

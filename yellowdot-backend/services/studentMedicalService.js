@@ -56,4 +56,18 @@ async function upsert({ studentId, bloodGroup, allergies, medications, doctorNam
   return docToMedical({ data: () => doc }, studentId);
 }
 
-module.exports = { get, upsert };
+// "None" typed in the allergy box is an answer, not an allergy.
+const NO_ALLERGY = /^(-+|n\/?a|nil|no|none|not? (any |known )*allerg(y|ies)|none known|not applicable)[.!]?$/i;
+
+/** { studentId: "peanuts, egg" } for the children who have an allergy recorded. */
+async function allergiesFor(studentIds) {
+  const records = await Promise.all(studentIds.map(id => get(id)));
+  const out = {};
+  records.forEach((r, i) => {
+    const text = String(r?.allergies || "").trim();
+    if (text && !NO_ALLERGY.test(text)) out[studentIds[i]] = text;
+  });
+  return out;
+}
+
+module.exports = { get, upsert, allergiesFor };
