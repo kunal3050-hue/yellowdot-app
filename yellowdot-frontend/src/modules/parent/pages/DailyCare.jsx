@@ -27,12 +27,12 @@ import { useTranslation } from "react-i18next";
 const MODULES = [
   // Active
   { emoji: "📹", labelKey: "modules.liveCamera", to: "/parent-live",        active: true, live: true, feature: "CCTV" },
-  { emoji: "📅", labelKey: "modules.attendance", to: "/parent-attendance",  active: true },
+  { emoji: "📅", labelKey: "modules.attendance", to: "/parent-attendance",  active: true, view: "attendance" },
   { emoji: "🚗", labelKey: "modules.pickupApproval", to: "/parent-pickup-approval", active: true },
   { emoji: "📸", labelKey: "modules.memories", to: "/parent-memories",    active: true, feature: "CHILD_JOURNEY" },
-  { emoji: "🍽️", labelKey: "modules.foodMenu", to: "/parent-food-menu",   active: true },
+  { emoji: "🍽️", labelKey: "modules.foodMenu", to: "/parent-food-menu",   active: true, view: "foodMenu" },
   { emoji: "🍎", labelKey: "modules.consumptionLog", to: "/parent-consumption", active: true },
-  { emoji: "😴", labelKey: "modules.napTracker", to: "/parent-nap",         active: true },
+  { emoji: "😴", labelKey: "modules.napTracker", to: "/parent-nap",         active: true, view: "naps" },
   { emoji: "📅", labelKey: "modules.holidays", to: "/parent-holidays",    active: true },
   { emoji: "🩺", labelKey: "modules.careHygiene", to: "/parent-care",        active: true },
   { emoji: "💊", labelKey: "modules.medication", to: "/parent-medication",  active: true },
@@ -55,12 +55,14 @@ function readView() {
 
 export default function DailyCare() {
   const { t } = useTranslation("parent");
-  const { children } = useParentProfile();
+  const { children, views, loading } = useParentProfile();
   const [activeId, setActiveId] = useState(null);
   const navigate = useNavigate();
-  // Tiles for modules the school's plan does not include are not shown.
+  // Tiles for modules the school's plan does not include, or that it has
+  // switched off for parents, are not shown.
   const { planLocks } = useAuth();
-  const modules = MODULES.filter(m => !planLocks?.some(l => l.feature === m.feature));
+  const modules = MODULES.filter(m =>
+    !planLocks?.some(l => l.feature === m.feature) && (!m.view || (!loading && views?.[m.view] !== false)));
   const [view, setView] = useState(readView);
   const changeView = (v) => {
     setView(v);

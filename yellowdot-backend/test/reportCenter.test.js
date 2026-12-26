@@ -153,7 +153,7 @@ test("student attendance: by child, class and day; late counts as attended; unma
   const r = await get("owner", "/api/report-center/attendance?from=2026-12-01&to=2026-12-03");
   assert.equal(r.status, 200);
   const rep = r.body.report;
-  assert.deepEqual(rep.totals, { schoolDays: 2, students: 3, marked: 4, present: 2, late: 1, absent: 1, rate: 75, below75: 1 });
+  assert.deepEqual(rep.totals, { schoolDays: 2, students: 3, marked: 4, present: 2, late: 1, absent: 1, rate: 75, minAttendance: 75, belowMinimum: 1 });
   assert.deepEqual(rep.byStudent.map(s => [s.studentName, s.marked, s.rate]), [["Aarav", 2, 100], ["Kabir", 2, 50], ["Zoya", 0, 0]]);
   assert.deepEqual(rep.byClass.map(c => [c.class, c.students, c.rate]), [["Nursery", 2, 75], ["Playgroup", 1, 0]]);
   assert.deepEqual(rep.byDay.map(d => [d.date, d.rate]), [["2026-12-01", 50], ["2026-12-02", 100]]);

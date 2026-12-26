@@ -68,7 +68,7 @@ stub("services/reportCenterService.js", {
   },
   studentAttendance: async (schoolId) => {
     const f = FIG[schoolId];
-    return { totals: { marked: f.marked, present: f.present, late: f.late, rate: f.marked ? Math.round(((f.present + f.late) / f.marked) * 1000) / 10 : 0, schoolDays: 5, below75: 1 } };
+    return { totals: { marked: f.marked, present: f.present, late: f.late, rate: f.marked ? Math.round(((f.present + f.late) / f.marked) * 1000) / 10 : 0, schoolDays: 5, belowMinimum: 1, minAttendance: 75 } };
   },
   fees: async (schoolId) => {
     maybeFail(schoolId, "fees");

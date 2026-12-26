@@ -21,6 +21,7 @@ const router  = express.Router();
 const { authenticate, blockUnknown } = require("../middleware/authMiddleware");
 const { isBypassRole }               = require("../config/permissionsBackend");
 const parentSvc                      = require("../services/parentProfileService");
+const schoolRules                    = require("../services/schoolRulesService");
 const parentFeedSvc                  = require("../services/parentFeedService");
 const parentAttendanceViewSvc        = require("../services/parentAttendanceViewService");
 const memoriesSvc                    = require("../services/memoriesService");
@@ -90,6 +91,18 @@ function makeLoadParent({ sync = false } = {}) {
 const loadParent       = makeLoadParent();              // fast path (cached)
 const loadParentSynced = makeLoadParent({ sync: true }); // refresh links
 
+// Refuses a record the school has switched off under Settings > Parent App.
+const requireView = view => async (req, res, next) => {
+  try {
+    const views = await schoolRules.getParentViews(req.parent.schoolId);
+    if (views[view]) return next();
+    res.status(403).json({ error: "Your school does not share this in the app.", code: "VIEW_OFF" });
+  } catch (e) {
+    console.error("[parentRoutes requireView]", e.message);
+    res.status(500).json({ error: "Failed to load. Please try again." });
+  }
+};
+
 // Path-scoped to /api/parent so this guard runs ONLY for this router's own
 // routes — not for every request (the router is mounted at app root via
 // app.use(), where a path-less guard would also affect other routers).
@@ -100,11 +113,15 @@ router.use("/api/parent", authenticate, blockUnknown, parentOnly);
 // so it self-heals the parent↔child links here.
 router.get("/api/parent/me", loadParentSynced, async (req, res) => {
   try {
-    const children = await parentSvc.getChildren(req.parent);
+    const [children, views] = await Promise.all([
+      parentSvc.getChildren(req.parent),
+      schoolRules.getParentViews(req.parent.schoolId),
+    ]);
     const { uid, schoolId, email, name, phone, relation, status, studentIds } = req.parent;
     res.json({
       parent: { uid, schoolId, email, name, phone, relation, status, studentIds },
       children,
+      views,   // what the school shares: { attendance, foodMenu, naps }
     });
   } catch (e) {
     console.error("[GET /api/parent/me]", e.message);
@@ -178,8 +195,9 @@ router.get("/api/parent/activity", loadParent, async (req, res) => {
     if (studentId && !req.parent.studentIds?.includes(studentId)) {
       return res.status(404).json({ error: "Child not found or not linked to this account.", code: "CHILD_NOT_FOUND" });
     }
+    const views = await schoolRules.getParentViews(req.parent.schoolId);
     const [data, highlights] = await Promise.all([
-      parentActivitySvc.getActivityFeed({ schoolId: req.parent.schoolId, studentId }),
+      parentActivitySvc.getActivityFeed({ schoolId: req.parent.schoolId, studentId, views }),
       parentHighlightsSvc.getHighlights({ schoolId: req.parent.schoolId, studentId }),
     ]);
     res.json({ ...data, highlights });
@@ -192,7 +210,7 @@ router.get("/api/parent/activity", loadParent, async (req, res) => {
 // ── GET /api/parent/food-menu ──────────────────────────────────────
 // Daily Care · Food Menu (read-only). Query: ?date=YYYY-MM-DD (optional).
 // School-scoped (the menu is the same for everyone that day).
-router.get("/api/parent/food-menu", loadParent, async (req, res) => {
+router.get("/api/parent/food-menu", loadParent, requireView("foodMenu"), async (req, res) => {
   try {
     const data = await parentFoodMenuSvc.getFoodMenuView({
       schoolId: req.parent.schoolId,
@@ -227,7 +245,7 @@ router.get("/api/parent/consumption", loadParent, async (req, res) => {
 // ── GET /api/parent/naps ───────────────────────────────────────────
 // Daily Care · Nap Tracker (read-only) for ONE linked child.
 // Query: ?studentId=YD001 (defaults to first child) &date=YYYY-MM-DD.
-router.get("/api/parent/naps", loadParent, async (req, res) => {
+router.get("/api/parent/naps", loadParent, requireView("naps"), async (req, res) => {
   try {
     const studentId = req.query.studentId || req.parent.studentIds?.[0];
     if (studentId && !req.parent.studentIds?.includes(studentId)) {
@@ -314,7 +332,7 @@ router.get("/api/parent/child/:studentId", loadParent, async (req, res) => {
 // ── GET /api/parent/child/:studentId/attendance ────────────────────
 // Phase 3 — read-only attendance view for ONE linked child + month.
 // Query: ?month=YYYY-MM (defaults to current month).
-router.get("/api/parent/child/:studentId/attendance", loadParent, async (req, res) => {
+router.get("/api/parent/child/:studentId/attendance", loadParent, requireView("attendance"), async (req, res) => {
   try {
     const { studentId } = req.params;
     // Ownership: child must be linked to this parent.
