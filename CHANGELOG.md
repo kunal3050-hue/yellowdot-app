@@ -9,6 +9,7 @@ Format is loosely [Keep a Changelog](https://keepachangelog.com/); dates are `YY
 ## [Unreleased]
 
 ### Security
+- **Unused finance database rules removed (2026-12-26).** `firestore.rules` still held rules for the deleted finance module (`studentLedgers`, `ledgerEntries`, `billingPlans`, `financeSettings`, `financeAuditLogs`, `financeRefunds`). They were never released, and a rules deploy would have opened that leftover data to direct client access. With no rule, access stays denied. The file now matches the live rules, apart from comments; nothing needs deploying.
 - **Settings are per school, and no longer handed to everyone (2026-12-26).** `GET /api/settings` returned the whole `settings` collection (billing, `feeRules_*`, `tallyExport_*`) to any signed-in user, parents included, and `PUT /api/settings/:section` let an admin write any document in it. Sections are now stored as `settings/{section}_{schoolId}`, limited to school, academic, attendance, branding, notifications and parent; other names get 400 `UNKNOWN_SECTION`. People who can open Settings get their own school's sections; everyone else gets the school's name and logo. Letterheads and Reel Maker read the school they are for. The old unscoped documents are a read-only fallback for the deployment's own school (`SCHOOL_ID`), so no migration is needed. `firestore.rules` now denies direct client access to `settings`; **production needs** `firebase deploy --only firestore:rules`.
 
 ### Changed
