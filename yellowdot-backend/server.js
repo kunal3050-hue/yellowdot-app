@@ -373,59 +373,24 @@ app.post("/add-student", authenticate, authorize("admin","center_admin","recepti
 
     const result = await studentSvc.create(body, { schoolId, centerId, actorUserId });
 
-    // ── Auto-create Father & Mother as protected pickup persons ────
-    const studentId   = result?.studentId || result?.student?.studentId;
-    const studentName = body.student_name || body.studentName || "";
-    if (studentId) {
-      const parents = [];
-
-      const fatherName  = body.father_name  || body.fatherName  || "";
-      const fatherPhone = body.father_whatsapp || body.fatherWhatsapp || body.father_phone || "";
-      const fatherPhoto = body.father_photo || body.fatherPhoto || "";
-
-      const motherName  = body.mother_name  || body.motherName  || "";
-      const motherPhone = body.mother_whatsapp || body.motherWhatsapp || body.mother_phone || "";
-      const motherPhoto = body.mother_photo || body.motherPhoto || "";
-
-      if (fatherName.trim()) {
-        parents.push({
-          studentId, studentName,
-          pickupName:  fatherName.trim(),
-          relation:    "Father",
-          mobile:      fatherPhone || "",
-          photoUrl:    fatherPhoto || "",
-          emergency:   true,
-          isParent:    true,
-          isProtected: true,
-          notes:       "Auto-created from admission form",
-        });
-      }
-      if (motherName.trim()) {
-        parents.push({
-          studentId, studentName,
-          pickupName:  motherName.trim(),
-          relation:    "Mother",
-          mobile:      motherPhone || "",
-          photoUrl:    motherPhoto || "",
-          emergency:   true,
-          isParent:    true,
-          isProtected: true,
-          notes:       "Auto-created from admission form",
-        });
-      }
-
-      // Fire-and-forget — don't fail the student creation if pickup creation fails
-      Promise.allSettled(
-        parents.map(p => pickupAuthSvc.create(p, { schoolId, centerId, actorUserId }))
-      ).then(results => {
-        const failed = results.filter(r => r.status === "rejected");
-        if (failed.length) {
-          console.warn("[add-student] Auto-pickup creation partial failure:",
-            failed.map(f => f.reason?.message).join(", "));
-        }
-      });
+    // ── Mother and father may collect the child by default ─────────
+    // Names come from the saved record; photos exist only on this form. Waited
+    // for, so no screen can add them first without the photos.
+    if (result?.studentId) {
+      await pickupAuthSvc.ensureParents(result.studentId, {
+        schoolId, actorUserId,
+        extras: {
+          Father: {
+            photoUrl: body.father_photo || body.fatherPhoto || "",
+            mobile:   body.father_whatsapp || body.fatherWhatsapp || body.fatherWhatsApp || body.father_phone || "",
+          },
+          Mother: {
+            photoUrl: body.mother_photo || body.motherPhoto || "",
+            mobile:   body.mother_whatsapp || body.motherWhatsapp || body.motherWhatsApp || body.mother_phone || "",
+          },
+        },
+      }).catch(e => console.warn("[add-student] adding parents to pickup failed:", e.message));
     }
-
 
     res.json(result);
   } catch (err) {

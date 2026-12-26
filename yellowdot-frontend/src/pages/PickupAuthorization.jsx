@@ -750,7 +750,7 @@ export default function PickupAuthorization() {
               </p>
             </div>
           ) : personsLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-5">
               {[...Array(3)].map((_, i) => (
                 <div key={i} className="h-48 rounded-2xl bg-white border border-gray-100 animate-pulse shadow-sm"/>
               ))}
@@ -771,7 +771,7 @@ export default function PickupAuthorization() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-5">
               {persons.map(person => (
                 <PersonCard
                   key={person.entryId}
