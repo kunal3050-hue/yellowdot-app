@@ -1,7 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator } from "firebase/auth";
 import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import { getStorage, connectStorageEmulator } from "firebase/storage";
 import { getMessaging, isSupported } from "firebase/messaging";
 
 // Firebase config — env-driven so each build (dev/staging/production) uses the
@@ -33,6 +33,7 @@ const firebaseConfig = USE_EMULATOR ? {
   apiKey:     "demo-api-key",
   authDomain: "localhost",
   projectId:  EMULATOR_PROJECT,
+  storageBucket: `${EMULATOR_PROJECT}.appspot.com`,
 } : {
   apiKey:            env.VITE_FIREBASE_API_KEY            || "AIzaSyBwRMjTuDbOHMFdBtVV55kYoOcL-1L7tKM",
   authDomain:        env.VITE_FIREBASE_AUTH_DOMAIN        || "yellowdot-app.firebaseapp.com",
@@ -55,6 +56,8 @@ if (USE_EMULATOR) {
   const [fsHost, fsPort] = (env.VITE_FIRESTORE_EMULATOR || "127.0.0.1:8080").split(":");
   connectAuthEmulator(auth, authHost, { disableWarnings: true });
   connectFirestoreEmulator(db, fsHost, Number(fsPort));
+  const [stHost, stPort] = (env.VITE_STORAGE_EMULATOR || "127.0.0.1:9199").split(":");
+  connectStorageEmulator(storage, stHost, Number(stPort));
   console.log(
     `%c🧪 EMULATOR MODE — project=${EMULATOR_PROJECT} auth=${authHost} firestore=${fsHost}:${fsPort}`,
     "background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:4px;font-weight:600",

@@ -29,6 +29,19 @@
 const { db }      = require("../firebaseAdmin");
 const timelineSvc = require("./employeeTimelineService");
 const { _resolveAssignableRole } = require("./userService");
+const roleSvc     = require("./roleService");
+
+/**
+ * The role to store on an employee: a built-in assignable role, or a custom
+ * role of this school that can be assigned (roleService.resolveAssignable).
+ * Anything else — including developer / super_admin — is stored as "".
+ */
+async function _resolveStaffRole(role, schoolId) {
+  const builtIn = _resolveAssignableRole(role, "");
+  if (builtIn) return builtIn;
+  const custom = await roleSvc.resolveAssignable(role, schoolId);
+  return custom && custom.custom ? custom.roleId : "";
+}
 
 const SCHOOL_ID  = process.env.SCHOOL_ID || "yd-main";
 const col        = () => db.collection("staff");
@@ -50,6 +63,8 @@ const LOGIN_STATUSES = new Set([
 ]);
 
 const GENDERS         = new Set(["male", "female", "other", "prefer_not_to_say"]);
+// Background check before working with children.
+const POLICE_VERIFICATION = new Set(["not_started", "applied", "verified", "not_required"]);
 const MARITAL_STATUS  = new Set(["single", "married", "divorced", "widowed", "other"]);
 const BLOOD_GROUPS    = new Set(["A+","A-","B+","B-","AB+","AB-","O+","O-","Unknown"]);
 
@@ -99,8 +114,14 @@ function docToStaff(snap) {
     category:          d.category          || "",     // denormalised from designation
     role:              d.role              || "",
     reportingManagerId:d.reportingManagerId|| "",
+    reportingManagerStaffId: d.reportingManagerStaffId || "",
     reportingManager:  d.reportingManager  || "",
     assignedClassrooms:classrooms,
+    qualification:     d.qualification     || "",
+    policeVerification: {
+      status: d.policeVerification?.status || "not_started",
+      date:   d.policeVerification?.date   || "",
+    },
     employmentType:    d.employmentType    || "full_time",
     employmentStatus:  d.employmentStatus  || "draft",
 
@@ -152,6 +173,55 @@ async function _nextStaffId() {
 
 function _norm(v) {
   return typeof v === "string" ? v.trim() : v;
+}
+
+function _validationError(msg) {
+  const err = new Error(msg);
+  err.code = "VALIDATION";
+  return err;
+}
+
+/**
+ * Email and mobile shape. Checked on create, and on update only for a value
+ * that actually changed, so an older record with an odd number still saves.
+ */
+function _checkContact({ email, mobile }) {
+  const errors = [];
+  const e = (_norm(email) || "");
+  if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) errors.push("Enter a valid email address.");
+  const m = (_norm(mobile) || "");
+  if (m) {
+    const digits = m.replace(/\D/g, "");
+    if (/[^\d\s+()-]/.test(m) || digits.length < 10 || digits.length > 13) errors.push("Enter a valid mobile number.");
+  }
+  if (errors.length) throw _validationError(errors.join(" "));
+}
+
+/**
+ * The reporting manager, picked by employee. The "my team" scope
+ * (platform/scope/resolveScope.js) matches reportingManagerId against the
+ * manager's login uid, so that is stored too; a manager with no login yet
+ * has none and is still recorded by name and staff id.
+ */
+async function _resolveManager(managerStaffId, { schoolId, selfStaffId } = {}) {
+  const id = _norm(managerStaffId) || "";
+  if (!id) return { reportingManagerStaffId: "", reportingManagerId: "", reportingManager: "" };
+  if (selfStaffId && id === selfStaffId) throw _validationError("An employee cannot report to themselves.");
+  const snap = await col().doc(id).get();
+  const m = snap.exists ? snap.data() : null;
+  if (!m || m.deletedAt || m.schoolId !== schoolId) throw _validationError("Reporting manager not found.");
+  return {
+    reportingManagerStaffId: id,
+    reportingManagerId: m.linkedUserId || "",
+    reportingManager:   m.displayName || `${m.firstName || ""} ${m.lastName || ""}`.trim(),
+  };
+}
+
+function _policeVerification(input = {}, existing = {}) {
+  const status = input.status !== undefined ? input.status : (existing.status || "not_started");
+  if (!POLICE_VERIFICATION.has(status)) throw _validationError("Invalid police verification status.");
+  const date = input.date !== undefined ? (_norm(input.date) || "") : (existing.date || "");
+  return { status, date };
 }
 
 function _validate(data, { partial = false } = {}) {
@@ -269,6 +339,34 @@ async function getByLinkedUserId(userId, schoolId = SCHOOL_ID) {
   return docToStaff(q.docs[0]);
 }
 
+/**
+ * The staff record of the person making a request.
+ *
+ * A Google sign-in can arrive on a mirror login (users/{googleUid} with
+ * aliasOf pointing at the original profile), while the staff record is linked
+ * to the original. Looking up by req.user.userId alone therefore missed, and
+ * every self-service page (my payslips, my reviews, my leave, check-in)
+ * answered "no staff record linked". Match either id: accountId (the original)
+ * and userId (in case a record was linked to the mirror itself).
+ */
+async function getForUser(user, schoolId = SCHOOL_ID) {
+  if (!user) return null;
+  const ids = [...new Set([user.accountId, user.userId].filter(Boolean))];
+  if (!ids.length) return null;
+  const q = await col()
+    .where("schoolId", "==", schoolId)
+    .where("linkedUserId", "in", ids)
+    .limit(1).get();
+  if (q.empty) return null;
+  return docToStaff(q.docs[0]);
+}
+
+/** Whether a staff record is linked to this caller's login (or its mirror). */
+function isLinkedTo(staff, user) {
+  if (!staff || !staff.linkedUserId || !user) return false;
+  return staff.linkedUserId === user.accountId || staff.linkedUserId === user.userId;
+}
+
 async function count(schoolId = SCHOOL_ID) {
   const all = await getAll({ schoolId });
   return all.length;
@@ -328,6 +426,7 @@ async function dashboardStats({ schoolId = SCHOOL_ID, centerId } = {}) {
   };
   let teachers = 0, nonTeaching = 0;
   let newJoiningsThisMonth = 0;
+  const baseRoles = new Map();   // role -> built-in role it is based on
   const birthdaysThisMonth         = [];
   const workAnniversariesThisMonth = [];
 
@@ -342,7 +441,7 @@ async function dashboardStats({ schoolId = SCHOOL_ID, centerId } = {}) {
       inactive++;
     }
 
-    const cat = s.category || "unassigned";
+    const cat = (await _roleCategory(s.role, schoolId, baseRoles)) || s.category || "unassigned";
     if (byCategory[cat] !== undefined) byCategory[cat]++;
     else byCategory.unassigned++;
 
@@ -389,6 +488,24 @@ async function dashboardStats({ schoolId = SCHOOL_ID, centerId } = {}) {
   };
 }
 
+/**
+ * Teaching or non-teaching, from the employee's role: designations are gone,
+ * so the role is what says who teaches. A custom role counts as its base role.
+ * No role gives "" (the caller falls back to any stored category).
+ */
+async function _roleCategory(role, schoolId, cache) {
+  if (!role) return "";
+  if (!cache.has(role)) {
+    let base = "";
+    try {
+      const r = await roleSvc.resolveAssignable(role, schoolId);
+      base = (r && r.baseRole) || "";
+    } catch { /* unknown role: counted as non-teaching below */ }
+    cache.set(role, base || role);
+  }
+  return cache.get(role) === "teacher" ? "teaching" : "non_teaching";
+}
+
 // ── Helper: pull category off a designation (denormalised onto staff) ──
 
 async function _resolveCategory(designationId) {
@@ -404,6 +521,7 @@ async function _resolveCategory(designationId) {
 
 async function create(data, { schoolId = SCHOOL_ID, tenantId, actorUserId = "system" } = {}) {
   _validate(data);
+  _checkContact(data);
   await _assertNoDuplicate({
     schoolId,
     email:  (data.email || "").toLowerCase().trim(),
@@ -422,6 +540,9 @@ async function create(data, { schoolId = SCHOOL_ID, tenantId, actorUserId = "sys
     : (data.assignedClassroom ? [String(data.assignedClassroom).trim()].filter(Boolean) : []);
 
   const category = data.category || await _resolveCategory(data.designationId);
+  const manager  = data.reportingManagerStaffId !== undefined
+    ? await _resolveManager(data.reportingManagerStaffId, { schoolId })
+    : { reportingManagerStaffId: "", reportingManagerId: "", reportingManager: _norm(data.reportingManager) || "" };
 
   const doc = {
     staffId,
@@ -456,10 +577,11 @@ async function create(data, { schoolId = SCHOOL_ID, tenantId, actorUserId = "sys
     designationId:      _norm(data.designationId)     || "",
     designationName:    _norm(data.designationName)   || "",
     category,
-    role:               _resolveAssignableRole(_norm(data.role), ""),
-    reportingManagerId: _norm(data.reportingManagerId)|| "",
-    reportingManager:   _norm(data.reportingManager)  || "",
+    role:               await _resolveStaffRole(_norm(data.role), schoolId),
+    ...manager,
     assignedClassrooms: classrooms,
+    qualification:      _norm(data.qualification) || "",
+    policeVerification: _policeVerification(data.policeVerification || {}),
     employmentType:     data.employmentType   || "full_time",
     employmentStatus:   data.employmentStatus || "draft",
 
@@ -476,8 +598,10 @@ async function create(data, { schoolId = SCHOOL_ID, tenantId, actorUserId = "sys
       bankAccountLast4: (data.salary?.bankAccountLast4 || "").toString().slice(-4),
     },
 
-    linkedUserId:    _norm(data.linkedUserId) || "",
-    loginStatus:     data.loginStatus || "not_linked",
+    // A login is attached only through link/invite (staffController), which
+    // check the login is free and in this school; never from the form body.
+    linkedUserId:    "",
+    loginStatus:     "not_linked",
     invitedAt:       "",
     lastInviteEmail: "",
 
@@ -521,6 +645,11 @@ async function update(staffId, data, { actorUserId = "system" } = {}) {
 
   const existing = snap.data();
 
+  _checkContact({
+    email:  data.email  !== undefined && (data.email  || "").toLowerCase().trim() !== (existing.email  || "") ? data.email  : "",
+    mobile: data.mobile !== undefined && (data.mobile || "").trim()               !== (existing.mobile || "") ? data.mobile : "",
+  });
+
   // Duplicate prevention for email / mobile changes
   if (data.email !== undefined || data.mobile !== undefined) {
     await _assertNoDuplicate({
@@ -544,9 +673,12 @@ async function update(staffId, data, { actorUserId = "system" } = {}) {
     "photoUrl","photoStoragePath",
     "mobile","email","address","city","state","pincode",
     "joiningDate","confirmationDate","departmentId","departmentName","designationId","designationName",
-    "role","reportingManagerId","reportingManager",
-    "employmentType","employmentStatus","centerId","branch","linkedUserId","loginStatus",
+    "role","qualification",
+    "employmentType","employmentStatus","centerId","branch",
   ];
+  // Not here on purpose: linkedUserId / loginStatus change only through the
+  // link and invite endpoints, and the reporting manager only by employee
+  // (below), so its login uid can't be typed in.
 
   for (const k of SCALAR_FIELDS) {
     if (data[k] !== undefined && !IMMUTABLE_FIELDS.has(k)) updates[k] = _norm(data[k]);
@@ -555,7 +687,7 @@ async function update(staffId, data, { actorUserId = "system" } = {}) {
   // Never let this field resolve to a bypass role (developer/super_admin) —
   // it's later read by staffController's invite() flow to set a real
   // users/{uid} Firestore role, so it must go through the same cap.
-  if (updates.role !== undefined) updates.role = _resolveAssignableRole(updates.role, "");
+  if (updates.role !== undefined) updates.role = await _resolveStaffRole(updates.role, existing.schoolId);
 
   if (data.email !== undefined) updates.email = (_norm(data.email) || "").toLowerCase();
   if (data.active !== undefined) updates.active = Boolean(data.active);
@@ -576,6 +708,17 @@ async function update(staffId, data, { actorUserId = "system" } = {}) {
   }
 
   if (resolvedCategory !== undefined) updates.category = resolvedCategory;
+
+  if (data.reportingManagerStaffId !== undefined && data.reportingManagerStaffId !== (existing.reportingManagerStaffId || "")) {
+    Object.assign(updates, await _resolveManager(data.reportingManagerStaffId, {
+      schoolId: existing.schoolId, selfStaffId: existing.staffId || ref.id,
+    }));
+  }
+  if (data.policeVerification) {
+    updates.policeVerification = _policeVerification(data.policeVerification, existing.policeVerification || {});
+  }
+  // Branch is the centre; keep the older field in step when only centre moves.
+  if (data.centerId !== undefined && data.branch === undefined) updates.branch = _norm(data.centerId) || "";
 
   if (data.emergencyContact) {
     updates.emergencyContact = {
@@ -754,6 +897,8 @@ module.exports = {
   getAll,
   getOne,
   getByLinkedUserId,
+  getForUser,
+  isLinkedTo,
   count,
   dashboardStats,
   upcomingBirthdays,

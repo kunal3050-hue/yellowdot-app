@@ -8,6 +8,7 @@
 
 const svc   = require("../services/careService");
 const notif = require("../services/notificationService");
+const { text } = require("../services/notificationText");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -47,12 +48,10 @@ async function logCare(req, res) {
     notif.notifyAsync(() => notif.fireForStudent(studentId, schoolId, {
       type:     notif.TYPES.CARE_LOGGED,
       childId:  studentId,
-      title:    `${studentName || studentId} — ${type}`,
-      message:  type === "Water Refilled"
-        ? `${studentName || studentId}'s water bottle was refilled${notes ? ` · ${notes}` : ""}.`
-        : notes
-          ? `${TYPE_EMOJI[type] || "🩺"} ${type} logged${notes ? `: ${notes}` : ""}.`
-          : `${TYPE_EMOJI[type] || "🩺"} ${type} logged at school.`,
+      ...text(type === "Water Refilled" ? "careWater" : "careLogged", {
+        name: studentName || studentId, care: type, emoji: TYPE_EMOJI[type] || "🩺",
+        note: notes, _variant: notes ? "note" : undefined,
+      }),
       deepLink: "/parent-care",
     }));
 

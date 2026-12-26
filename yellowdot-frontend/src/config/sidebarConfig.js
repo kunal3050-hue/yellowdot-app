@@ -19,6 +19,7 @@
  */
 
 import { ROUTES } from "./permissions";
+import { PAGE_SECTIONS, sectionMatchPaths } from "./pageSections";
 
 // ── Badge types ───────────────────────────────────────────────────────────────
 // Items can carry a static badge or a dynamic badge key resolved at runtime.
@@ -49,13 +50,15 @@ export const BADGE_TYPES = {
 //     badge      — static badge: one of BADGE_TYPES values
 //     badgeKey   — dynamic badge: key into runtime badgeCounts map
 //     matchPaths — extra paths that also trigger the active state
+//     section    — pageSections.js id: the item stands for a set of tabs and
+//                  opens the first one the user can see
 
 export const SIDEBAR_GROUPS = [
-  // ── Overview ───────────────────────────────────────────────────────────────
+  // ── Overview ──────────────────────────────────────────────────────────────
   {
     id:          "overview",
     label:       "Overview",
-    collapsible: false,       // always expanded, no toggle
+    collapsible: false,
     defaultOpen: true,
     items: [
       {
@@ -71,6 +74,17 @@ export const SIDEBAR_GROUPS = [
         path:     "/quick-navigation",
         routeKey: ROUTES.DASHBOARD,
         icon:     "Grid",
+      },
+      {
+        // C2, Care experience review (2026-07-31): /care was fully built and
+        // routed but had no sidebar entry at all, reachable only by direct
+        // URL or ⌘K — the same class of gap the staff UX review found and
+        // fixed for Attendance/Pickup Authorization (C4/C5, 2026-07-30).
+        id:       "care",
+        label:    "Care",
+        path:     "/care",
+        routeKey: ROUTES.DASHBOARD,
+        icon:     "CheckSquare",
       },
       {
         // D1, Dashboard experience review (2026-07-31): the new Widget Engine
@@ -90,196 +104,79 @@ export const SIDEBAR_GROUPS = [
         icon:     "TrendingUp",
       },
       {
-        // C2, Care experience review (2026-07-31): /care was fully built and
-        // routed but had no sidebar entry at all, reachable only by direct
-        // URL or ⌘K — the same class of gap the staff UX review found and
-        // fixed for Attendance/Pickup Authorization (C4/C5, 2026-07-30).
-        id:       "care",
-        label:    "Care",
-        path:     "/care",
-        routeKey: ROUTES.DASHBOARD,
-        icon:     "CheckSquare",
+        // Desktop only: the phone app never renders this sidebar, the Care
+        // tab lists only modules with surfaces.care (this has none), and the
+        // page itself asks for a computer on a phone-sized screen.
+        id:          "report_center",
+        label:       "Report Center",
+        path:        "/report-center",
+        routeKey:    ROUTES.REPORT_CENTER,
+        icon:        "FileBarChart",
+        desktopOnly: true,
+      },
+      {
+        // Owners only, desktop only — same reasons as Report Center above.
+        id:          "multi_branch",
+        label:       "Multi-branch Dashboard",
+        path:        "/multi-branch",
+        routeKey:    ROUTES.MULTI_BRANCH,
+        icon:        "Network",
+        desktopOnly: true,
       },
     ],
   },
 
-  // ── People ─────────────────────────────────────────────────────────────────
+  // ── Safety & Security ─────────────────────────────────────────────────────
+  // Second, and permanently expanded: these are the daily gate screens and they are
+  // child-safety-critical. A collapsed state here silently hides them with zero
+  // code/RBAC/deploy signal; see the Gate Register visibility investigation
+  // (2026-07-14) for the incident this prevents.
   {
-    id:          "people",
-    label:       "People",
-    collapsible: true,
+    id:          "presence_safety",
+    label:       "Safety & Security",
+    collapsible: false,
     defaultOpen: true,
     items: [
+      // Attendance is kept here; there is no separate attendance screen.
       {
-        id:         "students",
-        label:      "Students",
-        path:       "/students",
-        routeKey:   ROUTES.STUDENTS,
-        icon:       "Users",
-        matchPaths: ["/add-student", "/edit-student", "/student-profile"],
-      },
-
-      {
-        id:       "roles_permissions",
-        label:    "Roles & Permissions",
-        path:     "/roles-permissions",
-        routeKey: ROUTES.ROLES_PERMISSIONS,
-        icon:     "Shield",
-      },
-    ],
-  },
-
-  // ── Staff Management (Phase 1) ────────────────────────────────────────────
-  {
-    id:          "staff_management",
-    label:       "Staff",
-    collapsible: true,
-    defaultOpen: true,
-    items: [
-      {
-        id:       "staff_dashboard",
-        label:    "Staff Overview",
-        path:     "/staff/dashboard",
-        routeKey: ROUTES.STAFF_DASHBOARD,
-        icon:     "Home",
-      },
-      {
-        id:         "staff_employees",
-        label:      "Employees",
-        path:       "/staff/employees",
-        routeKey:   ROUTES.STAFF_MANAGEMENT,
-        icon:       "UserCheck",
-        matchPaths: ["/staff/employees/"],
-      },
-      {
-        id:       "staff_departments",
-        label:    "Departments",
-        path:     "/staff/departments",
-        routeKey: ROUTES.DEPARTMENTS,
-        icon:     "Building2",
-      },
-      {
-        id:       "staff_designations",
-        label:    "Designations",
-        path:     "/staff/designations",
-        routeKey: ROUTES.DESIGNATIONS,
-        icon:     "BookOpen",
-      },
-      {
-        id:       "attendance_dashboard",
-        label:    "Attendance Overview",
-        path:     "/staff/attendance",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
-        icon:     "CheckSquare",
-        exact:    true,
-      },
-      {
-        id:       "attendance_today",
-        label:    "Today",
-        path:     "/staff/attendance/today",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
+        id:       "child_presence",
+        label:    "Gate Register",
+        path:     "/child-presence",
+        routeKey: ROUTES.ATTENDANCE,
         icon:     "UserCheck",
       },
       {
-        id:       "attendance_calendar",
-        label:    "Attendance Calendar",
-        path:     "/staff/attendance/calendar",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
-        icon:     "CalendarDays",
+        id:       "pickup_authorization",
+        label:    "Pickup Authorization",
+        path:     "/pickup-authorization",
+        routeKey: ROUTES.PICKUP_AUTHORIZATION,
+        icon:     "Car",
       },
       {
-        id:       "attendance_history",
-        label:    "Attendance History",
-        path:     "/staff/attendance/history",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
-        icon:     "History",
+        id:       "visitors",
+        label:    "Visitors",
+        path:     "/visitors",
+        routeKey: ROUTES.VISITORS,
+        icon:     "IdCard",
       },
       {
-        id:       "attendance_reports",
-        label:    "Attendance Reports",
-        path:     "/staff/attendance/reports",
-        routeKey: ROUTES.STAFF_ATTENDANCE,
-        icon:     "BarChart2",
+        id:       "incidents",
+        label:    "Incident Reports",
+        path:     "/incidents",
+        routeKey: ROUTES.INCIDENTS,
+        icon:     "AlertTriangle",
       },
       {
-        id:       "staff_shifts",
-        label:    "Shifts",
-        path:     "/staff/shifts",
-        routeKey: ROUTES.STAFF_SHIFTS,
-        icon:     "Moon",
-      },
-      { id: "leave_dashboard", label: "Leave Overview",    path: "/staff/leave",            routeKey: ROUTES.STAFF_LEAVE,        icon: "Heart", exact: true },
-      { id: "leave_apply",     label: "Apply Leave",  path: "/staff/leave/apply",      routeKey: ROUTES.STAFF_LEAVE,        icon: "CheckSquare" },
-      { id: "leave_approvals", label: "Approvals",    path: "/staff/leave/approvals",  routeKey: ROUTES.STAFF_LEAVE,        icon: "UserCheck" },
-      { id: "leave_calendar",  label: "Leave Calendar",     path: "/staff/leave/calendar",   routeKey: ROUTES.STAFF_LEAVE,        icon: "CalendarDays" },
-      { id: "leave_reports",   label: "Leave Reports",      path: "/staff/leave/reports",    routeKey: ROUTES.STAFF_LEAVE,        icon: "BarChart2" },
-      { id: "leave_types",     label: "Leave Types",  path: "/staff/leave/types",      routeKey: ROUTES.STAFF_LEAVE_TYPES,  icon: "BookOpen" },
-      { id: "payroll_dashboard",  label: "Payroll Overview",     path: "/staff/payroll",            routeKey: ROUTES.STAFF_PAYROLL,         icon: "CreditCard", exact: true },
-      { id: "payroll_run",        label: "Run Payroll",   path: "/staff/payroll/run",        routeKey: ROUTES.STAFF_PAYROLL_PROCESS, icon: "FileText" },
-      { id: "payroll_staff",      label: "Staff Salaries",path: "/staff/payroll/staff",      routeKey: ROUTES.STAFF_PAYROLL_PROCESS, icon: "Users" },
-      { id: "payroll_structures", label: "Structures",    path: "/staff/payroll/structures", routeKey: ROUTES.STAFF_PAYROLL_PROCESS, icon: "Layers" },
-      { id: "payroll_components", label: "Components",    path: "/staff/payroll/components", routeKey: ROUTES.STAFF_PAYROLL_PROCESS, icon: "Grid" },
-      { id: "payroll_history",    label: "Payroll History",       path: "/staff/payroll/history",    routeKey: ROUTES.STAFF_PAYROLL,         icon: "History" },
-      { id: "payroll_bank",       label: "Bank Report",   path: "/staff/payroll/bank",       routeKey: ROUTES.STAFF_PAYROLL,         icon: "BarChart2" },
-      { id: "perf_dashboard", label: "Performance Overview",       path: "/staff/performance",           routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "BarChart2", exact: true },
-      { id: "perf_reviews",   label: "Reviews",         path: "/staff/performance/reviews",   routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "FileText" },
-      { id: "perf_goals",     label: "Goals",           path: "/staff/performance/goals",     routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "CheckSquare" },
-      { id: "perf_feedback",  label: "Parent Feedback", path: "/staff/performance/feedback",  routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "Megaphone" },
-      { id: "perf_awards",    label: "Awards & Promotions", path: "/staff/performance/awards",routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "Heart" },
-      { id: "perf_timeline",  label: "Timeline & AI",   path: "/staff/performance/timeline",  routeKey: ROUTES.STAFF_PERFORMANCE,        icon: "History" },
-      { id: "perf_kpis",      label: "KPIs",            path: "/staff/performance/kpis",      routeKey: ROUTES.STAFF_PERFORMANCE_MANAGE, icon: "Grid" },
-    ],
-  },
-
-  // ── Academics ──────────────────────────────────────────────────────────────
-  {
-    id:          "academics",
-    label:       "Academics",
-    collapsible: true,
-    defaultOpen: true,
-    items: [
-      {
-        id:       "academics_classes",
-        label:    "Classes",
-        path:     "/academics/classes",
-        routeKey: ROUTES.ACADEMICS_CLASSES,
-        icon:     "BookOpen",
-      },
-      {
-        id:       "academics_batches",
-        label:    "Batches",
-        path:     "/academics/batches",
-        routeKey: ROUTES.ACADEMICS_BATCHES,
-        icon:     "Layers",
-      },
-      {
-        id:       "academics_teacher_allocation",
-        label:    "Teacher Allocation",
-        path:     "/academics/teacher-allocation",
-        routeKey: ROUTES.ACADEMICS_TEACHER_ALLOCATION,
-        icon:     "Briefcase",
-      },
-      {
-        id:       "academics_classroom_allocation",
-        label:    "Classroom Allocation",
-        path:     "/academics/classroom-allocation",
-        routeKey: ROUTES.ACADEMICS_CLASSROOM_ALLOCATION,
-        icon:     "Grid",
-      },
-      {
-        id:       "academics_student_allocation",
-        label:    "Student Enrollment",
-        path:     "/academics/student-allocation",
-        routeKey: ROUTES.ACADEMICS_STUDENT_ALLOCATION,
-        icon:     "UserCheck",
+        id:       "cctv",
+        label:    "CCTV",
+        path:     "/cctv",
+        routeKey: ROUTES.CCTV,
+        icon:     "Video",
       },
     ],
   },
 
-
-
-
-  // ── Daily Ops ──────────────────────────────────────────────────────────────
+  // ── Daily Ops ─────────────────────────────────────────────────────────────
   {
     id:          "daily_ops",
     label:       "Daily Ops",
@@ -314,61 +211,56 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.CARE_HYGIENE,
         icon:     "Heart",
       },
-    ],
-  },
-
-  // ── Communications ────────────────────────────────────────────────────────
-  {
-    id:          "communications",
-    label:       "Communications",
-    collapsible: true,
-    defaultOpen: true,
-    items: [
       {
-        id:       "holidays",
-        label:    "Holidays",
-        path:     "/holidays",
-        routeKey: ROUTES.HOLIDAYS,
-        icon:     "CalendarDays",
+        id:       "medication",
+        label:    "Medication Log",
+        path:     "/medication",
+        routeKey: ROUTES.MEDICATION,
+        icon:     "Pill",
       },
       {
-        id:       "notices",
-        label:    "Notices",
-        path:     "/notices",
-        routeKey: ROUTES.NOTICES,
-        icon:     "Bell",
-      },
-      {
-        id:       "announcements",
-        label:    "Announcements",
-        path:     "/announcements",
-        routeKey: ROUTES.ANNOUNCEMENTS,
-        icon:     "Megaphone",
-      },
-      {
-        id:       "events",
-        label:    "Events",
-        path:     "/events",
-        routeKey: ROUTES.EVENTS,
-        icon:     "CalendarCheck",
-      },
-      {
-        id:       "ptm",
-        label:    "PTM",
-        path:     "/ptm",
-        routeKey: ROUTES.PTM,
-        icon:     "UsersRound",
+        id:       "transport",
+        label:    "Transport",
+        path:     "/transport",
+        routeKey: ROUTES.TRANSPORT,
+        icon:     "Bus",
       },
     ],
   },
 
-  // ── Child Journey ─────────────────────────────────────────────────────────
+  // ── Children ──────────────────────────────────────────────────────────────
+  // Everything about one child's record.
   {
-    id:          "child_journey",
-    label:       "Child Journey",
+    id:          "people",
+    label:       "Children",
     collapsible: true,
-    defaultOpen: true,
+    defaultOpen: false,
     items: [
+      {
+        id:         "students",
+        label:      "Students",
+        path:       "/students",
+        routeKey:   ROUTES.STUDENTS,
+        icon:       "Users",
+        matchPaths: ["/add-student", "/edit-student", "/student-profile"],
+      },
+      {
+        id:       "admissions",
+        label:    "Admissions",
+        path:     "/admissions",
+        routeKey: ROUTES.ADMISSIONS,
+        icon:     "UserPlus",
+      },
+      {
+        // Desktop only, like Discounts & GST: it links children for billing.
+        id:          "families",
+        label:       "Families",
+        path:        "/families",
+        routeKey:    ROUTES.FAMILIES,
+        icon:        "HeartHandshake",
+        desktopOnly: true,
+        matchPaths:  ["/families/"],
+      },
       {
         id:         "child_journey_dashboard",
         label:      "Child Journey",
@@ -388,123 +280,210 @@ export const SIDEBAR_GROUPS = [
         icon:       "Award",
         matchPaths: ["/certificates/"],
       },
+      {
+        // Teachers measure on the phone; parents see vaccines and growth in their app.
+        id:       "vaccination-growth",
+        label:    "Vaccination & Growth",
+        path:     "/vaccination-growth",
+        routeKey: ROUTES.VACCINATION_GROWTH,
+        icon:     "Syringe",
+      },
     ],
   },
 
-  // ── Billing & Payments ─────────────────────────────────────────────────────
-  // Its own group rather than an item under People or System: fees are a daily
-  // destination for the owner, the accountant and the front desk, and the three
-  // screens here are read in a fixed order (what is owed → the bills → the
-  // catalogue), which a flat item cannot express.
+  // ── Academics ─────────────────────────────────────────────────────────────
   {
-    id:          "billing",
-    label:       "Billing & Payments",
+    id:          "academics",
+    label:       "Academics",
     collapsible: true,
-    defaultOpen: true,
+    defaultOpen: false,
     items: [
       {
+        // Classes, Batches, both allocations and Student Enrollment are tabs.
+        id:         "academics_classes",
+        label:      "Classes",
+        path:       "/academics/classes",
+        routeKey:   ROUTES.ACADEMICS_CLASSES,
+        icon:       "BookOpen",
+        section:    "classes",
+        matchPaths: sectionMatchPaths("classes"),
+      },
+      {
+        id:       "timetable",
+        label:    "Timetable",
+        path:     "/timetable",
+        routeKey: ROUTES.TIMETABLE,
+        icon:     "CalendarClock",
+      },
+      {
+        id:       "lesson-plans",
+        label:    "Lesson Plans",
+        path:     "/lesson-plans",
+        routeKey: ROUTES.LESSON_PLANS,
+        icon:     "NotebookPen",
+      },
+      {
+        id:       "home-activities",
+        label:    "Home Activities",
+        path:     "/home-activities",
+        routeKey: ROUTES.HOME_ACTIVITIES,
+        icon:     "House",
+      },
+      {
+        id:       "assessments",
+        label:    "Assessments",
+        path:     "/assessments",
+        routeKey: ROUTES.ASSESSMENTS,
+        icon:     "ClipboardCheck",
+      },
+    ],
+  },
+
+  // ── Communications ────────────────────────────────────────────────────────
+  {
+    id:          "communications",
+    label:       "Communications",
+    collapsible: true,
+    defaultOpen: false,
+    items: [
+      {
+        id:       "parent-chat",
+        label:    "Parent Chat",
+        path:     "/chat",
+        routeKey: ROUTES.PARENT_CHAT,
+        icon:     "MessageCircle",
+      },
+      {
+        id:       "announcements",
+        label:    "Announcements",
+        path:     "/announcements",
+        routeKey: ROUTES.ANNOUNCEMENTS,
+        icon:     "Megaphone",
+      },
+      {
+        id:       "notices",
+        label:    "Notices",
+        path:     "/notices",
+        routeKey: ROUTES.NOTICES,
+        icon:     "Bell",
+      },
+      {
+        id:       "events",
+        label:    "Events",
+        path:     "/events",
+        routeKey: ROUTES.EVENTS,
+        icon:     "CalendarCheck",
+      },
+      {
+        id:       "holidays",
+        label:    "Holidays",
+        path:     "/holidays",
+        routeKey: ROUTES.HOLIDAYS,
+        icon:     "CalendarDays",
+      },
+      {
+        id:       "ptm",
+        label:    "PTM",
+        path:     "/ptm",
+        routeKey: ROUTES.PTM,
+        icon:     "UsersRound",
+      },
+      {
+        id:       "consent-forms",
+        label:    "Forms & Consent",
+        path:     "/consent-forms",
+        routeKey: ROUTES.CONSENT_FORMS,
+        icon:     "FileSignature",
+      },
+      {
+        // Owners/admins: photos and videos into a 9:16 reel, made in the browser.
+        id:       "reel-maker",
+        label:    "Reel Maker",
+        path:     "/reel-maker",
+        routeKey: ROUTES.REEL_MAKER,
+        icon:     "Clapperboard",
+      },
+    ],
+  },
+
+  // ── Staff ─────────────────────────────────────────────────────────────────
+  // One entry per area. The pages inside an area (Today, Calendar, Reports,
+  // Leave Types, Salary Structures, KPIs…) are tabs on that area's pages —
+  // see config/pageSections.js. This section used to list all 30 pages.
+  {
+    id:          "staff_management",
+    label:       "Staff",
+    collapsible: true,
+    defaultOpen: false,
+    items: [
+      { id: "staff_dashboard",      label: "Staff Overview", path: "/staff/dashboard",   routeKey: ROUTES.STAFF_DASHBOARD,   icon: "Home" },
+      { id: "staff_employees",      label: "Employees",      path: "/staff/employees",   routeKey: ROUTES.STAFF_MANAGEMENT,  icon: "UserCheck",    matchPaths: sectionMatchPaths("employees") },
+      { id: "attendance_dashboard", label: "Attendance",     path: "/staff/attendance",  routeKey: ROUTES.STAFF_ATTENDANCE,  icon: "CheckSquare",  matchPaths: sectionMatchPaths("attendance") },
+      { id: "leave_dashboard",      label: "Leave",          path: "/staff/leave",       routeKey: ROUTES.STAFF_LEAVE,       icon: "CalendarDays", matchPaths: sectionMatchPaths("leave") },
+      { id: "staff_checklists",     label: "Checklists",     path: "/staff/checklists",  routeKey: ROUTES.STAFF_CHECKLISTS,  icon: "ListChecks" },
+      { id: "staff_training",       label: "Training",       path: "/staff/training",    routeKey: ROUTES.STAFF_TRAINING,    icon: "GraduationCap" },
+      { id: "staff_hiring",         label: "Hiring",         path: "/staff/hiring",      routeKey: ROUTES.STAFF_HIRING,      icon: "UserPlus", desktopOnly: true },
+      { id: "payroll_dashboard",    label: "Payroll",        path: "/staff/payroll",     routeKey: ROUTES.STAFF_PAYROLL,     icon: "CreditCard",   matchPaths: sectionMatchPaths("payroll") },
+      { id: "perf_dashboard",       label: "Performance",    path: "/staff/performance", routeKey: ROUTES.STAFF_PERFORMANCE, icon: "BarChart2",    matchPaths: sectionMatchPaths("performance") },
+    ],
+  },
+
+  // ── Finance & Store ───────────────────────────────────────────────────────
+  {
+    id:          "billing",
+    label:       "Finance & Store",
+    collapsible: true,
+    defaultOpen: false,
+    items: [
+      {
+        // Billing, Invoices and Fee Plans are tabs.
         id:         "billing_overview",
         label:      "Billing",
         path:       "/billing",
         routeKey:   ROUTES.BILLING,
         icon:       "Wallet",
-        exact:      true,
+        section:    "billing",
+        matchPaths: sectionMatchPaths("billing"),
       },
       {
-        id:         "billing_invoices",
-        label:      "Invoices",
-        path:       "/billing/invoices",
-        routeKey:   ROUTES.BILLING,
-        icon:       "Receipt",
-        matchPaths: ["/billing/invoices", "/billing/receipts"],
+        // Desktop only, like Report Center: the phone app never renders this
+        // sidebar, the Care tab lists only modules with surfaces.care (this
+        // has none), and the page asks for a computer on a phone-sized screen.
+        id:          "expense_profit",
+        label:       "Expense & Profit",
+        path:        "/expense-profit",
+        routeKey:    ROUTES.EXPENSE_PROFIT,
+        icon:        "PiggyBank",
+        desktopOnly: true,
       },
       {
-        id:         "billing_plans",
-        label:      "Fee Plans",
-        path:       "/billing/plans",
-        routeKey:   ROUTES.BILLING,
-        icon:       "ListChecks",
+        // Desktop only, like Expense & Profit.
+        id:          "fee_adjustments",
+        label:       "Discounts & GST",
+        path:        "/fee-adjustments",
+        routeKey:    ROUTES.FEE_ADJUSTMENTS,
+        icon:        "BadgePercent",
+        desktopOnly: true,
+      },
+      {
+        // Desktop only, like Expense & Profit. Parents order from the store
+        // in their own app (Daily Care → School Store).
+        id:          "inventory",
+        label:       "Inventory & Store",
+        path:        "/inventory",
+        routeKey:    ROUTES.INVENTORY,
+        icon:        "Boxes",
+        desktopOnly: true,
       },
     ],
   },
 
-  // ── Safety & Compliance ────────────────────────────────────────────────────
-  // Permanently expanded — child-safety-critical (Incident Reports, Gate
-  // Register). A collapsed state here silently hides both items with zero
-  // code/RBAC/deploy signal; see the Gate Register visibility investigation
-  // (2026-07-14) for the incident this prevents.
-  {
-    id:          "presence_safety",
-    label:       "Safety & Compliance",
-    collapsible: false,
-    defaultOpen: true,
-    items: [
-      {
-        id:       "incidents",
-        label:    "Incident Reports",
-        path:     "/incidents",
-        routeKey: ROUTES.INCIDENTS,
-        icon:     "AlertTriangle",
-      },
-      // Staff review findings C4/C5/T1 (2026-07-30): this was the single
-      // most-used screen for a Teacher and had NO sidebar entry at all —
-      // reachable only via the Control Center grid, direct URL, or search.
-      // Placed directly beside Gate Register on purpose: the review found a
-      // real risk that a new teacher opens Gate Register expecting the
-      // attendance-marking screen and doesn't find it — adjacency with a
-      // clearly different label ("Student Attendance" vs "Gate Register")
-      // is the fix, not a folder a new hire has to already know to look in.
-      {
-        id:       "attendance",
-        label:    "Student Attendance",
-        path:     "/attendance",
-        routeKey: ROUTES.ATTENDANCE,
-        icon:     "CalendarCheck",
-      },
-      {
-        id:       "child_presence",
-        label:    "Gate Register",
-        path:     "/child-presence",
-        routeKey: ROUTES.ATTENDANCE,
-        icon:     "UserCheck",
-      },
-      // Same finding, second instance: Reception's highest-frequency screen,
-      // previously reachable only via the Control Center grid.
-      {
-        id:       "pickup_authorization",
-        label:    "Pickup Authorization",
-        path:     "/pickup-authorization",
-        routeKey: ROUTES.PICKUP_AUTHORIZATION,
-        icon:     "Car",
-      },
-    ],
-  },
-
-  // ── Surveillance ─────────────────────────────────────────────────────────────
-  // Dedicated infrastructure/security module. Future: Live View, Parent
-  // Access, Audit Logs. Kept top-level (not under Presence & Safety).
-  {
-    id:          "surveillance",
-    label:       "Surveillance",
-    collapsible: true,
-    defaultOpen: true,
-    items: [
-      {
-        id:       "cctv",
-        label:    "CCTV",
-        path:     "/cctv",
-        routeKey: ROUTES.CCTV,
-        icon:     "Video",
-      },
-    ],
-  },
-
-  // ── System ─────────────────────────────────────────────────────────────────
+  // ── System ────────────────────────────────────────────────────────────────
   {
     id:          "system",
     label:       "System",
     collapsible: true,
-    defaultOpen: true,
+    defaultOpen: false,
     items: [
       {
         id:         "settings",
@@ -513,6 +492,13 @@ export const SIDEBAR_GROUPS = [
         routeKey:   ROUTES.SETTINGS,
         icon:       "Settings",
         matchPaths: ["/settings/"],
+      },
+      {
+        id:       "roles_permissions",
+        label:    "Roles & Permissions",
+        path:     "/roles-permissions",
+        routeKey: ROUTES.ROLES_PERMISSIONS,
+        icon:     "Shield",
       },
     ],
   },
@@ -574,13 +560,6 @@ export const SIDEBAR_GROUPS = [
 // No sections, no collapsible — just a flat list of relevant links.
 export const PARENT_MENU = [
   {
-    id:       "checkin",
-    label:    "Parent Check-In",
-    path:     "/parent-checkin",
-    routeKey: ROUTES.PARENT_CHECKIN,
-    icon:     "CheckSquare",
-  },
-  {
     id:       "pickup",
     label:    "Pickup History",
     path:     "/pickup-history",
@@ -608,11 +587,37 @@ export function storeSectionState(groupId, isOpen) {
 }
 
 // ── Resolve initial open state for a group ────────────────────────────────────
-// Stored user preference takes precedence over defaultOpen.
-export function resolveInitialOpen(group) {
+// Stored user preference takes precedence over defaultOpen. A role with only a
+// few links (an accountant) gets every group open: nothing to shorten.
+export const SHORT_MENU_LINKS = 15;
+
+export function resolveInitialOpen(group, linkCount = Infinity) {
   const stored = getStoredSections();
   if (Object.prototype.hasOwnProperty.call(stored, group.id)) {
     return stored[group.id];
   }
-  return group.defaultOpen ?? true;
+  return linkCount <= SHORT_MENU_LINKS || (group.defaultOpen ?? true);
+}
+
+/**
+ * The item as this user gets it, or null if they cannot open it. An item that
+ * stands for a set of tabs points at the first tab they hold, so a role with
+ * Batches but not Classes still has a way in.
+ */
+export function accessibleItem(item, canOpen) {
+  if (!item.section) return !item.routeKey || canOpen(item.routeKey) ? item : null;
+  const tab = PAGE_SECTIONS.find(s => s.id === item.section).tabs.find(t => canOpen(t.routeKey));
+  return tab ? { ...item, path: tab.path, routeKey: tab.routeKey } : null;
+}
+
+/**
+ * The groups a user can open, each with `visibleItems`. One rule for the
+ * desktop sidebar and the phone app's "All modules" list. Developer-only groups
+ * are left out; the sidebar draws those itself.
+ */
+export function visibleSidebarGroups({ can, effectiveRole, isBypass }) {
+  return SIDEBAR_GROUPS
+    .filter(g => !g.devOnly && (!g.superAdminOnly || effectiveRole === "super_admin" || isBypass))
+    .map(g => ({ ...g, visibleItems: g.items.map(i => accessibleItem(i, key => isBypass || can(key))).filter(Boolean) }))
+    .filter(g => g.visibleItems.length > 0);
 }

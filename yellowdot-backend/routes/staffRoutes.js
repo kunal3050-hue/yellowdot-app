@@ -42,6 +42,8 @@ router.get("/api/staff/me",               authenticate, staffOnly, ctrl.getSelf)
 router.get("/api/staff/birthdays",        authenticate, staffOnly, ctrl.birthdays);
 
 router.get("/api/staff",                  ...canManage, ctrl.list);
+router.get("/api/staff/linkable-logins",  ...canManage, ctrl.linkableLogins);   // before /:staffId
+router.get("/api/staff/assignable-roles", ...canManage, ctrl.assignableRoles);  // before /:staffId
 router.post("/api/staff",                 ...canManage, ctrl.create);
 
 // Individual profile read: any authenticated staff hits the route; the controller

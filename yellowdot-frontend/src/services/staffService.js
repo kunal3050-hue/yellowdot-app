@@ -81,6 +81,16 @@ const staffService = {
     return api.post(`/api/staff/${staffId}/link-user`, { uid }).then(r => r.data);
   },
 
+  /** Logins in this school that are free to link: staff logins not linked to anyone. */
+  linkableLogins() {
+    return api.get("/api/staff/linkable-logins").then(r => r.data);
+  },
+
+  /** Roles an employee can be given, with the school's display names. */
+  assignableRoles() {
+    return api.get("/api/staff/assignable-roles").then(r => r.data);
+  },
+
   unlinkUser(staffId) {
     return api.post(`/api/staff/${staffId}/unlink-user`).then(r => r.data);
   },

@@ -85,7 +85,25 @@ workbox.routing.registerRoute(
   })
 );
 
-// ── 2. Firebase Cloud Messaging ───────────────────────────────────
+// ── 2. Failure receipts ───────────────────────────────────────────
+// FCM only says it accepted a push. When this worker cannot show one, it posts
+// a receipt with the push's data.pushId and the error to the backend
+// (routes/pushReceiptRoutes.js: one log line, nothing stored). A push that is
+// shown sends nothing. text/plain + no-cors is a simple request: no preflight.
+const RECEIPT_URL =
+  (self.location.hostname.startsWith("app.")
+    ? `https://api.${self.location.hostname.slice(4)}`   // app.kueboxs.com → api.kueboxs.com
+    : self.location.origin) + "/api/push-receipt";
+
+function sendReceipt(receipt) {
+  return fetch(RECEIPT_URL, {
+    method: "POST", mode: "no-cors", keepalive: true,
+    headers: { "content-type": "text/plain" },
+    body: JSON.stringify(receipt),
+  }).catch(() => { /* diagnostics must never break a push */ });
+}
+
+// ── 3. Firebase Cloud Messaging ───────────────────────────────────
 importScripts("https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.11.0/firebase-messaging-compat.js");
 
@@ -103,21 +121,32 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 // Background message handler — app is closed or in background
+//
+// The backend sends data-only messages (yellowdot-backend/services/pushMessage.js):
+// title and body are in payload.data, and this is the only place they are shown.
+// A message that still carries a `notification` block (the Firebase console, an
+// old server) has ALREADY been shown by the SDK before this runs, so showing it
+// here as well would put two notifications on the phone.
 messaging.onBackgroundMessage(function (payload) {
   console.log("[firebase-messaging-sw] Background message:", payload);
+  if (payload.notification) return;
 
-  const title    = payload.notification?.title || "KUE BOXS Care";
-  const body     = payload.notification?.body  || "";
-  const deepLink = payload.data?.deepLink      || "/parent-notifications";
+  const data     = payload.data || {};
+  const title    = data.title    || "KUE BOXS Care";
+  const body     = data.body     || "";
+  const deepLink = data.deepLink || "/parent-notifications";
 
   return self.registration.showNotification(title, {
     body,
-    icon:    "/icons/pwa-192x192.png",
-    badge:   "/icons/pwa-192x192.png",
-    tag:     payload.data?.type || "yd-notification",
-    data:    { deepLink, ...payload.data },
-    vibrate: [200, 100, 200],
-  });
+    icon:     "/icons/pwa-192x192.png",
+    badge:    "/icons/pwa-192x192.png",
+    tag:      data.type || "yd-notification",
+    renotify: true,   // a newer alert of the same kind replaces the old one, and still buzzes
+    data:     { ...data, deepLink },
+    vibrate:  [200, 100, 200],
+  }).catch(
+    (err) => sendReceipt({ id: data.pushId, type: data.type, stage: "sw-failed", error: String(err && err.message || err) }),
+  );
 });
 
 // Notification click → deep-link into the app

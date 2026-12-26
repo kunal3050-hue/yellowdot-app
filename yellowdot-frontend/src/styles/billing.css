@@ -884,6 +884,25 @@ th.yd-doc__c-num { text-align: right; }
   .yd-doc__items    { overflow-x: auto; }
 }
 
+/* The parent app's copy (modules/parent/pages/FeeDocument.jsx) on a phone.
+   34px gutters were drawn for a desktop sheet; at 375px they leave the price
+   table too narrow for its four columns. Scoped to the parent wrapper so the
+   staff pages keep their own layout, and to the screen only — the PDF is
+   drawn from a 1024px-wide clone and print has its own rules. */
+@media (max-width: 480px) {
+  .yd-doc-fit .yd-doc__brand    { padding: 18px 12px 18px 18px; }
+  .yd-doc-fit .yd-doc__lobe     { padding: 12px 18px; }
+  .yd-doc-fit .yd-doc__parties  { padding: 22px 18px 18px; }
+  .yd-doc-fit .yd-doc__items    { padding: 0 12px; }
+  .yd-doc-fit .yd-doc__table thead th,
+  .yd-doc-fit .yd-doc__table tbody td { padding-left: 8px; padding-right: 8px; }
+  .yd-doc-fit .yd-doc__sums     { padding-left: 12px; padding-right: 12px; }
+  .yd-doc-fit .yd-doc__sum      { padding-left: 8px; padding-right: 8px; }
+  .yd-doc-fit .yd-doc__highlight { margin-left: 18px; margin-right: 18px; }
+  .yd-doc-fit .yd-doc__foot     { padding-left: 18px; padding-right: 18px; }
+  .yd-doc-fit .yd-doc__note     { padding-left: 18px; padding-right: 18px; }
+}
+
 /* ── Print ─────────────────────────────────────────────────────────────────
    Every selector is scoped to `body:has(.yd-doc)`. billing.css is imported in
    main.jsx, so it loads on every page and an unscoped rule here would reshape
@@ -1046,6 +1065,28 @@ th.yd-doc__c-num { text-align: right; }
   /* Named, not a bare `@page`. An unnamed one applies to every print in the
      application — certificates.css already shipped that mistake once. */
   @page doc-a4 { size: A4; margin: 12mm; }
+}
+
+/* ── The document as a PDF file (parent app) ──────────────────────────────────
+   utils/billingDocumentPdf.js photographs a clone of .yd-doc and adds this
+   class to the clone only, so the screen is untouched. The same light palette
+   as print, for the same reason: a file that leaves the app must not carry the
+   reader's dark theme. No shadow — on paper it is a grey smudge. */
+.yd-doc.yd-doc--export {
+  --yd-charcoal: #0F172A;
+  --yd-text-soft: #64748B;
+  --yd-text-muted: #94A3B8;
+  --yd-surface: #FFFFFF;
+  --yd-surface-raised: #FFFFFF;
+  --yd-bg-sunken: #F5F5F5;
+  --yd-border: #E8E8E8;
+  --yd-danger: #EF4444;
+  --yd-danger-soft: #FEF2F2;
+  --yd-danger-border: #FECACA;
+  --yd-yellow: #F4C400;
+  --yd-yellow-light: #FFF9E0;
+  box-shadow: none;
+  margin: 0;
 }
 /* ── Form pages ──────────────────────────────────────────────────────────── */
 /* The fee-plan and one-off-invoice forms are routes, not dialogs. Both began

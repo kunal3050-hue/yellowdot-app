@@ -266,7 +266,13 @@ export default function InvoiceForm() {
               Add a line
             </Button>
             <div className="yd-invoice-line__total">
-              Total <strong>{inr(total)}</strong>
+              Fees <strong>{inr(total)}</strong>
+              {/* Sibling discounts, concessions and GST (Discounts & GST) are
+                  worked out by the server when the bill is raised, so the
+                  final total is on the invoice, not here. */}
+              <div style={{ fontSize: 12, fontWeight: 400, color: "var(--yd-text-muted)" }}>
+                Any discounts and GST are added when it is raised
+              </div>
             </div>
           </div>
         </FormSection>
@@ -288,7 +294,7 @@ export default function InvoiceForm() {
             Cancel
           </Button>
           <Button variant="primary" onClick={save} loading={saving} disabled={saving || !valid}>
-            Raise invoice for {inr(total)}
+            Raise invoice
           </Button>
         </div>
       </div>

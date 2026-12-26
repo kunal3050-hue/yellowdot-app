@@ -33,9 +33,11 @@ const fs   = require("fs");
 const path = require("path");
 const { db } = require("../firebaseAdmin");
 const { FieldValue } = require("firebase-admin/firestore");
+const roleSvc = require("../services/roleService");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const CONFIRM   = process.argv.includes("--confirm");
+const ACTOR     = "cctv-rbac-align";
 
 // roleId → desired cctv permission, or null to REMOVE the cctv key entirely.
 const TARGET = {
@@ -127,14 +129,29 @@ async function run() {
   for (const p of plan) {
     const ref = db.collection("roles").doc(p.roleId);
     if (p.action === "set") {
-      await ref.update({ "permissions.cctv": p.want, updatedAt: now, updatedBy: "cctv-rbac-align" });
+      await ref.update({ "permissions.cctv": p.want, updatedAt: now, updatedBy: ACTOR });
     } else if (p.action === "remove") {
-      await ref.update({ "permissions.cctv": FieldValue.delete(), updatedAt: now, updatedBy: "cctv-rbac-align" });
+      await ref.update({ "permissions.cctv": FieldValue.delete(), updatedAt: now, updatedBy: ACTOR });
     } else if (p.action === "ghost") {
-      const upd = { isActive: false, updatedAt: now, updatedBy: "cctv-rbac-align" };
+      const upd = { isActive: false, updatedAt: now, updatedBy: ACTOR };
       if (p.strip) upd["permissions.cctv"] = FieldValue.delete();
       await ref.update(upd);
     }
+    // The Roles UI reads its Activity tab from permissionAuditLogs; without
+    // this the change never shows up there. isActive is a role-metadata edit,
+    // the other two are permission edits, so they are logged as such.
+    const audit = await roleSvc.writeAuditLog({
+      roleId:    p.roleId,
+      schoolId:  SCHOOL_ID,
+      action:    p.action === "ghost" ? "ROLE_UPDATED" : "PERMISSIONS_UPDATED",
+      changes:   p.action === "ghost"
+                   ? ["isActive", ...(p.strip ? ["cctv"] : [])]
+                   : ["cctv"],
+      actorId:   ACTOR,
+      timestamp: now,
+    });
+    if (!audit.ok) console.log(`    ⚠ audit entry NOT written for ${p.roleId}: ${audit.error}`);
+
     // Re-read for an authoritative after-image of cctv.
     const after = (await ref.get()).data() || {};
     const afterCctv = after.permissions && after.permissions.cctv ? JSON.stringify(after.permissions.cctv) : "(none)";

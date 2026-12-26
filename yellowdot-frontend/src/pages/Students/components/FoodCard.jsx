@@ -16,7 +16,7 @@ export default function FoodCard({ student }) {
   useEffect(() => {
     mountedRef.current = true;
     get(`/api/food-consumption?studentId=${encodeURIComponent(student.Student_ID)}`)
-      .then(d => { if (mountedRef.current) setRecords(d.entries || d || []); })
+      .then(d => { if (mountedRef.current) setRecords(Array.isArray(d) ? d : []); })
       .catch(() => {})
       .finally(() => { if (mountedRef.current) setLoading(false); });
     return () => { mountedRef.current = false; };

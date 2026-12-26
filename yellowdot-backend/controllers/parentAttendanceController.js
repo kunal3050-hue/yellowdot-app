@@ -10,6 +10,13 @@
 
 const svc   = require("../services/parentAttendanceService");
 const notif = require("../services/notificationService");
+const studentSvc    = require("../services/studentService");
+const historySvc    = require("../services/pickupHistoryService");
+const { authoriseRelease, ReleaseDenied } = require("../services/pickupReleaseService");
+const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { photoTooLarge }     = require("../utils/photo");
+const { text } = require("../services/notificationText");
+const schoolRules = require("../services/schoolRulesService");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -63,6 +70,9 @@ async function getParentAttendance(req, res) {
         return res.status(403).json({ success: false, error: "No student linked to this parent account." });
       }
       studentId = linkedId;
+      if (!(await schoolRules.getParentViews(schoolId)).attendance) {
+        return res.json({ success: true, count: 0, entries: [] });
+      }
     }
 
     const entries = await svc.getAll({
@@ -84,10 +94,9 @@ async function createParentAttendance(req, res) {
     const { schoolId, centerId, actorUserId } = resolveCtx(req);
     const role = req.user?.role;
     const {
-      studentName, parentName, relation,
-      action, gate, selfieImage, faceDetected, gps,
+      action, gate, faceDetected, gps, pickupPersonId, pickupRequestId,
     } = req.body || {};
-    let { studentId } = req.body || {};
+    let { studentId, studentName, parentName, relation, selfieImage } = req.body || {};
 
     // Parents may only check in/out their own linked child.
     if (role === "parent") {
@@ -103,7 +112,6 @@ async function createParentAttendance(req, res) {
 
     if (!studentId)   return res.status(400).json({ success: false, error: "studentId required." });
     if (!studentName) return res.status(400).json({ success: false, error: "studentName required." });
-    if (!parentName)  return res.status(400).json({ success: false, error: "parentName required." });
     if (!action || !["Check_In", "Check_Out"].includes(action)) {
       return res.status(400).json({ success: false, error: "action must be Check_In or Check_Out." });
     }
@@ -115,19 +123,42 @@ async function createParentAttendance(req, res) {
         error: "Check-out can only be performed by school staff. Please speak to a staff member at the gate.",
       });
     }
-    if (!selfieImage) {
-      return res.status(400).json({ success: false, error: "selfieImage required (face selfie is mandatory)." });
+
+    // The child's own record decides the school, the name and the class.
+    const student = await studentSvc.getOne(studentId);
+    if (!checkTenantAccess(req, student).allowed) {
+      return res.status(404).json({ success: false, error: "Student not found." });
     }
-    if (faceDetected !== "true" && faceDetected !== true) {
-      return res.status(400).json({ success: false, error: "Face must be detected before submitting." });
+    studentName = student.studentName || studentName;
+
+    let release = null;
+    if (action === "Check_Out") {
+      release = await authoriseRelease({
+        studentId, pickupPersonId, pickupRequestId,
+        claimedName: parentName, schoolId, actorUserId,
+      });
+      parentName  = release.name;
+      relation    = release.relation;
+      selfieImage = release.photo || "staff-checkout";
+    } else {
+      if (!parentName) return res.status(400).json({ success: false, error: "parentName required." });
+      if (!selfieImage) {
+        return res.status(400).json({ success: false, error: "selfieImage required (face selfie is mandatory)." });
+      }
+      if (faceDetected !== "true" && faceDetected !== true) {
+        return res.status(400).json({ success: false, error: "Face must be detected before submitting." });
+      }
+      if (photoTooLarge(selfieImage)) {
+        return res.status(413).json({ success: false, error: "That photo is too large. Please retake it." });
+      }
     }
 
-    const selfieStr = typeof selfieImage === "string" ? selfieImage.slice(0, 49_000) : "";
+    const selfieStr = typeof selfieImage === "string" ? selfieImage : "";
 
-    const entry = await svc.record(
-      {
+    const event = {
         studentId,
         studentName,
+        studentClass:     student.class || "",
         parentName,
         relation:         relation || "Guardian",
         action,
@@ -136,9 +167,32 @@ async function createParentAttendance(req, res) {
         faceDetected:     "true",
         attendanceMethod: "Parent_QR",
         gps:              gps || "unavailable",
-      },
-      { schoolId, centerId, actorUserId }
-    );
+    };
+
+    let entry;
+    try {
+      entry = await svc.record(event, { schoolId, centerId, actorUserId });
+    } catch (err) {
+      if (release) {
+        await release.undo().catch(e => console.error("[parent-att] approval not restored:", e.message));
+      }
+      throw err;
+    }
+
+    // Pickup History, written with the handover instead of by a second call
+    // from the phone that could fail after the child had already left. Older
+    // builds send no id and still make that second call themselves.
+    if (release && (pickupPersonId || pickupRequestId)) {
+      try {
+        await historySvc.record({
+          studentId, studentName, pickupName: parentName, relation,
+          selfieUrl: release.photo || "", approvalStatus: release.approvalStatus,
+          verifiedBy: req.user?.name || actorUserId,
+        }, { schoolId, centerId, actorUserId });
+      } catch (err) {
+        console.error(`[parent-att] ${entry.entryId} saved, but Pickup History was not: ${err.message}`);
+      }
+    }
 
     console.log(
       `[parent-att] ${action}  student=${studentName}(${studentId})` +
@@ -152,16 +206,14 @@ async function createParentAttendance(req, res) {
     if (action === "Check_In") {
       notif.notifyAsync(() => notif.fireForStudent(studentId, schoolId, {
         type:     notif.TYPES.CHILD_CHECKED_IN,
-        title:    `${studentName} arrived at school`,
-        message:  `${studentName} checked in at ${istTime}.`,
+        ...text("checkedIn", { name: studentName, time: istTime }),
         deepLink: "/parent-attendance",
         childId:  studentId,
       }));
     } else if (action === "Check_Out") {
       notif.notifyAsync(() => notif.fireForStudent(studentId, schoolId, {
         type:     notif.TYPES.CHILD_CHECKED_OUT,
-        title:    `${studentName} left school`,
-        message:  `${studentName} checked out at ${istTime}. Collected by ${parentName}.`,
+        ...text("checkedOut", { name: studentName, time: istTime, by: parentName }),
         deepLink: "/parent-attendance",
         childId:  studentId,
       }));
@@ -173,9 +225,34 @@ async function createParentAttendance(req, res) {
       entry:   { ...entry, selfieImage: "<<stored>>" },
     });
   } catch (e) {
+    if (e instanceof ReleaseDenied) {
+      return res.status(e.status).json({ success: false, error: e.message, code: "RELEASE_DENIED" });
+    }
     console.error("[POST /api/parent-attendance]", e.message);
     res.status(500).json({ success: false, error: e.message });
   }
 }
 
-module.exports = { validateGate, getParentAttendance, createParentAttendance };
+// ── POST /api/parent-attendance/:entryId/undo ─────────────────────
+// Staff only (see the route). The family has already been told the child
+// arrived, so undoing has to tell them otherwise.
+
+async function undoCheckIn(req, res) {
+  try {
+    const { schoolId, actorUserId } = resolveCtx(req);
+    const event = await svc.undoCheckIn(req.params.entryId, { schoolId, actorUserId });
+    notif.notifyAsync(() => notif.fireForStudent(event.studentId, schoolId, {
+      type:     notif.TYPES.CHILD_CHECKED_IN,
+      ...text("checkInCorrection", { name: event.studentName }),
+      deepLink: "/parent-attendance",
+      childId:  event.studentId,
+    }));
+    res.json({ success: true });
+  } catch (e) {
+    if (e instanceof svc.UndoRefused) return res.status(e.status).json({ success: false, error: e.message });
+    console.error("[POST /api/parent-attendance/undo]", e.message);
+    res.status(500).json({ success: false, error: "Could not undo the check-in." });
+  }
+}
+
+module.exports = { validateGate, getParentAttendance, createParentAttendance, undoCheckIn };

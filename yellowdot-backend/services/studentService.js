@@ -63,6 +63,11 @@ function docToStudent(snap) {
     profileImage:      d.profileImage     || "",
     parentRegistered:  d.parentRegistered || false,
     qrEnabled:         d.qrEnabled        || false,
+    // Set only through Families (familyService.addStudent): which family the
+    // child is in, and their place among its children (1 = eldest), which is
+    // what billing's sibling discount reads.
+    familyId:          d.familyId         || "",
+    siblingOrder:      Number(d.siblingOrder) || null,
     createdAt:         d.createdAt        || "",
     updatedAt:         d.updatedAt        || "",
   };

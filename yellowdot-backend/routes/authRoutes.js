@@ -7,6 +7,7 @@
  * GET  /api/auth/me            — Verify Firebase token, return profile + permissions
  * POST /api/auth/logout        — Write audit log (token revoked client-side)
  * POST /api/auth/select-center — Switch active center (multi-center staff)
+ * POST /api/auth/accept-policies — Record agreement to the Privacy Policy + Terms
  */
 
 const express = require("express");
@@ -18,7 +19,10 @@ const roleSvc = require("../services/roleService");
 const { buildSyncUserResponse } = require("../services/authSyncService");
 const tenantSvc  = require("../services/tenantService");
 const { resolveAll } = require("../platform/features/resolveFeatures");
+const { planLocks, withoutLocked } = require("../platform/features/planAccess");
 const { buildScope } = require("../platform/scope/resolveScope");
+const policySvc  = require("../services/policyAcceptanceService");
+const languageSvc = require("../services/languageService");
 
 // ── Tenant feature resolution (PLATFORM ARCHITECTURE §2c.2) ───────────────────
 // 60 s in-process cache, matching roleService's cadence, so adding feature
@@ -53,6 +57,16 @@ async function resolveFeaturesForUser(user) {
     console.warn(`[AUTH /me] feature resolution failed: ${err.message} — using platform defaults`);
     return resolveAll(null);
   }
+}
+
+/**
+ * What this user's school has not bought. Same failure mode as above: if the
+ * tenant cannot be read, nothing is locked. Bypass roles are never limited,
+ * matching enforceTenant.
+ */
+async function planLocksForUser(user) {
+  if (isBypassRole(user?.role)) return [];
+  return planLocks(await _loadTenant(user?.schoolId));
 }
 
 // ── GET /api/auth/me ──────────────────────────────────────────────────────────
@@ -126,8 +140,13 @@ router.get("/api/auth/me", authenticate, async (req, res) => {
     // Use permissions resolved by authMiddleware (Firestore-backed with static fallback).
     // req.user.permissions is set by roleSvc.getPermissionsForRole() — do NOT re-derive
     // from the static ROLE_PERMISSIONS map here, as that would discard dynamic roles.
-    const permissions = req.user.permissions || ROLE_PERMISSIONS[role] || [];
-    const roleMatrix  = req.user.roleMatrix  || {};
+    // Modules outside the school's plan are removed here, so every menu, tile
+    // and search result that asks can() hides them without knowing about plans.
+    const locks = await planLocksForUser(req.user);
+    const { permissions, roleMatrix } = withoutLocked({
+      permissions: req.user.permissions || ROLE_PERMISSIONS[role] || [],
+      roleMatrix:  req.user.roleMatrix  || {},
+    }, locks);
     const homeRoute   = ROLE_HOME[role]      || "/";
 
     const response = {
@@ -154,6 +173,13 @@ router.get("/api/auth/me", authenticate, async (req, res) => {
       // nothing changes for anyone on the day this ships.
       features: await resolveFeaturesForUser(req.user),
       scope:    buildScope(req.user, { isBypass: isBypassRole(role) }),
+      planLocks: locks,
+      // Whether this person still has to agree to the current Privacy Policy
+      // and Terms. ProtectedRoute sends them to /accept-terms while required.
+      legal: await policySvc.statusForUser(req.user),
+      // Which language to show: { preferred, effective, school: { enabled, default } }.
+      // Additive like the fields above; a client that ignores it stays in English.
+      language: await languageSvc.statusForUser(req.user),
     };
 
     return res.json(response);
@@ -169,14 +195,17 @@ router.get("/api/auth/me", authenticate, async (req, res) => {
 // change to avoid waiting for the 60-second cache TTL to expire.
 router.post("/api/auth/refresh-permissions", authenticate, async (req, res) => {
   try {
-    const { role, schoolId } = req.user;
+    const { role, roleId, schoolId } = req.user;
 
-    // Drop cached entry so the next fetch goes straight to Firestore / static baseline.
+    // Drop cached entries so the next fetch goes straight to Firestore / static baseline.
     roleSvc.invalidateCache(role, schoolId);
+    if (roleId && roleId !== role) roleSvc.invalidateCache(roleId, schoolId);
 
-    // Re-resolve with the now-empty cache slot.
-    const permissions = await roleSvc.getPermissionsForRole(role, schoolId);
-    const roleMatrix  = await roleSvc.getRoleMatrix(role, schoolId);
+    // Re-resolve with the now-empty cache slots (custom role included).
+    const { permissions, roleMatrix } = withoutLocked(
+      await roleSvc.getLoginAccess(role, roleId || "", schoolId),
+      await planLocksForUser(req.user),
+    );
     const homeRoute   = ROLE_HOME[role] || "/";
 
     return res.json({ success: true, permissions, roleMatrix, homeRoute, role });
@@ -220,6 +249,29 @@ router.post("/api/auth/select-center", authenticate, async (req, res) => {
   } catch (err) {
     console.error("[AUTH /select-center]", err);
     return res.status(500).json({ error: "Failed to switch center." });
+  }
+});
+
+// ── POST /api/auth/accept-policies ───────────────────────────────────────────
+// Records that the signed-in person agreed to the current Privacy Policy and
+// Terms of Use. The body must name the exact versions they were shown, so an
+// agreement to text that has since changed is refused instead of recorded.
+router.post("/api/auth/accept-policies", authenticate, async (req, res) => {
+  try {
+    if (req.user.profileMissing || req.user.role === "unknown") {
+      return res.status(403).json({ error: "Your profile is not set up yet." });
+    }
+    const problem = policySvc.validateAcceptance(req.body);
+    if (problem) return res.status(409).json({ error: problem });
+
+    const legal = await policySvc.recordAcceptance(req.user, {
+      ip: req.ip || "",
+      userAgent: req.get("user-agent") || "",
+    });
+    return res.json({ success: true, legal });
+  } catch (err) {
+    console.error("[AUTH /accept-policies]", err);
+    return res.status(500).json({ error: "Could not save your agreement. Please try again." });
   }
 });
 

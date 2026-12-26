@@ -5,7 +5,8 @@
  * Attaches acknowledgement status to each incident.
  */
 
-const incSvc = require("./incidentService");
+const incSvc     = require("./incidentService");
+const studentSvc = require("./studentService");
 
 async function getIncidentsForParent({ schoolId, studentIds = [] } = {}) {
   if (studentIds.length === 0) return { incidents: [] };
@@ -13,10 +14,18 @@ async function getIncidentsForParent({ schoolId, studentIds = [] } = {}) {
   const incidents = [];
   for (const studentId of studentIds) {
     const list = await incSvc.getIncidents({ schoolId, studentId });
+    // Reports filed before studentName was stored on the incident have none;
+    // fill it from the child's own record so the parent app isn't blank.
+    let fallbackName = "";
+    if (list.some(inc => !inc.studentName)) {
+      const student = await studentSvc.getOne(studentId).catch(() => null);
+      fallbackName = student?.studentName || "";
+    }
     for (const inc of list) {
       const ack = await incSvc.getAcknowledgement(inc.id);
       incidents.push({
         ...inc,
+        studentName:     inc.studentName || fallbackName,
         acknowledged:    !!ack,
         acknowledgedAt:  ack?.acknowledgedAt  || null,
         acknowledgementNotes: ack?.acknowledgementNotes || "",
@@ -29,7 +38,7 @@ async function getIncidentsForParent({ schoolId, studentIds = [] } = {}) {
   incidents.sort((a, b) => {
     const diff = (ORDER[a.severity] ?? 4) - (ORDER[b.severity] ?? 4);
     if (diff !== 0) return diff;
-    return (b.incidentDate + b.incidentTime || "").localeCompare(a.incidentDate + a.incidentTime || "");
+    return `${b.incidentDate || ""}${b.incidentTime || ""}`.localeCompare(`${a.incidentDate || ""}${a.incidentTime || ""}`);
   });
 
   return { incidents };

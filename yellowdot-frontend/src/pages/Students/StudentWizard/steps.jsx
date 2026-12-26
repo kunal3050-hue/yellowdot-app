@@ -10,6 +10,7 @@ import { Camera, Plus, X, Search } from "lucide-react";
 import { Field, Input, Select, Button, Card } from "../../../components/ui";
 import { compressImage } from "../shared";
 import familyService from "../../../services/familyService";
+import { ACCEPT } from "../../../services/studentDocumentService";
 import { CLASSES, GENDERS, CENTERS, BLOOD_GROUPS, RELATIONS, DOC_ROWS } from "./schema";
 
 const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 };
@@ -21,7 +22,7 @@ function PhotoPicker({ value, onChange, label, size = 64 }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setLoading(true);
-    try { onChange(await compressImage(file, size >= 96 ? 300 : 200, size >= 96 ? 300 : 200, 0.76)); }
+    try { onChange(await compressImage(file)); }
     finally { setLoading(false); }
   }
   return (
@@ -164,13 +165,18 @@ function FamilySection({ watch, setValue }) {
 }
 
 /* ── Step: Parent Details ───────────────────────────────────────── */
-export function StepParentDetails(form) {
+/** Editing: the parents' photos live in Pickup Authorization, so none are offered here. */
+export function EditParentDetails(form) {
+  return <StepParentDetails {...form} photos={false} />;
+}
+
+export function StepParentDetails({ photos = true, ...form }) {
   const { register, watch, setValue, formState: { errors } } = form;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Card>
         <p style={{ fontSize: 12, fontWeight: 800, color: "var(--yd-charcoal)", marginBottom: 10 }}>Father Details</p>
-        <PhotoPicker value={watch("fatherPhoto")} onChange={v => setValue("fatherPhoto", v)} label="Photo" />
+        {photos && <PhotoPicker value={watch("fatherPhoto")} onChange={v => setValue("fatherPhoto", v)} label="Photo" />}
         <div style={{ ...grid, marginTop: 14 }}>
           <Field label="Guardian 1 Name" error={errors.fatherName?.message} style={{ gridColumn: "1 / -1" }}>
             <Input {...register("fatherName")} placeholder="e.g. Rahul Sharma" />
@@ -189,7 +195,7 @@ export function StepParentDetails(form) {
 
       <Card>
         <p style={{ fontSize: 12, fontWeight: 800, color: "var(--yd-charcoal)", marginBottom: 10 }}>Mother Details</p>
-        <PhotoPicker value={watch("motherPhoto")} onChange={v => setValue("motherPhoto", v)} label="Photo" />
+        {photos && <PhotoPicker value={watch("motherPhoto")} onChange={v => setValue("motherPhoto", v)} label="Photo" />}
         <div style={{ ...grid, marginTop: 14 }}>
           <Field label="Guardian 2 Name" style={{ gridColumn: "1 / -1" }}>
             <Input {...register("motherName")} placeholder="e.g. Priya Sharma" />
@@ -322,30 +328,41 @@ export function StepPickup({ watch, setValue }) {
 }
 StepPickup.fields = [];
 
-/* ── Step: Documents (optional, UI-only — matches original: filename
-   stored, never uploaded — no backend document API exists) ────────── */
-function DocUploadRow({ doc, value, onChange }) {
+/* ── Step: Documents (optional) ──────────────────────────────────────
+   The form (and its autosaved draft) holds only file names. The files wait in
+   `pickedFiles` until the student exists, then index.jsx uploads them. After a
+   reload the draft still has the name but not the file, so it asks again. */
+function DocUploadRow({ doc, name, file, onPick, onClear }) {
   const ref = useRef(null);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 12, border: `1px solid ${value ? "var(--yd-success-border)" : "var(--yd-border)"}`, background: value ? "var(--yd-success-soft)" : "var(--yd-surface)" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 12, border: `1px solid ${file ? "var(--yd-success-border)" : "var(--yd-border)"}`, background: file ? "var(--yd-success-soft)" : "var(--yd-surface)" }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ fontSize: 12, fontWeight: 700 }}>{doc.label}</p>
-        <p style={{ fontSize: 11, color: "var(--yd-text-muted)" }}>{value || doc.hint}</p>
+        <p style={{ fontSize: 11, color: "var(--yd-text-muted)", overflowWrap: "anywhere" }}>
+          {file ? file.name : name ? `Choose ${name} again` : doc.hint}
+        </p>
       </div>
-      <Button type="button" size="xs" variant={value ? "success" : "outline"} onClick={() => ref.current?.click()}>{value ? "Uploaded" : "Upload"}</Button>
-      <input ref={ref} type="file" accept="image/*,.pdf" style={{ display: "none" }} onChange={e => e.target.files?.[0] && onChange(e.target.files[0].name)} />
+      {file && <Button type="button" size="xs" variant="ghost" aria-label={`Remove ${doc.label}`} onClick={onClear}><X size={12} strokeWidth={2.5} /></Button>}
+      <Button type="button" size="xs" variant="outline" onClick={() => ref.current?.click()}>{file ? "Change" : "Choose file"}</Button>
+      <input ref={ref} type="file" accept={ACCEPT} aria-label={doc.label} style={{ display: "none" }}
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onPick(f); }} />
     </div>
   );
 }
 
-export function StepDocuments({ watch, setValue }) {
+export function StepDocuments({ watch, setValue, pickedFiles }) {
+  const set = (key, file) => {
+    if (file) pickedFiles.set(key, file); else pickedFiles.delete(key);
+    setValue(key, file?.name || "");
+  };
   return (
     <Card>
-      <p style={{ fontSize: 12, fontWeight: 800, marginBottom: 4 }}>Document Upload</p>
-      <p style={{ fontSize: 12, color: "var(--yd-text-muted)", marginBottom: 12 }}>Documents can also be added later from the student profile.</p>
+      <p style={{ fontSize: 12, fontWeight: 800, marginBottom: 4 }}>Documents</p>
+      <p style={{ fontSize: 12, color: "var(--yd-text-muted)", marginBottom: 12 }}>Saved when you submit the admission. You can also add them later from the student profile.</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {DOC_ROWS.map(doc => (
-          <DocUploadRow key={doc.key} doc={doc} value={watch(doc.key)} onChange={(v) => setValue(doc.key, v)} />
+          <DocUploadRow key={doc.key} doc={doc} name={watch(doc.key)} file={pickedFiles.get(doc.key)}
+            onPick={f => set(doc.key, f)} onClear={() => set(doc.key, null)} />
         ))}
       </div>
     </Card>

@@ -5,6 +5,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import ptmService from "../services/ptmService";
 import academicsService from "../services/academicsService";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneRecords from "../staffMobile/screens/PhoneRecords";
+import { useTranslation } from "react-i18next";
+import { formatDay } from "../staffMobile/components/phoneFood";
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
@@ -76,6 +80,7 @@ function ClassBadges({ item, classMap }) {
 }
 
 function ClassMultiSelect({ classes, selected, onChange }) {
+  const { t } = useTranslation("staff");
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -88,10 +93,10 @@ function ClassMultiSelect({ classes, selected, onChange }) {
   const toggle = id => onChange(selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id]);
 
   const label = selected.length === 0
-    ? "Select classes"
+    ? t("ptm.selectClasses")
     : selected.length === classes.length
-      ? "All classes selected"
-      : `${selected.length} class${selected.length > 1 ? "es" : ""} selected`;
+      ? t("ptm.allSelected")
+      : t("form.classesSelected", { count: selected.length });
 
   return (
     <div ref={ref} className="relative">
@@ -110,7 +115,7 @@ function ClassMultiSelect({ classes, selected, onChange }) {
                 <span className="text-sm text-[#3a2a06]">{cls.name}</span>
               </label>
             ))}
-            {classes.length === 0 && <p className="px-4 py-3 text-sm text-[#9a7a18]">No classes available.</p>}
+            {classes.length === 0 && <p className="px-4 py-3 text-sm text-[#9a7a18]">{t("ptm.noClasses")}</p>}
           </div>
         </div>
       )}
@@ -222,6 +227,7 @@ function PtmCard({ ptm, onEdit, onDelete, onSlots, onBookings, classMap, teacher
 // ── PTM Form Modal ────────────────────────────────────────────────────────────
 
 function PtmModal({ ptm, classes, teachers, onSave, onClose }) {
+  const { t } = useTranslation("staff");
   const isEdit = !!ptm?.id;
   const [form, setForm] = useState({
     title:        ptm?.title        || "",
@@ -248,19 +254,19 @@ function PtmModal({ ptm, classes, teachers, onSave, onClose }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.title.trim())    return setError("PTM title is required.");
-    if (!form.meetingDate)     return setError("Meeting date is required.");
-    if (!form.startTime)       return setError("Start time is required.");
-    if (!form.endTime)         return setError("End time is required.");
-    if (!form.venue.trim())    return setError("Venue is required.");
-    if (form.teacherIds.length === 0) return setError("Select at least one teacher.");
+    if (!form.title.trim())    return setError(t("ptm.errTitle"));
+    if (!form.meetingDate)     return setError(t("ptm.errDate"));
+    if (!form.startTime)       return setError(t("ptm.errStart"));
+    if (!form.endTime)         return setError(t("ptm.errEnd"));
+    if (!form.venue.trim())    return setError(t("ptm.errVenue"));
+    if (form.teacherIds.length === 0) return setError(t("ptm.errTeacher"));
     setSaving(true);
     setError("");
     try {
       await onSave({ ...form });
       onClose();
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || "Failed to save.");
+      setError(e?.response?.data?.error || e.message || t("ptm.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -270,13 +276,13 @@ function PtmModal({ ptm, classes, teachers, onSave, onClose }) {
   const labelCls = "block text-[11px] font-bold text-[#9a7a18] uppercase tracking-[0.1em] mb-1.5";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
         <div className="sticky top-0 z-10 px-7 pt-6 pb-5 rounded-t-3xl"
           style={{ background: "linear-gradient(160deg,#fff7d6 0%,#f8ebbf 50%,#f5e4a8 100%)" }}>
-          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.22em] uppercase mb-1">COMMUNICATIONS · PTM</p>
-          <h2 className="text-xl font-black text-[#2a1c06]">{isEdit ? "Edit PTM" : "New Parent-Teacher Meeting"}</h2>
+          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.22em] uppercase mb-1">{t("ptm.eyebrow")}</p>
+          <h2 className="text-xl font-black text-[#2a1c06]">{isEdit ? t("ptm.edit") : t("ptm.new")}</h2>
           <button onClick={onClose}
             className="absolute top-5 right-5 p-2 rounded-xl hover:bg-[#f0c930]/30 text-[#9a7a18] transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -285,38 +291,38 @@ function PtmModal({ ptm, classes, teachers, onSave, onClose }) {
 
         <form onSubmit={handleSubmit} className="px-7 py-6 flex flex-col gap-4">
           <div>
-            <label className={labelCls}>PTM Title *</label>
-            <input className={inputCls} placeholder="e.g. Term 1 Parent-Teacher Meeting" value={form.title} onChange={e => set("title", e.target.value)} />
+            <label className={labelCls}>{t("ptm.title")}</label>
+            <input className={inputCls} placeholder={t("ptm.titlePh")} value={form.title} onChange={e => set("title", e.target.value)} />
           </div>
 
           <div>
-            <label className={labelCls}>Description</label>
-            <textarea rows={2} className={inputCls + " resize-none"} placeholder="Optional details about this PTM…" value={form.description} onChange={e => set("description", e.target.value)} />
+            <label className={labelCls}>{t("form.description")}</label>
+            <textarea rows={2} className={inputCls + " resize-none"} placeholder={t("ptm.descPh")} value={form.description} onChange={e => set("description", e.target.value)} />
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className={labelCls}>Meeting Date *</label>
+              <label className={labelCls}>{t("ptm.date")}</label>
               <input type="date" className={inputCls} value={form.meetingDate} onChange={e => set("meetingDate", e.target.value)} />
             </div>
             <div>
-              <label className={labelCls}>Start Time *</label>
+              <label className={labelCls}>{t("ptm.start")}</label>
               <input type="time" className={inputCls} value={form.startTime} onChange={e => set("startTime", e.target.value)} />
             </div>
             <div>
-              <label className={labelCls}>End Time *</label>
+              <label className={labelCls}>{t("ptm.end")}</label>
               <input type="time" className={inputCls} value={form.endTime} onChange={e => set("endTime", e.target.value)} />
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>Venue / Location *</label>
-            <input className={inputCls} placeholder="e.g. School Auditorium, Individual Classrooms" value={form.venue} onChange={e => set("venue", e.target.value)} />
+            <label className={labelCls}>{t("ptm.venue")}</label>
+            <input className={inputCls} placeholder={t("ptm.venuePh")} value={form.venue} onChange={e => set("venue", e.target.value)} />
           </div>
 
           {/* Affected Classes */}
           <div>
-            <label className={labelCls}>Affected Classes *</label>
+            <label className={labelCls}>{t("ptm.classes")}</label>
             <div className="flex gap-3 mb-2">
               {["all","selected"].map(v => (
                 <button key={v} type="button" onClick={() => set("appliesTo", v)}
@@ -325,7 +331,7 @@ function PtmModal({ ptm, classes, teachers, onSave, onClose }) {
                       ? "bg-[#f9dc5a]/30 border-[#d4b830] text-[#5a4010]"
                       : "bg-[#f8f4d8]/50 border-[#e5dfc0] text-[#9a7228]"
                   }`}>
-                  {v === "all" ? "All Classes" : "Selected Classes"}
+                  {v === "all" ? t("form.allClasses") : t("form.selectedClasses")}
                 </button>
               ))}
             </div>
@@ -336,23 +342,23 @@ function PtmModal({ ptm, classes, teachers, onSave, onClose }) {
 
           {/* Teachers */}
           <div>
-            <label className={labelCls}>Teachers *</label>
+            <label className={labelCls}>{t("ptm.teachers")}</label>
             <div className="flex flex-wrap gap-2">
-              {teachers.map(t => {
-                const sel = form.teacherIds.includes(t.userId);
+              {teachers.map(tc => {
+                const sel = form.teacherIds.includes(tc.userId);
                 return (
-                  <button key={t.userId} type="button" onClick={() => toggleTeacher(t.userId)}
+                  <button key={tc.userId} type="button" onClick={() => toggleTeacher(tc.userId)}
                     className={`px-3 py-1.5 rounded-xl text-sm font-semibold border transition-all ${
                       sel
                         ? "bg-[#f9dc5a]/30 border-[#d4b830] text-[#5a4010]"
                         : "bg-white border-[#e5dfc0] text-[#9a7a18]"
                     }`}>
-                    {t.name}
+                    {tc.name}
                   </button>
                 );
               })}
               {teachers.length === 0 && (
-                <p className="text-sm text-[#a39070]">No teachers found. Make sure teachers are added in User Management.</p>
+                <p className="text-sm text-[#a39070]">{t("ptm.noTeachers")}</p>
               )}
             </div>
           </div>
@@ -362,12 +368,12 @@ function PtmModal({ ptm, classes, teachers, onSave, onClose }) {
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose}
               className="flex-1 py-3 rounded-2xl border border-[#e5dfc0] text-[#9a7228] font-semibold text-sm hover:bg-[#f8f4d8] transition-colors">
-              Cancel
+              {t("form.cancel")}
             </button>
             <button type="submit" disabled={saving}
               className="flex-1 py-3 rounded-2xl font-bold text-sm text-[#5a4010] disabled:opacity-50 transition-all"
               style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.35)" }}>
-              {saving ? "Saving…" : isEdit ? "Save Changes" : "Create PTM"}
+              {saving ? t("form.saving") : isEdit ? t("form.saveChanges") : t("ptm.create")}
             </button>
           </div>
         </form>
@@ -379,6 +385,7 @@ function PtmModal({ ptm, classes, teachers, onSave, onClose }) {
 // ── Slots Manager Modal ───────────────────────────────────────────────────────
 
 function SlotsModal({ ptm, teachers, onClose }) {
+  const { t } = useTranslation("staff");
   const [slots,       setSlots]       = useState([]);
   const [loading,     setLoading]     = useState(true);
   const [selTeacher,  setSelTeacher]  = useState(ptm.teacherIds?.[0] || "");
@@ -394,16 +401,16 @@ function SlotsModal({ ptm, teachers, onClose }) {
     try {
       const { slots: s } = await ptmService.getSlots(ptm.id);
       setSlots(s || []);
-    } catch { setError("Failed to load slots."); }
+    } catch { setError(t("ptm.slotsLoadFailed")); }
     finally { setLoading(false); }
-  }, [ptm.id]);
+  }, [ptm.id, t]);
 
   useEffect(() => { load(); }, [load]);
 
   const handleGenerate = async () => {
     const dur = duration === 0 ? parseInt(customDur, 10) : duration;
-    if (!selTeacher) return setError("Select a teacher.");
-    if (!dur || dur < 5) return setError("Duration must be at least 5 minutes.");
+    if (!selTeacher) return setError(t("ptm.selectTeacher"));
+    if (!dur || dur < 5) return setError(t("ptm.minDuration"));
     const teacher = teachersInPtm.find(t => t.userId === selTeacher);
     setGenerating(true);
     setError("");
@@ -416,7 +423,7 @@ function SlotsModal({ ptm, teachers, onClose }) {
         durationMinutes: dur,
       });
       await load();
-    } catch (e) { setError(e?.response?.data?.error || e.message || "Failed to generate slots."); }
+    } catch (e) { setError(e?.response?.data?.error || e.message || t("ptm.generateFailed")); }
     finally { setGenerating(false); }
   };
 
@@ -434,13 +441,13 @@ function SlotsModal({ ptm, teachers, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl">
         {/* Header */}
         <div className="px-7 pt-6 pb-5 rounded-t-3xl flex-shrink-0"
           style={{ background: "linear-gradient(160deg,#fff7d6 0%,#f8ebbf 50%,#f5e4a8 100%)" }}>
-          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.22em] uppercase mb-1">MANAGE SLOTS</p>
+          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.22em] uppercase mb-1">{t("ptm.manageSlots")}</p>
           <h2 className="text-xl font-black text-[#2a1c06]">{ptm.title}</h2>
           <p className="text-[12px] text-[#9a7a18] mt-0.5">{fmtDate(ptm.meetingDate)} · {fmtTime(ptm.startTime)} – {fmtTime(ptm.endTime)}</p>
           <button onClick={onClose}
@@ -451,14 +458,14 @@ function SlotsModal({ ptm, teachers, onClose }) {
 
         {/* Generate controls */}
         <div className="px-7 py-4 border-b border-[#F1F1F1] flex-shrink-0 bg-[#fafaf8]">
-          <p className="text-[11px] font-bold text-[#9a7a18] uppercase tracking-wide mb-3">Auto-Generate Slots</p>
+          <p className="text-[11px] font-bold text-[#9a7a18] uppercase tracking-wide mb-3">{t("ptm.autoGenerate")}</p>
           <div className="flex flex-wrap gap-3 items-end">
             {/* Teacher selector */}
             <div className="flex-1 min-w-[160px]">
-              <label className="block text-[10px] font-bold text-[#9a7a18] mb-1">Teacher</label>
+              <label className="block text-[10px] font-bold text-[#9a7a18] mb-1">{t("ptm.teacher")}</label>
               <select value={selTeacher} onChange={e => setSelTeacher(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-[#e5dfc0] bg-white text-sm text-[#3a2a06] focus:outline-none focus:ring-2 focus:ring-[#f4c430]/35">
-                <option value="">Select teacher…</option>
+                <option value="">{t("ptm.selectTeacherPh")}</option>
                 {teachersInPtm.map(t => (
                   <option key={t.userId} value={t.userId}>{t.name}</option>
                 ))}
@@ -466,8 +473,8 @@ function SlotsModal({ ptm, teachers, onClose }) {
             </div>
             {/* Duration */}
             <div>
-              <label className="block text-[10px] font-bold text-[#9a7a18] mb-1">Slot Duration</label>
-              <div className="flex gap-1.5">
+              <label className="block text-[10px] font-bold text-[#9a7a18] mb-1">{t("ptm.duration")}</label>
+              <div className="flex flex-wrap gap-1.5">
                 {DURATION_OPTIONS.map(opt => (
                   <button key={opt.value} type="button" onClick={() => setDuration(opt.value)}
                     className={`px-3 py-2 rounded-xl text-[11px] font-semibold border transition-all ${
@@ -475,31 +482,31 @@ function SlotsModal({ ptm, teachers, onClose }) {
                         ? "bg-[#f9dc5a]/30 border-[#d4b830] text-[#5a4010]"
                         : "bg-white border-[#e5dfc0] text-[#9a7a18]"
                     }`}>
-                    {opt.label}
+                    {opt.value ? t("ptm.mins", { count: opt.value }) : t("ptm.custom")}
                   </button>
                 ))}
               </div>
               {duration === 0 && (
-                <input type="number" min={5} max={120} placeholder="Min" value={customDur} onChange={e => setCustomDur(e.target.value)}
+                <input type="number" min={5} max={120} placeholder={t("ptm.min")} value={customDur} onChange={e => setCustomDur(e.target.value)}
                   className="mt-1.5 w-20 px-3 py-2 rounded-xl border border-[#e5dfc0] bg-white text-sm text-[#3a2a06] focus:outline-none focus:ring-2 focus:ring-[#f4c430]/35" />
               )}
             </div>
             <button onClick={handleGenerate} disabled={generating}
               className="px-5 py-2 rounded-xl text-sm font-bold text-[#5a4010] disabled:opacity-50 transition-all"
               style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)" }}>
-              {generating ? "Generating…" : "Generate"}
+              {generating ? t("ptm.generating") : t("ptm.generate")}
             </button>
           </div>
           {error && <p className="mt-2 text-red-500 text-sm">{error}</p>}
         </div>
 
         {/* Slots list */}
-        <div className="px-7 py-4">
+        <div className="px-7 py-4 flex-1 min-h-0 overflow-y-auto">
           {loading ? (
-            <p className="text-sm text-[#9a7a18] text-center py-8">Loading slots…</p>
+            <p className="text-sm text-[#9a7a18] text-center py-8">{t("ptm.loadingSlots")}</p>
           ) : slots.length === 0 ? (
             <div className="text-center py-10">
-              <p className="text-[#a39070] text-sm">No slots yet. Use the generator above to create appointment slots.</p>
+              <p className="text-[#a39070] text-sm">{t("ptm.noSlots")}</p>
             </div>
           ) : (
             <div className="flex flex-col gap-4">
@@ -520,9 +527,9 @@ function SlotsModal({ ptm, teachers, onClose }) {
                           }`}>
                           <span>{fmtTime(slot.startTime)} – {fmtTime(slot.endTime)}</span>
                           {slot.status === "booked"
-                            ? <span className="text-[#1d4ed8]">● Booked</span>
+                            ? <span className="text-[#1d4ed8]">{t("ptm.booked")}</span>
                             : <button onClick={() => handleDeleteSlot(slot.id)}
-                                className="text-[#c0392b] hover:text-red-600 ml-0.5" title="Delete slot">
+                                className="text-[#c0392b] hover:text-red-600 ml-0.5" title={t("ptm.deleteSlot")}>
                                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                               </button>
                           }
@@ -539,7 +546,7 @@ function SlotsModal({ ptm, teachers, onClose }) {
         <div className="px-7 py-4 border-t border-[#F1F1F1] flex-shrink-0">
           <button onClick={onClose}
             className="w-full py-3 rounded-2xl border border-[#e5dfc0] text-[#9a7228] font-semibold text-sm hover:bg-[#f8f4d8] transition-colors">
-            Done
+            {t("ptm.done")}
           </button>
         </div>
       </div>
@@ -550,6 +557,7 @@ function SlotsModal({ ptm, teachers, onClose }) {
 // ── Bookings Modal ────────────────────────────────────────────────────────────
 
 function BookingsModal({ ptm, teachers, onClose }) {
+  const { t } = useTranslation("staff");
   const [bookings, setBookings] = useState([]);
   const [slots,    setSlots]    = useState([]);
   const [loading,  setLoading]  = useState(true);
@@ -565,9 +573,9 @@ function BookingsModal({ ptm, teachers, onClose }) {
       ]);
       setBookings(b || []);
       setSlots(s || []);
-    } catch { setError("Failed to load bookings."); }
+    } catch { setError(t("ptm.bookingsLoadFailed")); }
     finally { setLoading(false); }
-  }, [ptm.id]);
+  }, [ptm.id, t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -640,15 +648,15 @@ function BookingsModal({ ptm, teachers, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl">
         {/* Header */}
         <div className="px-7 pt-6 pb-5 rounded-t-3xl flex-shrink-0"
           style={{ background: "linear-gradient(160deg,#fff7d6 0%,#f8ebbf 50%,#f5e4a8 100%)" }}>
-          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.22em] uppercase mb-1">BOOKINGS</p>
+          <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.22em] uppercase mb-1">{t("ptm.bookingsEyebrow")}</p>
           <h2 className="text-xl font-black text-[#2a1c06]">{ptm.title}</h2>
-          <p className="text-[12px] text-[#9a7a18] mt-0.5">{bookedSlots.length} booked · {availableSlots.length} available</p>
+          <p className="text-[12px] text-[#9a7a18] mt-0.5">{t("ptm.bookedAvailable", { booked: bookedSlots.length, available: availableSlots.length })}</p>
           <button onClick={onClose}
             className="absolute top-5 right-5 p-2 rounded-xl hover:bg-[#f0c930]/30 text-[#9a7a18] transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -658,10 +666,10 @@ function BookingsModal({ ptm, teachers, onClose }) {
         <div className="flex-1 overflow-y-auto px-7 py-4">
           {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
           {loading ? (
-            <p className="text-center text-sm text-[#9a7a18] py-8">Loading…</p>
+            <p className="text-center text-sm text-[#9a7a18] py-8">{t("ptm.loading")}</p>
           ) : bookings.length === 0 ? (
             <div className="text-center py-10">
-              <p className="text-[#a39070] text-sm">No bookings yet for this PTM.</p>
+              <p className="text-[#a39070] text-sm">{t("ptm.noBookings")}</p>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
@@ -673,7 +681,7 @@ function BookingsModal({ ptm, teachers, onClose }) {
                   <div key={b.id} className="border border-[#F1F1F1] rounded-2xl p-4 bg-white">
                     <div className="flex items-center justify-between mb-2">
                       <div>
-                        <p className="text-sm font-bold text-[#2a1c06]">Student: {b.studentId}</p>
+                        <p className="text-sm font-bold text-[#2a1c06]">{t("ptm.student", { id: b.studentId })}</p>
                         <p className="text-[11px] text-[#9a7a18]">
                           👤 {teacherMap[slot.teacherId] || slot.teacherName || "—"}
                           {" · "}
@@ -681,7 +689,7 @@ function BookingsModal({ ptm, teachers, onClose }) {
                         </p>
                       </div>
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${STATUS_BADGE[b.status] || STATUS_BADGE.confirmed}`}>
-                        {b.status?.replace("_", " ")?.replace(/\b\w/g, c => c.toUpperCase())}
+                        {t(`ptm.statuses.${b.status}`, { defaultValue: b.status?.replace("_", " ")?.replace(/\b\w/g, c => c.toUpperCase()) })}
                       </span>
                     </div>
 
@@ -691,13 +699,13 @@ function BookingsModal({ ptm, teachers, onClose }) {
                         {b.status !== "attended" && (
                           <button onClick={() => handleStatus(b.id, "attended")}
                             className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] hover:bg-green-100 transition-colors">
-                            Mark Attended
+                            {t("ptm.markAttended")}
                           </button>
                         )}
                         {b.status !== "missed" && (
                           <button onClick={() => handleStatus(b.id, "missed")}
                             className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition-colors">
-                            Mark Missed
+                            {t("ptm.markMissed")}
                           </button>
                         )}
                       </div>
@@ -707,32 +715,32 @@ function BookingsModal({ ptm, teachers, onClose }) {
                     {!noteState?.open ? (
                       <button onClick={() => openNotes(b)}
                         className="text-[11px] font-semibold text-[#9a7a18] underline underline-offset-2">
-                        {b.status === "attended" ? "Add / Edit Notes" : "View Notes"}
+                        {b.status === "attended" ? t("ptm.editNotes") : t("ptm.viewNotes")}
                       </button>
                     ) : (
                       <div className="mt-2 pt-3 border-t border-[#F1F1F1] flex flex-col gap-2">
-                        <p className="text-[10px] font-bold text-[#9a7a18] uppercase tracking-wide">Meeting Notes</p>
-                        <textarea rows={2} className={inputCls} placeholder="Discussion summary…"
+                        <p className="text-[10px] font-bold text-[#9a7a18] uppercase tracking-wide">{t("ptm.notes")}</p>
+                        <textarea rows={2} className={inputCls} placeholder={t("ptm.summaryPh")}
                           value={noteState.summary} onChange={e => updateNote(b.id, "summary", e.target.value)} />
                         <div className="grid grid-cols-2 gap-2">
-                          <textarea rows={2} className={inputCls} placeholder="Strengths…"
+                          <textarea rows={2} className={inputCls} placeholder={t("ptm.strengthsPh")}
                             value={noteState.strengths} onChange={e => updateNote(b.id, "strengths", e.target.value)} />
-                          <textarea rows={2} className={inputCls} placeholder="Areas of improvement…"
+                          <textarea rows={2} className={inputCls} placeholder={t("ptm.improvePh")}
                             value={noteState.improvements} onChange={e => updateNote(b.id, "improvements", e.target.value)} />
                         </div>
-                        <textarea rows={2} className={inputCls} placeholder="Action items…"
+                        <textarea rows={2} className={inputCls} placeholder={t("ptm.actionsPh")}
                           value={noteState.actionItems} onChange={e => updateNote(b.id, "actionItems", e.target.value)} />
                         <div className="flex items-center justify-between">
                           <label className="flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" checked={noteState.sharedWithParent}
                               onChange={e => updateNote(b.id, "sharedWithParent", e.target.checked)}
                               className="w-4 h-4 rounded accent-[#f4c430]" />
-                            <span className="text-[11px] font-semibold text-[#5a4010]">Share with Parent</span>
+                            <span className="text-[11px] font-semibold text-[#5a4010]">{t("ptm.share")}</span>
                           </label>
                           <button onClick={() => saveNotes(b.id)} disabled={noteState.saving}
                             className="px-4 py-1.5 rounded-xl text-[11px] font-bold text-[#5a4010] disabled:opacity-50"
                             style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)" }}>
-                            {noteState.saving ? "Saving…" : noteState.saved ? "Saved ✓" : "Save Notes"}
+                            {noteState.saving ? t("form.saving") : noteState.saved ? t("ptm.saved") : t("ptm.saveNotes")}
                           </button>
                         </div>
                       </div>
@@ -747,7 +755,7 @@ function BookingsModal({ ptm, teachers, onClose }) {
         <div className="px-7 py-4 border-t border-[#F1F1F1] flex-shrink-0">
           <button onClick={onClose}
             className="w-full py-3 rounded-2xl border border-[#e5dfc0] text-[#9a7228] font-semibold text-sm hover:bg-[#f8f4d8] transition-colors">
-            Close
+            {t("ptm.close")}
           </button>
         </div>
       </div>
@@ -758,10 +766,14 @@ function BookingsModal({ ptm, teachers, onClose }) {
 // ── Main PTM Page ─────────────────────────────────────────────────────────────
 
 export default function PTM() {
+  const isMobile = useIsMobile();
+  const { t } = useTranslation("staff");
+  const phoneDate = iso => (iso ? formatDay(iso, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "");
   const [ptms,      setPtms]      = useState([]);
   const [teachers,  setTeachers]  = useState([]);
   const [classes,   setClasses]   = useState([]);
   const [loading,   setLoading]   = useState(true);
+  const [failed,    setFailed]    = useState(false);
   const [filter,    setFilter]    = useState("all");
   const [showModal, setShowModal] = useState(false);
   const [editPtm,   setEditPtm]   = useState(null);
@@ -783,7 +795,8 @@ export default function PTM() {
       setPtms(p || []);
       setTeachers(t || []);
       setClasses(Array.isArray(classData) ? classData : classData?.classes || []);
-    } catch { /* handled via loading state */ }
+      setFailed(false);
+    } catch { setFailed(true); }
     finally { setLoading(false); }
   }, []);
 
@@ -800,12 +813,12 @@ export default function PTM() {
   };
 
   const handleDelete = async (ptm) => {
-    if (!window.confirm(`Delete "${ptm.title}"? This will also remove all slots and bookings.`)) return;
+    if (!window.confirm(t("ptm.deleteConfirm", { title: ptm.title }))) return;
     setDeleting(ptm.id);
     try {
       await ptmService.deletePtm(ptm.id);
       setPtms(ps => ps.filter(p => p.id !== ptm.id));
-    } catch (e) { alert(e?.response?.data?.error || "Delete failed."); }
+    } catch (e) { alert(e?.response?.data?.error || t("ptm.deleteFailed")); }
     finally { setDeleting(null); }
   };
 
@@ -823,11 +836,44 @@ export default function PTM() {
   return (
     <div className="min-w-0">
 
+      {isMobile ? (
+        <PhoneRecords
+          loading={loading} error={failed && t("ptm.loadFailed")} onRetry={load}
+          records={[...upcoming, ...completed].map(p => {
+            const status = ptmStatus(p.meetingDate);
+            return {
+              id: p.id, title: p.title, group: status === "completed" ? t("ptm.past") : t("ptm.comingUp"),
+              lead: { top: p.meetingDate ? formatDay(p.meetingDate, { month: "short" }) : "", main: p.meetingDate ? new Date(p.meetingDate + "T00:00:00").getDate() : "" },
+              meta: [status === "today" ? t("ptm.today") : phoneDate(p.meetingDate), p.endTime ? t("ptm.fromTo", { from: fmtTime(p.startTime), to: fmtTime(p.endTime) }) : fmtTime(p.startTime)].filter(Boolean).join(" · "),
+              text: p.stats?.total > 0 ? t("ptm.slotsBooked", { booked: p.stats.booked, total: p.stats.total }) : t("ptm.noSlotsYet"),
+              sections: [
+                [t("ptm.about"), p.description],
+                [t("ptm.venueHead"), p.venue],
+                [t("ptm.teachersHead"), (p.teacherIds || []).map(id => teacherMap[id] || id).join(", ")],
+                [t("ptm.classesHead"), p.appliesTo === "selected" ? (p.classIds || []).map(id => classMap[id] || id).join(", ") : t("ptm.allClassesText")],
+                [t("ptm.attended"), p.stats?.attended > 0 ? String(p.stats.attended) : ""],
+              ],
+            };
+          })}
+          empty={ptms.length === 0 ? t("ptm.none") : t("ptm.noneHere")}
+          chips={[{ key: "all", label: t("ptm.all") }, { key: "upcoming", label: t("ptm.upcoming") }, { key: "completed", label: t("ptm.past") }]} chip={filter} onChip={setFilter}
+          addLabel={t("ptm.newShort")} onAdd={() => { setEditPtm(null); setShowModal(true); }}
+          actionsFor={id => {
+            const p = ptms.find(x => x.id === id);
+            return [
+              { label: t("ptm.bookings"), onClick: () => setBookingsFor(p) },
+              { label: t("ptm.slots"), onClick: () => setSlotsFor(p) },
+              { label: t("form.edit"), onClick: () => { setEditPtm(p); setShowModal(true); } },
+              { label: t("form.delete"), danger: true, disabled: deleting === id, onClick: () => handleDelete(p) },
+            ];
+          }}
+        />
+      ) : (
       <main className="min-w-0">
         {/* Header */}
         <header className="flex-shrink-0 px-8 py-5 border-b border-[#F1F1F1] flex items-center justify-between gap-4"
           style={{ background: "rgba(255,255,255,0.95)", backdropFilter: "blur(18px)", boxShadow: "0 1px 12px rgba(180,140,0,0.07)" }}>
-          <div>
+          <div className="yd-page-heading">
             <p className="text-[9px] font-black text-[#9a7a18] tracking-[0.18em] uppercase mb-0.5">COMMUNICATIONS</p>
             <h1 className="text-3xl font-black text-[#2a1c06] leading-none">PTM</h1>
             <p className="text-sm text-[#a08040] mt-0.5">Parent-Teacher Meetings — schedule, manage slots &amp; track bookings</p>
@@ -920,6 +966,7 @@ export default function PTM() {
           )}
         </div>
       </main>
+      )}
 
       {/* Modals */}
       {showModal && (
@@ -935,7 +982,7 @@ export default function PTM() {
         <SlotsModal
           ptm={slotsFor}
           teachers={teachers}
-          onClose={() => setSlotsFor(null)}
+          onClose={() => { setSlotsFor(null); load(); }}
         />
       )}
       {bookingsFor && (

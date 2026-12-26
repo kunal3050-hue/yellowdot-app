@@ -25,10 +25,15 @@ import foodMenuService        from "../services/foodMenuService";
 import foodConsumptionService from "../services/foodConsumptionService";
 import { api } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { classesOf } from "../staffMobile/components/PhoneUI";
+import PhoneMeals from "../staffMobile/screens/PhoneMeals";
+import { MEAL_ICONS } from "../staffMobile/components/phoneFood";
+import { schoolToday } from "../utils/schoolDate";
+import ChildFace from "../components/ui/ChildFace";
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
-const CLASSES     = ["Playgroup", "Nursery", "Junior K.G.", "Senior K.G.", "Daycare"];
 const QTY_OPTIONS = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
 
 // All warm stone/amber/yellow — no violet/sky/emerald/rose/teal/indigo/fuchsia
@@ -54,7 +59,17 @@ const CLASS_PILLS = {
 
 // ── Utilities ─────────────────────────────────────────────────────────────
 
-function todayISO() { return new Date().toISOString().split("T")[0]; }
+function todayISO() { return schoolToday(); }
+
+/**
+ * One slot per meal, in the order they are eaten; the server returns them in no
+ * particular order. A day entered twice keeps the last, as Food Menu shows it.
+ */
+function mealSlots(rows) {
+  const order = Object.keys(MEAL_ICONS);
+  return [...new Map(rows.map(m => [m.mealType, m])).values()]
+    .sort((a, b) => order.indexOf(a.mealType) - order.indexOf(b.mealType));
+}
 
 function initials(name = "") {
   return name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase() || "?";
@@ -152,7 +167,9 @@ function SaveIndicator({ saving, saved }) {
 
 function QuantitySelector({ value, onChange, disabled }) {
   return (
-    <div className={`flex items-center gap-1 transition-opacity duration-150
+    <div className={`order-last basis-full grid grid-cols-9 gap-1
+                     xl:order-none xl:basis-auto xl:flex xl:items-center
+                     transition-opacity duration-150
                      ${disabled ? "opacity-35 pointer-events-none" : ""}`}>
       {QTY_OPTIONS.map(q => {
         const isActive = value !== null && value !== undefined && Number(value) === q;
@@ -163,7 +180,7 @@ function QuantitySelector({ value, onChange, disabled }) {
             type="button"
             onClick={() => onChange(q)}
             className={`
-              min-w-[30px] h-7 px-2 text-xs font-semibold rounded-lg transition-all duration-[180ms] select-none
+              min-w-0 h-10 px-0 xl:min-w-[30px] xl:h-7 xl:px-2 text-xs font-semibold rounded-lg transition-all duration-[180ms] select-none
               ${isActive ? "scale-[1.06]" : "text-[#c4b090] hover:text-[#7a5e18] hover:bg-[#f5e8b8]"}
             `}
             style={isActive ? {
@@ -372,8 +389,10 @@ function ErrorState({ onRetry }) {
 }
 
 // ── StudentCard — compact floating row, single meal ───────────────────────
+// The nine quantity chips need ~330px, so below xl they wrap to their own line.
+// On one line they squeeze the student's name to nothing on a phone.
 
-function StudentCard({ student, meal, entry, saving, saved, onQuantityChange }) {
+function StudentCard({ student, meal, entry, saving, saved, onQuantityChange, onClear }) {
   const grad   = avatarGradient(student.Student_Name);
   const qty    = entry?.quantity ?? null;
   const status = entry?.status  ?? "";
@@ -382,7 +401,8 @@ function StudentCard({ student, meal, entry, saving, saved, onQuantityChange }) 
 
   return (
     <div className={`
-      flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all duration-[190ms]
+      flex flex-wrap xl:flex-nowrap items-center gap-x-3 gap-y-2 px-3 sm:px-4 py-3
+      rounded-2xl border transition-all duration-[190ms]
       hover:shadow-[0_4px_16px_rgba(212,170,31,0.10)] hover:-translate-y-px
       ${hasQty
         ? "bg-[#fffdf0] border-[#e8d89a]"
@@ -391,7 +411,7 @@ function StudentCard({ student, meal, entry, saving, saved, onQuantityChange }) 
       {/* Avatar */}
       <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${grad}
                        flex items-center justify-center flex-shrink-0`}>
-        <span className="text-white font-bold text-xs select-none">{initials(student.Student_Name)}</span>
+        <ChildFace photo={student.Profile_Image}><span className="text-white font-bold text-xs select-none">{initials(student.Student_Name)}</span></ChildFace>
       </div>
 
       {/* Name only */}
@@ -413,6 +433,12 @@ function StudentCard({ student, meal, entry, saving, saved, onQuantityChange }) 
       <div className="flex-shrink-0 w-[68px] text-right">
         <StatusPill status={status} />
       </div>
+
+      {/* Clear */}
+      <button
+        type="button" onClick={onClear} title="Clear this entry" aria-label={`Clear entry for ${student.Student_Name}`}
+        className={`flex-shrink-0 w-7 h-7 rounded-lg text-[#a3957e] hover:text-[#c0402a] hover:bg-[#fee8e2] transition-colors ${hasQty ? "" : "invisible"}`}
+      >×</button>
 
       {/* Save indicator */}
       <div className="w-4 flex-shrink-0 flex items-center justify-center">
@@ -447,7 +473,7 @@ function RecentSection({ entries }) {
             className="flex items-center gap-3 px-6 py-2.5 hover:bg-[#fffbee] transition-colors duration-150">
             <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${avatarGradient(e.studentName)}
                              flex items-center justify-center flex-shrink-0`}>
-              <span className="text-white text-[9px] font-bold select-none">{initials(e.studentName)}</span>
+              <ChildFace photo={e.photo}><span className="text-white text-[9px] font-bold select-none">{initials(e.studentName)}</span></ChildFace>
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-[#2a1c06] truncate">{e.studentName}</p>
@@ -480,7 +506,7 @@ function RecentSection({ entries }) {
 
 export default function FoodConsumption() {
   const [selectedDate,  setSelectedDate]  = useState(todayISO);
-  const [selectedClass, setSelectedClass] = useState(CLASSES[0]);
+  const [pickedClass,   setSelectedClass] = useState("");
   const [activeMeal,    setActiveMeal]    = useState(null);
 
   // Students (loaded once on mount — class filter is client-side)
@@ -499,11 +525,21 @@ export default function FoodConsumption() {
   // Per-cell save state
   const [savingCells, setSavingCells] = useState(new Set());
   const [savedCells,  setSavedCells]  = useState(new Set());
+  const [failedCells, setFailedCells] = useState(new Set());  // `${date}__${key}`
 
+  // The classes children are really in. A fixed list here said "Junior K.G."
+  // while admissions saves "LKG", so those children could never be logged.
+  const classes       = useMemo(() => classesOf(students), [students]);
+  const selectedClass = pickedClass || classes[0] || "";
+
+  const isMobile     = useIsMobile();
   const toast        = useToast();
   const mountedRef   = useRef(true);
   const fetchingRef  = useRef(false);
   const debounceRefs = useRef({});
+  // What is on screen now, so a slow answer for another day or class is dropped.
+  const wantedDay    = useRef("");
+  const wantedLog    = useRef("");
   const { canDo }     = useAuth();
   const canCreateMenu = canDo("food_menu", "create");
 
@@ -523,6 +559,7 @@ export default function FoodConsumption() {
     if (fetchingRef.current) return;
     fetchingRef.current = true;
     setStudentsLoading(true);
+    setBootError(false);
     try {
       const data = await api.get("/students").then(r => r.data);
       if (!mountedRef.current) return;
@@ -542,26 +579,29 @@ export default function FoodConsumption() {
   // ── Load food menu for date (stable, receives date as arg) ───────────────
 
   const loadMenu = useCallback(async (date) => {
+    wantedDay.current = date;
     setMenuLoading(true);
     try {
       const data = await foodMenuService.getMenus({ date });
-      if (!mountedRef.current) return;
-      setMenuSlots(Array.isArray(data) ? data : []);
+      if (!mountedRef.current || wantedDay.current !== date) return;
+      setMenuSlots(mealSlots(Array.isArray(data) ? data : []));
     } catch {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || wantedDay.current !== date) return;
       setMenuSlots([]);
     } finally {
-      if (mountedRef.current) setMenuLoading(false);
+      if (mountedRef.current && wantedDay.current === date) setMenuLoading(false);
     }
   }, []);
 
   // ── Load consumption for date + class (stable) ───────────────────────────
 
   const loadConsumption = useCallback(async (date, cls) => {
+    const wanted = `${date}__${cls}`;
+    wantedLog.current = wanted;
     setConsumptionLoading(true);
     try {
       const data = await foodConsumptionService.getConsumption({ date, class: cls });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || wantedLog.current !== wanted) return;
       const map = {};
       (Array.isArray(data) ? data : []).forEach(e => {
         // Backend returns camelCase (studentId, mealType) — support both forms defensively
@@ -574,10 +614,10 @@ export default function FoodConsumption() {
       setConsumptionMap(map);
     } catch (err) {
       console.error("[food-consumption] GET failed:", err.message);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || wantedLog.current !== wanted) return;
       setConsumptionMap({});
     } finally {
-      if (mountedRef.current) setConsumptionLoading(false);
+      if (mountedRef.current && wantedLog.current === wanted) setConsumptionLoading(false);
     }
   }, []);
 
@@ -609,7 +649,7 @@ export default function FoodConsumption() {
     debounceRefs.current = {};
     setConsumptionMap({});
     setConsumptionLoading(true);
-    loadConsumption(selectedDate, selectedClass);
+    if (selectedClass) loadConsumption(selectedDate, selectedClass);
   }, [selectedDate, selectedClass, loadConsumption]);
 
   // ── Derived data ──────────────────────────────────────────────────────────
@@ -651,15 +691,14 @@ export default function FoodConsumption() {
 
   // Summary entries (all recorded, session-changes first)
   const recentEntries = useMemo(() => {
-    const nameMap = {};
-    students.forEach(s => { nameMap[s.Student_ID] = s.Student_Name; });
+    const byId = new Map(students.map(s => [s.Student_ID, s]));
     return Object.entries(consumptionMap)
       .filter(([, v]) => v.quantity !== null && v.quantity !== undefined && v.quantity !== "")
       .map(([key, v]) => {
         const [sid, mealType] = key.split("__");
         const meal = menuSlots.find(m => m.mealType === mealType);
         return {
-          key, studentId: sid, studentName: nameMap[sid] || sid,
+          key, studentId: sid, studentName: byId.get(sid)?.Student_Name || sid, photo: byId.get(sid)?.Profile_Image,
           mealType, foodItem: meal?.itemName || "",
           quantity: v.quantity, unit: meal?.unitType || "pcs",
           status: v.status, lastUpdated: v.lastUpdated,
@@ -678,7 +717,8 @@ export default function FoodConsumption() {
   // IMPORTANT: mountedRef.current only gates state updates, NOT the API call.
   // The save must reach the backend even if the teacher navigates away quickly.
 
-  function scheduleAutosave(key, payload) {
+  // `send` does the request, `onFail` says what to show if it does not go through.
+  function scheduleAutosave(key, send, onFail) {
     if (debounceRefs.current[key]) clearTimeout(debounceRefs.current[key]);
     debounceRefs.current[key] = setTimeout(async () => {
       delete debounceRefs.current[key];
@@ -689,7 +729,7 @@ export default function FoodConsumption() {
       }
 
       try {
-        const result = await foodConsumptionService.saveConsumption(payload);
+        await send();
 
         // Update UI only if still mounted
         if (!mountedRef.current) return;
@@ -700,9 +740,9 @@ export default function FoodConsumption() {
         }, 2000);
 
       } catch (err) {
-        console.error("[food-consumption] save FAILED ✗", err.message, "payload:", payload);
+        console.error("[food-consumption] save FAILED ✗", err.message);
         if (!mountedRef.current) return;
-        toast.error("Save failed — please check connection and retry.");
+        onFail();
 
       } finally {
         if (mountedRef.current) {
@@ -723,7 +763,8 @@ export default function FoodConsumption() {
     // eslint-disable-next-line react-hooks/purity
     const now    = Date.now();
     setConsumptionMap(prev => ({ ...prev, [key]: { quantity: String(newQty), status, lastUpdated: now } }));
-    scheduleAutosave(key, {
+    setFailedCells(prev => { const n = new Set(prev); n.delete(`${selectedDate}__${key}`); return n; });
+    const payload = {
       date:         selectedDate,
       student_id:   student.Student_ID,
       student_name: student.Student_Name,
@@ -734,6 +775,24 @@ export default function FoodConsumption() {
       unit:         meal.unitType  || "pcs",
       status,
       updated_by:   "Teacher",
+    };
+    scheduleAutosave(key, () => foodConsumptionService.saveConsumption(payload), () => {
+      setFailedCells(prev => new Set(prev).add(`${payload.date}__${key}`));
+      toast.error("Save failed — please check connection and retry.");
+    });
+  }
+
+  function handleClear(student, meal) {
+    const key    = `${student.Student_ID}__${meal.mealType}`;
+    const before = consumptionMap[key];
+    const onScreen = wantedLog.current;
+    setConsumptionMap(prev => { const next = { ...prev }; delete next[key]; return next; });
+    setFailedCells(prev => { const n = new Set(prev); n.delete(`${selectedDate}__${key}`); return n; });
+    const entry = { date: selectedDate, studentId: student.Student_ID, mealType: meal.mealType };
+    scheduleAutosave(key, () => foodConsumptionService.clearConsumption(entry), () => {
+      // Still recorded, so show it again, unless another day or class is open.
+      if (wantedLog.current === onScreen) setConsumptionMap(prev => ({ ...prev, [key]: before }));
+      toast.error(`Could not clear ${student.Student_Name}'s entry. Check your connection and try again.`);
     });
   }
 
@@ -748,6 +807,33 @@ export default function FoodConsumption() {
   return (
     <div className="min-w-0">
 
+      {isMobile ? (
+        <PhoneMeals
+          loading={showSkeleton || showMenuSkeleton} error={bootError} onRetry={loadStudents} refreshing={dimOverlay}
+          canCreateMenu={canCreateMenu}
+          date={selectedDate} today={todayISO()} onDate={setSelectedDate}
+          classes={classes} cls={selectedClass} onClass={setSelectedClass}
+          meals={menuSlots.map(m => ({
+            type: m.mealType,
+            done: filteredStudents.length > 0 && filteredStudents.every(s => {
+              const key = `${s.Student_ID}__${m.mealType}`;
+              return consumptionMap[key]?.status && !failedCells.has(`${selectedDate}__${key}`);
+            }),
+          }))} meal={activeMeal} mealInfo={activeMealSlot} onMeal={setActiveMeal}
+          quantities={QTY_OPTIONS}
+          rows={filteredStudents.map(s => {
+            const key = `${s.Student_ID}__${activeMeal}`;
+            const entry = consumptionMap[key];
+            return {
+              id: s.Student_ID, name: s.Student_Name, photo: s.Profile_Image, quantity: entry?.quantity, status: entry?.status || "",
+              saving: savingCells.has(key), saved: savedCells.has(key), failed: failedCells.has(`${selectedDate}__${key}`),
+            };
+          })}
+          onQuantity={(id, qty) => handleQuantityChange(filteredStudents.find(s => s.Student_ID === id), activeMealSlot, qty)}
+          onClear={id => handleClear(filteredStudents.find(s => s.Student_ID === id), activeMealSlot)}
+          summary={recentEntries}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* ── STICKY HEADER ─────────────────────────────────────────────── */}
@@ -757,7 +843,7 @@ export default function FoodConsumption() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
 
               {/* Title */}
-              <div className="flex-shrink-0">
+              <div className="yd-page-heading flex-shrink-0">
                 <h1 className="text-3xl md:text-4xl font-black text-[#2a1c06] tracking-tight leading-none">
                   Food Consumption
                 </h1>
@@ -802,7 +888,7 @@ export default function FoodConsumption() {
                              focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60
                              outline-none cursor-pointer"
                 >
-                  {CLASSES.map(c => <option key={c} value={c}>{c}</option>)}
+                  {classes.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
             </div>
@@ -828,7 +914,7 @@ export default function FoodConsumption() {
         </div>
 
         {/* ── MAIN SCROLL AREA ──────────────────────────────────────────── */}
-        <div className="px-6 md:px-10 py-5 space-y-5">
+        <div className="px-3 sm:px-6 md:px-10 py-5 space-y-5">
 
           {/* Tracking area */}
           {showSkeleton || showMenuSkeleton ? (
@@ -873,6 +959,7 @@ export default function FoodConsumption() {
                       saving={savingCells.has(key)}
                       saved={savedCells.has(key)}
                       onQuantityChange={newQty => handleQuantityChange(student, fallbackMeal, newQty)}
+                      onClear={() => handleClear(student, fallbackMeal)}
                     />
                   );
                 })}
@@ -890,6 +977,7 @@ export default function FoodConsumption() {
           <div className="h-6" />
         </div>
       </div>
+      )}
 
       <ToastStack toasts={toast.toasts} onDismiss={toast.dismiss} />
     </div>

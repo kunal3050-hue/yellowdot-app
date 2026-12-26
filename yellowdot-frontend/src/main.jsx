@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import "./i18n";   // translations — before the first render, so it starts in the cached language
 import { registerSW } from "virtual:pwa-register";
 
 // Import CSS in the correct cascade order via JS (avoids PostCSS @import ordering warnings)

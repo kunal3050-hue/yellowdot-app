@@ -25,6 +25,8 @@ const { assertEmulatorOnly } = require("../platform/devEnv/emulatorGuard");
 const guard = assertEmulatorOnly("seedEmulator.js");
 
 const { db, auth } = require("../firebaseAdmin");
+const { withHrDefaults } = require("../config/hrRoleDefaults");
+const { withVisibleAccess } = require("../services/roleService");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "demo-school";
 const TENANT_ID = SCHOOL_ID;
@@ -131,6 +133,14 @@ async function seedUsersAndStaff() {
     if (u.role !== "parent") {
       batch.set(db.collection("staff").doc(u.uid), {
         staffId: u.uid, userId: u.uid, name: u.name, email: u.email, role: u.role,
+        // linkedUserId is what self-service (my payslips, my leave, ...) and
+        // the Employees -> login role sync look up. userId above is not read
+        // by anything; without this every demo employee was an orphan.
+        linkedUserId: u.uid, loginStatus: "active",
+        // The HR record's own name and status fields — `name` alone left every
+        // demo employee nameless ("?") and in Draft on the Employees page.
+        firstName: u.name.split(" ")[0], lastName: u.name.split(" ").slice(1).join(" "),
+        displayName: u.name, employmentStatus: "active",
         schoolId: SCHOOL_ID, centerId: CENTER_ID,
         departmentId: u.role === "accountant" ? "dept-finance" : "dept-academic",
         // The principal manages everyone — gives `team` scope something real to
@@ -165,35 +175,109 @@ async function seedRoles() {
       permissions: {
         ...full("students", "attendance", "analytics",
                 "staff", "settings", "roles_permissions", "notifications",
-                "incidents", "care_hygiene", "observations", "nap_tracking",
+                "incidents", "care_hygiene", "medication", "parent_chat", "observations", "nap_tracking",
                 "food_menu", "pickup_auth", "classes_batches", "staff_management",
-                "certificates", "billing"),
+                "certificates", "billing", "documents"),
+        ...viewOnly("visitors"),
+        consent_forms: { view: true, create: true, edit: true, delete: true },
+        lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        home_activities: { view: true, create: true, edit: true, delete: true },
+        timetable:     { view: true, create: true, edit: true, delete: true },
+        staff_checklists: { view: true },
+        staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        staff_hiring: { view: true, create: true, edit: true, approve: true, delete: true },
+        staff_training: { view: true },
+        staff_training_manage: { view: true, create: true, edit: true, delete: true },
+        transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+        vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
+        assessments:   { view: true, create: true, edit: true, delete: true },
+        admissions:    { view: true, create: true, edit: true, approve: true },
+        report_center: { view: true, export: true },
+        expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+        inventory:      { view: true, create: true, edit: true, delete: true, export: true },
+        reels:          { view: true, create: true, edit: true, delete: true },
+        fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
       },
     },
     center_owner: {
       name: "Centre Owner",
       permissions: {
         ...full("students", "attendance", "analytics",
-                "staff", "settings", "notifications", "incidents", "care_hygiene",
+                "staff", "settings", "notifications", "incidents", "care_hygiene", "medication", "parent_chat",
                 "observations", "nap_tracking", "food_menu", "pickup_auth",
                 "classes_batches", "staff_management", "certificates",
-                "billing"),
+                "billing", "documents"),
+        ...viewOnly("visitors"),
+        consent_forms: { view: true, create: true, edit: true, delete: true },
+        lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        home_activities: { view: true, create: true, edit: true, delete: true },
+        timetable:     { view: true, create: true, edit: true, delete: true },
+        staff_checklists: { view: true },
+        staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        staff_hiring: { view: true, create: true, edit: true, approve: true, delete: true },
+        staff_training: { view: true },
+        staff_training_manage: { view: true, create: true, edit: true, delete: true },
+        transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+        vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
+        assessments:   { view: true, create: true, edit: true, delete: true },
+        admissions:    { view: true, create: true, edit: true, approve: true },
+        report_center: { view: true, export: true },
+        expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+        multi_branch: { view: true, export: true },
+        inventory:      { view: true, create: true, edit: true, delete: true, export: true },
+        reels:          { view: true, create: true, edit: true, delete: true },
+        fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
       },
     },
     center_admin: {
       name: "Centre Admin",
       permissions: {
         ...full("students", "attendance", "analytics",
-                "incidents", "care_hygiene", "observations", "pickup_auth", "food_menu",
+                "incidents", "care_hygiene", "medication", "parent_chat", "observations", "pickup_auth", "food_menu",
                 "certificates", "billing"),
+        ...viewOnly("visitors"),
+        consent_forms: { view: true, create: true, edit: true, delete: true },
+        lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        home_activities: { view: true, create: true, edit: true, delete: true },
+        timetable:     { view: true, create: true, edit: true, delete: true },
+        staff_checklists: { view: true },
+        staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        staff_hiring: { view: true, create: true, edit: true, approve: true, delete: true },
+        staff_training: { view: true },
+        staff_training_manage: { view: true, create: true, edit: true, delete: true },
+        transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+        vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
+        assessments:   { view: true, create: true, edit: true, delete: true },
+        admissions:    { view: true, create: true, edit: true, approve: true },
+        report_center: { view: true, export: true },
+        expense_profit: { view: true, create: true, edit: true, delete: true, approve: false, export: true },
+        inventory:      { view: true, create: true, edit: true, delete: false, export: true },
+        reels:          { view: true, create: true, edit: true, delete: false },
+        fee_adjustments: { view: true, create: true, edit: true, approve: false, export: true },
+        documents: { view: true, create: true, delete: false },
       },
     },
     teacher: {
       name: "Teacher",
       permissions: {
-        ...viewOnly("students", "classes_batches"),
+        ...viewOnly("students", "classes_batches", "documents"),
         attendance:   { view: true, mark: true, edit: true },
         care_hygiene: { view: true, mark: true, edit: true },
+        medication:   { view: true, mark: true },
+        parent_chat:  { view: true },
+        // Mirroring roleService.SYSTEM_ROLES: teachers track and remind only.
+        consent_forms: { view: true },
+        // Mirroring roleService.SYSTEM_ROLES: teachers plan, tick and share weeks.
+        lesson_plans: { view: true, create: true, edit: true },
+        home_activities: { view: true, create: true, edit: true },
+        timetable:    { view: true },
+        // Mirroring roleService.SYSTEM_ROLES: ticks their duty lists.
+        staff_checklists: { view: true },
+        staff_training: { view: true },
+        transport:    { view: true, mark: true },
+        vaccination_growth: { view: true, mark: true },
+        // Mirroring roleService.SYSTEM_ROLES: teachers rate, remark and submit.
+        assessments:  { view: true, create: true, edit: true },
         observations: { view: true, create: true, edit: true },
         nap_tracking: { view: true, mark: true },
         food_menu:    { view: true, mark: true },
@@ -218,6 +302,14 @@ async function seedRoles() {
         // roleService.SYSTEM_ROLES. Granting a module in only one of the two
         // maps leaves it invisible locally to every non-bypass account.
         billing:     { view: true, create: true },
+        // Visitor Management, mirroring roleService.SYSTEM_ROLES (one permission).
+        visitors:    { view: true },
+        staff_checklists: { view: true },
+        staff_training: { view: true },
+        // Transport, mirroring roleService.SYSTEM_ROLES: runs van trips.
+        transport:   { view: true, mark: true },
+        // Vaccination & growth, mirroring roleService.SYSTEM_ROLES.
+        vaccination_growth: { view: true, mark: true, approve: true },
       },
     },
     accountant: {
@@ -225,9 +317,12 @@ async function seedRoles() {
       permissions: {
         ...viewOnly("students"),
         ...full("analytics"),
+        documents:   { view: true, create: true },
         // The finance specialist: catalogue, invoices and payments, but no
         // "delete", so voids, credit notes and reversals stay admin-tier.
         billing:     { view: true, create: true, edit: true },
+        staff_checklists: { view: true },
+        staff_training: { view: true },
       },
     },
   };
@@ -236,7 +331,10 @@ async function seedRoles() {
   for (const [roleId, def] of Object.entries(ROLES)) {
     batch.set(db.collection("roles").doc(roleId), {
       roleId, name: def.name, schoolId: SCHOOL_ID, isSystem: true,
-      permissions: def.permissions, updatedAt: new Date().toISOString(),
+      // Staff HR defaults come from the same table as roleService.SYSTEM_ROLES.
+      // Same defaults as roleService.SYSTEM_ROLES: HR access, then the pages
+      // built-in roles always had, ticked so they show on Roles & Permissions.
+      permissions: withVisibleAccess(roleId, withHrDefaults(roleId, def.permissions)), updatedAt: new Date().toISOString(),
     });
   }
   await batch.commit();
@@ -301,6 +399,8 @@ function buildStudents() {
       // Kept for any consumer reading the document directly rather than the API.
       name: `${FIRST[i]} ${LAST[i % LAST.length]}`,
       class: cls.name, classId: cls.id, batch: cls.batch,
+      // FIRST alternates boy, girl; Vaccination & growth needs it for the WHO lines.
+      gender: i % 2 === 0 ? "Male" : "Female",
       schoolId: SCHOOL_ID, centerId: CENTER_ID,
       admissionDate: iso(daysAgo(200 + i)),
       active: true,
@@ -373,23 +473,181 @@ async function seedPickupRequests(students) {
 async function seedIncidents(students) {
   const batch = db.batch();
   const rows = [
-    { id: "inc-001", student: students[4],  type: "Minor fall",     severity: "low",  status: "open",         mins: 55 },
-    { id: "inc-002", student: students[11], type: "Allergic rash",  severity: "high", status: "under_review", mins: 200 },
-    { id: "inc-003", student: students[7],  type: "Bumped head",    severity: "low",  status: "resolved",     mins: 1500 },
+    { id: "inc-001", student: students[4],  type: "Minor Fall",       location: "Playground", severity: "low",  status: "open",         mins: 55 },
+    { id: "inc-002", student: students[11], type: "Allergy Reaction", location: "Dining Area", severity: "high", status: "under_review", mins: 200 },
+    { id: "inc-003", student: students[7],  type: "Bump",             location: "Classroom",  severity: "low",  status: "resolved",     mins: 1500 },
+    // students[0] is parent@demo.local's child: gives the parent app a report
+    // awaiting acknowledgement (Home card + Incidents screen) on every run.
+    { id: "inc-004", student: students[0],  type: "Minor Fall",       location: "Classroom",  severity: "low",  status: "open",         mins: 40, ack: true },
   ];
   for (const r of rows) {
+    // Same shape incidentService.createIncident writes — the page renders
+    // incidentType/incidentDate/location, so the old `type`/`reportedAt`
+    // fields showed as blank cards locally.
+    const at = new Date(Date.now() - r.mins * 60000);
+    const iso = at.toISOString();
     batch.set(db.collection("incidentReports").doc(r.id), {
-      id: r.id, incidentId: r.id,
-      studentId: r.student.id, studentName: r.student.name,
-      type: r.type, category: r.type, severity: r.severity, status: r.status,
-      description: `${r.type} reported by staff during the session.`,
       schoolId: SCHOOL_ID, centerId: CENTER_ID,
-      reportedAt: new Date(Date.now() - r.mins * 60000).toISOString(),
-      createdAt: new Date(Date.now() - r.mins * 60000).toISOString(),
+      studentId: r.student.id, studentName: r.student.name, classId: "",
+      incidentType: r.type, severity: r.severity, status: r.status,
+      incidentDate: iso.slice(0, 10),
+      incidentTime: `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`,
+      location: r.location, locationOther: "",
+      description: `${r.type} reported by staff during the session.`,
+      actionTaken: "Parent informed at pickup.",
+      immediateResponse: "First aid given by the class teacher.",
+      reportedBy: "", reportedByName: "Tara Teacher",
+      witnessStaffIds: [], witnessStaffNames: [], photoUrls: [],
+      notifyParent: true, acknowledgementRequired: r.severity === "high" || !!r.ack,
+      createdBy: "", createdAt: iso, updatedAt: iso,
     });
   }
   await batch.commit();
   return rows.filter(r => r.status !== "resolved").length;
+}
+
+/**
+ * Digital Forms & Consent: photo consent open to the whole school with most
+ * parents answered, a trip form for Butterfly Room (parent@demo.local's child,
+ * stu-001, has answered neither), and a draft.
+ */
+async function seedConsentForms(students) {
+  const { TEMPLATES } = require("../services/consentFormService");
+  const tpl = id => TEMPLATES.find(t => t.id === id);
+  const qs = t => t.questions.map((q, i) => ({ id: `q${i + 1}`, options: [], ...q }));
+  const inDays = n => { const d = new Date(TODAY); d.setDate(d.getDate() + n); return iso(d); };
+  const by = { createdBy: "demo-principal", createdByName: "Priya Principal", updatedBy: "demo-principal" };
+  const batch = db.batch();
+  const photo = tpl("photo"), trip = tpl("trip"), medical = tpl("medical");
+  const forms = [
+    { id: "cf-photo", status: "published", templateId: "photo", category: "photo", title: photo.title,
+      description: photo.description, questions: qs(photo), appliesTo: "all", classIds: [], classNames: [],
+      dueDate: inDays(5), publishedAt: atTime(8, 30), publishedBy: "demo-principal", publishedByName: "Priya Principal" },
+    { id: "cf-trip", status: "published", templateId: "trip", category: "trip", title: "Butterfly Room visit to the farm",
+      description: trip.description.replace("Where: ", "Where: Green Acres Farm, Panvel").replace("Date: ", `Date: ${inDays(7)}`),
+      questions: qs(trip), appliesTo: "selected", classIds: ["cls-butterfly"], classNames: ["Butterfly Room"],
+      dueDate: inDays(3), publishedAt: atTime(9, 0), publishedBy: "demo-principal", publishedByName: "Priya Principal" },
+    { id: "cf-medical", status: "draft", templateId: "medical", category: "medical", title: medical.title,
+      description: medical.description, questions: qs(medical), appliesTo: "all", classIds: [], classNames: [], dueDate: "" },
+  ];
+  for (const { id, ...f } of forms) {
+    batch.set(db.collection("consentForms").doc(id), {
+      schoolId: SCHOOL_ID, centerId: CENTER_ID, allowDecline: true, requireSignature: true,
+      ...by, ...f, createdAt: atTime(8, 0), updatedAt: f.publishedAt || atTime(8, 0),
+    });
+  }
+  // Photo consent: every child but stu-001 and two others answered; one declined.
+  let answered = 0;
+  students.forEach((st, i) => {
+    if (i === 0 || i === 7 || i === 13) return;
+    const declined = i === 4;
+    batch.set(db.collection("consentResponses").doc(`cf-photo__${st.studentId}`), {
+      formId: "cf-photo", schoolId: SCHOOL_ID, studentId: st.studentId, studentName: st.studentName,
+      classId: st.classId, className: st.class, decision: declined ? "declined" : "agreed",
+      answers: declined ? {} : { q1: i % 3 ? "yes" : "no", q2: "yes", q3: "yes" },
+      signedName: `Parent of ${st.studentName.split(" ")[0]}`, hasSignature: false,
+      parentUserId: "", parentName: "", signedAt: atTime(9, 10 + i), signedVia: "parent_app", history: [],
+    });
+    answered++;
+  });
+  await batch.commit();
+  return { forms: forms.length, answered };
+}
+
+/**
+ * Lesson Plans & Curriculum: a year plan and this month's plan for the whole
+ * school, this week's plan for Butterfly Room (shared with parents, so
+ * parent@demo.local sees it, earlier days ticked) and a draft for Sunflower Room.
+ */
+async function seedLessonPlans() {
+  const svc = require("../services/lessonPlanService");
+  const { week, month, year } = svc.currentPeriods(TODAY_ISO);
+  const lib = Object.fromEntries(svc.STARTER_ACTIVITIES.map(a => [a.id, a]));
+  const by = { createdBy: "demo-teacher", createdByName: "Tara Teacher", updatedBy: "demo-teacher", updatedByName: "Tara Teacher" };
+  const todayKey = svc.dayKeyOf(TODAY_ISO);
+  const dayIdx = d => svc.DAYS.indexOf(d);
+  let n = 0;
+  const item = (day, id, note = "") => {
+    const a = lib[id];
+    const done = todayKey && dayIdx(day) < dayIdx(todayKey);
+    return { id: `it-${++n}`, activityId: id, title: a.title, learningArea: a.learningArea, durationMins: a.durationMins,
+      note, done, doneAt: done ? atTime(11, 0) : "", doneBy: done ? "demo-teacher" : "", doneByName: done ? "Tara Teacher" : "" };
+  };
+  const butterflyDays = {
+    mon: [item("mon", "lib-rhyme-circle"), item("mon", "lib-fruit-veg-sort"), item("mon", "lib-freeze-dance")],
+    tue: [item("tue", "lib-count-collect"), item("tue", "lib-finger-painting", "Red and yellow only")],
+    wed: [item("wed", "lib-picture-talk", "Use the vegetable market picture"), item("wed", "lib-obstacle-course")],
+    thu: [item("thu", "lib-feely-bag"), item("thu", "lib-action-songs")],
+    fri: [item("fri", "lib-feelings-faces"), item("fri", "lib-sand-tray")],
+    sat: [],
+  };
+  const batch = db.batch();
+  const put = (level, classId, className, period, extra) => batch.set(
+    db.collection("lessonPlans").doc(svc.planId(SCHOOL_ID, level, classId, period)),
+    { schoolId: SCHOOL_ID, centerId: CENTER_ID, level, classId, className, period, goals: "", notes: "",
+      ...by, createdAt: atTime(8, 0), updatedAt: atTime(8, 0), ...extra });
+  const themes = ["Me and my family", "My body", "Colours around us", "Water and rain", "Animals", "Festivals of India",
+                  "Community helpers", "Food we eat", "Plants and trees", "Transport", "Shapes everywhere", "Summer is here"];
+  put("year", "", "", year, {
+    theme: "Curious explorers", createdBy: "demo-principal", createdByName: "Priya Principal",
+    // This month's row says the same as the month plan below.
+    months: svc.monthsOfYear(year).map((m, i) => ({ month: m, theme: m === month ? "Food we eat" : themes[i], focus: "" })),
+  });
+  put("month", "", "", month, {
+    theme: "Food we eat",
+    goals: "Name and sort common foods; healthy and unhealthy choices; table manners at snack time.",
+    areaGoals: { language: "New food words; rhymes about fruit", numeracy: "Count to 10 with fruits and vegetables",
+      evs: "Where food comes from: farm, market, kitchen", physical: "", socio_emotional: "Sharing snacks; waiting for a turn",
+      creative: "Vegetable printing", music: "", sensory: "Tasting: sweet, sour, salty" },
+  });
+  put("week", "cls-butterfly", "Butterfly Room", week, {
+    theme: "Fruits and vegetables", days: butterflyDays,
+    shared: true, sharedAt: atTime(8, 30), sharedBy: "demo-teacher", sharedByName: "Tara Teacher",
+  });
+  put("week", "cls-sunflower", "Sunflower Room", week, {
+    theme: "Fruits and vegetables", shared: false, sharedAt: "", sharedBy: "", sharedByName: "",
+    days: { mon: [item("mon", "lib-sound-basket")], tue: [item("tue", "lib-shape-hunt")], wed: [], thu: [], fri: [], sat: [] },
+  });
+  batch.set(db.collection("curriculumActivities").doc("act-veg-print"), {
+    schoolId: SCHOOL_ID, title: "Vegetable printing", learningArea: "creative", ageGroups: ["playgroup", "nursery"],
+    durationMins: 25, objective: "Make patterns by printing with cut vegetables.",
+    materials: "Halved okra, potato and capsicum; poster paint; chart paper",
+    steps: "Show the cut vegetables and the shapes inside them.\nDip in paint and press on paper.\nMake a row pattern with two vegetables.",
+    ...by, createdAt: atTime(8, 0), updatedAt: atTime(8, 0),
+  });
+  await batch.commit();
+  return { plans: 4, activities: 1 };
+}
+
+/** Visitor Management: one visitor on site, one expected later today, one gone. */
+async function seedVisitors() {
+  const batch = db.batch();
+  const base = {
+    schoolId: SCHOOL_ID, centerId: CENTER_ID, day: TODAY_ISO, partySize: 1, vehicleNumber: "", notes: "",
+    createdBy: "demo-reception", createdByName: "Rhea Reception", updatedBy: "demo-reception",
+  };
+  const rows = [
+    { id: "vis-001", status: "on_site", name: "Ravi Kumar", phone: "9876543210", company: "Sunrise Stationers",
+      visitorType: "vendor", purpose: "Delivering the term's art supplies", hostUserId: "demo-principal", hostName: "Priya Principal",
+      badgeNumber: "V1", expectedDate: "", expectedTime: "",
+      signedInAt: atTime(9, 40), signedInBy: "demo-reception", signedInByName: "Rhea Reception" },
+    { id: "vis-002", status: "expected", name: "Anita Desai", phone: "9123456780", company: "",
+      visitorType: "prospective_parent", purpose: "School tour for Playgroup admission", hostUserId: "demo-principal", hostName: "Priya Principal",
+      badgeNumber: "", expectedDate: TODAY_ISO, expectedTime: "15:30" },
+    { id: "vis-003", status: "signed_out", name: "Suresh Patil", phone: "9988776655", company: "CoolAir Services",
+      visitorType: "service", purpose: "AC servicing, Room 2", hostUserId: "", hostName: "",
+      badgeNumber: "V2", expectedDate: "", expectedTime: "",
+      signedInAt: atTime(8, 15), signedInBy: "demo-reception", signedInByName: "Rhea Reception",
+      signedOutAt: atTime(9, 5), signedOutBy: "demo-reception", signedOutByName: "Rhea Reception" },
+  ];
+  for (const r of rows) {
+    const { id, ...rest } = r;
+    batch.set(db.collection("visitorLog").doc(id), {
+      ...base, ...rest, createdAt: r.signedInAt || atTime(8, 0), updatedAt: r.signedOutAt || r.signedInAt || atTime(8, 0),
+    });
+  }
+  await batch.commit();
+  return rows.length;
 }
 
 
@@ -420,33 +678,6 @@ async function seedDailyCare(students) {
   return 10;
 }
 
-/**
- * CRM enquiries.
- *
- * NOTE: the CRM module does not exist yet (confirmed in the Backend Capability
- * Audit — greenfield). This seeds the shape an admissions pipeline would use so
- * the data is ready when the module is built. Nothing reads it today, and no
- * widget or task provider depends on it.
- */
-async function seedCrmEnquiries() {
-  const batch = db.batch();
-  const stages = ["new", "contacted", "tour_scheduled", "follow_up"];
-  for (let i = 0; i < 6; i++) {
-    const id = `enq-${String(i + 1).padStart(3, "0")}`;
-    batch.set(db.collection("enquiries").doc(id), {
-      enquiryId: id,
-      childName: `${FIRST[(i + 9) % FIRST.length]} ${LAST[(i + 2) % LAST.length]}`,
-      parentName: `Parent of ${FIRST[(i + 9) % FIRST.length]}`,
-      phone: `+9198${String(10000000 + i * 137).slice(0, 8)}`,
-      stage: stages[i % stages.length],
-      followUpAt: iso(daysAgo(-(i % 4))),
-      schoolId: SCHOOL_ID, centerId: CENTER_ID, createdAt: iso(daysAgo(i + 1)),
-    });
-  }
-  await batch.commit();
-  return 6;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -456,8 +687,12 @@ async function main() {
   console.log(`   schoolId: ${SCHOOL_ID}\n`);
 
   await wipe([
-    "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "roles", "users",
-    "staff", "classes", "tenants",
+    "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "enquiryActivity", "enquiryReminders", "roles", "users",
+    "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
+    "lessonPlans", "curriculumActivities", "homeActivities", "homeActivityResponses", "homeActivityPhotos", "homeActivityReminders", "timetables", "timetableChanges", "transportRoutes", "transportTrips", "vaccineSchedules", "vaccineRecords", "vaccineCardPhotos", "growthMeasurements", "vaccineReminderClaims",
+    "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
+    "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
+    "jobOpenings", "jobApplicants", "jobApplicantActivity", "trainings", "trainingRecords", "trainingSessions", "staffDevelopmentReminders",
   ]);
 
   const students = buildStudents();
@@ -472,8 +707,19 @@ async function main() {
     attendance: await seedAttendance(students),
     pickups:   await seedPickupRequests(students),
     incidents: await seedIncidents(students),
+    visitors:  await seedVisitors(),
+    consent:   await seedConsentForms(students),
+    lessons:   await seedLessonPlans(),
+    assess:    await require("./seedAssessmentsDemo").seedAssessments({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
     dailyCare: await seedDailyCare(students),
-    enquiries: await seedCrmEnquiries(),
+    enquiries: await require("./seedAdmissionsDemo").seedAdmissions({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
+    expenses:  await require("./seedExpenseDemo").seedExpenses({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO }),
+    timetable: await require("./seedTimetableDemo").seedTimetables({ db, SCHOOL_ID, TODAY_ISO }),
+    checklists: await require("./seedStaffChecklistsDemo").seedStaffChecklists({ db, SCHOOL_ID, TODAY_ISO }),
+    development: await require("./seedStaffDevelopmentDemo").seedStaffDevelopment({ db, SCHOOL_ID, TODAY_ISO }),
+    transport: await require("./seedTransportDemo").seedTransport({ db, SCHOOL_ID, TODAY_ISO, students }),
+    homeActivities: await require("./seedHomeActivitiesDemo").seedHomeActivities({ db, SCHOOL_ID, TODAY_ISO, students }),
+    vaccination: await require("./seedVaccinationDemo").seedVaccination({ db, SCHOOL_ID, TODAY_ISO, students }),
   };
 
   console.log("✅ Seed complete\n");
@@ -484,7 +730,18 @@ async function main() {
   console.log(`   pickups         ${counts.pickups} pending → pickup widget + task fire`);
   console.log(`   incidents       ${counts.incidents} unresolved → incident widget + task fire`);
   console.log(`   daily care      ${counts.dailyCare} children logged`);
-  console.log(`   CRM enquiries   ${counts.enquiries} (no module consumes these yet)`);
+  console.log(`   visitors        ${counts.visitors} (one on site, one expected, one signed out)`);
+  console.log(`   consent forms   ${counts.consent.forms} (two open, one draft), ${counts.consent.answered} answers`);
+  console.log(`   lesson plans    ${counts.lessons.plans} (year, month, two weeks; Butterfly Room shared)`);
+  console.log(`   assessments     ${counts.assess.reports} progress reports (published, draft, submitted, returned), ${counts.assess.observations} observations`);
+  console.log(`   enquiries       ${counts.enquiries.enquiries} across every stage, ${counts.enquiries.activities} activity entries; follow-ups due today and overdue`);
+  console.log(`   expenses        ${counts.expenses.expenses} over three months, ${counts.expenses.pending} waiting for approval`);
+  console.log(`   timetables      ${counts.timetable.templates} class weeks, ${counts.timetable.changes} day changes (sports day, school holiday)`);
+  console.log(`   checklists      ${counts.checklists.checklists} (one of each kind), ${counts.checklists.runs} runs, ${counts.checklists.finished} finished; one onboarding under way`);
+  console.log(`   hiring          ${counts.development.openings} openings, ${counts.development.applicants} applicants; ${counts.development.trainings} trainings, ${counts.development.records} records, ${counts.development.sessions} sessions`);
+  console.log(`   transport       ${counts.transport.routes} routes, ${counts.transport.riders} riders, this morning's trip done (afternoon free to start)`);
+  console.log(`   home activities ${counts.homeActivities.activities} in the parent demo class, ${counts.homeActivities.responses} answers`);
+  console.log(`   vaccination     ${counts.vaccination.records} dose records (${counts.vaccination.toVerify} to verify), ${counts.vaccination.measurements} height/weight entries (${counts.vaccination.flagged} flagged)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
   console.log(`\n👥 Demo logins — password for ALL: ${DEMO_PASSWORD}`);

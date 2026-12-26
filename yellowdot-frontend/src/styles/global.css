@@ -178,3 +178,7 @@ img {
   white-space: nowrap;
   border-width: 0;
 }
+
+/* Module 62: letter-spacing pulls apart the joined letters of Devanagari and
+   Gujarati script, so tracked labels go back to normal spacing in those languages. */
+html:is([lang="hi"], [lang="mr"], [lang="gu"]) * { letter-spacing: normal !important; }

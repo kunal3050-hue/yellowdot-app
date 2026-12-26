@@ -72,7 +72,7 @@ export default function LeaveCalendar() {
     <PageShell
       header={
         <PageHeader
-          title="Team Calendar"
+          title="Leave Calendar"
           tag="Leave Management"
           actions={
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>

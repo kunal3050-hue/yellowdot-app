@@ -78,8 +78,25 @@ function docToDesig(snap) {
 
 // ── Seed default master data on first access ─────────────────────
 
+// The Departments page loads departments and designations at the same time,
+// and each list seeds on first access. Two seeds racing on an empty school
+// each saw nothing and each wrote a full set, so every school seeded that way
+// has every department and designation twice. Now: one seed in flight per
+// school per process, and fixed document ids so a seed racing in another
+// process overwrites the same documents instead of adding copies.
 let _seededSchools = new Set();
+const _seeding = new Map();
+function _seedId(schoolId, kind, name) {
+  return `${schoolId}__${kind}__${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+}
 async function _seedDefaults(schoolId, tenantId) {
+  if (_seededSchools.has(schoolId)) return;
+  if (!_seeding.has(schoolId)) {
+    _seeding.set(schoolId, _seedDefaultsOnce(schoolId, tenantId).finally(() => _seeding.delete(schoolId)));
+  }
+  return _seeding.get(schoolId);
+}
+async function _seedDefaultsOnce(schoolId, tenantId) {
   if (_seededSchools.has(schoolId)) return;
 
   const deptColRef  = db.collection("departments");
@@ -99,7 +116,7 @@ async function _seedDefaults(schoolId, tenantId) {
   // Seed missing departments
   if (deptSnap.empty) {
     for (const d of DEFAULT_DEPARTMENTS) {
-      const ref = deptColRef.doc();
+      const ref = deptColRef.doc(_seedId(schoolId, "dept", d.name));
       deptIdByName[d.name] = ref.id;
       batch.set(ref, {
         deptId:      ref.id,
@@ -127,7 +144,7 @@ async function _seedDefaults(schoolId, tenantId) {
   // Seed missing designations
   if (desigSnap.empty) {
     for (const d of DEFAULT_DESIGNATIONS) {
-      const ref = desigColRef.doc();
+      const ref = desigColRef.doc(_seedId(schoolId, "desig", d.name));
       batch.set(ref, {
         designationId:  ref.id,
         tenantId:       tenantId || schoolId,
@@ -161,7 +178,9 @@ async function getAll({ schoolId = SCHOOL_ID, tenantId, departmentId, category, 
   );
 
   const snap = await col().where("schoolId", "==", schoolId).get();
-  let rows   = snap.docs.map(docToDesig);
+  // Duplicates retired by scripts/dedupeMasterData.js stay stored (with
+  // mergedInto) so the merge can be undone, but are never listed.
+  let rows   = snap.docs.filter(d => !d.data().mergedInto).map(docToDesig);
 
   if (departmentId) rows = rows.filter(r => r.departmentId === departmentId);
   if (category)     rows = rows.filter(r => r.category     === category);

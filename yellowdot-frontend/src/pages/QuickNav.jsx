@@ -57,7 +57,7 @@ const SECTIONS = [
     id: "daily_ops",
     label: "Daily Ops",
     items: [
-      { label: "Attendance",       path: "/attendance",       icon: "Calendar",   desc: "Mark & track daily" },
+      { label: "Gate Register",    path: "/child-presence",   icon: "Calendar",   desc: "Arrivals & pickups" },
       { label: "Nap Tracker",      path: "/nap-tracker",      icon: "Moon",       desc: "Sleep schedules" },
       { label: "Food Menu",        path: "/food-menu",        icon: "Utensils",   desc: "Meal planning" },
       { label: "Consumption Log",  path: "/food-consumption", icon: "Clipboard",  desc: "Intake records" },

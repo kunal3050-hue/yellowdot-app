@@ -1,0 +1,61 @@
+/* Staff alerts — the bell's number, its panel, and the Notifications page */
+
+.yd-sn-badge {
+  position: absolute; top: 1px; right: 0; box-sizing: border-box;
+  min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  background: #DC2626; color: #FFFFFF; border: 1.5px solid var(--yd-surface);
+  font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none;
+}
+
+.yd-sn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--yd-border-light); }
+.yd-sn-head h2 { margin: 0; font-size: 14px; font-weight: 700; color: var(--yd-charcoal); }
+.yd-sn-link { padding: 4px 6px; border: none; border-radius: 6px; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--yd-text); cursor: pointer; }
+.yd-sn-link:hover { background: var(--yd-soft); }
+.yd-sn-foot { display: flex; justify-content: center; padding: 6px; border-top: 1px solid var(--yd-border-light); }
+
+.yd-sn-list { list-style: none; margin: 0; padding: 0; }
+.yd-sn-list li + li { border-top: 1px solid var(--yd-border-light); }
+.yd-sn-item {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px;
+  border: none; background: none; font: inherit; text-align: left; color: var(--yd-text); cursor: pointer;
+}
+.yd-sn-item:hover, .yd-sn-item:active { background: var(--yd-soft); }
+.yd-sn-item--new { background: var(--yd-yellow-pale); }
+.yd-sn-item:focus-visible, .yd-sn-link:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: -2px; }
+
+.yd-sn-icon { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.yd-sn-icon--good  { background: var(--yd-success-soft); color: #15803D; }
+.yd-sn-icon--bad   { background: var(--yd-danger-soft);  color: #DC2626; }
+.yd-sn-icon--warn  { background: var(--yd-warning-soft); color: #B45309; }
+.yd-sn-icon--info  { background: var(--yd-info-soft);    color: #1D4ED8; }
+.yd-sn-icon--plain { background: var(--yd-soft);         color: var(--yd-text-soft); }
+
+.yd-sn-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.yd-sn-title, .yd-sn-msg, .yd-sn-time { display: block; }
+.yd-sn-title { font-size: 13.5px; font-weight: 600; color: var(--yd-charcoal); }
+.yd-sn-item--new .yd-sn-title { font-weight: 700; }
+.yd-sn-msg  { margin-top: 2px; font-size: 13px; color: var(--yd-text-soft); }
+.yd-sn-time { margin-top: 4px; font-size: 12px; color: var(--yd-text-muted); }
+.yd-sn-dot  { flex-shrink: 0; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: #DC2626; }
+
+.yd-sn-empty { padding: 36px 24px; text-align: center; font-size: 13px; color: var(--yd-text-soft); }
+.yd-sn-empty svg { display: block; margin: 0 auto; }
+.yd-sn-empty p { margin: 6px 0 0; }
+
+/* The bell's panel: the list scrolls, its title and footer stay */
+.yd-tb-dropdown.yd-sn-panel { width: 380px; max-width: calc(100vw - 24px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(560px, calc(100vh - 90px)); }
+.yd-sn-panel .yd-sn-list { overflow-y: auto; }
+
+/* The page */
+.yd-sn-page { max-width: 760px; margin: 0 auto; background: var(--yd-surface); border: 1px solid var(--yd-border-light); border-radius: 16px; overflow: hidden; }
+.yd-sn-page .yd-sn-item { padding: 14px 18px; }
+@media (max-width: 768px) {
+  .yd-sn-page { margin: -16px -12px 0; border: none; border-radius: 0; }
+  .yd-sn-page .yd-sn-item { padding: 14px 16px; }
+  .yd-sn-title { font-size: 15px; }
+  .yd-sn-msg   { font-size: 14px; }
+}
+@media (min-width: 481px) and (max-width: 768px) { .yd-sn-page { margin: -20px -16px 0; } }
+
+.yd-sn-help { display: flex; justify-content: flex-end; padding: 6px 8px 0; }

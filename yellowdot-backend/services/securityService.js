@@ -10,11 +10,12 @@
 
 const { db } = require("../firebaseAdmin");
 const parentAttSvc = require("./parentAttendanceService");
+const { schoolToday } = require("../utils/schoolDate");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
 function nowISO() { return new Date().toISOString(); }
-function today()  { return new Date().toISOString().slice(0, 10); }
+function today()  { return schoolToday(); }
 
 const reqCol = () => db.collection("pickupRequests");
 
@@ -67,6 +68,22 @@ async function getChildStatus(studentId, { schoolId = SCHOOL_ID, centerId } = {}
 
 // ── Pickup Requests ────────────────────────────────────────────────
 
+/**
+ * A request answers "may this person take her TODAY". Once the school day it
+ * was made on is over, an unanswered request and an unused approval are both
+ * dead: otherwise a one-off "yes, the neighbour can collect her" stays a
+ * standing permission forever.
+ *
+ * Derived on read rather than swept by a job, so nothing has to run on time
+ * for it to hold, and requests made before this rule are covered too.
+ */
+function effectiveStatus(status, createdAt) {
+  if (status !== "pending" && status !== "approved") return status;
+  const made = createdAt ? new Date(createdAt) : null;
+  if (!made || isNaN(made.getTime())) return "expired";
+  return schoolToday(made) === today() ? status : "expired";
+}
+
 function docToRequest(snap) {
   const d = snap.data ? snap.data() : {};
   return {
@@ -79,8 +96,13 @@ function docToRequest(snap) {
     requestedBy:    d.requestedBy    || "",
     staffName:      d.staffName      || "",
     gate:           d.gate           || "",
-    status:         d.status         || "pending",
+    // pending | approved | rejected | completed (used) | expired
+    status:         effectiveStatus(d.status || "pending", d.createdAt),
     approvedBy:     d.approvedBy     || "",
+    approvedAt:     d.approvedAt     || "",
+    authMethod:     d.authMethod     || "",
+    deviceAuthenticated: d.deviceAuthenticated === true,
+    usedAt:         d.usedAt         || "",
     rejectedReason: d.rejectedReason || "",
     schoolId:       d.schoolId       || SCHOOL_ID,
     centerId:       d.centerId       || "",
@@ -95,14 +117,14 @@ async function createPickupRequest({
   relation, staffName, gate,
   schoolId = SCHOOL_ID, centerId = "", requestedBy = "system",
 }) {
-  const requestId = `PKR-${Date.now()}`;
+  const requestId = `PKR-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const now = nowISO();
   const doc = {
     requestId,
     studentId:      studentId   || "",
     studentName:    studentName || "",
     personName:     personName  || "Unknown Person",
-    personPhoto:    typeof personPhoto === "string" ? personPhoto.slice(0, 49_000) : "",
+    personPhoto:    typeof personPhoto === "string" ? personPhoto : "",
     relation:       relation    || "Unknown",
     requestedBy,
     staffName:      staffName   || "",
@@ -120,7 +142,7 @@ async function createPickupRequest({
   return { ...doc, requestId };
 }
 
-async function getPickupRequests({ studentId, status, schoolId = SCHOOL_ID, centerId } = {}) {
+async function getPickupRequests({ studentId, status, date, schoolId = SCHOOL_ID, centerId } = {}) {
   let q = reqCol().where("schoolId", "==", schoolId);
   if (studentId) q = q.where("studentId", "==", studentId);
   if (status)    q = q.where("status",    "==", status);
@@ -134,6 +156,9 @@ async function getPickupRequests({ studentId, status, schoolId = SCHOOL_ID, cent
   }
 
   let requests = snap.docs.map(docToRequest);
+  // Again after mapping: a stored "approved" from an earlier day reads "expired".
+  if (status)   requests = requests.filter(r => r.status === status);
+  if (date)     requests = requests.filter(r => r.createdAt && schoolToday(new Date(r.createdAt)) === date);
   if (centerId) requests = requests.filter(r => r.centerId === centerId);
   // Sort newest first in JS as fallback
   requests.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -155,7 +180,43 @@ async function updatePickupRequest(requestId, updates) {
   return docToRequest(updated);
 }
 
+/**
+ * Spend an approval: approved -> completed, once, for this child, today.
+ * Transactional so two staff tapping Release together cannot both succeed.
+ */
+async function claimPickupRequest(requestId, { studentId, schoolId = SCHOOL_ID, actorUserId = "system" }) {
+  const ref = reqCol().doc(String(requestId));
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    const request = snap.exists ? docToRequest(snap) : null;
+    if (!request || request.schoolId !== schoolId || request.studentId !== studentId) {
+      return { ok: false, status: 404, error: "Pickup request not found for this child." };
+    }
+    if (request.status !== "approved") {
+      const why = {
+        pending:   "The parent has not approved this pickup yet.",
+        rejected:  "The parent rejected this pickup. Do not release the child.",
+        completed: "This approval has already been used.",
+        expired:   "This approval was for an earlier day. Please ask the parent again.",
+      }[request.status] || "This pickup is not approved.";
+      return { ok: false, status: 409, error: why };
+    }
+    const now = nowISO();
+    tx.update(ref, { status: "completed", usedAt: now, releasedBy: actorUserId, updatedAt: now });
+    return { ok: true, request };
+  });
+}
+
+/** Hand back an approval whose check-out could not be saved. */
+async function releaseClaim(requestId) {
+  await reqCol().doc(String(requestId)).update({
+    status: "approved", usedAt: "", releasedBy: "", updatedAt: nowISO(),
+  });
+}
+
 module.exports = {
+  claimPickupRequest,
+  releaseClaim,
   getChildStatus,
   createPickupRequest,
   getPickupRequests,

@@ -6,8 +6,14 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { getEntries, deleteEntry } from "../services/journeyService";
-import { api } from "../services/authService";
+import { getStudents } from "../services/studentService";
 import { currentAcademicYear } from "../utils/academicYear";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneRecords from "../staffMobile/screens/PhoneRecords";
+import ChildFace from "../components/ui/ChildFace";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "../i18n/format";
+import { labelFor } from "../i18n/values";
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const W = {
@@ -78,7 +84,7 @@ function avatarGradient(name = "") {
 }
 
 // ── EntryCard ─────────────────────────────────────────────────────────────────
-function EntryCard({ entry, onDelete }) {
+function EntryCard({ entry, photo, onDelete }) {
   const [confirming, setConfirming] = useState(false);
   const k = KIND_META[entry.kind] || KIND_META.observation;
   const stars = entry.level ? "⭐".repeat(entry.level) : null;
@@ -98,7 +104,7 @@ function EntryCard({ entry, onDelete }) {
           display: "flex", alignItems: "center", justifyContent: "center",
           color: "#fff", fontWeight: 800, fontSize: 14, flexShrink: 0,
         }}>
-          {(entry.studentName || "?")[0].toUpperCase()}
+          <ChildFace photo={photo}>{(entry.studentName || "?")[0].toUpperCase()}</ChildFace>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 14, color: W.charcoal1 }}>
@@ -186,10 +192,13 @@ function EntryCard({ entry, onDelete }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function ChildJourney() {
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
+  const { t } = useTranslation("staff");
 
   const [allEntries,    setAllEntries]    = useState([]);
   const [students,      setStudents]      = useState([]);
+  const [studentsFailed, setStudentsFailed] = useState(false);
   const [loading,       setLoading]       = useState(true);
   const [error,         setError]         = useState(null);
   const [filterStudent, setFilterStudent] = useState("");
@@ -197,7 +206,7 @@ export default function ChildJourney() {
   const [category,      setCategory]      = useState("all");
 
   useEffect(() => {
-    api.get("/api/students").then(r => setStudents(r.data?.students || [])).catch(() => {});
+    getStudents().then(setStudents).catch(() => setStudentsFailed(true));
   }, []);
 
   const load = useCallback(async () => {
@@ -237,6 +246,8 @@ export default function ChildJourney() {
     return kinds ? allEntries.filter(e => kinds.includes(e.kind)) : allEntries;
   }, [allEntries, category]);
 
+  const photoOf = entry => students.find(s => s.Student_ID === entry.studentId)?.Profile_Image;
+
   async function handleDelete(id) {
     try {
       await deleteEntry(id);
@@ -251,6 +262,53 @@ export default function ChildJourney() {
     border: "1px solid rgba(139,125,101,.18)", background: "#fff",
     color: W.charcoal1, fontWeight: 500, outline: "none", fontFamily: "inherit",
   };
+
+  if (isMobile) {
+    return (
+      <div className="min-w-0">
+        <PhoneRecords
+          loading={loading} error={error} onRetry={load}
+          records={entries.map(e => {
+            const kind = KIND_META[e.kind] || KIND_META.observation;
+            return {
+              id: e.id, title: e.studentName || t("journey.student"),
+              lead: { name: e.studentName || t("journey.student"), photo: photoOf(e) },
+              meta: [
+                t(`journey.kinds.${KIND_META[e.kind] ? e.kind : "observation"}`, { defaultValue: kind.label }),
+                e.domain ? labelFor("domain", e.domain, DOMAIN_LABELS[e.domain]) : e.artworkCategory ? labelFor("artwork", e.artworkCategory, ARTWORK_LABELS[e.artworkCategory]) : "",
+                e.date ? formatDate(`${e.date}T00:00:00`, { weekday: "short", day: "numeric", month: "short" }) : "",
+              ].filter(Boolean).join(" · "),
+              text: e.observationText || e.milestoneTitle || e.artworkTitle || e.caption,
+              media: e.mediaUrl && { kind: e.kind, url: e.mediaUrl, thumb: e.kind === "video" ? e.thumbnailUrl : e.thumbnailUrl || e.mediaUrl },
+              sections: [
+                [t("journey.level"), e.level ? t("journey.levelOf", { level: e.level }) : ""],
+                [t("journey.caption"), (e.observationText || e.milestoneTitle || e.artworkTitle) ? e.caption : ""],
+              ],
+            };
+          })}
+          empty={allEntries.length === 0 ? t("journey.none") : t("journey.noneKind")}
+          chips={CATEGORIES.map(c => ({ key: c.key, label: t(`parent:journey.cat.${c.key}`, { defaultValue: c.label }), count: c.key === "all" ? allEntries.length : stats[c.key] }))}
+          chip={category} onChip={setCategory}
+          filters={[
+            { label: t("journey.student"), value: filterStudent, onChange: setFilterStudent, any: "", options: [
+              { value: "", label: t("journey.allStudents") },
+              ...students.map(s => ({ value: s.studentId, label: s.studentName || s.studentId })),
+              ...(studentsFailed ? [{ value: "failed", label: t("journey.studentsFailed"), disabled: true }] : []),
+            ] },
+            { label: t("journey.year"), value: filterYear, onChange: setFilterYear, options: ["2024-25", "2025-26", "2026-27", "2027-28"].map(y => ({ value: y, label: y })) },
+          ]}
+          addLabel={t("journey.add")}
+          addChoices={[
+            { label: t("journey.media"), onClick: () => navigate("/child-journey/media") },
+            { label: t("journey.observation"), onClick: () => navigate("/child-journey/observe") },
+            { label: t("journey.artwork"), onClick: () => navigate("/child-journey/artwork") },
+            { label: t("journey.milestone"), onClick: () => navigate("/child-journey/milestone") },
+          ]}
+          actionsFor={id => [{ label: t("form.delete"), danger: true, onClick: () => window.confirm(t("journey.deleteConfirm")) && handleDelete(id) }]}
+        />
+      </div>
+    );
+  }
 
   // MainLayout supplies the sidebar, topbar and scroll area; this page used to
   // render its own and sit outside the app shell entirely.
@@ -275,7 +333,7 @@ export default function ChildJourney() {
 
         {/* ── Header ────────────────────────────────────────────────────── */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 24, gap: 16, flexWrap: "wrap" }}>
-          <div>
+          <div className="yd-page-heading">
             <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900, color: W.charcoal1, letterSpacing: -0.5 }}>
               📖 Child Journey
             </h1>
@@ -284,6 +342,10 @@ export default function ChildJourney() {
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="cj-action" onClick={() => navigate("/child-journey/media")}
+              style={{ padding: "9px 16px", borderRadius: 12, fontSize: 13, display: "flex", alignItems: "center", gap: 5 }}>
+              📸 Photos &amp; Videos
+            </button>
             <button className="cj-action" onClick={() => navigate("/child-journey/observe")}
               style={{ padding: "9px 16px", borderRadius: 12, fontSize: 13, display: "flex", alignItems: "center", gap: 5 }}>
               📝 Observation
@@ -351,8 +413,9 @@ export default function ChildJourney() {
             <select value={filterStudent} onChange={e => setFilterStudent(e.target.value)} style={{ ...INPUT, minWidth: 150 }}>
               <option value="">All Students</option>
               {students.map(s => (
-                <option key={s.id} value={s.id}>{s.name || `${s.firstName || ""} ${s.lastName || ""}`}</option>
+                <option key={s.studentId} value={s.studentId}>{s.studentName || s.studentId}</option>
               ))}
+              {studentsFailed && <option disabled>Could not load students</option>}
             </select>
             <select value={filterYear} onChange={e => setFilterYear(e.target.value)} style={{ ...INPUT, minWidth: 110 }}>
               {["2024-25","2025-26","2026-27","2027-28"].map(y => (
@@ -379,11 +442,12 @@ export default function ChildJourney() {
             </div>
             <div style={{ fontSize: 14, color: W.muted1, marginBottom: 20 }}>
               {category === "all"
-                ? "Start building each child's story with observations, artwork, and milestones."
+                ? "Start building each child's story with photos, observations, artwork, and milestones."
                 : "Entries will appear here once you add them."}
             </div>
             {category === "all" && (
               <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+                <button className="cj-action cj-action--primary" onClick={() => navigate("/child-journey/media")} style={{ padding: "9px 18px", borderRadius: 12, fontSize: 13 }}>📸 Photos &amp; Videos</button>
                 <button className="cj-action cj-action--primary" onClick={() => navigate("/child-journey/observe")} style={{ padding: "9px 18px", borderRadius: 12, fontSize: 13 }}>📝 Observation</button>
                 <button className="cj-action cj-action--primary" onClick={() => navigate("/child-journey/artwork")} style={{ padding: "9px 18px", borderRadius: 12, fontSize: 13 }}>🎨 Artwork</button>
                 <button className="cj-action cj-action--primary" onClick={() => navigate("/child-journey/milestone")} style={{ padding: "9px 18px", borderRadius: 12, fontSize: 13 }}>⭐ Milestone</button>
@@ -398,7 +462,7 @@ export default function ChildJourney() {
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14 }}>
               {entries.map(e => (
-                <EntryCard key={e.id} entry={e} onDelete={handleDelete} />
+                <EntryCard key={e.id} entry={e} photo={photoOf(e)} onDelete={handleDelete} />
               ))}
             </div>
           </>

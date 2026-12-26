@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { isBypassRole } from "../../config/permissions";
+import PlanLocked from "../../pages/PlanLocked";
 
 /**
  * ProtectedRoute — wraps any route that requires authentication.
@@ -9,16 +10,21 @@ import { isBypassRole } from "../../config/permissions";
  *   0. Loading session        → show spinner
  *   1. Not authenticated      → /login
  *   1c. School not active     → /account-blocked
+ *   1d. Policies not agreed   → /accept-terms (asked once per policy version)
  *   2. isBypassRole(role)     → GRANT immediately (developer / super_admin never blocked)
  *   3. Multi-center, no seat  → /select-center
+ *   3b. Not in the school's plan → say so, in place
  *   4. routeKey + can()=false → /unauthorized
  *   5. All checks pass        → render children
  *
  * Step 2 runs BEFORE center-selection and permission checks so developers
  * are never accidentally redirected anywhere other than their intended page.
+ *
+ * `feature` is for parent screens, which all share the "dashboard" routeKey
+ * and so cannot be told apart by it.
  */
-export default function ProtectedRoute({ children, routeKey }) {
-  const { isAuthenticated, loading, can, user, role, profileMissing, tenantBlocked } = useAuth();
+export default function ProtectedRoute({ children, routeKey, feature }) {
+  const { isAuthenticated, loading, can, user, role, profileMissing, tenantBlocked, planLocks, policyAcceptanceRequired } = useAuth();
   const location = useLocation();
 
   // ── 0. Loading ───────────────────────────────────────────────────────
@@ -53,6 +59,13 @@ export default function ProtectedRoute({ children, routeKey }) {
     return <Navigate to="/account-blocked" replace />;
   }
 
+  // ── 1d. Privacy Policy / Terms not yet agreed ───────────────────────
+  // The server decides (it never asks bypass roles), and asks again only
+  // when a policy's version changes. `from` brings them back afterwards.
+  if (policyAcceptanceRequired && location.pathname !== "/accept-terms") {
+    return <Navigate to="/accept-terms" state={{ from: location }} replace />;
+  }
+
   // ── 2. Bypass roles (developer / super_admin) ────────────────────────
   // These roles NEVER get blocked — skip every remaining check.
   if (isBypassRole(role)) {
@@ -66,6 +79,14 @@ export default function ProtectedRoute({ children, routeKey }) {
     location.pathname !== "/select-center"
   ) {
     return <Navigate to="/select-center" state={{ from: location }} replace />;
+  }
+
+  // ── 3b. Outside the school's subscription plan ───────────────────────
+  // Before step 4: the server has already removed these keys from
+  // `permissions`, and "ask your administrator for access" would be wrong.
+  const lock = planLocks?.find(l => l.feature === feature || l.routeKeys.includes(routeKey));
+  if (lock) {
+    return <PlanLocked lock={lock} />;
   }
 
   // ── 4. Route-key permission check ────────────────────────────────────

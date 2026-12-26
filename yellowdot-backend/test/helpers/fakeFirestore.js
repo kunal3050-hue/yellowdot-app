@@ -3,7 +3,7 @@
  * Firestore Admin SDK the Finance Foundation services actually use:
  * collection().doc().get/set/update, collection().add(), collection()
  * .where(...).where(...).limit(n).get(), and db.runTransaction(fn) with
- * tx.get()/tx.set()/tx.update() supporting both a DocumentReference and a
+ * tx.get()/tx.set()/tx.update()/tx.delete() supporting both a DocumentReference and a
  * (multi-)where Query as the target of tx.get().
  *
  * This exists specifically for financeBillingEngineValidation.test.js and
@@ -11,8 +11,8 @@
  * integration by running the REAL, unmodified service code end-to-end
  * (not each function mocked individually, unlike every other Finance
  * Foundation test file) against a realistic multi-step scenario. It is
- * intentionally NOT a faithful Firestore emulator: only "==" filters are
- * supported (the only operator any Finance Foundation query uses), there
+ * intentionally NOT a faithful Firestore emulator: only "==", "array-contains"
+ * and "in" filters are supported, there
  * is no real transactional isolation between concurrent callers (fine
  * for a single-threaded test), but dotted-path field keys in
  * update()/merge-set() calls (e.g. `{"financeAccount.creditBalance": 200}`,
@@ -73,8 +73,20 @@ function createFakeFirestore() {
 
   function matchesFilters(data, filters) {
     return filters.every(([field, op, value]) => {
-      if (op !== "==") throw new Error(`fakeFirestore only supports "==" filters (got "${op}" on "${field}")`);
-      return data[field] === value;
+      const v = data[field];
+      switch (op) {
+        case "==": return v === value;
+        // For the parent notification lookup (parents.studentIds) and the fee
+        // reminder pass (status in [...]).
+        case "array-contains": return Array.isArray(v) && v.includes(value);
+        case "in": return Array.isArray(value) && value.includes(v);
+        // Range filters, as Firestore applies them: a missing field never matches.
+        case "<":  return v !== undefined && v <  value;
+        case "<=": return v !== undefined && v <= value;
+        case ">":  return v !== undefined && v >  value;
+        case ">=": return v !== undefined && v >= value;
+        default: throw new Error(`fakeFirestore does not support "${op}" filters (on "${field}")`);
+      }
     });
   }
 
@@ -90,9 +102,10 @@ function createFakeFirestore() {
         return direction === "desc" ? -cmp : cmp;
       });
     }
-    let docs = entries.map(([id, data]) => ({ id, data: () => ({ ...data }) }));
+    // `ref` as on real query snapshots, so a service can write back through d.ref.
+    let docs = entries.map(([id, data]) => ({ id, ref: makeDocRef(name, id), data: () => ({ ...data }) }));
     if (limitN != null) docs = docs.slice(0, limitN);
-    return { empty: docs.length === 0, docs };
+    return { empty: docs.length === 0, size: docs.length, docs };
   }
 
   function makeQuery(name, filters, limitN, orderBy) {
@@ -124,6 +137,19 @@ function createFakeFirestore() {
         if (!coll.has(id)) throw new Error(`fakeFirestore: no document to update at ${name}/${id}`);
         coll.set(id, applyDottedFields({ ...coll.get(id) }, data));
       },
+      // Like Firestore: refuses (code 6, ALREADY_EXISTS) if the doc is there.
+      // Check and write happen in one synchronous step, so racing callers
+      // see exactly one success, as they would against the real database.
+      create: async (data) => {
+        const coll = getCollectionMap(name);
+        if (coll.has(id)) {
+          const err = new Error(`6 ALREADY_EXISTS: Document already exists: ${name}/${id}`);
+          err.code = 6;
+          throw err;
+        }
+        coll.set(id, { ...data });
+      },
+      delete: async () => { getCollectionMap(name).delete(id); },
     };
   }
 
@@ -202,6 +228,7 @@ function createFakeFirestore() {
         const coll = getCollectionMap(ref.__collection);
         coll.set(ref.id, applyDottedFields({ ...(coll.get(ref.id) || {}) }, data));
       },
+      delete: (ref) => { getCollectionMap(ref.__collection).delete(ref.id); },
     };
     return fn(tx);
   }

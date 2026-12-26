@@ -152,8 +152,32 @@ const parentRoutes           = require("./routes/parentRoutes");
 const eventRoutes            = require("./routes/eventRoutes");
 const ptmRoutes              = require("./routes/ptmRoutes");
 const incidentRoutes         = require("./routes/incidentRoutes");
+const visitorRoutes          = require("./routes/visitorRoutes");
+const consentFormRoutes      = require("./routes/consentFormRoutes");
+const languageRoutes         = require("./routes/languageRoutes");
+const lessonPlanRoutes       = require("./routes/lessonPlanRoutes");
+const assessmentRoutes       = require("./routes/assessmentRoutes");
+const enquiryRoutes          = require("./routes/enquiryRoutes");
+const reportCenterRoutes     = require("./routes/reportCenterRoutes");
+const expenseRoutes          = require("./routes/expenseRoutes");
+const multiBranchRoutes      = require("./routes/multiBranchRoutes");
+const reelRoutes             = require("./routes/reelRoutes");
+const inventoryRoutes        = require("./routes/inventoryRoutes");
+const feeAdjustmentRoutes    = require("./routes/feeAdjustmentRoutes");
+const timetableRoutes        = require("./routes/timetableRoutes");
+const staffChecklistRoutes   = require("./routes/staffChecklistRoutes");
+const transportRoutes        = require("./routes/transportRoutes");
+const hiringRoutes           = require("./routes/hiringRoutes");
+const trainingRoutes         = require("./routes/trainingRoutes");
+const vaccinationRoutes      = require("./routes/vaccinationRoutes");
+const homeActivityRoutes     = require("./routes/homeActivityRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
+const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
+const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
+const studentDocumentRoutes  = require("./routes/studentDocumentRoutes");
 const careRoutes             = require("./routes/careRoutes");
+const medicationRoutes       = require("./routes/medicationRoutes");
+const chatRoutes             = require("./routes/chatRoutes");
 const academicsRoutes        = require("./routes/academicsRoutes");
 const familyRoutes           = require("./routes/familyRoutes");
 const journeyRoutes          = require("./routes/journeyRoutes");
@@ -169,18 +193,31 @@ const performanceRoutes      = require("./routes/performanceRoutes");
 const certificateRoutes      = require("./routes/certificateRoutes");
 const billingRoutes          = require("./routes/billingRoutes");
 const billingScheduler       = require("./services/billingScheduler");
+const medicationReminders    = require("./services/medicationReminders");
+const enquiryFollowUps       = require("./services/enquiryFollowUps");
+const milestoneScheduler     = require("./services/milestoneScheduler");
+const staffChecklistScheduler = require("./services/staffChecklistScheduler");
+const reelIdeaReminders       = require("./services/reelIdeaReminders");
+const staffDevelopmentReminders = require("./services/staffDevelopmentReminders");
+const billingNotifications   = require("./services/billingNotifications");
+const vaccineReminders       = require("./services/vaccineReminders");
+const homeActivityReminders  = require("./services/homeActivityReminders");
+const homeActivitySvc        = require("./services/homeActivityService");
 
 // ── Services (for inline routes below) ────────────────────────────
 const studentSvc        = require("./services/studentService");
 const studentMedicalSvc = require("./services/studentMedicalService");
 const studentNotesSvc   = require("./services/studentNotesService");
+const studentDocSvc     = require("./services/studentDocumentService");
 const settingsSvc       = require("./services/settingsService");
+const { studentLimitFor } = require("./services/planLimits");
 const pickupAuthSvc     = require("./services/pickupAuthorizationService");
 const memoriesSvc       = require("./services/memoriesService");
 const notif             = require("./services/notificationService");
 
 // ── Auth middleware ────────────────────────────────────────────────
 const { authenticate, authorize, blockUnknown, staffOnly } = require("./middleware/authMiddleware");
+const { isBypassRole } = require("./config/permissionsBackend");
 
 // ── Mount route modules ────────────────────────────────────────────
 // Tenant management (super_admin only — no tenant enforcement needed here)
@@ -204,11 +241,35 @@ app.use(securityRoutes);
 app.use(qrRoutes);             // /api/qr/center/:centerId, /api/qr/validate
 app.use(cctvRoutes);           // /api/cctv/cameras  (CCTV V2 — metadata CRUD, no streaming)
 app.use(notificationRoutes);   // /api/parent/notifications/*  (must be before parentRoutes)
+app.use(staffNotificationRoutes); // /api/staff-notifications/*  (the staff bell)
+app.use(pushReceiptRoutes);    // /api/push-receipt  (devices report pushes; no auth, logs only)
+app.use(studentDocumentRoutes); // /api/students/:id/documents + /api/parent/child/:id/documents  (must be before parentRoutes)
 app.use(careRoutes);           // /api/care/*  (Care & Hygiene — staff only)
+app.use(medicationRoutes);     // /api/medication/*  (Medication Log — staff only)
+app.use(chatRoutes);           // /api/chat/*  (Parent Chat — staff side)
 app.use(academicsRoutes);      // /api/academics/*  (Class Management)
 app.use(eventRoutes);          // /api/events/*  (Events — staff CRUD)
 app.use(ptmRoutes);            // /api/ptm/*       (PTM — staff CRUD + slot management)
 app.use(incidentRoutes);       // /api/incidents/* (Incident Reports — staff CRUD)
+app.use(visitorRoutes);        // /api/visitors/* (Visitor Management — front desk gate log)
+app.use(consentFormRoutes);    // /api/consent-forms/* (Digital Forms & Consent — staff side)
+app.use(languageRoutes);       // /api/languages/*     (app language — own choice + school's offered languages)
+app.use(homeActivityRoutes);   // /api/home-activities/* (Home activities — weekly ideas for families)
+app.use(lessonPlanRoutes);     // /api/lesson-plans/*  (Lesson Plans & Curriculum — staff side)
+app.use(assessmentRoutes);     // /api/assessments/*   (Assessments & Progress Reports — staff side)
+app.use(enquiryRoutes);        // /api/enquiries/*     (Admissions & Enquiries — staff only)
+app.use(reportCenterRoutes);   // /api/report-center/* (Report Center — read-only reports, desktop only)
+app.use(inventoryRoutes);      // /api/inventory/* (Inventory & School Store — owners/admins, desktop only)
+app.use(expenseRoutes);        // /api/expenses/*, /api/profit/* (Expense & Profit — owners/admins, desktop only)
+app.use(reelRoutes);           // /api/reels/* (Reel Maker — owners/admins; rendered in the browser)
+app.use(multiBranchRoutes);    // /api/multi-branch/*, /api/centre-groups/* (Multi-branch dashboard — owners, desktop only)
+app.use(feeAdjustmentRoutes);  // /api/fee-adjustments/* (Discounts, Late Fees, Refunds & GST — owners/admins, desktop only)
+app.use(timetableRoutes);      // /api/timetable/*     (Timetable — admins edit, teachers view)
+app.use(staffChecklistRoutes); // /api/staff-checklists/* (Staff Checklists — staff tick, managers build)
+app.use(hiringRoutes);         // /api/hiring/*, /api/public/jobs/* (Staff Hiring — owners/admins; public apply page)
+app.use(trainingRoutes);       // /api/training/*      (Staff Training — my training, managers run it)
+app.use(transportRoutes);      // /api/transport/*     (Transport — routes, trips, live van location)
+app.use(vaccinationRoutes);    // /api/vaccination/*   (Vaccination & growth — schedule, doses, height/weight)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)
 app.use(staffRoutes);          // /api/staff/*       (Staff Management — Phase 1)
 app.use(departmentRoutes);     // /api/departments/* (Staff Management — Departments)
@@ -233,6 +294,7 @@ app.use(parentRoutes);         // /api/parent/*    (Parent Module V1 — parent-
 const { resolveContext } = require("./middleware/requestScope");
 const { checkMedicalAccess, checkNotesAccess } = require("./middleware/studentRecordAccess");
 const { checkStudentAccess } = require("./middleware/studentAccess");
+const { text } = require("./services/notificationText");
 
 // ============================================================
 // HEALTH CHECK  (public)
@@ -304,6 +366,10 @@ app.post("/add-student", authenticate, authorize("admin","center_admin","recepti
   try {
     const { schoolId, centerId, actorUserId } = resolveContext(req);
     const body = req.body || {};
+
+    const limit = await studentLimitFor(req.tenant);
+    if (limit) return res.status(409).json({ success: false, ...limit });
+
     const result = await studentSvc.create(body, { schoolId, centerId, actorUserId });
 
     // ── Auto-create Father & Mother as protected pickup persons ────
@@ -397,6 +463,9 @@ app.delete("/delete-student/:id", authenticate, authorize("admin","super_admin",
     }
 
     const { actorUserId } = resolveContext(req);
+    // First, so a failure leaves the child in place and the delete can be retried.
+    await studentDocSvc.removeAllFor({ schoolId: student.schoolId, studentId: student.studentId });
+    await homeActivitySvc.removeAllFor({ schoolId: student.schoolId, studentId: student.studentId });
     const deleted = await studentSvc.remove(req.params.id, { actorUserId });
     if (!deleted) return res.status(404).json({ success: false, message: "Student not found" });
     res.json({ success: true, message: "Student deleted successfully" });
@@ -521,39 +590,36 @@ app.get("/api/settings/users", authenticate, authorize("admin","center_admin","s
   }
 });
 
-app.post("/api/settings/users", authenticate, authorize("admin","super_admin","developer"), async (req, res) => {
-  try {
-    const { schoolId, actorUserId } = resolveContext(req);
-    const user = await settingsSvc.createUser(req.body || {}, { actorUserId });
-    res.json({ success: true, user });
-  } catch (e) {
-    if (e.code === "ROLE_NOT_ASSIGNABLE" || e.code === "DUPLICATE") {
-      return res.status(400).json({ error: e.message, field: e.field });
-    }
-    logRouteError("POST /api/settings/users", e);
-    res.status(500).json({ error: "Failed to create user", details: e.message });
-  }
+// Creating logins and changing their roles here is retired. These wrote only
+// to users/*: a person "invited" here had no employee record and no sign-in
+// account, and a role changed here never reached their employee record. The
+// Employees page (/api/staff/:id/invite, link-user, and PUT /api/staff/:id
+// for the role) is the one place for both. Answering 410 rather than removing
+// the routes keeps an old cached frontend from falling through to
+// /api/settings/:section below and writing a "users" settings section.
+const RETIRED_USERS_WRITE = {
+  error: "Logins and roles are managed on Employees now.",
+  code:  "MOVED_TO_EMPLOYEES",
+};
+app.post("/api/settings/users", authenticate, authorize("admin","super_admin","developer"), (req, res) => {
+  res.status(410).json(RETIRED_USERS_WRITE);
+});
+app.put("/api/settings/users/:id", authenticate, authorize("admin","super_admin","developer"), (req, res) => {
+  res.status(410).json(RETIRED_USERS_WRITE);
 });
 
-app.put("/api/settings/users/:id", authenticate, authorize("admin","super_admin","developer"), async (req, res) => {
+// Every section goes only to people who can open the Settings page. Everyone
+// else signed in (teachers, parents) gets the school's name and logo, which is
+// all the topbar shows.
+app.get("/api/settings", authenticate, blockUnknown, async (req, res) => {
   try {
-    const { actorUserId } = resolveContext(req);
-    const user = await settingsSvc.updateUser(req.params.id, req.body || {}, { updatedBy: actorUserId });
-    if (!user) return res.status(404).json({ error: "User not found" });
-    res.json({ success: true, user });
-  } catch (e) {
-    if (e.code === "ROLE_NOT_ASSIGNABLE" || e.code === "DUPLICATE") {
-      return res.status(400).json({ error: e.message, field: e.field });
-    }
-    logRouteError(`PUT /api/settings/users/${req.params.id}`, e);
-    res.status(500).json({ error: "Failed to update user", details: e.message });
-  }
-});
-
-app.get("/api/settings", authenticate, async (req, res) => {
-  try {
-    const settings = await settingsSvc.getAllSettings();
-    res.json(settings);
+    const { schoolId } = resolveContext(req);
+    const { role, permissions = [] } = req.user;
+    const canOpenSettings = isBypassRole(role) ||
+      (role !== "parent" && (permissions.includes("*") || permissions.includes("settings")));
+    res.json(canOpenSettings
+      ? await settingsSvc.getAllSettings(schoolId)
+      : await settingsSvc.getIdentitySettings(schoolId));
   } catch (e) {
     logRouteError("GET /api/settings", e);
     res.status(500).json({ error: "Failed to load settings", details: e.message });
@@ -562,12 +628,16 @@ app.get("/api/settings", authenticate, async (req, res) => {
 
 app.put("/api/settings/:section", authenticate, authorize("admin","super_admin","developer"), async (req, res) => {
   try {
+    const { schoolId } = resolveContext(req);
     const { section } = req.params;
     const data = req.body?.data || req.body || {};
-    if (!section || typeof data !== "object") {
+    if (!settingsSvc.isSection(section)) {
+      return res.status(400).json({ error: "Unknown settings section.", code: "UNKNOWN_SECTION" });
+    }
+    if (typeof data !== "object" || Array.isArray(data)) {
       return res.status(400).json({ error: "section param and data body are required" });
     }
-    await settingsSvc.saveSection(section, data);
+    await settingsSvc.saveSection(schoolId, section, data);
     res.json({ success: true, section });
   } catch (e) {
     logRouteError(`PUT /api/settings/${req.params.section}`, e);
@@ -605,11 +675,10 @@ app.post("/api/memories", authenticate, blockUnknown, authorize("admin","center_
     notif.notifyAsync(() => notif.fireForStudent(memory.studentId, schoolId, {
       type:     notif.TYPES.NEW_MEMORY,
       childId:  memory.studentId,
-      title:    `New memory added for ${memory.studentName || memory.studentId}`,
-      message:  `A new classroom memory has been added for ${memory.studentName || memory.studentId}.`,
+      ...text("newMemory", { name: memory.studentName || memory.studentId }),
       deepLink: "/parent-memories",
       batchKey: `memory-${schoolId}-${memory.studentId}-${memory.date || new Date().toISOString().slice(0, 10)}`,
-      batchMessageFn: (count) => `${count} new memories have been added for ${memory.studentName || memory.studentId}.`,
+      batchText: (count) => text("newMemory", { name: memory.studentName || memory.studentId, count }),
     }));
 
     res.json({ success: true, memory });
@@ -669,9 +738,24 @@ if (require.main === module) {
 
     // Inside this guard on purpose: the test suite imports `app` and must
     // never arm a timer that could raise invoices mid-run. It is also inert
-    // until a school sets settings/billing.autoGenerateDay, so arming it here
+    // until a school sets settings/billing_{schoolId}.autoGenerateDay, so arming it here
     // changes nothing by itself.
     billingScheduler.start();
+    // Same guard: tests import `app` and must never ring the staff bell.
+    medicationReminders.start();
+    enquiryFollowUps.start();
+    // Same guard: tests must never post birthdays to real Journeys.
+    milestoneScheduler.start();
+    // Same guard: tests must never ring the staff bell about checklists.
+    staffChecklistScheduler.start();
+    // Same guard: tests must never send Monday reel ideas.
+    reelIdeaReminders.start();
+    // Same guard: tests must never send training or interview reminders.
+    staffDevelopmentReminders.start();
+    billingNotifications.start();
+    // Same guard: tests must never push vaccine reminders to parents.
+    vaccineReminders.start();
+    homeActivityReminders.start();
   });
 
 }

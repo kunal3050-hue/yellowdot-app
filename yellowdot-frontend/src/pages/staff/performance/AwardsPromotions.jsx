@@ -5,9 +5,15 @@
 import { useCallback, useEffect, useState } from "react";
 import performanceService from "../../../services/performanceService";
 import staffService from "../../../services/staffService";
+import { useAuth } from "../../../contexts/AuthContext";
+import { ROUTES } from "../../../config/permissions";
 import { T } from "./_shared";
 
 export default function AwardsPromotions() {
+  // Without the manager key the API returns only this person's own records
+  // and refuses every write, so the page is read-only.
+  const { can } = useAuth();
+  const mine = !can(ROUTES.STAFF_PERFORMANCE_MANAGE);
   const [tab, setTab]         = useState("awards");
   const [awards, setAwards]   = useState([]);
   const [promotions, setProm] = useState([]);
@@ -20,13 +26,13 @@ export default function AwardsPromotions() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const [a, p, s] = await Promise.all([performanceService.listAwards(), performanceService.listPromotions(), staffService.getAll()]);
+      const [a, p, s] = await Promise.all([performanceService.listAwards(), performanceService.listPromotions(), mine ? null : staffService.getAll()]);
       if (a?.success) setAwards(a.awards || []);
       if (p?.success) setProm(p.promotions || []);
       if (s?.success) setStaff(s.staff || []);
     } catch (err) { setError(err.response?.data?.error || err.message); }
     finally { setLoading(false); }
-  }, []);
+  }, [mine]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
@@ -54,14 +60,14 @@ export default function AwardsPromotions() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <div>
           <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>Awards & Promotions</h1>
+          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>{mine ? "My Awards & Promotions" : "Awards & Promotions"}</h1>
         </div>
-        <button
+        {!mine && <button
           onClick={() => setModal(tab === "awards"
             ? { type: "award",     data: { staffId: "", title: "", category: "recognition", awardedOn: new Date().toISOString().slice(0,10), citation: "" } }
             : { type: "promotion", data: { staffId: "", effectiveDate: new Date().toISOString().slice(0,10), toDesignation: "", salaryChange: 0, citation: "" } })}
           style={btn(T.gold, "#1E1E1E")}
-        >+ Add {tab === "awards" ? "Award" : "Promotion"}</button>
+        >+ Add {tab === "awards" ? "Award" : "Promotion"}</button>}
       </div>
 
       {error && <div style={errorBox}>{error}</div>}
@@ -93,7 +99,7 @@ export default function AwardsPromotions() {
                     <td style={td}>{a.category}</td>
                     <td style={{ ...td, maxWidth: 320, whiteSpace: "normal" }}>{a.citation || "—"}</td>
                     <td style={{ ...td, textAlign: "right" }}>
-                      <button onClick={() => removeRow("award", a.awardId)} style={{ ...mini(), color: T.red, borderColor: `${T.red}55` }}>Delete</button>
+                      {!mine && <button onClick={() => removeRow("award", a.awardId)} style={{ ...mini(), color: T.red, borderColor: `${T.red}55` }}>Delete</button>}
                     </td>
                   </tr>
                 ))}
@@ -116,7 +122,7 @@ export default function AwardsPromotions() {
                     <td style={td}>{p.salaryChange ? `₹ ${p.salaryChange.toLocaleString("en-IN")}` : "—"}</td>
                     <td style={{ ...td, maxWidth: 280, whiteSpace: "normal" }}>{p.citation || "—"}</td>
                     <td style={{ ...td, textAlign: "right" }}>
-                      <button onClick={() => removeRow("promotion", p.promotionId)} style={{ ...mini(), color: T.red, borderColor: `${T.red}55` }}>Delete</button>
+                      {!mine && <button onClick={() => removeRow("promotion", p.promotionId)} style={{ ...mini(), color: T.red, borderColor: `${T.red}55` }}>Delete</button>}
                     </td>
                   </tr>
                 ))}

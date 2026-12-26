@@ -46,3 +46,9 @@ export async function getParentJourney({ childId, kind, academicYear, limit } = 
 }
 
 export default { getEntries, createEntry, updateEntry, deleteEntry, getParentJourney };
+
+// Staff: photos/videos (already in Storage) tagged to several children at once
+export async function createMediaBatch(payload) {
+  const { data } = await api.post("/api/journey/media", payload);
+  return data;
+}

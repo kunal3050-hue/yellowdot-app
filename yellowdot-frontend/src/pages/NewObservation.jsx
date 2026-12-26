@@ -5,7 +5,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { createEntry } from "../services/journeyService";
-import { api } from "../services/authService";
+import { getStudents } from "../services/studentService";
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const W = {
@@ -52,12 +52,12 @@ export default function NewObservation() {
   const [error,       setError]       = useState(null);
 
   useEffect(() => {
-    api.get("/api/students")
-      .then(r => setStudents(r.data?.students || []))
-      .catch(() => {});
+    getStudents()
+      .then(list => setStudents(list.filter(s => (s.status || "Active") === "Active")))
+      .catch(() => setError("Could not load the student list. Please refresh the page and try again."));
   }, []);
 
-  const selectedStudent = students.find(s => s.id === studentId);
+  const selectedStudent = students.find(s => s.studentId === studentId);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -71,9 +71,7 @@ export default function NewObservation() {
     try {
       await createEntry({
         studentId,
-        studentName: selectedStudent
-          ? (selectedStudent.name || `${selectedStudent.firstName || ""} ${selectedStudent.lastName || ""}`.trim())
-          : "",
+        studentName: selectedStudent?.studentName || "",
         kind:            "observation",
         sourceModule:    "observation",
         domain,
@@ -121,7 +119,7 @@ export default function NewObservation() {
 
       <div className="no-page" style={{ padding: "32px 28px", maxWidth: 680, margin: "0 auto" }}>
         {/* ── Header ──────────────────────────────────────────────────────── */}
-        <div style={{ marginBottom: 28 }}>
+        <div className="yd-page-heading" style={{ marginBottom: 28 }}>
           <button
             onClick={() => navigate("/child-journey")}
             style={{ background: "none", border: "none", cursor: "pointer", color: W.muted1, fontSize: 13, fontWeight: 600, padding: 0, marginBottom: 12, display: "flex", alignItems: "center", gap: 4 }}>
@@ -142,8 +140,8 @@ export default function NewObservation() {
             <select value={studentId} onChange={e => setStudentId(e.target.value)} style={INPUT} required>
               <option value="">Select a student…</option>
               {students.map(s => (
-                <option key={s.id} value={s.id}>
-                  {s.name || `${s.firstName || ""} ${s.lastName || ""}`.trim() || s.id}
+                <option key={s.studentId} value={s.studentId}>
+                  {s.studentName || s.studentId}
                 </option>
               ))}
             </select>
@@ -158,7 +156,7 @@ export default function NewObservation() {
           {/* ── Developmental domain ──────────────────────────────────────── */}
           <div>
             <label style={LABEL}>Developmental Domain *</label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
+            <div className="yd-tiles" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
               {DOMAINS.map(d => {
                 const selected = domain === d.id;
                 return (
