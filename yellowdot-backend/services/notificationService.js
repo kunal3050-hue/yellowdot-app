@@ -30,7 +30,7 @@
 
 const { db } = require("../firebaseAdmin");
 const { getMessaging } = require("firebase-admin/messaging");
-const { webPushMessage, newPushId } = require("./pushMessage");
+const { webPushMessage, newPushId, isDeadToken, DEAD_TOKEN } = require("./pushMessage");
 const { FieldValue } = require("firebase-admin/firestore");
 const { render, localise, text } = require("./notificationText");
 const languageSvc = require("./languageService");
@@ -225,12 +225,6 @@ async function getAllParents(schoolId = SCHOOL_ID) {
     .get();
   return snap.docs.map(d => ({ uid: d.id, ...d.data() }));
 }
-
-// FCM's answer for a token that will never work again.
-const DEAD_TOKEN = new Set([
-  "messaging/registration-token-not-registered",
-  "messaging/invalid-registration-token",
-]);
 
 // ── Each parent's language (module 62) ───────────────────────────
 // Their own choice if the school still offers it, else the school default.
@@ -466,8 +460,15 @@ async function markAllRead(parentId) {
 // This device is added to the parent's others (phone, tablet, laptop) and
 // taken from any other parent: a phone handed on must not keep getting alerts
 // about the previous parent's child.
+// Resolves to false, storing nothing, when FCM has already cancelled the token:
+// the app must then get a new one (frontend services/pushDevice.js).
 async function storeFcmToken(parentId, fcmToken) {
-  if (!parentId || !fcmToken) return;
+  if (!parentId || !fcmToken) return false;
+  if (await isDeadToken(messaging(), fcmToken)) {
+    console.warn(`[push] expired registration refused to=parent parent=${parentId}`);
+    await forgetToken(parentId, fcmToken);
+    return false;
+  }
   const parents = db.collection("parents");
   const [inList, single] = await Promise.all([
     parents.where("fcmTokens", "array-contains", fcmToken).get(),
@@ -487,6 +488,7 @@ async function storeFcmToken(parentId, fcmToken) {
       fcmTokenUpdatedAt: nowISO(),
     });
   });
+  return true;
 }
 
 /** Signing out on a device: it gets no more of this parent's alerts. */

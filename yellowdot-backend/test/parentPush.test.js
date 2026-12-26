@@ -17,8 +17,8 @@ let seq = 0;
 let sent = [];
 let refuse = {};     // token -> FCM error code
 notif.setMessagingForTests(() => ({
-  async send(msg) {
-    sent.push(msg);
+  async send(msg, dryRun) {
+    if (!dryRun) sent.push(msg);
     if (refuse[msg.token]) throw Object.assign(new Error("refused"), { code: refuse[msg.token] });
     return "ok";
   },
@@ -115,6 +115,23 @@ test("reopening the app does not add the device twice; the newest few are kept",
   for (let i = 0; i < notif.MAX_DEVICES + 1; i++) await notif.storeFcmToken(f.uid, f.tok(i));
   await notif.storeFcmToken(f.uid, f.tok(notif.MAX_DEVICES));
   assert.deepEqual((await f.doc()).fcmTokens, [1, 2, 3, 4, 5].map(f.tok));
+});
+
+test("a phone that comes back with a cancelled registration is told so, and nothing is sent", async () => {
+  const f = await family();
+  assert.equal(await notif.storeFcmToken(f.uid, f.tok("phone")), true);
+  refuse[f.tok("phone")] = DEAD;
+  assert.equal(await notif.storeFcmToken(f.uid, f.tok("phone")), false);
+  assert.deepEqual((await f.doc()).fcmTokens, []);
+  assert.equal(await notif.storeFcmToken(f.uid, f.tok("renewed")), true);
+  assert.deepEqual((await f.doc()).fcmTokens, [f.tok("renewed")]);
+  assert.deepEqual(sent, []);
+});
+
+test("FCM being unreachable does not turn a phone away", async () => {
+  const f = await family();
+  refuse[f.tok("phone")] = "messaging/server-unavailable";
+  assert.equal(await notif.storeFcmToken(f.uid, f.tok("phone")), true);
 });
 
 test("signing out removes only that device", async () => {

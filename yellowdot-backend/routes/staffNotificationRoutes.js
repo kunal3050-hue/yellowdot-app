@@ -62,7 +62,14 @@ const device = (fn) => handle(async (req, res, me) => {
   res.json({ success: true, stored: me ? await fn({ userId: me.userId, token }) : false });
 });
 
-router.post(`${BASE}/fcm-token`, device(devices.storeToken));
+router.post(`${BASE}/fcm-token`, handle(async (req, res, me) => {
+  const { token } = req.body || {};
+  if (typeof token !== "string" || !token) return res.status(400).json({ error: "token is required." });
+  // expired: FCM has cancelled this token; the app gets a new one and tries again.
+  const expired = me ? await devices.dropIfExpired({ userId: me.userId, token }) : false;
+  const stored = me && !expired ? await devices.storeToken({ userId: me.userId, token }) : false;
+  res.json({ success: true, stored, expired });
+}));
 router.delete(`${BASE}/fcm-token`, device(devices.removeToken));
 
 module.exports = router;
