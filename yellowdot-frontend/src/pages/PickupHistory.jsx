@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import pickupHistoryService from "../services/pickupHistoryService";
+import { schoolToday } from "../utils/schoolDate";
 
 // -- SVG Icons (no emoji - encoding-safe) ----------------------------------
 const Svg = ({ d, size = 16, ...p }) => (
@@ -24,6 +26,11 @@ const IconCar     = () => <Svg d={<><path d="M3 10l1.5-4.5A1 1 0 015.4 5h5.2a1 1
 const STATUS_CONFIG = {
   "Authorized": {
     label: "Authorized", dot: "bg-emerald-400",
+    chip: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    row: "", icon: <IconCheck size={11} />,
+  },
+  "Parent_Approved": {
+    label: "Parent approved", dot: "bg-emerald-400",
     chip: "bg-emerald-50 text-emerald-700 border-emerald-200",
     row: "", icon: <IconCheck size={11} />,
   },
@@ -114,7 +121,7 @@ function EventCard({ entry, onViewSelfie }) {
   const cfg = STATUS_CONFIG[entry.approvalStatus] || STATUS_CONFIG["Authorized"];
 
   return (
-    <div className={`bg-white rounded-2xl border border-gray-100 p-5 flex items-center gap-5 hover:shadow-sm transition-all ${
+    <div className={`bg-white rounded-2xl border border-gray-100 p-5 flex flex-wrap items-center gap-x-5 gap-y-3 hover:shadow-sm transition-all ${
       entry.approvalStatus === "Unauthorized"         ? "border-rose-100"  :
       entry.approvalStatus === "Emergency_Authorized" ? "border-amber-100" : ""
     }`}>
@@ -135,7 +142,7 @@ function EventCard({ entry, onViewSelfie }) {
       </div>
 
       {/* Pickup person */}
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-[7rem]">
         <p className="text-sm font-bold text-gray-800 truncate">
           {entry.pickupName || <span className="text-gray-400 italic font-normal">Unknown person</span>}
         </p>
@@ -170,17 +177,21 @@ function EventCard({ entry, onViewSelfie }) {
 }
 
 // -- Main ------------------------------------------------------------------
-const STATUSES = ["", "Authorized", "Emergency_Authorized", "Unauthorized"];
+const STATUSES = ["", "Authorized", "Parent_Approved", "Emergency_Authorized", "Unauthorized"];
 
 export default function PickupHistory() {
   const mountedRef  = useRef(true);
   const fetchingRef = useRef(false);
 
+  // Opened from a child on the Gate Register: that child, every day.
+  const [searchParams] = useSearchParams();
+  const forStudent = searchParams.get("studentId") || "";
+
   const [entries,       setEntries      ] = useState([]);
   const [loading,       setLoading      ] = useState(true);
   const [seeEntryId,    setSeeEntry     ] = useState(null);
-  const [date,          setDate         ] = useState(new Date().toISOString().slice(0, 10));
-  const [studentSearch, setStudentSearch] = useState("");
+  const [date,          setDate         ] = useState(forStudent ? "" : schoolToday());
+  const [studentSearch, setStudentSearch] = useState(forStudent);
   const [statusFilter,  setStatusFilter ] = useState("");
 
   useEffect(() => {
@@ -200,9 +211,9 @@ export default function PickupHistory() {
       let data = result.entries || [];
 
       if (date) {
-        const [y, m, d] = date.split("-");
-        const indiaDate = `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y}`;
-        data = data.filter(e => e.date === indiaDate);
+        // Stored as YYYY-MM-DD; the earliest records used DD/MM/YYYY.
+        const oldStyle = date.split("-").reverse().join("/");
+        data = data.filter(e => e.date === date || e.date === oldStyle);
       }
       if (studentSearch.trim()) {
         const q = studentSearch.trim().toLowerCase();
@@ -223,7 +234,7 @@ export default function PickupHistory() {
 
   useEffect(() => { fetchHistory(); }, [fetchHistory]);
 
-  const authorized = entries.filter(e => e.approvalStatus === "Authorized").length;
+  const authorized = entries.filter(e => e.approvalStatus === "Authorized" || e.approvalStatus === "Parent_Approved").length;
   const emergency  = entries.filter(e => e.approvalStatus === "Emergency_Authorized").length;
   const blocked    = entries.filter(e => e.approvalStatus === "Unauthorized").length;
 
@@ -234,7 +245,7 @@ export default function PickupHistory() {
       )}
 
       {/* Sidebar */}
-      <div className="w-[220px] flex-shrink-0 bg-white border-r border-gray-100 flex flex-col h-full">
+      <div className="w-[220px] flex-shrink-0 bg-white border-r border-gray-100 hidden md:flex flex-col h-full">
         {/* Quick stats */}
         <div className="p-4 flex-1">
           <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1 mb-3">Today</p>
@@ -265,11 +276,11 @@ export default function PickupHistory() {
       </div>
 
       {/* Main */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
 
         {/* Header */}
-        <div className="bg-white border-b border-gray-100 px-8 py-5 flex items-center justify-between flex-shrink-0">
-          <div>
+        <div className="bg-white border-b border-gray-100 px-4 md:px-8 py-5 flex items-center justify-between flex-shrink-0">
+          <div className="yd-page-heading">
             <h2 className="text-2xl font-black text-gray-900">Pickup History</h2>
             <p className="text-gray-400 text-sm mt-0.5">
               Verification log for all child pickups
@@ -283,7 +294,7 @@ export default function PickupHistory() {
         </div>
 
         {/* Filters */}
-        <div className="bg-white border-b border-gray-100 px-8 py-3 flex items-center gap-5 flex-shrink-0 flex-wrap">
+        <div className="bg-white border-b border-gray-100 px-4 md:px-8 py-3 flex items-center gap-3 md:gap-5 flex-shrink-0 flex-wrap">
           <div className="flex items-center gap-2">
             <span className="text-gray-400"><IconCalendar size={14} /></span>
             <input type="date" value={date} onChange={e => setDate(e.target.value)}
@@ -298,7 +309,7 @@ export default function PickupHistory() {
               <option key={s} value={s}>{STATUS_CONFIG[s]?.label || s}</option>
             ))}
           </select>
-          <div className="flex items-center gap-2 flex-1 max-w-xs">
+          <div className="flex items-center gap-2 flex-1 min-w-[180px] max-w-xs">
             <span className="text-gray-400"><IconSearch size={14} /></span>
             <input
               value={studentSearch}
@@ -311,7 +322,7 @@ export default function PickupHistory() {
         </div>
 
         {/* Events */}
-        <div className="flex-1 overflow-auto p-6">
+        <div className="flex-1 overflow-auto p-4 md:p-6">
           {loading ? (
             <div className="space-y-3">
               {[...Array(5)].map((_, i) => (

@@ -1,0 +1,52 @@
+/* "Not getting alerts?" — components/PushHelp.jsx */
+
+.yd-ph-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 6px; border: none; border-radius: 6px; background: none;
+  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--yd-text, #3F3F46); cursor: pointer;
+}
+.yd-ph-link:hover { background: var(--yd-soft, #F4F4F5); }
+.yd-ph-link:focus-visible { outline: 2px solid var(--yd-yellow-dark, #CA8A04); outline-offset: 1px; }
+
+.yd-ph-backdrop {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(24, 24, 27, 0.45);
+}
+.yd-ph-sheet {
+  box-sizing: border-box; width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto;
+  padding: 16px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-radius: 18px 18px 0 0; background: var(--yd-surface, #FFFFFF); color: var(--yd-text, #3F3F46);
+  font-size: 14px; line-height: 1.5;
+}
+@media (min-width: 720px) {
+  .yd-ph-backdrop { align-items: center; }
+  .yd-ph-sheet { border-radius: 16px; }
+}
+
+.yd-ph-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.yd-ph-head h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--yd-charcoal, #18181B); }
+.yd-ph-close { display: flex; padding: 6px; border: none; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.yd-ph-close:hover { background: var(--yd-soft, #F4F4F5); }
+
+.yd-ph-status { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; }
+.yd-ph-status--good { background: var(--yd-success-soft, #DCFCE7); color: #166534; }
+.yd-ph-status--warn { background: var(--yd-warning-soft, #FEF3C7); color: #92400E; }
+.yd-ph-status--bad  { background: var(--yd-danger-soft, #FEE2E2);  color: #991B1B; }
+
+.yd-ph-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.yd-ph-tab {
+  padding: 6px 12px; border: 1px solid var(--yd-border-light, #E4E4E7); border-radius: 999px;
+  background: none; font: inherit; font-size: 13px; font-weight: 600; color: inherit; cursor: pointer;
+}
+.yd-ph-tab--on { background: var(--yd-charcoal, #18181B); border-color: var(--yd-charcoal, #18181B); color: #FFFFFF; }
+
+.yd-ph-steps { margin: 0 0 10px; padding-left: 20px; }
+.yd-ph-steps li + li { margin-top: 8px; }
+.yd-ph-note { margin: 0 0 12px; font-size: 13px; color: var(--yd-muted, #71717A); }
+.yd-ph-sub { margin: 4px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--yd-muted, #71717A); }
+
+.yd-ph-brand { border-top: 1px solid var(--yd-border-light, #E4E4E7); }
+.yd-ph-brand summary { padding: 10px 2px; font-weight: 600; cursor: pointer; }
+.yd-ph-brand ul { margin: 0 0 10px; padding-left: 20px; font-size: 13.5px; }
+.yd-ph-brand li + li { margin-top: 6px; }

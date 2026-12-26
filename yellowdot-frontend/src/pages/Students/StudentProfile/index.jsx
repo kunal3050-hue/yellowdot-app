@@ -9,6 +9,7 @@
  * ─────────────────────────────────────────────────────────────────
  */
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   User, IdCard, Users, CalendarCheck, Car, HeartPulse, FileText,
   Activity, StickyNote, Utensils, Moon,
@@ -42,7 +43,10 @@ const TABS = [
 
 export default function StudentProfile({ studentId, students, onEdit, onDelete, onRefresh, toast, canEdit = true, canDelete = true, onBack = null }) {
   const student = students.find(s => (s.Student_ID || s.id) === studentId);
-  const [activeTab, setActiveTab] = useState("overview");
+  // ?tab= lets another screen open a child straight on, say, their attendance.
+  const [searchParams] = useSearchParams();
+  const asked = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState(TABS.some(t => t.id === asked) ? asked : "overview");
 
   if (!student) {
     return (
@@ -92,7 +96,7 @@ export default function StudentProfile({ studentId, students, onEdit, onDelete, 
         {activeTab === "attendance" && <AttendanceCard  student={student} />}
         {activeTab === "pickup"     && <PickupCard      student={student} toast={toast} />}
         {activeTab === "medical"    && <MedicalCard     student={student} toast={toast} />}
-        {activeTab === "documents"  && <DocumentsCard   student={student} toast={toast} />}
+        {activeTab === "documents"  && <DocumentsCard   key={student.Student_ID} student={student} toast={toast} />}
         {activeTab === "journey"    && <JourneyTimeline student={student} />}
         {activeTab === "notes"      && <StudentNotes    student={student} toast={toast} />}
         {activeTab === "food"       && <FoodCard        student={student} />}

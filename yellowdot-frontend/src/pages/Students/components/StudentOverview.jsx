@@ -7,16 +7,19 @@
 import { Phone } from "lucide-react";
 import { Avatar, StatusBadge, Button, Card } from "../../../components/ui";
 import { calcAge } from "../shared";
+import { useIsMobile } from "../../../hooks/useIsMobile";
 
 export default function StudentOverview({ student, onEdit, canEdit = true }) {
+  const isMobile = useIsMobile();
   const parents = [
     { role: "Father", name: student.Father_Name, phone: student.Father_WhatsApp },
     { role: "Mother", name: student.Mother_Name, phone: student.Mother_WhatsApp },
   ].filter(p => p.name);
 
   return (
-    <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
-      <Card>
+    <div style={{ padding: isMobile ? 16 : 20, display: "flex", flexDirection: "column", gap: 16 }}>
+      {/* On a phone the profile header directly above already says all of this. */}
+      {!isMobile && <Card>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <Avatar name={student.Student_Name} photoUrl={student.Profile_Image} size={64} shape="square" />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -32,7 +35,7 @@ export default function StudentOverview({ student, onEdit, canEdit = true }) {
             )}
           </div>
         </div>
-      </Card>
+      </Card>}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10 }}>
         {[

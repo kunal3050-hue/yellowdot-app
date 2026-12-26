@@ -1,8 +1,15 @@
-import { useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { getAuth, signOut } from "firebase/auth";
 import Sidebar from "../components/common/Sidebar";
 import Topbar from "../components/Topbar";
 import { ToastProvider } from "../components/ui";
+import SplashScreen from "../components/SplashScreen";
+import { useAuth } from "../contexts/AuthContext";
+import { useIsMobile } from "../hooks/useIsMobile";
+import MobileBar from "../staffMobile/components/MobileBar";
+import StaffDock from "../staffMobile/components/StaffDock";
+import { MobileFrameContext, isFocusedPath, titleForPath, titleIdForPath } from "../staffMobile/mobileFrame";
 
 function ImpersonationBanner() {
   const tenantId = sessionStorage.getItem("yd_impersonating_tenant");
@@ -32,28 +39,61 @@ function ImpersonationBanner() {
   );
 }
 
+/**
+ * On a phone the sidebar and web topbar give way to a slim title bar and the
+ * staff app's Home / Care / Profile dock. Both forms keep the page in the same
+ * place in the tree, so turning a phone sideways does not lose a half-filled form.
+ */
 function MainLayout({ children }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const { pathname } = useLocation();
+  const { role } = useAuth();
+  const isPhoneApp = useIsMobile() && role !== "parent";   // the dock is staff-only
+  const showDock = isPhoneApp && !isFocusedPath(pathname);
+
+  const [actionsSlot, setActionsSlot] = useState(null);
+  const title = titleForPath(pathname);
+  const frame = useMemo(
+    () => (isPhoneApp ? { title, actionsSlot } : null),
+    [isPhoneApp, title, actionsSlot]
+  );
+
+  // Each screen opens at its top; the scroll area outlives the route change.
+  const scrollRef = useRef(null);
+  useEffect(() => {
+    if (isPhoneApp && scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [pathname, isPhoneApp]);
 
   return (
     <ToastProvider>
-      <div className="yd-page">
-        {/* Sidebar — mobile overlay handled inside via `mobileSidebarOpen` */}
-        <Sidebar
-          mobileOpen={mobileSidebarOpen}
-          onMobileClose={() => setMobileSidebarOpen(false)}
-        />
+      <MobileFrameContext.Provider value={frame}>
+        <div className={`yd-page${isPhoneApp ? " yd-app-frame" : ""}${showDock ? " yd-app-frame--dock" : ""}`}>
+          {/* Sidebar — mobile overlay handled inside via `mobileSidebarOpen` */}
+          {!isPhoneApp && (
+            <Sidebar
+              mobileOpen={mobileSidebarOpen}
+              onMobileClose={() => setMobileSidebarOpen(false)}
+            />
+          )}
 
-        {/* Content column: topbar + scrollable content */}
-        <div className="yd-content">
-          <ImpersonationBanner />
-          <Topbar onMenuToggle={() => setMobileSidebarOpen(o => !o)} />
+          {/* Content column: topbar + scrollable content */}
+          <div className="yd-content">
+            <ImpersonationBanner />
+            {isPhoneApp
+              ? <MobileBar title={title} titleId={titleIdForPath(pathname)} slotRef={setActionsSlot} />
+              : <Topbar onMenuToggle={() => setMobileSidebarOpen(o => !o)} />}
 
-          <div className="yd-scroll-area">
-            {children}
+            <div className="yd-scroll-area" ref={scrollRef}>
+              {/* A module's code loads inside the frame, so the bars stay put. */}
+              <Suspense fallback={isPhoneApp ? <div className="yd-app-loading" role="status" aria-label="Loading" /> : <SplashScreen />}>
+                {children}
+              </Suspense>
+            </div>
           </div>
+
+          {showDock && <StaffDock activeTab={/^\/(profile|settings\/security)$/.test(pathname) ? "profile" : "care"} />}
         </div>
-      </div>
+      </MobileFrameContext.Provider>
     </ToastProvider>
   );
 }

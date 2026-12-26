@@ -5,9 +5,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import performanceService, { REVIEW_STATUS_META } from "../../../services/performanceService";
 import staffService from "../../../services/staffService";
+import { useAuth } from "../../../contexts/AuthContext";
+import { ROUTES } from "../../../config/permissions";
 import { T, pillStyle } from "./_shared";
 
 export default function PerformanceReviews() {
+  // Without the manager key the API returns only this person's own records
+  // (and no drafts), and refuses every write — so the page is read-only.
+  const { can } = useAuth();
+  const mine = !can(ROUTES.STAFF_PERFORMANCE_MANAGE);
   const [reviews, setReviews]   = useState([]);
   const [staff, setStaff]       = useState([]);
   const [kpis, setKpis]         = useState([]);
@@ -22,7 +28,7 @@ export default function PerformanceReviews() {
     try {
       const [r, s, k] = await Promise.all([
         performanceService.listReviews(),
-        staffService.getAll(),
+        mine ? Promise.resolve(null) : staffService.getAll(),
         performanceService.listKpis({ active: true }),
       ]);
       if (r?.success) setReviews(r.reviews || []);
@@ -30,7 +36,7 @@ export default function PerformanceReviews() {
       if (k?.success) setKpis(k.kpis || []);
     } catch (err) { setError(err.response?.data?.error || err.message); }
     finally { setLoading(false); }
-  }, []);
+  }, [mine]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
@@ -71,9 +77,9 @@ export default function PerformanceReviews() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <div>
           <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>Reviews ({filtered.length})</h1>
+          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>{mine ? "My Reviews" : "Reviews"} ({filtered.length})</h1>
         </div>
-        <button onClick={openCreate} style={btn(T.gold, "#1E1E1E")}>+ New Review</button>
+        {!mine && <button onClick={openCreate} style={btn(T.gold, "#1E1E1E")}>+ New Review</button>}
       </div>
 
       {error && <div style={errorBox}>{error}</div>}
@@ -84,10 +90,12 @@ export default function PerformanceReviews() {
           <option value="">All statuses</option>
           {Object.entries(REVIEW_STATUS_META).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
         </select>
-        <select value={filter.staffId} onChange={(e) => setFilter(f => ({ ...f, staffId: e.target.value }))} style={inp}>
-          <option value="">All staff</option>
-          {staff.map(s => <option key={s.staffId} value={s.staffId}>{s.displayName}</option>)}
-        </select>
+        {!mine && (
+          <select value={filter.staffId} onChange={(e) => setFilter(f => ({ ...f, staffId: e.target.value }))} style={inp}>
+            <option value="">All staff</option>
+            {staff.map(s => <option key={s.staffId} value={s.staffId}>{s.displayName}</option>)}
+          </select>
+        )}
       </div>
 
       <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 14, boxShadow: T.shadow, overflow: "hidden" }}>
@@ -122,7 +130,7 @@ export default function PerformanceReviews() {
                     <td style={td}>{r.updatedAt ? r.updatedAt.slice(0, 10) : "—"}</td>
                     <td style={{ ...td, textAlign: "right" }}>
                       <button onClick={() => openEdit(r)} style={mini()}>Open</button>
-                      <button onClick={() => remove(r)} style={{ ...mini(), color: T.red, borderColor: `${T.red}55` }}>Delete</button>
+                      {!mine && <button onClick={() => remove(r)} style={{ ...mini(), color: T.red, borderColor: `${T.red}55` }}>Delete</button>}
                     </td>
                   </tr>
                 );
@@ -139,6 +147,7 @@ export default function PerformanceReviews() {
               {editor.mode === "create" ? "New Performance Review" : `Review: ${editor.data.displayName || ""} · ${editor.data.period}`}
             </h2>
 
+            <fieldset disabled={mine} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             {editor.mode === "create" && (
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 14 }}>
                 <label style={lblBlock}>
@@ -196,10 +205,11 @@ export default function PerformanceReviews() {
               <label style={lblBlock}><span style={lblText}>Areas to Improve</span><textarea rows={3} value={editor.data.improvements} onChange={(e) => setEdit("improvements", e.target.value)} style={{ ...inp, fontFamily: "inherit" }} /></label>
             </div>
             <label style={{ ...lblBlock, marginTop: 12 }}><span style={lblText}>Overall Comment</span><textarea rows={3} value={editor.data.comment} onChange={(e) => setEdit("comment", e.target.value)} style={{ ...inp, fontFamily: "inherit" }} /></label>
+            </fieldset>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 18, borderTop: `1px solid ${T.border}`, paddingTop: 14 }}>
-              <button onClick={() => setEditor(null)} style={btn(T.surface, T.text, T.border)}>Cancel</button>
-              <button onClick={save} disabled={saving} style={btn(T.gold, "#1E1E1E")}>{saving ? "Saving…" : "Save Review"}</button>
+              <button onClick={() => setEditor(null)} style={btn(T.surface, T.text, T.border)}>{mine ? "Close" : "Cancel"}</button>
+              {!mine && <button onClick={save} disabled={saving} style={btn(T.gold, "#1E1E1E")}>{saving ? "Saving…" : "Save Review"}</button>}
             </div>
           </div>
         </div>

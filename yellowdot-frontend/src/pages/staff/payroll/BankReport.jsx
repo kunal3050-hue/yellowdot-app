@@ -5,13 +5,17 @@
  * payrollService.bankReport call.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import payrollService from "../../../services/payrollService";
 import { PageShell, PageHeader, DataTable, Select } from "../../../components/ui";
 import { inr, monthName } from "./_shared";
 
 export default function BankReport() {
   const [runs, setRuns]   = useState([]);
-  const [runId, setRunId] = useState("");
+  const navigate = useNavigate();
+  const [sp]     = useSearchParams();
+  // Opened from a run's "Bank Report" button, which passes that run.
+  const [runId, setRunId] = useState(sp.get("runId") || "");
   const [data, setData]   = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -55,6 +59,8 @@ export default function BankReport() {
         <PageHeader
           title="Bank Transfer Report"
           tag="Payroll"
+          backLabel="Back to Run"
+          onBack={() => navigate(data?.run ? `/staff/payroll/run?year=${data.run.year}&month=${data.run.month}` : "/staff/payroll/run")}
           actions={
             <div style={{ minWidth: 240 }}>
               <Select value={runId} onChange={(e) => setRunId(e.target.value)} options={runOptions} placeholder="Select run…" />

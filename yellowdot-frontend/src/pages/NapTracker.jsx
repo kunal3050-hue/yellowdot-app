@@ -2,12 +2,16 @@ import { useState, useEffect, useCallback, useRef, useReducer, useMemo } from "r
 import napService from "../services/napService";
 import { useAuth } from "../contexts/AuthContext";
 import { useNow } from "../hooks/useNow";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { classesOf } from "../staffMobile/components/PhoneUI";
+import PhoneNaps from "../staffMobile/screens/PhoneNaps";
+import ChildFace from "../components/ui/ChildFace";
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../i18n/values";
 
 // ─────────────────────────────────────────────────────────────────
 // CONSTANTS
 // ─────────────────────────────────────────────────────────────────
-
-const CLASSES = ["All", "Playgroup", "Nursery", "Junior K.G.", "Senior K.G.", "Daycare"];
 
 const MOODS = [
   { value: "Refreshed", emoji: "😊" },
@@ -322,6 +326,7 @@ function useToast() {
 
 export default function NapTracker() {
   const { canDo } = useAuth();
+  const isMobile = useIsMobile();
   const perm = { mark: canDo("nap_tracking", "mark") };
 
   // ── Filters
@@ -355,6 +360,7 @@ export default function NapTracker() {
   useEffect(() => { const id = setInterval(tick, 1000); return () => clearInterval(id); }, []); // eslint-disable-line
 
   const toast = useToast();
+  const { t } = useTranslation("staff");
 
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   useEffect(() => { boot(); }, []); // eslint-disable-line
@@ -376,7 +382,7 @@ export default function NapTracker() {
       setStats(statsRes ?? { currentlySleeping:0, totalNapsToday:0, avgDurationMinutes:0 });
     } catch {
       if (!mountedRef.current) return;
-      setBootError(true); toast.error("Could not connect to the server.");
+      setBootError(true); toast.error(t("naps.connectFailed"));
     } finally {
       if (mountedRef.current) setLoading(false);
     }
@@ -393,7 +399,7 @@ export default function NapTracker() {
       setHistory(Array.isArray(histRes) ? histRes : []);
       setStats(s => statsRes ?? s);
     } catch {
-      if (mountedRef.current) toast.error("Failed to load history for this date.");
+      if (mountedRef.current) toast.error(t("naps.historyFailed"));
     } finally {
       if (mountedRef.current) setHistLoading(false);
     }
@@ -413,19 +419,21 @@ export default function NapTracker() {
       setHistory(Array.isArray(histRes)      ? histRes   : []);
       setStats(s => statsRes ?? s);
     } catch {
-      if (mountedRef.current) toast.error("Sync failed — pull down to refresh.");
+      if (mountedRef.current) toast.error(t("naps.syncFailed"));
     } finally {
       refreshingRef.current = false;
     }
   }
 
   // ── Derived lists
+  const classes = useMemo(() => classesOf(students), [students]);
   const visibleStudents = students
     .filter(s => (s.Status || s.status || "Active") === "Active")
     .filter(s => cls === "All" || scls(s) === cls)
     .filter(s => !studentSearch || sname(s).toLowerCase().includes(studentSearch.toLowerCase()));
 
   const isSleeping   = s => activeNaps.some(n => n.student_id === sid(s) || n.studentId === sid(s));
+  const photoOf = nap => students.find(s => sid(s) === (nap.student_id || nap.studentId))?.Profile_Image;
   const awakeStudents = visibleStudents.filter(s => !isSleeping(s));
 
   const sleepingFiltered = activeNaps
@@ -444,19 +452,21 @@ export default function NapTracker() {
     setExitingId(id); // fire exit animation immediately
 
     // Auto-switch to wake tab after animation plays (~300ms)
-    const switchTimer = setTimeout(() => {
+    // Not on a phone: staff put a whole class down one after another, and the
+    // list would slide away after every child.
+    const switchTimer = isMobile ? null : setTimeout(() => {
       if (mountedRef.current) setWorkflow("wake");
     }, 260);
 
     try {
       await napService.startNap({ student_id: id, student_name: sname(student), class: scls(student) });
-      toast.success(`${sname(student)}'s nap started 😴`);
+      toast.success(t("naps.started", { name: sname(student) }));
       setLastNap({ student_id: id, student_name: sname(student) });
       await refresh();
     } catch (e) {
       clearTimeout(switchTimer);
       if (mountedRef.current) setWorkflow("start");
-      toast.error(e.message || "Could not start nap.");
+      toast.error(e.message || t("naps.startFailed"));
     } finally {
       if (mountedRef.current) { setActionId(null); setExitingId(null); }
     }
@@ -467,11 +477,11 @@ export default function NapTracker() {
     setWakeLoading(true);
     try {
       await napService.wakeUp({ nap_id: wakeModal.nap.nap_id || wakeModal.nap.napId, mood: wakeModal.mood, notes: wakeModal.notes });
-      toast.success(`${wakeModal.nap.student_name || wakeModal.nap.studentName} is awake ☀️`);
-      if (mountedRef.current) { setWakeModal(null); setWorkflow("start"); }
+      toast.success(t("naps.isAwake", { name: wakeModal.nap.student_name || wakeModal.nap.studentName }));
+      if (mountedRef.current) { setWakeModal(null); if (!isMobile) setWorkflow("start"); }
       await refresh();
     } catch (e) {
-      toast.error(e.message || "Could not record wake-up.");
+      toast.error(e.message || t("naps.wakeFailed"));
     } finally {
       if (mountedRef.current) setWakeLoading(false);
     }
@@ -487,6 +497,30 @@ export default function NapTracker() {
     <div className="nt-page">
       <style>{NAP_CSS}</style>
 
+      {isMobile ? (
+        <PhoneNaps
+          loading={loading} error={bootError} onRetry={boot}
+          view={workflow} onView={setWorkflow}
+          classes={classes} cls={cls} onClass={setCls}
+          search={studentSearch} onSearch={setStudentSearch}
+          awake={awakeStudents.map(s => ({ id: sid(s), name: sname(s), photo: s.Profile_Image, cls: scls(s), start: () => handleStart(s) }))}
+          sleeping={sleepingFiltered.map(n => ({
+            id: n.nap_id || n.napId, name: n.student_name || n.studentName || "",
+            photo: photoOf(n),
+            since: n.start_time || n.startTime, minutes: liveDuration(n.start_time || n.startTime).totalMinutes,
+            wake: () => openWakeModal(n),
+          }))}
+          startingId={actionId} onStart={perm.mark} onWake={perm.mark}
+          history={visibleHistory.map(n => ({
+            id: n.nap_id || n.napId, name: n.student_name || n.studentName || "",
+            from: n.start_time || n.startTime, to: n.end_time || n.endTime,
+            minutes: n.duration_minutes ?? n.duration, notes: n.notes,
+            mood: MOODS.find(m => m.value === n.mood)?.emoji,
+          }))}
+          historyLoading={histLoading} date={histDate} today={todayISO()} onDate={setHistDate}
+          average={stats.avgDurationMinutes} fmtTime={fmtTime} fmtDuration={fmtDuration}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* ── STICKY HEADER ────────────────────────────────── */}
@@ -494,12 +528,12 @@ export default function NapTracker() {
           style={{ background:"var(--yd-bg)", borderBottom:"1px solid var(--yd-border-light)" }}>
           <div className="px-6 md:px-10 py-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h1 className="leading-none flex-shrink-0" style={{ color:W.charcoal1, fontWeight:700, letterSpacing:"-0.04em" }}>
+              <h1 className="yd-page-heading leading-none flex-shrink-0" style={{ color:W.charcoal1, fontWeight:700, letterSpacing:"-0.04em" }}>
                 Nap Tracker
               </h1>
               {/* Class filter chips */}
               <div className="flex gap-1 overflow-x-auto scrollbar-none pb-0.5 flex-shrink-0">
-                {CLASSES.map(c => (
+                {["All", ...classes].map(c => (
                   <button key={c} onClick={() => setCls(c)}
                     className={`px-2.5 py-1 rounded-full text-[11.5px] whitespace-nowrap flex-shrink-0 transition-all duration-200 ${cls === c ? "nt-pill-active scale-[1.02]" : ""}`}
                     style={cls !== c ? { background:"var(--yd-bg-sunken)", color:W.muted1, fontWeight:500, border:"1px solid var(--yd-border)" } : { fontWeight:600 }}>
@@ -597,6 +631,7 @@ export default function NapTracker() {
                         <StartNapCard
                           key={id}
                           name={sname(s)}
+                          photo={s.Profile_Image}
                           klass={scls(s)}
                           starting={actionId === id}
                           exiting={exitingId === id}
@@ -620,6 +655,7 @@ export default function NapTracker() {
                         <WakeUpCard
                           key={nap.nap_id || nap.napId || i}
                           nap={nap}
+                          photo={photoOf(nap)}
                           duration={dur}
                           disabled={!!actionId}
                           animDelay={i * 40}
@@ -636,6 +672,7 @@ export default function NapTracker() {
           {/* ── TODAY'S ACTIVITY ─────────────────────────────── */}
           <ActivityTimeline
             history={visibleHistory}
+            photoOf={photoOf}
             loading={histLoading}
             histDate={histDate}
             histStudent={histStudent}
@@ -645,10 +682,11 @@ export default function NapTracker() {
 
         </div>
       </div>
+      )}
 
       {wakeModal && (
         <WakeUpSheet
-          nap={wakeModal.nap} mood={wakeModal.mood} notes={wakeModal.notes}
+          nap={wakeModal.nap} photo={photoOf(wakeModal.nap)} mood={wakeModal.mood} notes={wakeModal.notes}
           loading={wakeLoading}
           onMood={mood   => setWakeModal(p => ({ ...p, mood  }))}
           onNotes={notes => setWakeModal(p => ({ ...p, notes }))}
@@ -770,7 +808,7 @@ function WorkflowSwitcher({ active, onChange, wakeCount }) {
 // START NAP CARD — compact, single-tap, no timer
 // ─────────────────────────────────────────────────────────────────
 
-function StartNapCard({ name, klass, starting, exiting, disabled, animDelay, onStart }) {
+function StartNapCard({ name, photo, klass, starting, exiting, disabled, animDelay, onStart }) {
   return (
     <div
       className={exiting ? "nt-card-exit" : "nt-idle-card"}
@@ -789,7 +827,7 @@ function StartNapCard({ name, klass, starting, exiting, disabled, animDelay, onS
       {/* Avatar */}
       <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${avatarGrad(name)} flex items-center justify-center text-white font-bold text-[12px] mb-2.5 flex-shrink-0`}
         style={{ boxShadow:"0 1px 6px rgba(74,58,34,0.10)" }}>
-        {initials(name)}
+        <ChildFace photo={photo}>{initials(name)}</ChildFace>
       </div>
 
       {/* Name */}
@@ -833,7 +871,7 @@ function StartNapCard({ name, klass, starting, exiting, disabled, animDelay, onS
 // WAKE UP CARD — prominent sleeping student card with live timer
 // ─────────────────────────────────────────────────────────────────
 
-function WakeUpCard({ nap, duration, disabled, animDelay, onWakeUp }) {
+function WakeUpCard({ nap, photo, duration, disabled, animDelay, onWakeUp }) {
   const name     = nap.student_name || nap.studentName || "";
   const startIso = nap.start_time   || nap.startTime   || "";
   const isLong   = duration.totalMinutes >= 120;
@@ -857,7 +895,7 @@ function WakeUpCard({ nap, duration, disabled, animDelay, onWakeUp }) {
       <div className="flex items-start gap-2.5 mb-3">
         <div className={`w-10 h-10 rounded-xl flex-shrink-0 bg-gradient-to-br ${avatarGrad(name)} flex items-center justify-center text-white font-bold text-[12px]`}
           style={{ boxShadow:"var(--yd-elevation-small)" }}>
-          {initials(name)}
+          <ChildFace photo={photo}>{initials(name)}</ChildFace>
         </div>
         <div className="min-w-0 flex-1 pt-0.5">
           <p className="text-[13.5px] font-semibold leading-tight truncate" style={{ color:W.charcoal1 }}>{name}</p>
@@ -914,7 +952,7 @@ function WakeUpCard({ nap, duration, disabled, animDelay, onWakeUp }) {
 // ACTIVITY TIMELINE — Today's Activity feed at bottom
 // ─────────────────────────────────────────────────────────────────
 
-function ActivityTimeline({ history, loading, histDate, histStudent, onDateChange, onStudentChange }) {
+function ActivityTimeline({ history, photoOf, loading, histDate, histStudent, onDateChange, onStudentChange }) {
   return (
     <div className="nt-card rounded-[28px] p-5 md:p-6">
 
@@ -979,7 +1017,7 @@ function ActivityTimeline({ history, loading, histDate, histStudent, onDateChang
                   {/* Avatar */}
                   <div className={`w-8 h-8 flex-shrink-0 rounded-xl bg-gradient-to-br ${avatarGrad(name)} flex items-center justify-center text-white font-black text-[10px]`}
                     style={{ boxShadow:"0 1px 6px rgba(31,26,23,0.12)" }}>
-                    {initials(name)}
+                    <ChildFace photo={photoOf(nap)}>{initials(name)}</ChildFace>
                   </div>
 
                   {/* Info */}
@@ -1027,7 +1065,8 @@ function ActivityTimeline({ history, loading, histDate, histStudent, onDateChang
 // WAKE-UP SHEET — premium warm bottom modal
 // ─────────────────────────────────────────────────────────────────
 
-function WakeUpSheet({ nap, mood, notes, loading, onMood, onNotes, onConfirm, onClose }) {
+function WakeUpSheet({ nap, photo, mood, notes, loading, onMood, onNotes, onConfirm, onClose }) {
+  const { t } = useTranslation("staff");
   const napName  = nap.student_name || nap.studentName || "";
   const napClass = nap.class        || "";
   const dur      = liveDuration(nap.start_time || nap.startTime);
@@ -1049,7 +1088,7 @@ function WakeUpSheet({ nap, mood, notes, loading, onMood, onNotes, onConfirm, on
         <div className="flex items-center gap-3.5 px-5 pt-3 pb-4 flex-shrink-0">
           <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${avatarGrad(napName)} flex items-center justify-center text-white font-black text-sm flex-shrink-0`}
             style={{ boxShadow:"0 3px 12px rgba(31,26,23,0.18)" }}>
-            {initials(napName)}
+            <ChildFace photo={photo}>{initials(napName)}</ChildFace>
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-bold text-[15px] leading-tight truncate" style={{ color:W.charcoal1 }}>{napName}</p>
@@ -1057,7 +1096,7 @@ function WakeUpSheet({ nap, mood, notes, loading, onMood, onNotes, onConfirm, on
           </div>
           <div className="text-right flex-shrink-0 rounded-2xl px-3 py-2"
             style={{ background:W.bg2, border:"1px solid var(--yd-border)" }}>
-            <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color:W.muted1 }}>Duration</p>
+            <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color:W.muted1 }}>{t("naps.duration")}</p>
             <p className="text-lg font-black font-mono tabular-nums leading-tight" style={{ color:W.charcoal1 }}>{dur.display.slice(0,5)}</p>
             <p className="text-[10px]" style={{ color:W.muted1 }}>{dur.totalMinutes}m total</p>
           </div>
@@ -1068,7 +1107,7 @@ function WakeUpSheet({ nap, mood, notes, loading, onMood, onNotes, onConfirm, on
         <div className="px-5 pt-5 pb-6 space-y-5 overflow-y-auto flex-1 scrollbar-none">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider mb-3" style={{ color:W.muted1 }}>
-              Mood after nap <span className="ml-1.5 normal-case font-normal tracking-normal opacity-60">· optional</span>
+              {t("naps.moodAfter")} <span className="ml-1.5 normal-case font-normal tracking-normal opacity-60">{t("naps.optional")}</span>
             </p>
             <div className="flex gap-1.5">
               {MOODS.map(m => (
@@ -1080,7 +1119,7 @@ function WakeUpSheet({ nap, mood, notes, loading, onMood, onNotes, onConfirm, on
                     boxShadow: mood === m.value ? "var(--yd-elevation-small)" : "none",
                   }}>
                   <span className="text-2xl leading-none select-none">{m.emoji}</span>
-                  <span className="text-[8px] font-bold uppercase tracking-wide" style={{ color:W.muted1 }}>{m.value}</span>
+                  <span className="text-[8px] font-bold uppercase tracking-wide" style={{ color:W.muted1 }}>{translateValue("mood", m.value)}</span>
                 </button>
               ))}
             </div>
@@ -1088,10 +1127,10 @@ function WakeUpSheet({ nap, mood, notes, loading, onMood, onNotes, onConfirm, on
 
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color:W.muted1 }}>
-              Notes <span className="ml-1.5 normal-case font-normal tracking-normal opacity-60">· optional</span>
+              {t("naps.notes")} <span className="ml-1.5 normal-case font-normal tracking-normal opacity-60">{t("naps.optional")}</span>
             </p>
             <textarea value={notes} onChange={e => onNotes(e.target.value)} rows={2}
-              placeholder="Any observations about this nap…"
+              placeholder={t("naps.notesPh")}
               className="w-full rounded-2xl px-4 py-3 resize-none text-sm"
               style={{ background:"var(--yd-bg-sunken)", border:"1px solid var(--yd-border)", color:W.charcoal1, outline:"none" }}
               onFocus={e => { e.target.style.boxShadow=`0 0 0 3px rgba(244,196,48,0.22)`; e.target.style.borderColor=`rgba(244,196,48,0.45)`; }}
@@ -1103,14 +1142,14 @@ function WakeUpSheet({ nap, mood, notes, loading, onMood, onNotes, onConfirm, on
             <button onClick={onClose} disabled={loading}
               className="font-bold py-3.5 rounded-2xl transition-all disabled:opacity-40 text-sm active:scale-95 flex-shrink-0"
               style={{ width:"4.5rem", background:"var(--yd-bg-sunken)", color:W.muted2 }}>
-              Cancel
+              {t("form.cancel")}
             </button>
             <button onClick={onConfirm} disabled={loading}
               className="flex-1 font-black py-3.5 rounded-2xl disabled:opacity-60 flex items-center justify-center gap-2 text-sm active:scale-[0.98] transition-all"
               style={{ background:`linear-gradient(180deg,var(--yd-yellow) 0%,var(--yd-yellow-dark) 100%)`, color:"var(--yd-black)", boxShadow:`0 3px 12px rgba(244,196,0,0.30), inset 0 1px 0 rgba(255,255,255,0.50)` }}>
               {loading ? (
-                <><span className="w-4 h-4 border-2 rounded-full animate-spin" style={{ borderColor:`${W.goldPale} transparent transparent transparent` }} />Saving…</>
-              ) : "☀️ Wake Up"}
+                <><span className="w-4 h-4 border-2 rounded-full animate-spin" style={{ borderColor:`${W.goldPale} transparent transparent transparent` }} />{t("form.saving")}</>
+              ) : t("naps.wakeUp")}
             </button>
           </div>
         </div>

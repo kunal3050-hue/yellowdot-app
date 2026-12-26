@@ -16,9 +16,29 @@ export const incidentsModule = defineModule({
   routes: [
     {
       path: "/incidents", routeKey: "incidents", label: "Incident Reports", icon: "AlertTriangle",
-      nav: [{ category: "presence_safety", order: 10 }],
+      nav: [{ category: "presence_safety", order: 40 }],
       grid: { section: "security", label: "Incident Reports", icon: "AlertTriangle",
               description: "Log and track safety incidents and follow-ups." },
+    },
+  ],
+});
+
+export const visitorsModule = defineModule({
+  id: "visitors",
+  label: "Visitors",
+  icon: "IdCard",
+  category: "presence_safety",
+  capability: "visitors.view",
+  featureFlag: "GATE_MANAGEMENT",
+  actions: ["view"],
+  keywords: ["visitor", "guest", "vendor", "inspector", "delivery", "front desk", "sign in", "badge"],
+  surfaces: { care: { order: 45, roles: { reception: 45 } } },
+  routes: [
+    {
+      path: "/visitors", routeKey: "visitors", label: "Visitors", icon: "IdCard",
+      nav: [{ category: "presence_safety", order: 30 }],
+      grid: { section: "security", label: "Visitors", icon: "IdCard",
+              description: "Sign visitors in and out and see who is on site now." },
     },
   ],
 });
@@ -70,14 +90,14 @@ export const qrManagementModule = defineModule({
   label: "QR Management",
   icon: "QrCode",
   category: "presence_safety",
-  capability: "pickup_auth.view",
+  capability: "qr_management.view",
   featureFlag: "GATE_MANAGEMENT",
   actions: ["view", "create", "manage"],
   keywords: ["qr", "code", "gate", "scan", "check-in code"],
   routes: [
     {
       path: "/qr-management", routeKey: "qr-management", label: "QR Management", icon: "QrCode",
-      capability: "pickup_auth.view",
+      capability: "qr_management.view",
       grid: { section: "security", label: "QR Management", icon: "QrCode",
               description: "Generate and print gate check-in QR codes." },
     },
@@ -89,13 +109,28 @@ export const staffCheckoutModule = defineModule({
   label: "Staff Checkout",
   icon: "DoorOpen",
   category: "presence_safety",
-  capability: "pickup_auth.view",
+  capability: "staff_checkout.view",
   featureFlag: "GATE_MANAGEMENT",
   actions: ["view", "mark"],
   keywords: ["staff checkout", "gate", "release", "handover"],
   routes: [
     { path: "/staff-checkout", routeKey: "staff-checkout", label: "Staff Checkout",
-      capability: "pickup_auth.view" },
+      capability: "staff_checkout.view" },
+  ],
+});
+
+export const parentCheckinModule = defineModule({
+  id: "parent_checkin",
+  label: "Parent Check-In",
+  icon: "CheckSquare",
+  category: "presence_safety",
+  capability: "parent_app.view",
+  actions: ["view"],
+  keywords: ["parent entry", "check-in", "gate", "qr", "selfie"],
+  routes: [
+    // Staff only: App.jsx sends the parent role to /parent-home.
+    { path: "/parent-checkin", routeKey: "parent-checkin", label: "Parent Check-In",
+      capability: "parent_app.view" },
   ],
 });
 
@@ -110,7 +145,7 @@ export const cctvModule = defineModule({
   routes: [
     {
       path: "/cctv", routeKey: "cctv", label: "CCTV", icon: "Video",
-      nav: [{ category: "surveillance", order: 10 }],
+      nav: [{ category: "presence_safety", order: 50 }],
       grid: { section: "security", label: "CCTV", icon: "Camera",
               description: "Manage camera coverage and surveillance zones." },
     },
@@ -118,13 +153,12 @@ export const cctvModule = defineModule({
 });
 
 /**
- * ⚠️ Parent Check-In has NO route, despite six surfaces linking to it, and the
- * whole Families module is unrouted too. Both are recorded in
- * ../knownGaps.js — deliberately NOT given fabricated route entries here,
+ * ⚠️ The whole Families module is unrouted. It is recorded in
+ * ../knownGaps.js — deliberately NOT given a fabricated route entry here,
  * because the registry must describe the app as it actually is.
  */
 
 export default [
-  incidentsModule, pickupAuthorizationModule, pickupHistoryModule,
-  qrManagementModule, staffCheckoutModule, cctvModule,
+  incidentsModule, visitorsModule, pickupAuthorizationModule, pickupHistoryModule,
+  qrManagementModule, staffCheckoutModule, parentCheckinModule, cctvModule,
 ];

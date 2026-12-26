@@ -63,11 +63,17 @@ export default function Unauthorized() {
         }}>
           <div style={{
             width: 36, height: 36, borderRadius: 10,
-            background: "#F4C400",
+            background: "#FFFFFF",
             display: "flex", alignItems: "center", justifyContent: "center",
-            fontWeight: 900, fontSize: 16, color: "#1E1E1E",
-            flexShrink: 0,
-          }}>{PLATFORM_NAME.charAt(0)}</div>
+            overflow: "hidden", flexShrink: 0,
+          }}>
+            {/* Decorative: the product name is written right beside it. */}
+            <img
+              src="/icons/logo-original.png"
+              alt=""
+              style={{ width: 32, height: 32, objectFit: "contain", display: "block" }}
+            />
+          </div>
           <div style={{ textAlign: "left" }}>
             <div style={{ fontWeight: 700, fontSize: 13, color: "#1E1E1E" }}>{PLATFORM_NAME}</div>
             <div style={{ fontSize: 12, color: "#888", fontWeight: 500 }}>

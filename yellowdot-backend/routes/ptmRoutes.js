@@ -36,6 +36,7 @@ const { authenticate, blockUnknown, staffOnly } = require("../middleware/authMid
 const notif      = require("../services/notificationService");
 const studentSvc = require("../services/studentService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { text } = require("../services/notificationText");
 
 // Staff-only end to end: blockUnknown + staffOnly reject "unknown" and
 // "parent" roles. Parents interact with PTMs exclusively through the
@@ -44,7 +45,7 @@ router.use("/api/ptm", authenticate, blockUnknown, staffOnly);
 
 // ── Helper: notify affected students ──────────────────────────────
 
-async function notifyAffectedStudents(ptm, schoolId, type, { title, message, deepLink } = {}) {
+async function notifyAffectedStudents(ptm, schoolId, type, { title, message, template, deepLink } = {}) {
   try {
     const allStudents = await studentSvc.listStudents({ schoolId });
     const targets = ptm.appliesTo === "all"
@@ -53,7 +54,7 @@ async function notifyAffectedStudents(ptm, schoolId, type, { title, message, dee
 
     for (const student of targets) {
       notif.notifyAsync(() =>
-        notif.fireForStudent(student.studentId, schoolId, { type, title, message, deepLink })
+        notif.fireForStudent(student.studentId, schoolId, { type, title, message, template, deepLink })
       );
     }
   } catch { /* non-critical */ }
@@ -84,8 +85,7 @@ router.post("/api/ptm", async (req, res) => {
 
     // Push notification to affected parents
     notifyAffectedStudents(ptm, req.user.schoolId, notif.TYPES.PTM_CREATED, {
-      title:   `New PTM: ${ptm.title}`,
-      message: `A Parent-Teacher Meeting has been scheduled for ${ptm.meetingDate}. Book your slot now.`,
+      ...text("ptmCreated", { title: ptm.title, date: ptm.meetingDate }),
       deepLink: "/parent-ptm",
     });
 
@@ -258,8 +258,12 @@ router.get("/api/ptm/:id/stats", async (req, res) => {
 
 router.get("/api/ptm/teachers", async (req, res) => {
   try {
-    const users = await userSvc.listUsers({ schoolId: req.user.schoolId, role: "teacher", status: "active" });
-    res.json({ teachers: users });
+    // userService exposes getAll (there is no listUsers — calling it threw,
+    // so this endpoint always 500'd and the PTM form listed no teachers).
+    const users = await userSvc.getAll({ schoolId: req.user.schoolId, role: "teacher", status: "active" });
+    // Only what the teacher selector needs — no emails/phones to every staff role.
+    const teachers = users.filter(u => u.name).map(u => ({ userId: u.userId, name: u.name }));
+    res.json({ teachers });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

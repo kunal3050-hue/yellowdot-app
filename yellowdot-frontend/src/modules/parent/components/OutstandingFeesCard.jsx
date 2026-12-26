@@ -32,15 +32,15 @@
 import { useNavigate } from "react-router-dom";
 import useBilling from "../hooks/useBilling";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { formatNumber, formatDate } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
 
-const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Rupees, grouped the Indian way. Mirrors Fees.jsx so the two never differ. */
 function inr(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return "₹0";
-  return `₹${n.toLocaleString("en-IN", {
+  return `₹${formatNumber(n, {
     minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;
@@ -49,11 +49,12 @@ function inr(value) {
 /** "2026-12-10" → "10 Dec". Parsed as parts, never as a Date string. */
 function prettyDate(iso) {
   if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
-  const [, m, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS_SHORT[m - 1]}`;
+  const [y, m, d] = iso.split("-").map(Number);
+  return formatDate(new Date(y, m - 1, d), { day: "numeric", month: "short" });
 }
 
 export default function OutstandingFeesCard({ activeChildId, childCount = 1 }) {
+  const { t } = useTranslation("parent");
   const navigate = useNavigate();
   const { data, loading, error } = useBilling();
 
@@ -83,16 +84,16 @@ export default function OutstandingFeesCard({ activeChildId, childCount = 1 }) {
     : { fg: colors.yellow700,    soft: colors.yellow100,  border: colors.yellow200 };
 
   const label = overdue
-    ? (overdueCount === 1 ? "Overdue" : `${overdueCount} bills overdue`)
-    : "Fees due";
+    ? (overdueCount === 1 ? t("fees.overdue") : t("feesCard.billsOverdue", { count: overdueCount }))
+    : t("feesCard.feesDue");
 
   const dueOn = prettyDate(data.summary?.nextDueDate);
-  const bills = unpaidCount === 1 ? "1 bill" : `${unpaidCount} bills`;
+  const bills = t("feesCard.bills", { count: unpaidCount });
   const subtitle = [
     nameTheChild ? firstName : "",
     unpaidCount > 0 ? bills : "",
-    overdue ? (dueOn ? `was due ${dueOn}` : "past its due date")
-            : (dueOn ? `due by ${dueOn}` : ""),
+    overdue ? (dueOn ? t("consent.wasDue", { date: dueOn }) : t("feesCard.pastDueDate"))
+            : (dueOn ? t("feesCard.dueBy", { date: dueOn }) : ""),
   ].filter(Boolean).join(" · ");
 
   return (

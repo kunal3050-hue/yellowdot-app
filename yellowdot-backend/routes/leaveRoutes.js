@@ -43,8 +43,11 @@ router.post  ("/api/leave-requests/:id/cancel",   authenticate, staffOnly, ctrl.
 router.delete("/api/leave-requests/:id",          ...canApprove, ctrl.removeRequest);
 
 // Aggregates
-router.get("/api/leave-calendar",  ...canView, ctrl.calendar);
-router.get("/api/leave-dashboard", ...canView, ctrl.dashboard);
-router.get("/api/leave-reports",   ...canView, ctrl.report);
+// School-wide views: approvers only (the dashboard counts only the caller's
+// own requests for non-approvers). The controller pins the per-person
+// reads above (requests, balances) to the caller's own record otherwise.
+router.get("/api/leave-calendar",  ...canApprove, ctrl.calendar);
+router.get("/api/leave-dashboard", ...canView,    ctrl.dashboard);
+router.get("/api/leave-reports",   ...canApprove, ctrl.report);
 
 module.exports = router;

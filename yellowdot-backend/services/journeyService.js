@@ -70,6 +70,8 @@ function toEntry(snap) {
     autoDetected:      d.autoDetected      || false,
     // Source tracking (which module published this entry)
     sourceModule:      d.sourceModule      || "",
+    durationSec:       d.durationSec       || 0,
+    mediaBatchId:      d.mediaBatchId      || "",
     // Audit
     createdBy:         d.createdBy         || "",
     createdAt:         d.createdAt         || "",
@@ -93,6 +95,8 @@ async function createEntry(data, { schoolId = SCHOOL_ID, centerId = "", actorUse
     momentNote = "", autoDetected = false,
     // source tracking
     sourceModule = "",
+    // photo/video batch upload
+    durationSec = 0, mediaBatchId = "",
   } = data;
 
   if (!studentId)              throw new Error("studentId is required.");
@@ -130,7 +134,9 @@ async function createEntry(data, { schoolId = SCHOOL_ID, centerId = "", actorUse
     kind,
     visibility,
     mediaUrl,
-    thumbnailUrl:      thumbnailUrl || mediaUrl,
+    // A video with no poster frame keeps an empty thumbnail: an <img> cannot
+    // show a video file, so falling back to mediaUrl only drew a broken image.
+    thumbnailUrl:      thumbnailUrl || (kind === "video" ? "" : mediaUrl),
     caption,
     domain,
     level:             Number(level) || 0,
@@ -142,6 +148,8 @@ async function createEntry(data, { schoolId = SCHOOL_ID, centerId = "", actorUse
     milestoneCategory,
     momentNote,
     autoDetected,
+    ...(kind === "video" && Number(durationSec) > 0 && { durationSec: Number(durationSec) }),
+    ...(mediaBatchId && { mediaBatchId }),
     sourceModule:      VALID_SOURCE_MODULES.has(sourceModule) ? sourceModule : (kind === "observation" ? "observation" : kind === "artwork" ? "artwork" : kind === "milestone" ? "milestones" : "memories"),
     createdBy:         actorUserId,
     createdAt:         nowISO(),
@@ -150,6 +158,77 @@ async function createEntry(data, { schoolId = SCHOOL_ID, centerId = "", actorUse
 
   const ref = await col().add(doc);
   return { id: ref.id, ...doc };
+}
+
+// ── Create: one photo/video upload tagged to several children ─────────────────
+// A teacher uploads up to MEDIA_MAX_FILES files and ticks the children in them.
+// Every child gets its own entry per file, so each journey (and each parent's
+// view) stays a plain list of the child's own entries. Files must already be in
+// Storage under journey/media/ — the storage rules check type and size there.
+const MEDIA_MAX_FILES     = 10;
+const MEDIA_MAX_STUDENTS  = 60;
+const VIDEO_MAX_SECONDS   = 60;
+const MEDIA_PATH_RE       = /\/o\/journey%2Fmedia%2F[^/?#]+/;
+
+function isJourneyMediaUrl(url) {
+  if (typeof url !== "string" || !/^https?:\/\//.test(url)) return false;
+  return MEDIA_PATH_RE.test(url);
+}
+
+function validateMediaBatch({ students, items }) {
+  if (!Array.isArray(students) || students.length === 0)
+    throw new Error("At least one student is required.");
+  if (students.length > MEDIA_MAX_STUDENTS)
+    throw new Error(`No more than ${MEDIA_MAX_STUDENTS} students per upload.`);
+  if (!Array.isArray(items) || items.length === 0)
+    throw new Error("At least one photo or video is required.");
+  if (items.length > MEDIA_MAX_FILES)
+    throw new Error(`No more than ${MEDIA_MAX_FILES} files per upload.`);
+
+  for (const s of students) {
+    if (!s || !s.studentId) throw new Error("studentId is required for every student.");
+  }
+  for (const it of items) {
+    if (!it || (it.kind !== "photo" && it.kind !== "video"))
+      throw new Error(`Invalid kind "${it && it.kind}" — must be photo or video.`);
+    if (!isJourneyMediaUrl(it.mediaUrl))
+      throw new Error("mediaUrl must be a Child Journey upload.");
+    if (it.thumbnailUrl && !isJourneyMediaUrl(it.thumbnailUrl))
+      throw new Error("thumbnailUrl must be a Child Journey upload.");
+    if (it.kind === "video" && Number(it.durationSec) > VIDEO_MAX_SECONDS + 1)
+      throw new Error(`Videos must be ${VIDEO_MAX_SECONDS} seconds or shorter.`);
+  }
+}
+
+async function createMediaBatch(data, ctx = {}) {
+  const { students, items, caption = "", date, visibility = "all_parents" } = data || {};
+  validateMediaBatch({ students, items });
+
+  const uniqueStudents = [...new Map(students.map(s => [s.studentId, s])).values()];
+  const batchId = `mb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const vis = visibility === "staff_only" ? "staff_only" : "all_parents";
+
+  const created = [];
+  for (const s of uniqueStudents) {
+    for (const it of items) {
+      const entry = await createEntry({
+        studentId:    s.studentId,
+        studentName:  s.studentName || "",
+        classId:      s.classId || "",
+        date,
+        kind:         it.kind,
+        visibility:   vis,
+        mediaUrl:     it.mediaUrl,
+        thumbnailUrl: it.thumbnailUrl || "",
+        durationSec:  it.durationSec,
+        mediaBatchId: batchId,
+        caption:      String(caption || "").slice(0, 500),
+        sourceModule: "memories",
+      }, ctx);
+      created.push(entry);
+    }
+  }
+  return { batchId, entries: created, students: uniqueStudents };
 }
 
 // ── Read: parent view (visibility-filtered, sorted newest-first) ──────────────
@@ -229,4 +308,4 @@ async function deleteEntry(id, { schoolId = SCHOOL_ID } = {}) {
   return true;
 }
 
-module.exports = { createEntry, getForStudent, getForStaff, updateEntry, deleteEntry, VALID_DOMAINS, VALID_ARTWORK_CATEGORIES, VALID_SOURCE_MODULES };
+module.exports = { createEntry, createMediaBatch, isJourneyMediaUrl, MEDIA_MAX_FILES, VIDEO_MAX_SECONDS, getForStudent, getForStaff, updateEntry, deleteEntry, VALID_DOMAINS, VALID_ARTWORK_CATEGORIES, VALID_SOURCE_MODULES };

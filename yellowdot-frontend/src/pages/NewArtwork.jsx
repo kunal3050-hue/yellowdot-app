@@ -6,7 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { createEntry } from "../services/journeyService";
 import { uploadArtwork } from "../services/storageService";
-import { api } from "../services/authService";
+import { getStudents } from "../services/studentService";
 
 const W = {
   bg1: "var(--yd-bg)", bg2: "var(--yd-bg)", bg3: "var(--yd-bg)",
@@ -50,9 +50,9 @@ export default function NewArtwork() {
   const fileRef = useRef(null);
 
   useEffect(() => {
-    api.get("/api/students")
-      .then(r => setStudents(r.data?.students || []))
-      .catch(() => {});
+    getStudents()
+      .then(list => setStudents(list.filter(s => (s.status || "Active") === "Active")))
+      .catch(() => setError("Could not load the student list. Please refresh the page and try again."));
   }, []);
 
   function handleFileChange(e) {
@@ -75,7 +75,7 @@ export default function NewArtwork() {
     if (f) handleFileChange({ target: { files: [f] } });
   }
 
-  const selectedStudent = students.find(s => s.id === studentId);
+  const selectedStudent = students.find(s => s.studentId === studentId);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -92,9 +92,7 @@ export default function NewArtwork() {
 
       await createEntry({
         studentId,
-        studentName: selectedStudent
-          ? (selectedStudent.name || `${selectedStudent.firstName || ""} ${selectedStudent.lastName || ""}`.trim())
-          : "",
+        studentName: selectedStudent?.studentName || "",
         kind:            "artwork",
         sourceModule:    "artwork",
         artworkCategory: category,
@@ -138,7 +136,7 @@ export default function NewArtwork() {
 
 
       <div className="na-page" style={{ padding: "32px 28px", maxWidth: 680, margin: "0 auto" }}>
-        <div style={{ marginBottom: 28 }}>
+        <div className="yd-page-heading" style={{ marginBottom: 28 }}>
           <button
             onClick={() => navigate("/child-journey")}
             style={{ background: "none", border: "none", cursor: "pointer", color: W.muted1, fontSize: 13, fontWeight: 600, padding: 0, marginBottom: 12, display: "flex", alignItems: "center", gap: 4 }}>
@@ -159,8 +157,8 @@ export default function NewArtwork() {
             <select value={studentId} onChange={e => setStudentId(e.target.value)} style={INPUT} required>
               <option value="">Select a student…</option>
               {students.map(s => (
-                <option key={s.id} value={s.id}>
-                  {s.name || `${s.firstName || ""} ${s.lastName || ""}`.trim() || s.id}
+                <option key={s.studentId} value={s.studentId}>
+                  {s.studentName || s.studentId}
                 </option>
               ))}
             </select>
@@ -175,7 +173,7 @@ export default function NewArtwork() {
           {/* Category */}
           <div>
             <label style={LABEL}>Artwork Category *</label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 10 }}>
+            <div className="yd-tiles" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 10 }}>
               {CATEGORIES.map(c => {
                 const sel = category === c.id;
                 return (

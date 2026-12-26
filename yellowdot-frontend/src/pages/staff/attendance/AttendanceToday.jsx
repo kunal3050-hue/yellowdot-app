@@ -96,7 +96,6 @@ export default function AttendanceToday() {
         </div>
       ),
     },
-    { key: "departmentName", label: "Department", sortable: true, filterable: true, width: 140, render: (v) => v || "—" },
     {
       key: "status", label: "Status", type: "badge", sortable: true, filterable: true,
       filterType: "select", filterOptions: ATTENDANCE_STATUSES, width: 120,
@@ -150,7 +149,7 @@ export default function AttendanceToday() {
         data={snapshot?.rows || []}
         loading={loading}
         entityLabel="staff"
-        searchPlaceholder="Search name / employee ID / department…"
+        searchPlaceholder="Search name / employee ID…"
         empty={{ title: "No staff match the current filters" }}
       />
     </PageShell>

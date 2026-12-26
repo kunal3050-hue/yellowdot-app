@@ -1,0 +1,543 @@
+{
+  "alerts": {
+    "attendancePresent": {
+      "title": "{{name}} स्कूल में हैं",
+      "message": "{{name}} की आज की हाज़िरी उपस्थित दर्ज हुई।"
+    },
+    "attendanceOther": {
+      "title": "{{name}} की हाज़िरी अपडेट",
+      "message": "{{name}} की आज की हाज़िरी: {{status}}।"
+    },
+    "checkedIn": {
+      "title": "{{name}} स्कूल पहुँच गए",
+      "message": "{{name}} का चेक इन {{time}} पर हुआ।"
+    },
+    "checkedOut": {
+      "title": "{{name}} स्कूल से निकल गए",
+      "message": "{{name}} का चेक आउट {{time}} पर हुआ। लेने आए: {{by}}।"
+    },
+    "checkInCorrection": {
+      "title": "सुधार: {{name}} का चेक इन नहीं हुआ है",
+      "message": "{{name}} के पहुँचने का पिछला संदेश गलती से भेजा गया था। कृपया उसे अनदेखा करें।"
+    },
+    "careWater": {
+      "title": "{{name}} — {{care}}",
+      "message": "{{name}} की पानी की बोतल भर दी गई।",
+      "message_note": "{{name}} की पानी की बोतल भर दी गई · {{note}}।"
+    },
+    "careLogged": {
+      "title": "{{name}} — {{care}}",
+      "message": "{{emoji}} {{care}} स्कूल में दर्ज किया गया।",
+      "message_note": "{{emoji}} {{care}} दर्ज किया गया: {{note}}।"
+    },
+    "mealAmount": {
+      "title": "{{name}} का {{meal}}",
+      "message": "{{name}} ने {{meal}} में {{amount}} खाया।"
+    },
+    "mealStatus": {
+      "title": "{{name}} का {{meal}}",
+      "message": "{{name}} का {{meal}}: \"{{status}}\" दर्ज हुआ।"
+    },
+    "napStarted": {
+      "title": "{{name}} झपकी ले रहे हैं",
+      "message": "{{name}} की झपकी {{time}} पर शुरू हुई।"
+    },
+    "napEnded": {
+      "title": "{{name}} जाग गए",
+      "message": "{{name}} {{from}} से {{to}} तक सोए।",
+      "message_duration": "{{name}} {{from}} से {{to}} तक सोए ({{minutes}} मिनट)।"
+    },
+    "pickupRequest": {
+      "title": "{{name}} को लेने गेट पर कोई अनजान व्यक्ति है",
+      "message": "{{person}} ({{relation}}) {{name}} को ले जाना चाहते हैं। स्टाफ़: {{staff}}।"
+    },
+    "reportPublished": {
+      "title": "📊 {{name}} की {{term}} प्रगति रिपोर्ट",
+      "message": "{{term}} ({{year}}) की {{name}} की प्रगति रिपोर्ट पढ़ने और डाउनलोड करने के लिए तैयार है।"
+    },
+    "chatMessage": {
+      "title": "💬 {{sender}}",
+      "title_school": "💬 आपके बच्चे का सेंटर",
+      "message": "{{text}}"
+    },
+    "chatPhoto": {
+      "title": "💬 {{sender}}",
+      "title_school": "💬 आपके बच्चे का सेंटर",
+      "message": "📷 एक फ़ोटो भेजी"
+    },
+    "emergencyClosure": {
+      "title": "स्कूल बंद होने की सूचना",
+      "message": "आपातकालीन बंदी: {{title}}। स्कूल {{startDate}} को बंद रहेगा।"
+    },
+    "holidayAnnounced": {
+      "title": "छुट्टी: {{title}}",
+      "message": "स्कूल की छुट्टी घोषित: {{startDate}} को {{title}}।"
+    },
+    "circular": {
+      "title": "{{title}}",
+      "message": "एक नया परिपत्र जारी हुआ है: \"{{title}}\"। विवरण के लिए ऐप देखें।"
+    },
+    "announcement": {
+      "title": "{{title}}",
+      "message": "{{title}}।",
+      "message_body": "{{title}}: {{body}}"
+    },
+    "consentRequested": {
+      "title": "✍️ कृपया हस्ताक्षर करें: {{form}}",
+      "message": "स्कूल को {{name}} के लिए आपकी सहमति चाहिए। फ़ोन पर बस एक मिनट लगेगा।",
+      "message_due": "स्कूल को {{dueDate}} तक {{name}} के लिए आपकी सहमति चाहिए। फ़ोन पर बस एक मिनट लगेगा।"
+    },
+    "consentReminder": {
+      "title": "✍️ याद दिलाना: {{form}}",
+      "message": "स्कूल अब भी {{name}} के लिए आपके जवाब का इंतज़ार कर रहा है।",
+      "message_due": "स्कूल अब भी {{name}} के लिए आपके जवाब का इंतज़ार कर रहा है (अंतिम तारीख {{dueDate}})।"
+    },
+    "consentRecorded": {
+      "title": "📝 कागज़ी पर्ची दर्ज हुई: {{form}}",
+      "message_agreed": "स्कूल ने {{name}} के लिए आपकी कागज़ी पर्ची दर्ज की: आप सहमत हैं। फ़ॉर्म खुला रहने तक आप ऐप में इसे बदल सकते हैं।",
+      "message": "स्कूल ने {{name}} के लिए आपकी कागज़ी पर्ची दर्ज की: आप सहमत नहीं हैं। फ़ॉर्म खुला रहने तक आप ऐप में इसे बदल सकते हैं।"
+    },
+    "eventCreated": {
+      "title": "नया कार्यक्रम: {{title}}",
+      "message": "{{date}} को {{title}}।",
+      "message_venue": "{{date}} को {{venue}} में {{title}}।"
+    },
+    "eventUpdated": {
+      "title": "कार्यक्रम अपडेट: {{title}}",
+      "message": "{{title}} का विवरण बदला गया है।"
+    },
+    "incidentReported": {
+      "title": "घटना रिपोर्ट: {{incidentType}}",
+      "message": "{{date}} को आपके बच्चे से जुड़ी एक घटना दर्ज हुई। विवरण के लिए ऐप देखें।"
+    },
+    "incidentCritical": {
+      "title": "⚠️ गंभीर घटना: {{incidentType}}",
+      "message": "{{date}} को आपके बच्चे से जुड़ी एक घटना दर्ज हुई। विवरण के लिए ऐप देखें।"
+    },
+    "incidentUpdated": {
+      "title": "घटना अपडेट: {{incidentType}}",
+      "message": "आपके बच्चे की घटना रिपोर्ट अपडेट की गई है। कृपया ऐप देखें।"
+    },
+    "observation": {
+      "title": "📝 शिक्षक का नया अवलोकन",
+      "message": "{{domain}}",
+      "message_text": "{{domain}} · {{text}}"
+    },
+    "newMedia": {
+      "title": "📸 स्कूल की ओर से {{mediaKind}}",
+      "message": "एक नया पल कैद हुआ।",
+      "message_caption": "{{caption}}"
+    },
+    "newArtwork": {
+      "title": "🎨 स्कूल से नई कलाकृति",
+      "message": "सफ़र में एक नई कलाकृति जोड़ी गई है।",
+      "message_caption": "{{caption}}"
+    },
+    "achievement": {
+      "title": "🏆 नई उपलब्धि दर्ज हुई",
+      "message": "एक नई उपलब्धि जोड़ी गई।",
+      "message_caption": "{{caption}}"
+    },
+    "milestone": {
+      "title": "⭐ {{title}}",
+      "message": "एक नया पड़ाव हासिल हुआ।",
+      "message_note": "{{note}}"
+    },
+    "milestoneDays": {
+      "title": "⭐ {{milestone}}",
+      "message": "{{name}} ने एक शानदार पड़ाव हासिल किया!"
+    },
+    "birthday": {
+      "title": "🎂 जन्मदिन मुबारक, {{name}}!",
+      "message": "पूरी स्कूल टीम की ओर से जन्मदिन की ढेरों शुभकामनाएँ!"
+    },
+    "lessonShared": {
+      "title": "📚 इस हफ़्ते {{className}} में",
+      "title_theme": "📚 इस हफ़्ते {{className}} में: {{theme}}",
+      "message": "देखें {{weekOf}} वाले हफ़्ते में {{name}} क्या सीखेंगे।"
+    },
+    "medGiven": {
+      "title": "💊 {{name}} को {{medicine}} दी गई",
+      "message": "{{time}} की खुराक: {{dosage}}।",
+      "message_note": "{{time}} की खुराक: {{dosage}} · {{note}}।"
+    },
+    "medSkipped": {
+      "title": "💊 {{medicine}} नहीं दी गई",
+      "message": "{{time}} की खुराक नहीं दी गई: {{note}}"
+    },
+    "medCorrected": {
+      "title": "💊 सुधार: {{medicine}} की {{time}} की खुराक",
+      "message_given": "स्कूल ने \"दी गई\" वाली एंट्री वापस ली: {{reason}}",
+      "message": "स्कूल ने \"नहीं दी गई\" वाली एंट्री वापस ली: {{reason}}"
+    },
+    "medCancelled": {
+      "title": "💊 स्कूल ने {{medicine}} बंद की",
+      "message": "इस अनुरोध से अब कोई खुराक नहीं दी जाएगी।",
+      "message_reason": "{{reason}}"
+    },
+    "ptmCreated": {
+      "title": "नई PTM: {{title}}",
+      "message": "{{date}} को अभिभावक-शिक्षक मीटिंग तय हुई है। अभी अपना स्लॉट बुक करें।"
+    },
+    "ptmBooked": {
+      "title": "PTM स्लॉट बुक हुआ",
+      "message": "\"{{title}}\" के लिए आपका स्लॉट पक्का हो गया है।"
+    },
+    "ptmRescheduled": {
+      "title": "PTM स्लॉट बदला गया",
+      "message": "आपकी PTM का समय बदल दिया गया है।"
+    },
+    "newMemory": {
+      "title": "{{name}} के लिए नई याद",
+      "message": "{{name}} के लिए कक्षा की एक नई याद जोड़ी गई है।",
+      "message_other": "{{name}} के लिए {{count}} नई यादें जोड़ी गई हैं।"
+    },
+    "feeInvoice": {
+      "title": "{{name}} का नया फ़ीस बिल",
+      "message": "{{amount}}। बिल देखने के लिए टैप करें।",
+      "message_due": "{{amount}}, अंतिम तारीख {{dueDate}}। बिल देखने के लिए टैप करें।"
+    },
+    "feePayment": {
+      "title": "{{name}} का भुगतान मिला",
+      "message": "{{amount}} मिले, धन्यवाद। बिल पूरा चुका दिया गया है।",
+      "message_left": "{{amount}} मिले, धन्यवाद। {{left}} अभी बाकी है।"
+    },
+    "feeVoid": {
+      "title": "{{name}} का फ़ीस बिल रद्द",
+      "message": "{{amount}} का बिल रद्द कर दिया गया है। आपको इसे चुकाने की ज़रूरत नहीं है।",
+      "message_month": "{{month}} का {{amount}} का बिल रद्द कर दिया गया है। आपको इसे चुकाने की ज़रूरत नहीं है।"
+    },
+    "feeReversed": {
+      "title": "{{name}} का भुगतान वापस हुआ",
+      "message": "{{amount}} का भुगतान वापस कर दिया गया है। कोई सवाल हो तो स्कूल से संपर्क करें।",
+      "message_on": "{{paidOn}} को दर्ज {{amount}} का भुगतान वापस कर दिया गया है। कोई सवाल हो तो स्कूल से संपर्क करें।",
+      "message_due": "{{amount}} का भुगतान वापस कर दिया गया है। अब {{left}} बाकी है। कोई सवाल हो तो स्कूल से संपर्क करें।",
+      "message_onDue": "{{paidOn}} को दर्ज {{amount}} का भुगतान वापस कर दिया गया है। अब {{left}} बाकी है। कोई सवाल हो तो स्कूल से संपर्क करें।"
+    },
+    "feeReminder": {
+      "title": "फ़ीस की अंतिम तारीख {{dueDate}}",
+      "message": "{{name}} के {{amount}} 3 दिन में देने हैं।"
+    },
+    "feeDueToday": {
+      "title": "फ़ीस आज देनी है",
+      "message": "{{name}} के {{amount}} आज देने हैं।"
+    },
+    "feeOverdue": {
+      "title": "फ़ीस बकाया",
+      "message": "{{name}} के {{amount}} की अंतिम तारीख {{dueDate}} थी। कृपया जल्द से जल्द भुगतान करें।"
+    },
+    "staffPickupRefused": {
+      "title": "{{child}} को न जाने दें",
+      "message": "अभिभावक ने {{person}} को मना किया।",
+      "message_rel": "अभिभावक ने {{person}} ({{relation}}) को मना किया।"
+    },
+    "staffPickupApproved": {
+      "title": "{{child}} का पिकअप स्वीकृत",
+      "message": "अभिभावक ने आज के लिए {{person}} को स्वीकृति दी।",
+      "message_rel": "अभिभावक ने आज के लिए {{person}} ({{relation}}) को स्वीकृति दी।"
+    },
+    "staffIncidentReported": {
+      "title": "{{incidentType}}: {{child|aChild}}",
+      "message": "{{location}}।",
+      "message_by": "{{location}}। {{by}} ने रिपोर्ट किया।",
+      "message_critical": "गंभीर स्तर। {{location}}।",
+      "message_critical_by": "गंभीर स्तर। {{location}}। {{by}} ने रिपोर्ट किया।",
+      "message_high": "अधिक गंभीरता। {{location}}।",
+      "message_high_by": "अधिक गंभीरता। {{location}}। {{by}} ने रिपोर्ट किया।"
+    },
+    "staffVisitorArrived": {
+      "title": "आपके आगंतुक आ गए हैं",
+      "message_alone": "{{who}} रिसेप्शन पर हैं: {{purpose}}",
+      "message_one": "{{who}} {{count}} और व्यक्ति के साथ रिसेप्शन पर हैं: {{purpose}}",
+      "message_other": "{{who}} {{count}} और लोगों के साथ रिसेप्शन पर हैं: {{purpose}}"
+    },
+    "staffEnquiryFollowUps": {
+      "title_one": "आज 1 पूछताछ पर फ़ॉलो-अप करना है",
+      "title_other": "आज {{count}} पूछताछ पर फ़ॉलो-अप करना है",
+      "message": "इनमें से {{overdue}} की तारीख निकल चुकी है।",
+      "message_ontime": "किसे कॉल करना है, यह देखने के लिए एडमिशन खोलें।"
+    },
+    "staffDocumentReceived": {
+      "title": "{{child|aChild}} का {{docType}} मिला",
+      "message": "{{by|aParent}} ने पैरेंट ऐप से भेजा।"
+    },
+    "staffIncidentAcknowledged": {
+      "title": "अभिभावक ने रिपोर्ट देख ली",
+      "message": "{{incidentType}}, {{child}}।",
+      "message_nochild": "{{incidentType}}।"
+    },
+    "staffLeaveRequested": {
+      "title": "{{name|aStaffMember}} ने छुट्टी माँगी",
+      "message": "{{leave}}, {{fromDate}}।",
+      "message_range": "{{leave}}, {{fromDate}} से {{toDate}}।"
+    },
+    "staffLeaveApproved": {
+      "title": "आपकी छुट्टी स्वीकृत हुई",
+      "message": "{{leave}}, {{fromDate}}।",
+      "message_range": "{{leave}}, {{fromDate}} से {{toDate}}।",
+      "message_comment": "{{leave}}, {{fromDate}}। “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} से {{toDate}}। “{{comment}}”"
+    },
+    "staffLeaveRejected": {
+      "title": "आपकी छुट्टी अस्वीकृत हुई",
+      "message": "{{leave}}, {{fromDate}}।",
+      "message_range": "{{leave}}, {{fromDate}} से {{toDate}}।",
+      "message_comment": "{{leave}}, {{fromDate}}। “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} से {{toDate}}। “{{comment}}”"
+    },
+    "staffLeaveCancelled": {
+      "title": "आपकी छुट्टी रद्द हुई",
+      "message": "{{leave}}, {{fromDate}}।",
+      "message_range": "{{leave}}, {{fromDate}} से {{toDate}}।",
+      "message_comment": "{{leave}}, {{fromDate}}। “{{comment}}”",
+      "message_range_comment": "{{leave}}, {{fromDate}} से {{toDate}}। “{{comment}}”"
+    },
+    "staffMedicationRequested": {
+      "title": "{{child|aChild}} के लिए दवा",
+      "message": "{{medicine}}, {{dosage}}, {{times}} पर, {{startDate}} को।",
+      "message_range": "{{medicine}}, {{dosage}}, {{times}} पर, {{startDate}} से {{endDate}}।"
+    },
+    "staffChatMessage": {
+      "title": "{{sender|aParent}} · {{child|aChild}} के अभिभावक",
+      "message": "{{text}}",
+      "message_photo": "📷 फ़ोटो भेजी"
+    },
+    "staffMedicationStopped": {
+      "title": "{{child|aChild}} की {{medicine}} बंद करें",
+      "message": "अभिभावक ने यह दवा रद्द कर दी। आगे की खुराक न दें।"
+    },
+    "staffMedicationDue": {
+      "title": "{{time}} पर दवा देनी है",
+      "message": "{{doses}}।"
+    },
+    "staffMedicationOverdue": {
+      "title": "देरी: {{time}} की दवा दर्ज नहीं",
+      "message": "{{doses}}। दें या न देने का कारण दर्ज करें।"
+    },
+    "staffChecklistOverdue": {
+      "title": "चेकलिस्ट का समय निकल गया: {{title}}",
+      "message": "इसे {{time}} तक पूरा करना था। बाकी आइटम: {{left}}।",
+      "message_notime": "बाकी आइटम: {{left}}।"
+    },
+    "staffChecklistEscalated": {
+      "title_one": "1 चेकलिस्ट पूरी नहीं हुई",
+      "title_other": "{{count}} चेकलिस्ट पूरी नहीं हुईं",
+      "message": "{{lists}}।"
+    },
+    "staffJobApplication": {
+      "title": "नया आवेदन: {{job}}",
+      "message": "{{name}} ने आवेदन किया है।"
+    },
+    "staffInterviewSet": {
+      "title": "{{date}} को {{time}} पर इंटरव्यू",
+      "message": "आपको {{job}} के लिए {{name}} का इंटरव्यू लेना है।",
+      "message_place": "आपको {{job}} के लिए {{name}} का इंटरव्यू लेना है। जगह: {{place}}।"
+    },
+    "staffInterviewToday": {
+      "title": "आज {{time}} पर इंटरव्यू",
+      "message": "{{name}}, {{job}} के लिए।",
+      "message_place": "{{name}}, {{job}} के लिए। जगह: {{place}}।"
+    },
+    "staffTrainingSentIn": {
+      "title": "ट्रेनिंग जाँचें: {{name}}",
+      "message": "{{name}} ने {{training}} भेजी है। जाँचने के बाद ही यह गिनी जाएगी।"
+    },
+    "staffTrainingConfirmed": {
+      "title": "ट्रेनिंग की पुष्टि हुई",
+      "message": "{{training}} आपके रिकॉर्ड में जुड़ गई है।"
+    },
+    "staffTrainingSentBack": {
+      "title": "कृपया देखें: {{training}}",
+      "message": "ऑफ़िस ने इसे वापस भेजा: {{reason}}"
+    },
+    "staffTrainingExpiring": {
+      "title": "जल्द नवीनीकरण करें: {{training}}",
+      "message": "इसकी अवधि {{date}} को खत्म होगी।"
+    },
+    "staffTrainingExpired": {
+      "title": "अवधि खत्म: {{training}}",
+      "message": "इसकी अवधि {{date}} को खत्म हो गई। कृपया इसे दोबारा करें।"
+    },
+    "staffTrainingInvited": {
+      "title": "ट्रेनिंग: {{training}}",
+      "message": "{{date}} को {{time}} पर।",
+      "message_place": "{{date}} को {{time}} पर। जगह: {{place}}।"
+    },
+    "staffTrainingTomorrow": {
+      "title": "कल ट्रेनिंग: {{training}}",
+      "message": "{{date}}, {{time}} पर।",
+      "message_place": "{{date}}, {{time}} पर। जगह: {{place}}।"
+    },
+    "staffTrainingCancelled": {
+      "title": "ट्रेनिंग रद्द: {{training}}",
+      "message": "{{date}} को {{time}} की ट्रेनिंग नहीं होगी।",
+      "message_place": "{{date}} को {{time}} की ट्रेनिंग ({{place}}) नहीं होगी।"
+    },
+    "staffTrainingWeekly": {
+      "title": "इस हफ़्ते स्टाफ़ ट्रेनिंग",
+      "message": "बाकी या अवधि खत्म: {{lacking}}। जल्द खत्म होने वाली: {{expiring}}।"
+    },
+    "transportBoarded": {
+      "title": "🚌 {{name}} वैन में बैठ गए",
+      "message": "{{name}} {{time}} पर {{stop}} से वैन में बैठे।"
+    },
+    "transportReachedSchool": {
+      "title": "🏫 {{name}} स्कूल पहुँच गए",
+      "message": "{{name}} {{time}} पर वैन से स्कूल पहुँचे।"
+    },
+    "transportLeftSchool": {
+      "title": "🚌 {{name}} घर के रास्ते पर हैं",
+      "message": "{{name}} {{time}} पर वैन से स्कूल से निकले।"
+    },
+    "transportDropped": {
+      "title": "🏠 {{name}} वैन से उतर गए",
+      "message": "{{name}} को {{time}} पर {{stop}} पर उतारा गया।"
+    },
+    "transportNear": {
+      "title": "🚌 वैन {{stop}} के पास है",
+      "message": "{{name}} की वैन {{stop}} से लगभग 5 मिनट दूर है।"
+    },
+    "staffStoreOrderPlaced": {
+      "title": "स्टोर का नया ऑर्डर: {{child}}",
+      "message_one": "{{parent|aParent}} ने 1 चीज़ ऑर्डर की ({{items}}), {{total}}। भुगतान ऑफ़िस में होगा।",
+      "message_other": "{{parent|aParent}} ने {{count}} चीज़ें ऑर्डर कीं ({{items}}), {{total}}। भुगतान ऑफ़िस में होगा।"
+    },
+    "vaccineSoon": {
+      "title_one": "💉 {{name}} का {{vaccines}} जल्द होना है",
+      "title_other": "💉 {{name}} के {{count}} टीके जल्द होने हैं",
+      "message": "{{dueDate}} को: {{vaccines}}। टीका लगने के बाद इसे दर्ज करें।"
+    },
+    "vaccineDue": {
+      "title_one": "💉 {{name}} का {{vaccines}} अब होना है",
+      "title_other": "💉 {{name}} के {{count}} टीके अब होने हैं",
+      "message": "{{vaccines}}। टीका लगने पर इसे दर्ज करें और कार्ड की फ़ोटो जोड़ें।"
+    },
+    "vaccineOverdue": {
+      "title_one": "💉 {{name}} का {{vaccines}} बाकी है",
+      "title_other": "💉 {{name}} के {{count}} टीके बाकी हैं",
+      "message": "{{vaccines}}। अगर लग चुका है तो दर्ज करें, ताकि स्कूल रिकॉर्ड अपडेट कर सके।"
+    },
+    "vaccineReturned": {
+      "title": "💉 कृपया {{name}} का {{vaccine}} जाँचें",
+      "message": "स्कूल इसकी पुष्टि नहीं कर सका: {{reason}}"
+    },
+    "staffReelIdeaEvent": {
+      "title": "{{title}} की रील बनाएँ",
+      "message_one": "चाइल्ड जर्नी में अभिभावकों की सहमति वाली 1 फ़ोटो तैयार है। एक मिनट में रील बनाने के लिए टैप करें।",
+      "message_other": "चाइल्ड जर्नी में अभिभावकों की सहमति वाली {{count}} फ़ोटो तैयार हैं। एक मिनट में रील बनाने के लिए टैप करें।"
+    },
+    "staffReelIdeaWeek": {
+      "title": "इस हफ़्ते की एक सुंदर रील बनाएँ",
+      "message_one": "इस हफ़्ते की 1 फ़ोटो अभिभावकों की सहमति के साथ तैयार है। रील बनाने के लिए टैप करें।",
+      "message_other": "इस हफ़्ते की {{count}} फ़ोटो और वीडियो अभिभावकों की सहमति के साथ तैयार हैं। रील बनाने के लिए टैप करें।"
+    },
+    "homeActivitiesSent": {
+      "title_one": "🏡 {{name}} के लिए घर की एक नई गतिविधि",
+      "title_other": "🏡 {{name}} के लिए घर की {{count}} गतिविधियाँ",
+      "message": "इस हफ़्ते घर पर साथ मिलकर करने की आसान चीज़ें। देखने के लिए टैप करें।"
+    },
+    "homeActivityReminder": {
+      "title": "🏡 इस सप्ताहांत {{name}} के साथ कुछ नया करें",
+      "message_one": "स्कूल से आई 1 गतिविधि बाकी है। साथ बिताए दस मिनट भी काफ़ी हैं।",
+      "message_other": "स्कूल से आई {{count}} गतिविधियाँ बाकी हैं। कोई एक चुनें; साथ बिताए दस मिनट भी काफ़ी हैं।"
+    }
+  },
+  "values": {
+    "care": {
+      "urine": "पेशाब",
+      "motion": "शौच",
+      "both": "दोनों",
+      "diaper_change": "डायपर बदला",
+      "toilet_visit": "शौचालय गया",
+      "accident": "दुर्घटना",
+      "water_refilled": "पानी भरा"
+    },
+    "meal": {
+      "breakfast": "नाश्ता",
+      "mid_morning": "सुबह का बीच का नाश्ता",
+      "morning_snack": "सुबह का स्नैक",
+      "lunch": "दोपहर का खाना",
+      "milk": "दूध",
+      "water": "पानी",
+      "snack": "स्नैक",
+      "snacks": "स्नैक्स",
+      "evening_snack": "शाम का स्नैक",
+      "evening_snacks": "शाम के स्नैक्स",
+      "fruits": "फल",
+      "dinner": "रात का खाना",
+      "roti_sabzi": "रोटी सब्ज़ी",
+      "dal_rice": "दाल चावल"
+    },
+    "relation": {
+      "father": "पिता",
+      "mother": "माता",
+      "guardian": "अभिभावक",
+      "unknown": "रिश्ता नहीं बताया",
+      "grandparent": "दादा-दादी/नाना-नानी",
+      "grandfather": "दादा/नाना",
+      "grandmother": "दादी/नानी",
+      "uncle": "चाचा/मामा",
+      "aunt": "चाची/मौसी",
+      "driver": "ड्राइवर",
+      "sibling": "भाई/बहन",
+      "other": "अन्य"
+    },
+    "incidentType": {
+      "minor_fall": "हल्का गिरना",
+      "scratch": "खरोंच",
+      "bump": "टक्कर",
+      "bite_incident": "काटने की घटना",
+      "conflict_between_children": "बच्चों के बीच झगड़ा",
+      "medical_incident": "मेडिकल घटना",
+      "allergy_reaction": "एलर्जी",
+      "injury": "चोट",
+      "lost_child_protocol": "खोया बच्चा प्रोटोकॉल",
+      "other": "अन्य"
+    },
+    "domain": {
+      "social": "सामाजिक",
+      "emotional": "भावनात्मक",
+      "communication": "संवाद",
+      "creativity": "रचनात्मकता",
+      "leadership": "नेतृत्व",
+      "confidence": "आत्मविश्वास",
+      "fine_motor": "सूक्ष्म मोटर",
+      "gross_motor": "स्थूल मोटर"
+    },
+    "status": {
+      "present": "उपस्थित",
+      "absent": "अनुपस्थित",
+      "late": "देर से",
+      "half_day": "आधा दिन",
+      "leave": "छुट्टी पर",
+      "ate": "खाया",
+      "skipped": "छोड़ा",
+      "partial": "थोड़ा खाया",
+      "partially_ate": "थोड़ा खाया",
+      "didn_t_eat": "नहीं खाया"
+    },
+    "mediaKind": {
+      "photo": "फ़ोटो",
+      "video": "वीडियो"
+    },
+    "milestone": {
+      "first_day_at_school": "स्कूल का पहला दिन 🎒",
+      "30_days_at_school": "स्कूल में 30 दिन 🌟",
+      "100_days_at_school": "स्कूल में 100 दिन 🎉"
+    },
+    "location": {
+      "classroom": "कक्षा",
+      "playground": "खेल का मैदान",
+      "washroom": "वॉशरूम",
+      "dining_area": "खाने की जगह",
+      "corridor": "गलियारा",
+      "school_bus": "स्कूल बस",
+      "other": "अन्य"
+    }
+  },
+  "words": {
+    "aChild": "बच्चा",
+    "aParent": "एक अभिभावक",
+    "aStaffMember": "एक स्टाफ़ सदस्य"
+  }
+}

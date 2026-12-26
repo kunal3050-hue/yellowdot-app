@@ -6,6 +6,10 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import communicationService from "../services/communicationService";
 import { usePermissions } from "../platform/permissions/usePermissions";
 import academicsService from "../services/academicsService";
+import { useIsMobile } from "../hooks/useIsMobile";
+import PhoneRecords from "../staffMobile/screens/PhoneRecords";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "../i18n/format";
 
 const ANN_TYPES = ["General", "Emergency", "Celebration", "Reminder", "Activity Update", "Achievement"];
 
@@ -69,6 +73,7 @@ function ClassBadges({ ann, classMap }) {
 // ── ClassMultiSelect ──────────────────────────────────────────────────────────
 
 function ClassMultiSelect({ classes, selectedIds, onChange }) {
+  const { t } = useTranslation("staff");
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -89,10 +94,10 @@ function ClassMultiSelect({ classes, selectedIds, onChange }) {
   };
 
   const label = selectedIds.length === 0
-    ? "Select classes…"
+    ? t("form.selectClasses")
     : selectedIds.length === 1
       ? (classes.find(c => c.id === selectedIds[0])?.name || selectedIds[0])
-      : `${selectedIds.length} classes selected`;
+      : t("form.classesSelected", { count: selectedIds.length });
 
   return (
     <div ref={ref} className="relative">
@@ -114,7 +119,7 @@ function ClassMultiSelect({ classes, selectedIds, onChange }) {
           style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.10)" }}>
           <div className="max-h-48 overflow-y-auto py-1.5">
             {classes.length === 0 ? (
-              <div className="px-4 py-3 text-[#a3957e] text-sm text-center">No active classes found</div>
+              <div className="px-4 py-3 text-[#a3957e] text-sm text-center">{t("form.noClasses")}</div>
             ) : classes.map(cls => {
               const checked = selectedIds.includes(cls.id);
               return (
@@ -268,6 +273,7 @@ const EMPTY = {
 };
 
 function AnnouncementModal({ initial, onSave, onClose }) {
+  const { t } = useTranslation("staff");
   const [form, setForm] = useState(initial ? {
     ...EMPTY, ...initial,
     appliesTo: initial.appliesTo || "all",
@@ -291,13 +297,14 @@ function AnnouncementModal({ initial, onSave, onClose }) {
       classIds: form.appliesTo === "all" ? [] : form.classIds,
     };
     try { await onSave(payload); }
+    catch (e) { alert(e?.response?.data?.error || t("form.notSaved")); }
     finally { setSaving(false); }
   };
 
   const canSave = form.title.trim() && !(form.appliesTo === "selected" && form.classIds.length === 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "rgba(31,26,23,0.52)", backdropFilter: "blur(6px)" }}
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-lg max-h-[92vh] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col"
@@ -307,8 +314,8 @@ function AnnouncementModal({ initial, onSave, onClose }) {
           style={{ background: "linear-gradient(160deg,#fff7d6 0%,#f8ebbf 50%,#f5e4a8 100%)" }}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-1">COMMUNICATIONS · ANNOUNCEMENTS</p>
-              <h2 className="text-[#3a2a08] font-bold text-lg">{initial ? "Edit Announcement" : "New Announcement"}</h2>
+              <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-1">{t("ann.eyebrow")}</p>
+              <h2 className="text-[#3a2a08] font-bold text-lg">{initial ? t("ann.edit") : t("ann.new")}</h2>
             </div>
             <button onClick={onClose} disabled={saving}
               className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#f0d880]/40 hover:bg-[#f0d880]/80 text-[#8b6a18] transition-all">
@@ -320,19 +327,19 @@ function AnnouncementModal({ initial, onSave, onClose }) {
         </div>
 
         {/* Body */}
-        <div className="px-7 py-5 space-y-4 bg-white">
+        <div className="px-7 py-5 space-y-4 bg-white flex-1 min-h-0 overflow-y-auto">
           {/* Type selector */}
           <div>
-            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-2">Type</label>
+            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-2">{t("ann.type")}</label>
             <div className="flex flex-wrap gap-2">
-              {ANN_TYPES.map(t => (
-                <button key={t} type="button" onClick={() => set("type", t)}
+              {ANN_TYPES.map(ty => (
+                <button key={ty} type="button" onClick={() => set("type", ty)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
-                    form.type === t
+                    form.type === ty
                       ? "bg-[#f9dc5a]/40 border-[#d4b830] text-[#5a4010]"
                       : "bg-white border-[#F1F1F1] text-[#a3957e] hover:border-[#d4c8a0]"
                   }`}>
-                  <span>{TYPE_EMOJI[t]}</span>{t}
+                  <span>{TYPE_EMOJI[ty]}</span>{t(`ann.types.${ty}`)}
                 </button>
               ))}
             </div>
@@ -340,29 +347,29 @@ function AnnouncementModal({ initial, onSave, onClose }) {
 
           {/* Title */}
           <div>
-            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Title *</label>
+            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("ann.title")}</label>
             <input value={form.title} onChange={e => set("title", e.target.value)}
-              placeholder="What's happening?"
+              placeholder={t("ann.titlePh")}
               className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all placeholder-[#c4b090]"/>
           </div>
 
           {/* Message */}
           <div>
-            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">Message</label>
+            <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-1.5">{t("ann.message")}</label>
             <textarea value={form.body} onChange={e => set("body", e.target.value)}
-              rows={4} placeholder="Add details, emoji, anything the parents need to know…"
+              rows={4} placeholder={t("ann.messagePh")}
               className="w-full px-4 py-2.5 rounded-xl border border-[#F1F1F1] bg-white text-sm text-[#2a1c06] outline-none focus:ring-2 focus:ring-[#f4c430]/35 focus:border-[#c9a830]/60 transition-all resize-none placeholder-[#c4b090]"/>
           </div>
 
           {/* Affected Classes */}
           <div>
             <label className="block text-[11px] font-semibold text-[#8b7228] uppercase tracking-wide mb-2">
-              Affected Classes *
+              {t("ann.classes")}
             </label>
             <div className="flex gap-3 mb-3">
               {[
-                { value: "all",      label: "All Classes" },
-                { value: "selected", label: "Selected Classes" },
+                { value: "all",      label: t("form.allClasses") },
+                { value: "selected", label: t("form.selectedClasses") },
               ].map(({ value, label }) => (
                 <button key={value} type="button"
                   onClick={() => set("appliesTo", value)}
@@ -406,7 +413,7 @@ function AnnouncementModal({ initial, onSave, onClose }) {
                 </svg>
               )}
             </div>
-            Allow parent comments
+            {t("ann.comments")}
           </button>
         </div>
 
@@ -414,12 +421,12 @@ function AnnouncementModal({ initial, onSave, onClose }) {
         <div className="px-7 py-4 border-t border-[#F1F1F1] flex gap-3 bg-white flex-shrink-0">
           <button onClick={onClose} disabled={saving}
             className="flex-1 py-2.5 rounded-2xl border border-[#F1F1F1] text-sm font-bold text-[#6f624f] hover:bg-[#faf6ea] transition-all disabled:opacity-50">
-            Cancel
+            {t("form.cancel")}
           </button>
           <button onClick={handleSave} disabled={saving || !canSave}
             className="flex-[2] py-2.5 rounded-xl text-sm font-semibold text-[#5a4010] disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
             style={{ background: "linear-gradient(160deg,#f9dc5a 0%,#f0c930 100%)", boxShadow: "0 4px 14px rgba(212,170,31,0.28)" }}>
-            {saving ? "Posting…" : initial ? "Save Changes" : "Post Announcement"}
+            {saving ? t("ann.posting") : initial ? t("form.saveChanges") : t("ann.post")}
           </button>
         </div>
       </div>
@@ -457,7 +464,19 @@ function EmptyState({ onAdd, canWrite }) {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
+/** "5m ago" for the phone list, in the reader's language. */
+function phoneAgo(t, iso) {
+  if (!iso) return "";
+  const diff = Date.now() - new Date(iso).getTime();
+  if (diff < 60_000) return t("common:time.justNow");
+  if (diff < 3_600_000) return t("common:time.minutesAgo", { count: Math.floor(diff / 60_000) });
+  if (diff < 86_400_000) return t("common:time.hoursAgo", { count: Math.floor(diff / 3_600_000) });
+  return formatDate(iso, { day: "numeric", month: "short", year: "numeric" });
+}
+
 export default function Announcements() {
+  const isMobile = useIsMobile();
+  const { t } = useTranslation("staff");
   const { can } = usePermissions();
   // See Notices.jsx for why this is notifications.create and not
   // announcements.create: no live role document carries an announcements key.
@@ -465,6 +484,7 @@ export default function Announcements() {
 
   const [announcements, setAnnouncements] = useState([]);
   const [loading,       setLoading]       = useState(true);
+  const [failed,        setFailed]        = useState(false);
   const [typeFilter,    setTypeFilter]    = useState("All");
   const [modal,         setModal]         = useState(null);
   const [search,        setSearch]        = useState("");
@@ -472,8 +492,8 @@ export default function Announcements() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setAnnouncements(await communicationService.getAnnouncements()); }
-    catch { setAnnouncements([]); }
+    try { setAnnouncements(await communicationService.getAnnouncements()); setFailed(false); }
+    catch { setAnnouncements([]); setFailed(true); }
     finally { setLoading(false); }
   }, []);
 
@@ -501,9 +521,11 @@ export default function Announcements() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this announcement?")) return;
-    await communicationService.deleteAnnouncement(id);
-    setAnnouncements(prev => prev.filter(a => a.id !== id));
+    if (!window.confirm(t("ann.deleteConfirm"))) return;
+    try {
+      await communicationService.deleteAnnouncement(id);
+      setAnnouncements(prev => prev.filter(a => a.id !== id));
+    } catch (e) { alert(e?.response?.data?.error || t("ann.deleteFailed")); }
   };
 
   const filtered = announcements
@@ -512,12 +534,30 @@ export default function Announcements() {
 
   return (
     <div className="min-w-0">
+      {isMobile ? (
+        <PhoneRecords
+          loading={loading} error={failed && t("ann.loadFailed")} onRetry={load}
+          records={filtered.map(a => ({
+            id: a.id, title: a.title, text: a.body,
+            meta: `${TYPE_EMOJI[a.type] || "📢"} ${[a.type && t(`ann.types.${a.type}`, { defaultValue: a.type }), phoneAgo(t, a.createdAt)].filter(Boolean).join(" · ")}`,
+            sections: [[t("ann.classesHead"), a.appliesTo === "selected" ? (a.classIds || []).map(id => classMap[id] || id).join(", ") : t("ann.allClassesText")], [t("ann.commentsHead"), a.commentsEnabled ? t("ann.canComment") : ""]],
+          }))}
+          empty={announcements.length === 0 ? t("ann.none") : t("ann.noMatch")}
+          chips={["All", ...ANN_TYPES].map(ty => ({ key: ty, label: ty === "All" ? t("ann.all") : t(`ann.types.${ty}`) }))} chip={typeFilter} onChip={setTypeFilter}
+          search={search} onSearch={setSearch} searchHint={t("ann.search")}
+          addLabel={t("ann.newShort")} onAdd={canWrite ? () => setModal({ mode: "add", data: null }) : null}
+          actionsFor={id => canWrite ? [
+            { label: t("form.edit"), onClick: () => setModal({ mode: "edit", data: announcements.find(x => x.id === id) }) },
+            { label: t("form.delete"), danger: true, onClick: () => handleDelete(id) },
+          ] : []}
+        />
+      ) : (
       <div className="min-w-0">
 
         {/* Header */}
         <div className="flex-shrink-0 bg-white/95 backdrop-blur-2xl border-b border-[#F1F1F1] shadow-[0_1px_12px_rgba(180,140,0,0.07)] z-20">
           <div className="px-6 md:px-10 py-3 md:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div>
+            <div className="yd-page-heading">
               <p className="text-[#9a7a18] text-[10px] font-semibold tracking-[0.18em] mb-0.5">COMMUNICATIONS</p>
               <h1 className="text-3xl md:text-4xl font-black text-[#2a1c06] tracking-tight leading-none">Announcements</h1>
               <p className="text-[#a3957e] text-sm mt-0.5 font-normal">Quick updates & live parent feed</p>
@@ -587,6 +627,7 @@ export default function Announcements() {
           <div className="h-6" />
         </div>
       </div>
+      )}
 
       {modal && (
         <AnnouncementModal

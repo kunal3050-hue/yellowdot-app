@@ -110,6 +110,7 @@ export default function Dashboard() {
   return (
     <div style={{ padding: "8px 4px 32px" }}>
       <PageHeader
+        className="yd-page-heading"
         title={`${greeting()}${firstName ? `, ${firstName}` : ""}`}
         subtitle={todayLabel()}
       />

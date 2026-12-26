@@ -9,25 +9,31 @@
  * schema.js and the Phase 2.2b audit for the field-by-field mapping.
  *
  * Add mode: 6 steps (Student Info, Parent Details, Medical, Pickup,
- * Fees, Documents), matching NewAdmission.jsx exactly, including its
- * two UI-only steps (Fees/Documents were never persisted to any API in
- * the original either -- not a regression, a preserved fact).
+ * Fees, Documents), matching NewAdmission.jsx. Documents are uploaded
+ * once the student exists.
  * Edit mode: 2 steps (Student Info, Parent Details), matching
  * EditStudent.jsx's actual field set -- no photo/medical/pickup/fee/
  * document steps, since EditStudent.jsx never had them.
  * ─────────────────────────────────────────────────────────────────
  */
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CheckCircle2, ArrowLeft } from "lucide-react";
 import { Wizard, ToastProvider, useToast } from "../../../components/ui";
 import { api } from "../../../services/authService";
 import familyService from "../../../services/familyService";
-import { admissionSchema, editSchema, EMPTY_DRAFT } from "./schema";
-import { StepStudentInfo, StepParentDetails, StepMedical, StepPickup, StepDocuments } from "./steps";
+import enquiryService from "../../../services/enquiryService";
+import { draftFromEnquiry } from "../../admissions/admissionsMeta";
+import { staffDocuments } from "../../../services/studentDocumentService";
+import { admissionSchema, editSchema, EMPTY_DRAFT, DOC_ROWS, CLASSES, GENDERS } from "./schema";
+import { StepStudentInfo, StepParentDetails, EditParentDetails, StepMedical, StepPickup, StepDocuments } from "./steps";
 
 function formatDateForInput(raw) {
   if (!raw) return "";
+  // Stored as YYYY-MM-DD or DD/MM/YYYY; Date would read the second as month first.
+  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(raw);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   try { return new Date(raw).toISOString().slice(0, 10); } catch { return ""; }
 }
 
@@ -35,12 +41,21 @@ function WizardInner() {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEdit = !!id;
+  // Admissions → Admit: start from the enquiry, and link the student to it once saved.
+  const [searchParams] = useSearchParams();
+  const fromEnquiry = isEdit ? "" : searchParams.get("fromEnquiry") || "";
+  const [enquiry, setEnquiry] = useState(null);
+  const [linkFailed, setLinkFailed] = useState(false);
   const rawToast = useToast();
   const toast = { success: (m) => rawToast.show(m, "success"), error: (m) => rawToast.show(m, "error") };
 
-  const [loading, setLoading] = useState(isEdit);
-  const [defaultValues, setDefaultValues] = useState(isEdit ? null : EMPTY_DRAFT);
+  const [loading, setLoading] = useState(isEdit || !!fromEnquiry);
+  const [defaultValues, setDefaultValues] = useState(isEdit || fromEnquiry ? null : EMPTY_DRAFT);
   const [completedName, setCompletedName] = useState("");
+  const [pickedFiles] = useState(() => new Map());
+  const [unsaved, setUnsaved] = useState([]);
+  // One stable component: a new one each render would remount an open file picker.
+  const DocumentsStep = useMemo(() => props => <StepDocuments {...props} pickedFiles={pickedFiles} />, [pickedFiles]);
 
   useEffect(() => {
     if (!isEdit) return;
@@ -54,7 +69,8 @@ function WizardInner() {
         gender: data.Gender || "",
         studentClass: data.Class || "",
         center: data.Center || "",
-        joinDate: formatDateForInput(data.Join_Date),
+        joinDate: formatDateForInput(data.Admission_Date),
+        studentPhoto: data.Profile_Image || null,
         fatherName: data.Father_Name || "",
         fatherWhatsapp: data.Father_WhatsApp || "",
         fatherEmail: data.Father_Email || "",
@@ -67,6 +83,24 @@ function WizardInner() {
     return () => { mounted = false; };
   }, [isEdit, id]); // eslint-disable-line
 
+  useEffect(() => {
+    if (!fromEnquiry) return;
+    let mounted = true;
+    enquiryService.get(fromEnquiry).then(({ enquiry: e }) => {
+      if (!mounted) return;
+      const d = draftFromEnquiry(e);
+      // Only values the wizard's own lists offer; anything else is left for staff to pick.
+      if (!CLASSES.includes(d.studentClass)) d.studentClass = "";
+      if (!GENDERS.includes(d.gender)) d.gender = "";
+      setEnquiry(e);
+      setDefaultValues({ ...EMPTY_DRAFT, ...d });
+    }).catch(() => {
+      toast.error("Could not load the enquiry. Starting a blank admission.");
+      if (mounted) setDefaultValues(EMPTY_DRAFT);
+    }).finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
+  }, [fromEnquiry]); // eslint-disable-line
+
   if (loading || !defaultValues) {
     return <div style={{ padding: 40, textAlign: "center", color: "var(--yd-text-muted)" }}>Loading…</div>;
   }
@@ -76,11 +110,11 @@ function WizardInner() {
     { key: "parents", label: "Parent Details", fields: StepParentDetails.fields, render: StepParentDetails },
     { key: "medical", label: "Medical", optional: true, fields: StepMedical.fields, render: StepMedical },
     { key: "pickup", label: "Pickup Auth", optional: true, fields: StepPickup.fields, render: StepPickup },
-    { key: "documents", label: "Documents", optional: true, fields: StepDocuments.fields, render: StepDocuments },
+    { key: "documents", label: "Documents", optional: true, fields: StepDocuments.fields, render: DocumentsStep },
   ];
   const editSteps = [
     { key: "student", label: "Student Info", fields: StepStudentInfo.fields, render: StepStudentInfo },
-    { key: "parents", label: "Parent Details", fields: [], render: StepParentDetails },
+    { key: "parents", label: "Parent Details", fields: [], render: EditParentDetails },
   ];
 
   async function handleAddComplete(draft) {
@@ -120,12 +154,30 @@ function WizardInner() {
         if (familyId) await familyService.linkStudent(familyId, studentId).catch(() => {});
       }
     }
+
+    // One at a time: a slow phone connection copes better. The student is
+    // already saved, so a paper that fails is named instead of failing it all.
+    const failed = [];
+    for (const { key, type, label } of DOC_ROWS) {
+      const file = pickedFiles.get(key);
+      if (!file) continue;
+      try { await staffDocuments.upload(studentId, file, type); }
+      catch { failed.push(label); }
+    }
+    setUnsaved(failed);
+
+    if (enquiry && studentId) {
+      await enquiryService.admit(enquiry.id, studentId).catch(() => setLinkFailed(true));
+    }
     return draft.studentName;
   }
 
   async function handleEditComplete(draft) {
     const res = await api.put(`/update-student/${id}`, {
-      student_name: draft.studentName, dob: draft.dob, class: draft.studentClass, join_date: draft.joinDate,
+      student_name: draft.studentName, class: draft.studentClass,
+      // Left out when blank: a date this form could not read must not erase the saved one.
+      ...(draft.dob && { dob: draft.dob }), ...(draft.joinDate && { join_date: draft.joinDate }),
+      ...(draft.studentPhoto && { profile_image: draft.studentPhoto }),
       gender: draft.gender, center: draft.center,
       father_name: draft.fatherName, father_whatsapp: draft.fatherWhatsapp, father_email: draft.fatherEmail,
       mother_name: draft.motherName, mother_whatsapp: draft.motherWhatsapp, mother_email: draft.motherEmail,
@@ -136,13 +188,15 @@ function WizardInner() {
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto", padding: "24px 20px 60px" }}>
-      <div style={{ marginBottom: 20 }}>
+      <div className="yd-page-heading" style={{ marginBottom: 20 }}>
         <button onClick={() => navigate("/students")} className="yd-back-link" style={{ marginLeft: -8, marginBottom: 6 }}>
           <ArrowLeft size={13} strokeWidth={2.5} /> Students
         </button>
         <h1 style={{ fontSize: 20, fontWeight: 800, color: "var(--yd-charcoal)" }}>{isEdit ? "Edit Student" : "New Admission"}</h1>
         <p style={{ fontSize: 13, color: "var(--yd-text-muted)", marginTop: 2 }}>
-          {isEdit ? "Update this student's details." : "Enroll a new student in a few guided steps."}
+          {isEdit ? "Update this student's details."
+            : enquiry ? `From ${enquiry.parentName}'s enquiry for ${enquiry.childName}. Check the details and add the rest.`
+            : "Enroll a new student in a few guided steps."}
         </p>
       </div>
 
@@ -150,7 +204,9 @@ function WizardInner() {
         steps={isEdit ? editSteps : addSteps}
         schema={isEdit ? editSchema : admissionSchema}
         defaultValues={defaultValues}
-        autosaveKey={isEdit ? undefined : "yd_admission_draft"}
+        // No autosave from an enquiry: the enquiry already holds the details,
+        // and a stale draft from another admission must not replace them.
+        autosaveKey={isEdit || enquiry ? undefined : "yd_admission_draft"}
         onComplete={async (draft) => {
           try {
             const name = isEdit ? await handleEditComplete(draft) : await handleAddComplete(draft);
@@ -163,8 +219,15 @@ function WizardInner() {
         successState={{
           icon: <CheckCircle2 size={28} strokeWidth={2} />,
           title: isEdit ? "Student updated!" : "Admission submitted!",
-          description: isEdit ? "The student's details have been saved." : "The new student has been enrolled successfully.",
-          action: { label: "Back to Students", onClick: () => navigate("/students", isEdit ? undefined : { state: { admissionSuccess: completedName } }) },
+          description: isEdit ? "The student's details have been saved."
+            : unsaved.length ? `The student is enrolled, but these documents were not saved: ${unsaved.join(", ")}. Add them from the student's Documents tab.`
+            : enquiry ? (linkFailed
+              ? "The new student has been enrolled, but the enquiry could not be marked Admitted. Open it in Admissions and admit it there."
+              : "The new student has been enrolled and the enquiry is marked Admitted.")
+            : "The new student has been enrolled successfully.",
+          action: enquiry
+            ? { label: "Back to Admissions", onClick: () => navigate(`/admissions?open=${encodeURIComponent(enquiry.id)}`) }
+            : { label: "Back to Students", onClick: () => navigate("/students", isEdit ? undefined : { state: { admissionSuccess: completedName } }) },
         }}
       />
     </div>

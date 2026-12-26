@@ -9,16 +9,18 @@
 // ─────────────────────────────────────────────────────────────────
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "../../i18n/format";
 
 function formatDateLabel(dateStr) {
   if (!dateStr) return dateStr;
   const [y, m, d] = dateStr.split("-");
   if (!y || !m || !d) return dateStr;
-  return new Date(Number(y), Number(m) - 1, Number(d))
-    .toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return formatDate(new Date(Number(y), Number(m) - 1, Number(d)), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
 export default function DeleteConfirmModal({ date, mealCount, onConfirm, onClose }) {
+  const { t } = useTranslation("staff");
   const [deleting, setDeleting] = useState(false);
 
   const handleDelete = async () => {
@@ -33,7 +35,7 @@ export default function DeleteConfirmModal({ date, mealCount, onConfirm, onClose
   return (
     /* ── Backdrop ── */
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "rgba(4,17,75,0.45)", backdropFilter: "blur(6px)" }}
       onClick={onClose}
     >
@@ -63,11 +65,11 @@ export default function DeleteConfirmModal({ date, mealCount, onConfirm, onClose
           </div>
 
           {/* Title */}
-          <h2 className="text-xl font-black text-[#04114B] mb-2">Delete Menu?</h2>
+          <h2 className="text-xl font-black text-[#04114B] mb-2">{t("menuForm.deleteTitle")}</h2>
 
           {/* Description */}
           <p className="text-sm text-gray-500 leading-relaxed mb-1">
-            You're about to permanently delete the menu for:
+            {t("menuForm.deleteIntro")}
           </p>
           <p className="text-sm font-bold text-[#04114B] mb-3">
             {formatDateLabel(date)}
@@ -77,13 +79,13 @@ export default function DeleteConfirmModal({ date, mealCount, onConfirm, onClose
             <div className="flex items-center gap-2 px-3.5 py-2.5 bg-rose-50 border border-rose-100 rounded-2xl mb-1">
               <span className="text-base">🍽️</span>
               <span className="text-xs font-semibold text-rose-600">
-                {mealCount} meal item{mealCount !== 1 ? "s" : ""} will be removed
+                {t("menuForm.itemsRemoved", { count: mealCount })}
               </span>
             </div>
           )}
 
           <p className="text-xs text-gray-400 mt-3">
-            This action cannot be undone.
+            {t("menuForm.cannotUndo")}
           </p>
         </div>
 
@@ -100,7 +102,7 @@ export default function DeleteConfirmModal({ date, mealCount, onConfirm, onClose
               disabled:opacity-50
             "
           >
-            Cancel
+            {t("form.cancel")}
           </button>
 
           {/* Delete */}
@@ -135,7 +137,7 @@ export default function DeleteConfirmModal({ date, mealCount, onConfirm, onClose
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3"/>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
                   </svg>
-                  Deleting…
+                  {t("menuForm.deleting")}
                 </>
               ) : (
                 <>
@@ -143,7 +145,7 @@ export default function DeleteConfirmModal({ date, mealCount, onConfirm, onClose
                     <path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"
                       stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
-                  Delete Menu
+                  {t("menuForm.deleteBtn")}
                 </>
               )}
             </span>

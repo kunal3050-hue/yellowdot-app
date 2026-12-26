@@ -13,7 +13,9 @@
  * ─────────────────────────────────────────────────────────────────
  */
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import PhoneStudents from "../../staffMobile/screens/PhoneStudents";
 import { ToastProvider, useToast } from "../../components/ui";
 import { useAuth } from "../../contexts/AuthContext";
 import { get, put, del } from "./shared";
@@ -46,7 +48,18 @@ function StudentsInner() {
 
   const [students,   setStudents  ] = useState([]);
   const [loading,    setLoading   ] = useState(true);
-  const [selectedId, setSelectedId] = useState(null);
+  const [failed,     setFailed    ] = useState(false);
+  const [deskId,     setDeskId    ] = useState(null);
+
+  // On a phone the open child is in the address (?student=…), so the title
+  // bar's Back returns to the list instead of leaving Students.
+  const isMobile = useIsMobile();
+  const [params, setParams] = useSearchParams();
+  const selectedId = isMobile ? params.get("student") : deskId;
+  function setSelectedId(id) {
+    if (isMobile) setParams(id ? { student: id } : {}, { replace: !id });
+    else setDeskId(id);
+  }
 
   const [editStudent,   setEditStudent  ] = useState(null);
   const [deleteStudent, setDeleteStudent] = useState(null);
@@ -69,7 +82,8 @@ function StudentsInner() {
       const data = await get("/students");
       if (!mountedRef.current) return;
       setStudents(Array.isArray(data) ? data : []);
-    } catch { toast.error("Failed to load students."); }
+      setFailed(false);
+    } catch { setFailed(true); toast.error("Failed to load students."); }
     finally { if (mountedRef.current) setLoading(false); }
   }, []); // eslint-disable-line
 
@@ -123,7 +137,7 @@ function StudentsInner() {
   const selectedStudentObj = students.find(s => (s.Student_ID || s.id) === selectedId);
 
   return (
-    <div style={{ display: "flex", height: "100%", minHeight: 0, background: "var(--yd-bg-sunken)", overflow: "hidden" }}>
+    <div style={isMobile ? undefined : { display: "flex", height: "100%", minHeight: 0, background: "var(--yd-bg-sunken)", overflow: "hidden" }}>
 
       {editStudent && (
         <StudentModal student={editStudent} onSave={handleEdit} onClose={() => setEditStudent(null)} saving={saving} />
@@ -166,8 +180,13 @@ function StudentsInner() {
         </Modal>
       )}
 
-      <div style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
-        {selectedId ? (
+      <div className={isMobile && selectedStudentObj ? "pu" : undefined} style={isMobile ? undefined : { flex: 1, minWidth: 0, overflow: "hidden" }}>
+        {isMobile && (!selectedId || !selectedStudentObj) ? (
+          <PhoneStudents
+            loading={loading} failed={failed} onRetry={loadStudents} students={students}
+            onOpen={setSelectedId} onAdd={perm.create ? () => navigate("/students/new") : null}
+          />
+        ) : selectedId ? (
           <StudentProfile
             studentId={selectedId}
             students={students}
@@ -177,7 +196,7 @@ function StudentsInner() {
             toast={toast}
             canEdit={perm.edit}
             canDelete={perm.delete}
-            onBack={() => setSelectedId(null)}
+            onBack={isMobile ? null : () => setSelectedId(null)}
           />
         ) : (
           <StudentList

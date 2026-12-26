@@ -7,6 +7,7 @@
  * them into one entry would silently widen access.
  */
 import { defineModule } from "../defineModule.js";
+import { sectionMatchPaths } from "../../../config/pageSections.js";
 
 export const academicsClassesModule = defineModule({
   id: "academics_classes",
@@ -22,7 +23,7 @@ export const academicsClassesModule = defineModule({
   routes: [
     {
       path: "/academics/classes", routeKey: "academics-classes", label: "Classes", icon: "BookOpen",
-      nav: [{ category: "academics", order: 10 }],
+      nav: [{ category: "academics", order: 10, matchPaths: sectionMatchPaths("classes") }],
       grid: { section: "academics", label: "Classes", icon: "BookOpen",
               description: "Set up class sections and academic structure." },
     },
@@ -40,7 +41,7 @@ export const academicsBatchesModule = defineModule({
   routes: [
     {
       path: "/academics/batches", routeKey: "academics-batches", label: "Batches", icon: "Layers",
-      nav: [{ category: "academics", order: 20 }],
+      // A tab of Classes — config/pageSections.js.
       grid: { section: "academics", label: "Batches", icon: "Layers",
               description: "Organise batch timings and groupings." },
     },
@@ -52,14 +53,14 @@ export const academicsTeacherAllocationModule = defineModule({
   label: "Teacher Allocation",
   icon: "Briefcase",
   category: "academics",
-  capability: "classes_batches.view",
+  capability: "academic_allocation.view",
   actions: ["view"],
   keywords: ["teacher", "allocation", "assign teacher", "class teacher"],
   routes: [
     {
       path: "/academics/teacher-allocation", routeKey: "academics-teacher-allocation",
       label: "Teacher Allocation", icon: "Briefcase",
-      nav: [{ category: "academics", order: 30 }],
+      // A tab of Classes — config/pageSections.js.
       grid: { section: "academics", label: "Teacher Allocation", icon: "GraduationCap",
               description: "Assign teachers to the classes they lead." },
     },
@@ -71,14 +72,14 @@ export const academicsClassroomAllocationModule = defineModule({
   label: "Classroom Allocation",
   icon: "Grid",
   category: "academics",
-  capability: "classes_batches.view",
+  capability: "academic_allocation.view",
   actions: ["view"],
   keywords: ["classroom", "room", "allocation", "space"],
   routes: [
     {
       path: "/academics/classroom-allocation", routeKey: "academics-classroom-allocation",
       label: "Classroom Allocation", icon: "Grid",
-      nav: [{ category: "academics", order: 40 }],
+      // A tab of Classes — config/pageSections.js.
       grid: { section: "academics", label: "Classroom Allocation", icon: "School",
               description: "Assign physical rooms to classes and batches." },
     },
@@ -97,10 +98,31 @@ export const academicsStudentAllocationModule = defineModule({
     {
       path: "/academics/student-allocation", routeKey: "academics-student-allocation",
       label: "Student Enrollment", icon: "UserCheck",
-      nav: [{ category: "academics", order: 50 }],
+      // A tab of Classes — config/pageSections.js.
       grid: { section: "admissions", label: "Student Allocation", icon: "ListChecks",
               description: "Place admitted students into their class and batch." },
     },
+  ],
+});
+
+/**
+ * My Classes — a teacher's own classes and batches with hours, room and the
+ * children in each, from Teacher Allocation. A staff-phone destination (Care
+ * card); it also opens on a computer. Rides the "academics-classes" page key
+ * and classes_batches.view, which teachers already hold, so it needs no new
+ * grant; it is not in the sidebar.
+ */
+export const myClassesModule = defineModule({
+  id: "my_classes",
+  label: "My Classes",
+  icon: "Users",
+  category: "academics",
+  capability: "classes_batches.view",
+  actions: ["view"],
+  keywords: ["my classes", "my class", "my batch", "my children", "class list", "roster"],
+  surfaces: { care: { order: 200, roles: { teacher: 10 } } },
+  routes: [
+    { path: "/my-classes", routeKey: "academics-classes", label: "My Classes", icon: "Users" },
   ],
 });
 
@@ -117,17 +139,18 @@ export const childJourneyModule = defineModule({
   capability: "observations.view",
   featureFlag: "CHILD_JOURNEY",
   actions: ["view", "create", "edit", "delete"],
-  keywords: ["journey", "milestone", "observation", "artwork", "memories", "portfolio"],
+  keywords: ["journey", "milestone", "observation", "artwork", "memories", "portfolio", "photo", "photos", "video", "videos"],
   surfaces: { care: { order: 30, roles: { teacher: 30 } } },
   routes: [
     {
       path: "/child-journey", routeKey: "child-journey", label: "Child Journey", icon: "BookOpen",
-      nav: [{ category: "child_journey", order: 10, matchPaths: ["/child-journey/"] }],
+      nav: [{ category: "people", order: 20, matchPaths: ["/child-journey/"] }],
       grid: { section: "students", label: "Child Journey", icon: "Sparkles",
               description: "Milestones, artwork and memories for every child." },
     },
     { path: "/child-journey/observe",   routeKey: "child-journey", capability: "observations.create" },
     { path: "/child-journey/artwork",   routeKey: "child-journey", capability: "artwork.create" },
+    { path: "/child-journey/media",     routeKey: "child-journey", capability: "observations.create" },
     { path: "/child-journey/milestone", routeKey: "child-journey", capability: "observations.create" },
   ],
 });
@@ -152,7 +175,7 @@ export const certificatesModule = defineModule({
   routes: [
     {
       path: "/certificates", routeKey: "certificates", label: "Certificates", icon: "Award",
-      nav: [{ category: "child_journey", order: 20, matchPaths: ["/certificates/"] }],
+      nav: [{ category: "people", order: 30, matchPaths: ["/certificates/"] }],
       grid: { section: "students", label: "Certificates", icon: "Award",
               description: "Issue, reprint and track certificates for every child." },
     },
@@ -160,8 +183,105 @@ export const certificatesModule = defineModule({
   ],
 });
 
+/**
+ * Lesson Plans & Curriculum — week, month and year plans, the activity
+ * library by age and learning area, ticking activities done, and sharing the
+ * week with parents. Teachers plan; the year plan is admin-tier.
+ */
+export const lessonPlansModule = defineModule({
+  id: "lesson-plans",
+  label: "Lesson Plans",
+  icon: "NotebookPen",
+  category: "academics",
+  capability: "lesson_plans.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["lesson", "lesson plan", "curriculum", "weekly plan", "activity", "activities", "theme", "syllabus", "planner", "learning area"],
+  surfaces: { care: { order: 64, roles: { teacher: 20, admin: 64 } } },
+  routes: [
+    {
+      path: "/lesson-plans", routeKey: "lesson-plans", label: "Lesson Plans", icon: "NotebookPen",
+      nav: [{ category: "academics", order: 60 }],
+      grid: { section: "academics", label: "Lesson Plans", icon: "NotebookPen",
+              description: "Week, month and year plans, the activity library, and sharing with parents." },
+    },
+  ],
+});
+
+/**
+ * Home activities — a few things a week for families to try at home,
+ * suggested from the class's lesson plan. Teachers send them, with worksheets,
+ * and see which families joined in; parents answer at /parent-home-activities.
+ */
+export const homeActivitiesModule = defineModule({
+  id: "home-activities",
+  label: "Home Activities",
+  icon: "House",
+  category: "academics",
+  capability: "home_activities.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["home activities", "home activity", "homework", "worksheet", "worksheets", "try at home", "parents", "activity", "holiday homework"],
+  surfaces: { care: { order: 65, roles: { teacher: 21, admin: 65 } } },
+  routes: [
+    {
+      path: "/home-activities", routeKey: "home-activities", label: "Home Activities", icon: "House",
+      nav: [{ category: "academics", order: 60.5 }],
+      grid: { section: "academics", label: "Home Activities", icon: "House",
+              description: "Send families simple things to try at home that follow the week's lesson plan." },
+    },
+  ],
+});
+
+/**
+ * Timetable — each class's repeating Monday–Saturday schedule and day changes
+ * (holidays, special days), with the week's lesson plan activities by
+ * learning area. Admins build it on a computer; teachers and parents read it
+ * on their phones (parents through /parent-timetable).
+ */
+export const timetableModule = defineModule({
+  id: "timetable",
+  label: "Timetable",
+  icon: "CalendarClock",
+  category: "academics",
+  capability: "timetable.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["timetable", "time table", "schedule", "daily schedule", "routine", "class schedule", "periods", "day plan", "holiday"],
+  surfaces: { care: { order: 63, roles: { teacher: 19, admin: 63 } } },
+  routes: [
+    {
+      path: "/timetable", routeKey: "timetable", label: "Timetable", icon: "CalendarClock",
+      nav: [{ category: "academics", order: 59 }],
+      grid: { section: "academics", label: "Timetable", icon: "CalendarClock",
+              description: "Each class's daily schedule and day changes, for teachers and parents." },
+    },
+  ],
+});
+
+/**
+ * Assessments & Progress Reports — a skills checklist by age group and
+ * learning area, ratings and remarks by term with moments from Child Journey,
+ * principal review, and a progress report PDF for parents.
+ */
+export const assessmentsModule = defineModule({
+  id: "assessments",
+  label: "Assessments",
+  icon: "ClipboardCheck",
+  category: "academics",
+  capability: "assessments.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["assessment", "progress report", "report card", "skills", "checklist", "rating", "term", "remarks", "evaluation", "portfolio"],
+  surfaces: { care: { order: 65, roles: { teacher: 21, admin: 65 } } },
+  routes: [
+    {
+      path: "/assessments", routeKey: "assessments", label: "Assessments", icon: "ClipboardCheck",
+      nav: [{ category: "academics", order: 61 }],
+      grid: { section: "academics", label: "Assessments", icon: "ClipboardCheck",
+              description: "Skills ratings by term, teacher remarks, review, and progress report PDFs for parents." },
+    },
+  ],
+});
+
 export default [
   academicsClassesModule, academicsBatchesModule, academicsTeacherAllocationModule,
-  academicsClassroomAllocationModule, academicsStudentAllocationModule, childJourneyModule,
-  certificatesModule,
+  academicsClassroomAllocationModule, academicsStudentAllocationModule, myClassesModule, childJourneyModule,
+  certificatesModule, lessonPlansModule, homeActivitiesModule, timetableModule, assessmentsModule,
 ];

@@ -10,6 +10,9 @@ import { useEffect, useMemo, useState } from "react";
 import useParentProfile from "../hooks/useParentProfile";
 import useConsumption from "../hooks/useConsumption";
 import { colors, spacing, radius, shadows, typography } from "../theme";
+import { formatDate } from "../../../i18n/format";
+import { useTranslation } from "react-i18next";
+import { translateValue } from "../../../i18n/values";
 
 const MEAL_EMOJI = {
   "Breakfast":     "🍳",
@@ -32,10 +35,11 @@ function fmtDate(iso) {
   if (!iso) return "";
   const d = new Date(`${iso}T00:00:00`);
   if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  return formatDate(d, { weekday: "short", day: "numeric", month: "short" });
 }
 
 export default function Consumption() {
+  const { t } = useTranslation("parent");
   const { children } = useParentProfile();
   const [activeId, setActiveId] = useState(null);
   const [date, setDate] = useState(undefined); // undefined → most recent logged
@@ -58,9 +62,9 @@ export default function Consumption() {
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
 
       <header style={{ padding: `${spacing.xs}px ${spacing.xs}px 0` }}>
-        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>Consumption Log</h1>
+        <h1 style={{ ...typography.h1, color: colors.text.primary, margin: 0 }}>{t("modules.consumptionLog")}</h1>
         <p style={{ ...typography.caption, color: colors.text.muted, margin: `${spacing.xs}px 0 0` }}>
-          {shownDate ? `${shownDate === todayISO() ? "Today · " : ""}${fmtDate(shownDate)}` : "What your child ate 🍽️"}
+          {shownDate ? `${shownDate === todayISO() ? `${t("common:time.today")} · ` : ""}${fmtDate(shownDate)}` : `${t("consumption.subtitle")} 🍽️`}
         </p>
       </header>
 
@@ -68,7 +72,7 @@ export default function Consumption() {
         <Pills items={children.map(c => ({ id: c.studentId, label: nameById[c.studentId] }))} active={activeId} onSelect={setActiveId} />
       )}
       {availableDates.length > 1 && (
-        <Pills items={availableDates.map(d => ({ id: d, label: d === todayISO() ? "Today" : fmtDate(d) }))} active={shownDate} onSelect={setDate} />
+        <Pills items={availableDates.map(d => ({ id: d, label: d === todayISO() ? t("common:time.today") : fmtDate(d) }))} active={shownDate} onSelect={setDate} />
       )}
 
       {loading ? (
@@ -92,14 +96,15 @@ export default function Consumption() {
 }
 
 function SummaryCard({ summary }) {
+  const { t } = useTranslation("parent");
   const s = summary || { ate: 0, skipped: 0, logged: 0 };
   return (
     <div style={{ background: colors.surface.card, borderRadius: radius.card, boxShadow: shadows.card, padding: spacing.lg }}>
-      <Label>Today's summary</Label>
+      <Label>{t("consumption.summary")}</Label>
       <div style={{ display: "flex", gap: spacing.xl, marginTop: spacing.sm, flexWrap: "wrap" }}>
-        <Stat n={s.ate} label="Ate" color={colors.success} />
-        <Stat n={s.skipped} label="Skipped" color={colors.danger} />
-        <Stat n={s.logged} label="Meals logged" color={colors.yellow500} />
+        <Stat n={s.ate} label={t("values.consumption.ate")} color={colors.success} />
+        <Stat n={s.skipped} label={t("values.consumption.skipped")} color={colors.danger} />
+        <Stat n={s.logged} label={t("consumption.mealsLogged")} color={colors.yellow500} />
       </div>
     </div>
   );
@@ -130,7 +135,7 @@ function EntryCard({ entry }) {
           display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20,
         }}>{MEAL_EMOJI[entry.mealType] || "🍽️"}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ ...typography.title, color: colors.text.primary }}>{entry.mealType}</div>
+          <div style={{ ...typography.title, color: colors.text.primary }}>{translateValue("meal", entry.mealType)}</div>
           {(entry.foodItem || entry.quantity) && (
             <div style={{ ...typography.caption, color: colors.text.muted }}>
               {entry.foodItem}{entry.quantity ? `${entry.foodItem ? " · " : ""}${entry.quantity}${entry.unit ? " " + entry.unit : ""}` : ""}
@@ -141,7 +146,7 @@ function EntryCard({ entry }) {
           ...typography.meta, fontWeight: typography.weight.bold, flexShrink: 0,
           color: fg, background: bg, border: `1px solid ${bd}`,
           borderRadius: radius.pill, padding: `${spacing.xs}px ${spacing.md}px`,
-        }}>{entry.status || "—"}</span>
+        }}>{entry.status ? translateValue("consumption", entry.status) : "—"}</span>
       </div>
       {entry.notes && (
         <div style={{ ...typography.caption, color: colors.text.secondary, marginTop: spacing.sm, paddingLeft: 52 }}>
@@ -177,11 +182,12 @@ function Label({ children }) {
   return <span style={{ ...typography.caption, textTransform: "uppercase", letterSpacing: typography.tracking.wider, color: colors.text.muted, fontWeight: typography.weight.bold }}>{children}</span>;
 }
 function Empty() {
+  const { t } = useTranslation("parent");
   return (
     <div style={{ background: colors.surface.card, borderRadius: radius.card, boxShadow: shadows.card, padding: `${spacing["3xl"]}px ${spacing.xl}px`, textAlign: "center" }}>
       <div style={{ width: 64, height: 64, borderRadius: radius.pill, background: colors.brand.gradient, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30, margin: `0 auto ${spacing.lg}px`, boxShadow: shadows.primary }}>🍽️</div>
-      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>Nothing logged yet</h2>
-      <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>Meals will appear here as staff log them through the day.</p>
+      <h2 style={{ ...typography.h2, color: colors.text.primary, margin: `0 0 ${spacing.sm}px` }}>{t("consumption.emptyTitle")}</h2>
+      <p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>{t("consumption.emptyBody")}</p>
     </div>
   );
 }

@@ -5,11 +5,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import performanceService, { GOAL_STATUS_META } from "../../../services/performanceService";
 import staffService from "../../../services/staffService";
+import { useAuth } from "../../../contexts/AuthContext";
+import { ROUTES } from "../../../config/permissions";
 import { T, pillStyle } from "./_shared";
 
 const EMPTY = { staffId: "", title: "", description: "", period: "", targetDate: "", weight: 0, progress: 0, status: "not_started", notes: "" };
 
 export default function PerformanceGoals() {
+  // Without the manager key the API returns only this person's own records
+  // and refuses every write, so the page is read-only.
+  const { can } = useAuth();
+  const mine = !can(ROUTES.STAFF_PERFORMANCE_MANAGE);
   const [goals, setGoals]     = useState([]);
   const [staff, setStaff]     = useState([]);
   const [loading, setLoading] = useState(true);
@@ -21,12 +27,12 @@ export default function PerformanceGoals() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const [g, s] = await Promise.all([performanceService.listGoals(), staffService.getAll()]);
+      const [g, s] = await Promise.all([performanceService.listGoals(), mine ? null : staffService.getAll()]);
       if (g?.success) setGoals(g.goals || []);
       if (s?.success) setStaff(s.staff || []);
     } catch (err) { setError(err.response?.data?.error || err.message); }
     finally { setLoading(false); }
-  }, []);
+  }, [mine]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
@@ -59,18 +65,20 @@ export default function PerformanceGoals() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <div>
           <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>Goals ({filtered.length})</h1>
+          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>{mine ? "My Goals" : "Goals"} ({filtered.length})</h1>
         </div>
-        <button onClick={openCreate} style={btn(T.gold, "#1E1E1E")}>+ Add Goal</button>
+        {!mine && <button onClick={openCreate} style={btn(T.gold, "#1E1E1E")}>+ Add Goal</button>}
       </div>
 
       {error && <div style={errorBox}>{error}</div>}
 
       <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 14, padding: 14, marginBottom: 14, display: "flex", gap: 10, flexWrap: "wrap", boxShadow: T.shadow }}>
-        <select value={filter.staffId} onChange={(e) => setFilter(f => ({ ...f, staffId: e.target.value }))} style={inp}>
-          <option value="">All staff</option>
-          {staff.map(s => <option key={s.staffId} value={s.staffId}>{s.displayName}</option>)}
-        </select>
+        {!mine && (
+          <select value={filter.staffId} onChange={(e) => setFilter(f => ({ ...f, staffId: e.target.value }))} style={inp}>
+            <option value="">All staff</option>
+            {staff.map(s => <option key={s.staffId} value={s.staffId}>{s.displayName}</option>)}
+          </select>
+        )}
         <select value={filter.status} onChange={(e) => setFilter(f => ({ ...f, status: e.target.value }))} style={inp}>
           <option value="">All statuses</option>
           {Object.entries(GOAL_STATUS_META).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
@@ -111,7 +119,7 @@ export default function PerformanceGoals() {
                       </div>
                     </td>
                     <td style={td}>
-                      <select value={g.status} onChange={(e) => quickStatus(g, e.target.value)} style={{ ...inp, padding: "4px 8px", fontSize: 11 }}>
+                      <select value={g.status} disabled={mine} onChange={(e) => quickStatus(g, e.target.value)} style={{ ...inp, padding: "4px 8px", fontSize: 11 }}>
                         {Object.entries(GOAL_STATUS_META).map(([v, mm]) => <option key={v} value={v}>{mm.label}</option>)}
                       </select>
                       <span style={{ display: "block", marginTop: 4 }}>
@@ -119,8 +127,8 @@ export default function PerformanceGoals() {
                       </span>
                     </td>
                     <td style={{ ...td, textAlign: "right" }}>
-                      <button onClick={() => openEdit(g)} style={mini()}>Edit</button>
-                      <button onClick={() => remove(g)} style={{ ...mini(), color: T.red, borderColor: `${T.red}55` }}>Delete</button>
+                      {!mine && <button onClick={() => openEdit(g)} style={mini()}>Edit</button>}
+                      {!mine && <button onClick={() => remove(g)} style={{ ...mini(), color: T.red, borderColor: `${T.red}55` }}>Delete</button>}
                     </td>
                   </tr>
                 );

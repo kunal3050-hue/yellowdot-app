@@ -4,6 +4,7 @@
  */
 import { useState, useEffect, useRef, useMemo } from "react";
 import { get } from "../shared";
+import { averageArrival } from "../../liveDashboard/derive";
 
 export default function useStudentAttendance(studentId) {
   const [entries, setEntries] = useState([]);
@@ -25,16 +26,9 @@ export default function useStudentAttendance(studentId) {
     const present = entries.filter(e => e.status === "Present").length;
     const absent  = entries.filter(e => e.status === "Absent").length;
     const late    = entries.filter(e => e.status === "Late").length;
-    const pct     = total ? Math.round((present / total) * 100) : 0;
+    const pct     = total ? Math.round(((present + late) / total) * 100) : 0;
 
-    const checkIns = entries.filter(e => e.checkIn).map(e => e.checkIn);
-    const avgCheckIn = checkIns.length
-      ? (() => {
-          const mins = checkIns.map(t => { const [h, m] = t.split(":").map(Number); return h * 60 + (m || 0); });
-          const avg = Math.round(mins.reduce((a, b) => a + b, 0) / mins.length);
-          return `${String(Math.floor(avg / 60)).padStart(2, "0")}:${String(avg % 60).padStart(2, "0")}`;
-        })()
-      : "—";
+    const avgCheckIn = averageArrival(entries);
 
     return { total, present, absent, late, pct, avgCheckIn };
   }, [entries]);

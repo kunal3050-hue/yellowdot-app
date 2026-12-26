@@ -73,11 +73,61 @@ export const rolesPermissionsModule = defineModule({
   routes: [
     {
       path: "/roles-permissions", routeKey: "roles-permissions", label: "Roles & Permissions", icon: "Shield",
-      nav: [{ category: "people", order: 30 }],
+      nav: [{ category: "system", order: 20 }],
       grid: { section: "staff", label: "Roles & Permissions", icon: "Shield",
               description: "Control what each role can see and do." },
     },
   ],
 });
 
-export default [studentsModule, rolesPermissionsModule];
+/**
+ * Admissions & Enquiries (module 37) — every family who asks about the
+ * school: follow-ups, a board by stage, the funnel, and Admit into the Add
+ * Student wizard prefilled.
+ */
+export const admissionsModule = defineModule({
+  id: "admissions",
+  label: "Admissions",
+  icon: "UserPlus",
+  category: "people",
+  capability: "admissions.view",
+  actions: ["view", "create", "edit", "approve"],
+  keywords: ["admissions", "enquiry", "enquiries", "inquiry", "lead", "prospective", "follow up", "tour", "funnel", "pipeline", "waitlist"],
+  routes: [
+    {
+      path: "/admissions", routeKey: "admissions", label: "Admissions", icon: "UserPlus",
+      nav: [{ category: "people", order: 12 }],
+      grid: { section: "admissions", label: "Enquiries", icon: "UserPlus",
+              description: "Log calls and walk-ins, follow up, and turn enquiries into admissions." },
+    },
+  ],
+});
+
+/**
+ * Families — brothers and sisters linked to one set of parents. Billing gives
+ * the sibling discount only to linked children (students.familyId +
+ * siblingOrder), so this page is what makes that discount apply. Desktop only:
+ * no `surfaces.care`, and the pages ask for a computer on a phone. Granted by
+ * STATIC_ROLE_PERMS to admin, center_admin and center_owner.
+ */
+export const familiesModule = defineModule({
+  id: "family_management",
+  label: "Families",
+  icon: "HeartHandshake",
+  category: "people",
+  capability: "family_management.view",
+  actions: ["view", "create", "edit", "delete"],
+  desktopOnly: true,
+  keywords: ["families", "family", "siblings", "sibling", "brother", "sister", "parents", "guardians", "sibling discount", "household"],
+  routes: [
+    {
+      path: "/families", routeKey: "families", label: "Families", icon: "HeartHandshake",
+      nav: [{ category: "people", order: 14, matchPaths: ["/families/"] }],
+      grid: { section: "students", label: "Families", icon: "HeartHandshake",
+              description: "Link brothers and sisters to their parents, with fees and documents for the family." },
+    },
+    { path: "/families/:familyId", routeKey: "families" },
+  ],
+});
+
+export default [studentsModule, admissionsModule, familiesModule, rolesPermissionsModule];

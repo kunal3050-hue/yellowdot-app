@@ -11,11 +11,18 @@
  * the engine, navigation, or permissions — that is the acceptance test for §3.
  */
 import {
-  CalendarCheck, Car, Cake, AlertTriangle, Heart,
+  CalendarCheck, Car, Cake, AlertTriangle, Heart, MessageCircle,
 } from "lucide-react";
 import { defineWidget } from "./defineWidget.js";
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * A card's subtitle: the English, plus a staff.json → widgets.sub key and its
+ * values so the staff phone can word it in the reader's language. Kept as data
+ * because this file also runs under Node (verify:registry), without i18n.
+ */
+const say = (sub, key, params) => ({ sub, subKey: key, subParams: params });
 
 /** Both /students envelope shapes → array. Mirrors studentService.unwrapStudents. */
 const asStudents = raw => (Array.isArray(raw) ? raw : raw?.students || []);
@@ -73,7 +80,7 @@ export const attendanceToday = defineWidget({
   capability: "attendance.view",
   featureFlag: "ATTENDANCE",
   priority: 10,
-  destination: "/attendance",
+  destination: "/child-presence",
   layouts: ["stat"],
   reads: {
     summary:  { service: "attendance", read: "summary", args: () => ({ date: todayISO() }) },
@@ -82,11 +89,11 @@ export const attendanceToday = defineWidget({
   select: ({ summary, students }) => {
     const total   = asStudents(students).length || null;
     const present = summary?.success ? (summary.summary?.present ?? null) : null;
-    if (present == null) return { value: "—", sub: "Not available" };
+    if (present == null) return { value: "—", ...say("Not available", "notAvailable") };
     const pct = total ? Math.round((present / total) * 100) : null;
     return {
       value: total ? `${present}/${total}` : String(present),
-      sub:   pct == null ? "Present today" : `${pct}% present`,
+      ...(pct == null ? say("Present today", "presentToday") : say(`${pct}% present`, "pctPresent", { pct })),
       tone:  pct == null ? "neutral" : pct >= 85 ? "good" : pct >= 70 ? "warn" : "bad",
     };
   },
@@ -116,12 +123,12 @@ export const careHygieneToday = defineWidget({
   },
   select: ({ summary, students }) => {
     const total = asStudents(students).length || null;
-    if (!summary?.success) return { value: "—", sub: "Not available" };
+    if (!summary?.success) return { value: "—", ...say("Not available", "notAvailable") };
     const logged = (summary.summary?.students || []).length;
     const pct = total ? Math.round((logged / total) * 100) : null;
     return {
       value: total ? `${logged}/${total}` : String(logged),
-      sub:   pct == null ? "Logged today" : `${pct}% logged`,
+      ...(pct == null ? say("Logged today", "loggedToday") : say(`${pct}% logged`, "pctLogged", { pct })),
       tone:  pct == null ? "neutral" : pct >= 85 ? "good" : pct >= 50 ? "warn" : "bad",
     };
   },
@@ -153,11 +160,11 @@ export const pickupPending = defineWidget({
     requests: { service: "pickup_auth", read: "requests", args: () => ({ status: "pending" }) },
   },
   select: ({ requests }) => {
-    if (!requests?.success) return { value: "—", sub: "Not available" };
+    if (!requests?.success) return { value: "—", ...say("Not available", "notAvailable") };
     const count = requests.count ?? (requests.requests || []).length;
     return {
       value: String(count),
-      sub:   count === 0 ? "Nothing pending" : count === 1 ? "1 awaiting parent" : `${count} awaiting parent`,
+      ...(count === 0 ? say("Nothing pending", "nothingPending") : say(count === 1 ? "1 awaiting parent" : `${count} awaiting parent`, "awaitingParent", { count })),
       tone:  count === 0 ? "good" : count > 3 ? "bad" : "warn",
     };
   },
@@ -201,7 +208,7 @@ export const birthdaysToday = defineWidget({
   select: ({ students, staff }) => {
     const list = asStudents(students);
     const staffList = Array.isArray(staff?.staff) ? staff.staff : [];
-    if (!list.length && !staffList.length) return { value: "—", sub: "Not available" };
+    if (!list.length && !staffList.length) return { value: "—", ...say("Not available", "notAvailable") };
 
     const today = new Date();
 
@@ -218,13 +225,15 @@ export const birthdaysToday = defineWidget({
 
     const dated = [...fromStudents, ...fromStaff]
       .map(e => ({ ...e, days: daysUntilDate(e.month, e.day, today) }));
-    if (!dated.length) return { value: "—", sub: "Not available" };
+    if (!dated.length) return { value: "—", ...say("Not available", "notAvailable") };
 
     const todays = dated.filter(e => e.days === 0).map(label);
     if (todays.length) {
       return {
         value: String(todays.length),
         sub:   todays.slice(0, 2).join(", ") + (todays.length > 2 ? ` +${todays.length - 2}` : ""),
+        // Names as typed; only "(Staff)" is worded per language.
+        subKey: "names", subParams: { list: dated.filter(e => e.days === 0).slice(0, 2).map(e => ({ name: e.name, staff: e.staff })), more: Math.max(0, todays.length - 2) },
         tone:  "good",
       };
     }
@@ -233,7 +242,7 @@ export const birthdaysToday = defineWidget({
     // rather than showing a bare "None today". Nearest upcoming only: never
     // past, never more than one, mirroring NextHoliday in staffMobile/HomeFeed.
     const next = dated.filter(e => e.days > 0).sort((a, b) => a.days - b.days)[0];
-    if (!next) return { value: "0", sub: "None today", tone: "neutral" };
+    if (!next) return { value: "0", ...say("None today", "noneToday"), tone: "neutral" };
 
     // Several people can share a date; the card names one and counts the rest.
     const sharing = dated.filter(e => e.days === next.days).length;
@@ -241,7 +250,9 @@ export const birthdaysToday = defineWidget({
 
     return {
       value: untilLabel(next.days),
-      sub:   `Next: ${who} · ${fmtMonthDay(next.month, next.day)}`,
+      ...say(`Next: ${who} · ${fmtMonthDay(next.month, next.day)}`, "nextBirthday",
+        { name: next.name, staff: next.staff, others: sharing - 1, month: next.month, day: next.day }),
+      days: next.days,
       tone:  "neutral",
     };
   },
@@ -269,16 +280,48 @@ export const incidentsOpen = defineWidget({
     // the shape was never verified until the first emulator run.
     const d = dashboard?.stats ?? dashboard?.dashboard ?? dashboard;
     const open = d?.open ?? d?.openCount ?? null;
-    if (open == null) return { value: "—", sub: "Not available" };
+    if (open == null) return { value: "—", ...say("Not available", "notAvailable") };
     return {
       value: String(open),
-      sub:   open === 0 ? "All clear" : open === 1 ? "1 needs attention" : `${open} need attention`,
+      ...(open === 0 ? say("All clear", "allClear") : say(open === 1 ? "1 needs attention" : `${open} need attention`, "needAttention", { count: open })),
       tone:  open === 0 ? "good" : "bad",
     };
   },
   emptyState: "No incidents reported",
 });
 
+// ── Parent messages ───────────────────────────────────────────────────────────
+// So staff see a parent has written without having to open the bell (asked
+// 2026-12-21). Counts conversations whose newest message is from a parent and
+// that this person has not opened since — the server works out `unread` per
+// reader, so one person reading does not clear it for their colleagues.
+export const parentMessages = defineWidget({
+  id: "parent-messages",
+  title: "Parent messages",
+  description: "Conversations with a new message from a parent",
+  icon: MessageCircle,
+  moduleId: "parent-chat",
+  capability: "parent_chat.view",
+  priority: 12,              // a parent waiting on a reply sits near the top
+  destination: "/chat",
+  refreshInterval: 30_000,
+  layouts: ["stat"],
+  reads: {
+    threads: { service: "parent_chat", read: "threads" },
+  },
+  select: ({ threads }) => {
+    const list = Array.isArray(threads?.threads) ? threads.threads : null;
+    if (!list) return { value: "—", ...say("Not available", "notAvailable") };
+    const waiting = list.filter(t => t.unread && t.lastSide === "parent").length;
+    return {
+      value: String(waiting),
+      ...(waiting === 0 ? say("No new messages", "noNewMessages") : say(waiting === 1 ? "1 new from a parent" : `${waiting} new from parents`, "newFromParents", { count: waiting })),
+      tone:  waiting === 0 ? "good" : "warn",
+    };
+  },
+  emptyState: "No conversations yet",
+});
+
 export default [
-  attendanceToday, incidentsOpen, pickupPending, careHygieneToday, birthdaysToday,
+  attendanceToday, incidentsOpen, parentMessages, pickupPending, careHygieneToday, birthdaysToday,
 ];

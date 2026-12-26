@@ -16,6 +16,7 @@ const eventSvc  = require("../services/eventService");
 const notif     = require("../services/notificationService");
 const studentSvc = require("../services/studentService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { text } = require("../services/notificationText");
 
 // Staff-only end to end: blockUnknown + staffOnly reject "unknown" and
 // "parent" roles. Parents interact with events exclusively through the
@@ -51,8 +52,7 @@ router.post("/api/events", async (req, res) => {
     if (event.pushToParentApp) {
       _notifyAffectedStudents(event, req.user.schoolId, {
         type:     notif.TYPES.EVENT_CREATED,
-        title:    `New Event: ${event.title}`,
-        message:  `${event.title} on ${event.eventDate}${event.venue ? ` at ${event.venue}` : ""}.`,
+        ...text("eventCreated", { title: event.title, date: event.eventDate, venue: event.venue, _variant: event.venue ? "venue" : undefined }),
         deepLink: "/parent-events",
       });
     }
@@ -77,8 +77,7 @@ router.put("/api/events/:id", async (req, res) => {
     if (event.pushToParentApp) {
       _notifyAffectedStudents(event, req.user.schoolId, {
         type:     notif.TYPES.EVENT_UPDATED,
-        title:    `Event Updated: ${event.title}`,
-        message:  `Details for ${event.title} have been updated.`,
+        ...text("eventUpdated", { title: event.title }),
         deepLink: "/parent-events",
       });
     }

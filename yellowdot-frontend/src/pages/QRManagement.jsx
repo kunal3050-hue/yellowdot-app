@@ -23,6 +23,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import qrApi from "../services/qrApi";
+import StudentBadges from "./qr/StudentBadges";
 
 // ── Print styles injected once ────────────────────────────────────────────────
 const PRINT_CSS = `
@@ -213,7 +214,7 @@ export default function QRManagement({ embedded = false }) {
         {/* ── Page header ──────────────────────────────────────────────────── */}
         {!embedded && (
           <div style={styles.header}>
-            <div>
+            <div className="yd-page-heading">
               <h1 style={styles.title}>QR Management</h1>
               <p style={styles.subtitle}>
                 Generate and print QR codes for attendance, check-in, and visitor scanning.
@@ -324,6 +325,8 @@ export default function QRManagement({ embedded = false }) {
             </div>
           )}
         </div>
+
+        <StudentBadges />
 
         {/* ── Future-ready info strip ──────────────────────────────────────── */}
         <div style={styles.futureStrip}>
@@ -446,7 +449,7 @@ function QRPlaceholder() {
 }
 
 // ── Inline SVG icons ──────────────────────────────────────────────────────────
-const ic = { w: 16, h: 16, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
+const ic = { width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
 function DownloadIcon() {
   return (

@@ -19,6 +19,7 @@ const router  = express.Router();
 const svc     = require("../services/roleService");
 const { authenticate, authorize, staffOnly } = require("../middleware/authMiddleware");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { financialCapabilitiesFor } = require("../services/financialCapabilities");
 
 const ADMIN_ROLES  = ["admin", "center_admin", "super_admin", "developer"];
 const MANAGE_ROLES = ["admin", "super_admin", "developer"];
@@ -39,6 +40,10 @@ router.get("/api/roles", authorize(...ADMIN_ROLES), async (req, res) => {
       await svc.seedDefaultRoles(schoolId);
       roles = await svc.getAll(schoolId);
     }
+
+    // Live count from employee records; the stored usersCount was never kept.
+    const holders = await svc.staffByRole(schoolId);
+    roles = roles.map(r => ({ ...r, usersCount: (holders.get(r.roleId) || []).length }));
 
     res.json({ success: true, roles });
   } catch (err) {
@@ -72,6 +77,20 @@ router.get("/api/roles/:roleId", authorize(...ADMIN_ROLES), async (req, res) => 
   }
 });
 
+// ── GET /api/roles/:roleId/members ────────────────────────────────────────────
+// The employees holding this role, for the Roles & Permissions side panel.
+router.get("/api/roles/:roleId/members", authorize(...ADMIN_ROLES), async (req, res) => {
+  try {
+    const role = await svc.getOne(req.params.roleId);
+    if (!role || !checkTenantAccess(req, role).allowed) return res.status(404).json({ success: false, error: "Role not found." });
+    const holders = await svc.staffByRole(req.user.schoolId);
+    res.json({ success: true, members: holders.get(req.params.roleId) || [] });
+  } catch (err) {
+    console.error("[GET /api/roles/:roleId]", err.message);
+    res.status(500).json({ success: false, error: "Failed to fetch role." });
+  }
+});
+
 // ── POST /api/roles ───────────────────────────────────────────────────────────
 router.post("/api/roles", authorize(...MANAGE_ROLES), async (req, res) => {
   try {
@@ -83,7 +102,7 @@ router.post("/api/roles", authorize(...MANAGE_ROLES), async (req, res) => {
     res.status(201).json({ success: true, role });
   } catch (err) {
     console.error("[POST /api/roles]", err.message);
-    res.status(500).json({ success: false, error: err.message || "Failed to create role." });
+    res.status(err.code === "VALIDATION" ? 400 : 500).json({ success: false, error: err.message || "Failed to create role." });
   }
 });
 
@@ -97,7 +116,7 @@ router.put("/api/roles/:roleId", authorize(...MANAGE_ROLES), async (req, res) =>
     res.json({ success: true, role });
   } catch (err) {
     console.error("[PUT /api/roles/:roleId]", err.message);
-    res.status(500).json({ success: false, error: err.message || "Failed to update role." });
+    res.status(err.code === "VALIDATION" ? 400 : 500).json({ success: false, error: err.message || "Failed to update role." });
   }
 });
 
@@ -144,6 +163,27 @@ router.get("/api/roles/:roleId/audit", authorize(...ADMIN_ROLES), async (req, re
   } catch (err) {
     console.error("[GET /api/roles/:roleId/audit]", err.message);
     res.status(500).json({ success: false, error: "Failed to fetch audit logs." });
+  }
+});
+
+// ── GET /api/roles/:roleId/capabilities ──────────────────────────────────────
+// What this role may actually do with money, read from the gates that enforce
+// it: billing endpoints authorise by role id, sibling discounts by route key.
+// Read-only on purpose — these are not settings, they are consequences.
+router.get("/api/roles/:roleId/capabilities", authorize(...ADMIN_ROLES), async (req, res) => {
+  try {
+    const existing = await svc.getOne(req.params.roleId);
+    if (!existing || !checkTenantAccess(req, existing).allowed) {
+      return res.status(404).json({ success: false, error: "Role not found." });
+    }
+    const routeKeys = await svc.getPermissionsForRole(req.params.roleId, req.user.schoolId);
+    res.json({
+      success: true,
+      financial: financialCapabilitiesFor(req.params.roleId, routeKeys),
+    });
+  } catch (err) {
+    console.error("[GET /api/roles/:roleId/capabilities]", err.message);
+    res.status(500).json({ success: false, error: "Failed to read role capabilities." });
   }
 });
 

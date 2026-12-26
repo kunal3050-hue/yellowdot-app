@@ -7,6 +7,8 @@
  */
 
 const svc = require("../services/pickupHistoryService");
+const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
+const { photoTooLarge } = require("../utils/photo");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -67,7 +69,7 @@ async function getPickupHistory(req, res) {
 async function getPickupHistoryEntry(req, res) {
   try {
     const entry = await svc.getOne(req.params.id);
-    if (!entry) return res.status(404).json({ success: false, error: "Entry not found." });
+    if (!checkTenantAccess(req, entry).allowed) return res.status(404).json({ success: false, error: "Entry not found." });
 
     // Parents may only view entries that belong to their linked child.
     const role = req.user?.role;
@@ -104,7 +106,8 @@ async function createPickupHistory(req, res) {
       });
     }
 
-    const selfieStr = typeof selfieImage === "string" ? selfieImage.slice(0, 49_000) : "";
+    if (photoTooLarge(selfieImage)) return res.status(413).json({ success: false, error: "That photo is too large." });
+    const selfieStr = typeof selfieImage === "string" ? selfieImage : "";
 
     const entry = await svc.record(
       {

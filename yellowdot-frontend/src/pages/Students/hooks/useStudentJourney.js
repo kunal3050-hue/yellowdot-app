@@ -9,6 +9,7 @@
 import { useState, useEffect, useRef } from "react";
 import { getEntries } from "../../../services/journeyService";
 import { get } from "../shared";
+import { arrivedAt, inOutLabel } from "../../liveDashboard/derive";
 
 export default function useStudentJourney(studentId) {
   const [items,   setItems  ] = useState([]);
@@ -43,8 +44,8 @@ export default function useStudentJourney(studentId) {
         id: `att-${e.date || i}`,
         type: "attendance",
         title: e.status === "Present" ? "Checked in" : e.status === "Absent" ? "Absent" : "Late arrival",
-        description: e.checkIn ? `In: ${e.checkIn}${e.checkOut ? ` · Out: ${e.checkOut}` : ""}` : undefined,
-        timestamp: e.timestamp ? new Date(e.timestamp).getTime() : (e.date ? new Date(`${e.date}T00:00:00`).getTime() : Date.now()),
+        description: inOutLabel(e) || undefined,
+        timestamp: arrivedAt(e) ?? (e.date ? new Date(`${e.date}T00:00:00`).getTime() : Date.now()),
       }));
 
       const noteItems = (notesRes.value?.notes || []).map(n => ({

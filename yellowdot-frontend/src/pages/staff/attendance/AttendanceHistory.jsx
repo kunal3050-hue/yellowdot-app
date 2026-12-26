@@ -60,7 +60,6 @@ export default function AttendanceHistory() {
         </div>
       ),
     },
-    { key: "departmentName", label: "Department", sortable: true, filterable: true, width: 140, render: (v) => v || "—" },
     {
       key: "status", label: "Status", type: "badge", sortable: true, filterable: true,
       filterType: "select", filterOptions: ATTENDANCE_STATUSES, width: 120,

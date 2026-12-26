@@ -6,6 +6,7 @@
  */
 import { KpiCard, BarChart, StatusBadge, EmptyState, Skeleton } from "../../../components/ui";
 import useStudentAttendance from "../hooks/useStudentAttendance";
+import { inOutLabel } from "../../liveDashboard/derive";
 
 export default function AttendanceCard({ student }) {
   const { entries, loading, summary, monthlyTrend } = useStudentAttendance(student.Student_ID);
@@ -52,7 +53,7 @@ export default function AttendanceCard({ student }) {
               <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--yd-surface)", borderRadius: 10, padding: "8px 12px", border: "1px solid var(--yd-border-light)" }}>
                 <StatusBadge status={e.status} size="xs" />
                 <span style={{ fontSize: 12, fontWeight: 600, color: "var(--yd-text-soft)", flex: 1 }}>{e.date}</span>
-                <span style={{ fontSize: 10, color: "var(--yd-text-muted)" }}>{e.checkIn && `In ${e.checkIn}`}{e.checkOut && ` · Out ${e.checkOut}`}</span>
+                <span style={{ fontSize: 10, color: "var(--yd-text-muted)" }}>{inOutLabel(e)}</span>
               </div>
             ))}
           </div>

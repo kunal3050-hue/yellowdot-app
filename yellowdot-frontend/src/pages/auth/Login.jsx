@@ -109,37 +109,23 @@ export default function Login() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    // TEMPORARY — remove once the stuck-on-"Signing in…" root cause is found.
-    // This effect is a SECOND, independent trigger for navigate() — driven by
-    // AuthContext's `user` state (set by the onAuthStateChanged listener),
-    // separate from handleResult()'s direct navigate() call below.
-    console.log(`[AUTH-TRACE ${new Date().toISOString()}] Login.jsx isAuthenticated effect fired`, {
-      centers: user?.centers, activeCenter: user?.activeCenter, role: user?.role,
-    });
+    // A second, independent trigger for navigate(), driven by AuthContext's
+    // `user` state (set by the onAuthStateChanged listener), separate from
+    // handleResult()'s direct navigate() call below.
     if (user?.centers?.length > 1 && !user?.activeCenter) {
-      console.log(`[AUTH-TRACE ${new Date().toISOString()}] (4) [effect] navigate() -> /select-center`);
       navigate("/select-center", { replace: true });
     } else {
-      const dest = from || getHomeRoute(user?.role);
-      console.log(`[AUTH-TRACE ${new Date().toISOString()}] (4) [effect] navigate() -> ${dest}`);
-      navigate(dest, { replace: true });
+      navigate(from || getHomeRoute(user?.role), { replace: true });
     }
   }, [isAuthenticated]); // eslint-disable-line
 
   const inactivityNote = location.search.includes("reason=inactivity");
 
   function handleResult(result) {
-    // TEMPORARY — remove once the stuck-on-"Signing in…" root cause is found.
-    console.log(`[AUTH-TRACE ${new Date().toISOString()}] (3) handleResult entered`, {
-      requiresCenterSelect: result?.requiresCenterSelect, homeRoute: result?.homeRoute, from,
-    });
     if (result.requiresCenterSelect) {
-      console.log(`[AUTH-TRACE ${new Date().toISOString()}] (4) [handleResult] navigate() -> /select-center`);
       navigate("/select-center", { replace: true });
     } else {
-      const dest = from || result.homeRoute || "/";
-      console.log(`[AUTH-TRACE ${new Date().toISOString()}] (4) [handleResult] navigate() -> ${dest}`);
-      navigate(dest, { replace: true });
+      navigate(from || result.homeRoute || "/", { replace: true });
     }
   }
 
@@ -147,15 +133,10 @@ export default function Login() {
     if (loading) return;
     setLoading(true);
     setError("");
-    console.log(`[AUTH-TRACE ${new Date().toISOString()}] handleGoogle: popup requested`);
     try {
       const result = await loginWithGoogle();
-      console.log(`[AUTH-TRACE ${new Date().toISOString()}] handleGoogle: loginWithGoogle() resolved, calling handleResult`);
       handleResult(result);
     } catch (err) {
-      console.log(`[AUTH-TRACE ${new Date().toISOString()}] handleGoogle CAUGHT AN EXCEPTION`, {
-        code: err?.code, message: err?.message,
-      });
       // The popup couldn't run and we've switched to a full-page redirect: the
       // browser is navigating away, so hold the button in its loading state
       // rather than flashing an error at someone who is about to leave.
@@ -298,6 +279,15 @@ export default function Login() {
         <InstallAppButton variant="link" />
       </div>
 
+      {/* ── 7. Legal ─────────────────────────────────────────────────────────
+           Readable before signing in: Google's sign-in verification and the
+           DPDP Act both expect the policy to be reachable from here. */}
+      <div style={{ marginTop: 28, fontSize: 12, color: "#9A9A9A", animation: rise(0.6) }}>
+        <a href="/privacy" style={{ color: "inherit" }}>Privacy Policy</a>
+        <span aria-hidden="true" style={{ margin: "0 8px" }}>·</span>
+        <a href="/terms" style={{ color: "inherit" }}>Terms of Use</a>
+      </div>
+
     </div>
   );
 }
@@ -309,8 +299,10 @@ function EmulatorSignIn({ onSubmit }) {
     ["principal@demo.local",   "Principal"],
     ["centeradmin@demo.local", "Centre admin"],
     ["teacher@demo.local",     "Teacher"],
+    ["reception@demo.local",   "Reception"],  // the front desk: Gate Register, Pickup, Visitors
     ["owner@demo.local",       "Owner"],
     ["super@demo.local",       "Super admin"],
+    ["parent@demo.local",      "Parent"],   // seeded too; needed to check parent screens locally
   ];
   const [busy, setBusy] = useState("");
   const [err,  setErr]  = useState("");

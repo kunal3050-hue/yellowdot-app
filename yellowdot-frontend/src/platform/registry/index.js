@@ -124,7 +124,7 @@ export function selectNavGroups() {
 
   return CATEGORIES
     .filter(c => byCategory.has(c.id))
-    .sort((a, b) => a.order - b.order)
+    .sort((a, b) => (a.sidebar.order ?? a.order) - (b.sidebar.order ?? b.order))
     .map(c => ({
       id: c.id,
       label: c.label,

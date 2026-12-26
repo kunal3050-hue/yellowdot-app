@@ -35,8 +35,19 @@ export const tenantManagementModule = defineModule({
       nav: [{ category: "super_admin", order: 10, matchPaths: ["/platform/"] }] },
     { path: "/platform/tenants/new",        routeKey: "tenant-management", ungated: true, capability: "tenant_management.create" },
     { path: "/platform/tenants/:tenantId",  routeKey: "tenant-management", ungated: true },
+    // Centre groups for the Multi-branch Dashboard. PlatformRoute requires
+    // canManageTenants (developer, super_admin), matching /api/centre-groups.
+    { path: "/platform/centre-groups",      routeKey: "tenant-management", ungated: true },
+    // Subscription packages: names, prices and which modules each includes.
+    // Same guard as centre groups, matching PUT /api/tenants/plans.
+    { path: "/platform/packages",           routeKey: "tenant-management", ungated: true },
     { path: "/platform/analytics",          routeKey: "tenant-management", ungated: true },
     { path: "/platform/audit",              routeKey: "tenant-management", ungated: true },
+    // Release tooling, moved from Settings. PlatformRoute requires
+    // canViewReleases (developer, super_admin); promote/rollback inside is
+    // developer only, enforced by releaseRoutes.js developerOnly.
+    { path: "/platform/releases",           routeKey: "tenant-management", ungated: true },
+    { path: "/platform/build",              routeKey: "tenant-management", ungated: true },
 
     // The console's own front door. Public like the school /login: it has to
     // be reachable by someone not yet signed in.

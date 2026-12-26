@@ -13,6 +13,8 @@ import staffAttendanceService, { STATUS_META, ATTENDANCE_STATUSES } from "../../
 import staffService from "../../../services/staffService";
 import { PageShell, PageHeader, KpiRow, KpiCard, StatusBadge, Select } from "../../../components/ui";
 import { fmtTime, fmtMins } from "./_shared";
+import useCanRoute from "../../../hooks/useCanRoute";
+import { ROUTES } from "../../../config/permissions";
 
 const WEEK_LABELS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
@@ -34,9 +36,19 @@ export default function AttendanceCalendar() {
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState("");
 
+  // Managers pick anyone; everyone else sees their own month only.
+  const manager = useCanRoute(ROUTES.STAFF_ATTENDANCE_MANAGE);
   useEffect(() => {
+    if (!manager) return;
     staffService.getAll().then(r => { if (r?.success) setAllStaff(r.staff || []); }).catch(() => {});
-  }, []);
+  }, [manager]);
+  useEffect(() => {
+    if (manager || staffId) return;
+    staffService.getSelf()
+      .then(r => { const id = r?.staff?.staffId; if (id) { const next = new URLSearchParams(sp); next.set("staffId", id); setSp(next, { replace: true }); } })
+      .catch(err => setError(err.response?.data?.error || "No staff record linked to your login."));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manager, staffId]);
 
   const load = useCallback(async () => {
     if (!staffId) return;
@@ -110,7 +122,7 @@ export default function AttendanceCalendar() {
           subtitle={staff && (
             <span>{staff.displayName} · <span style={{ fontFamily: "ui-monospace, Cascadia Code, monospace", fontSize: 12 }}>{staff.employeeCode}</span></span>
           )}
-          secondaryActions={[{ key: "back", label: "← Back to Today", onClick: () => navigate("/staff/attendance/today") }]}
+          secondaryActions={manager ? [{ key: "back", label: "← Back to Today", onClick: () => navigate("/staff/attendance/today") }] : []}
         />
       }
     >
@@ -121,9 +133,9 @@ export default function AttendanceCalendar() {
       )}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginBottom: 18 }}>
-        <div style={{ minWidth: 240 }}>
+        {manager && <div style={{ minWidth: 240 }}>
           <Select value={staffId} onChange={(e) => { const next = new URLSearchParams(sp); next.set("staffId", e.target.value); setSp(next); }} options={staffOptions} placeholder="Select employee…" />
-        </div>
+        </div>}
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button onClick={prevMonth} className="yd-close-btn" aria-label="Previous month"><ChevronLeft size={16} strokeWidth={2} /></button>
           <div style={{ fontWeight: 700, color: "var(--yd-charcoal)", minWidth: 140, textAlign: "center" }}>

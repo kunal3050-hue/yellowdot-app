@@ -22,9 +22,16 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { colors, spacing, radius, shadows, typography, layout } from "../theme";
 import { useUnreadCount } from "../hooks/useNotifications";
+import useChatUnread from "../hooks/useChatUnread";
 import usePushNotifications from "../hooks/usePushNotifications";
+import PushAlertsPrompt from "../../../components/PushAlertsPrompt";
+import LanguageWelcome from "../../../components/common/LanguageWelcome";
+import { useAuth } from "../../../contexts/AuthContext";
+import { shouldAskLanguage } from "../../../i18n/languages";
+import * as parentTheme from "../theme";
 import { ActiveChildProvider, useActiveChild } from "../contexts/ActiveChildContext";
 import { PLATFORM_NAME } from "../../../config/environment";
+import { useTranslation } from "react-i18next";
 
 // ── Design tokens — sourced from the centralized Parent Module theme ──────────
 // No hardcoded colours: everything maps to theme variables so the app reads as
@@ -42,15 +49,17 @@ const T = {
 
 // ── Bottom tab definitions ────────────────────────────────────────────────────
 // Daily Care is the central, emphasized hub (raised button).
+// `labelKey` is looked up in the "parent" translations at render.
 const TABS = [
-  { path: "/parent-home",       label: "Home",       icon: HomeIcon                  },
-  { path: "/parent-daily-care", label: "Daily Care", icon: null,        center: true },
-  { path: "/parent-profile",    label: "Profile",    icon: ProfileIcon               },
+  { path: "/parent-home",       labelKey: "layout.tabHome",      icon: HomeIcon                  },
+  { path: "/parent-daily-care", labelKey: "layout.tabDailyCare", icon: null,        center: true },
+  { path: "/parent-profile",    labelKey: "layout.tabProfile",   icon: ProfileIcon               },
 ];
 
 // ── Child switcher dropdown ───────────────────────────────────────────────────
 
 function ChildSwitcher() {
+  const { t } = useTranslation("parent");
   const { activeChild, children, setActiveId } = useActiveChild();
   const [open, setOpen] = useState(false);
 
@@ -88,7 +97,7 @@ function ChildSwitcher() {
           </div>
         )}
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {activeChild?.studentName?.split(" ")[0] || "Select"}
+          {activeChild?.studentName?.split(" ")[0] || t("layout.selectChild")}
         </span>
         <svg width={10} height={10} viewBox="0 0 10 10" fill="none" style={{ flexShrink: 0 }}>
           <path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -109,7 +118,7 @@ function ChildSwitcher() {
             minWidth: 180, overflow: "hidden",
           }}>
             <div style={{ padding: "8px 12px 6px", fontSize: 10, fontWeight: typography.weight.bold, color: colors.text.faint, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-              Switch Child
+              {t("layout.switchChild")}
             </div>
             {children.map(child => {
               const isActive = child.studentId === activeChild?.studentId;
@@ -161,16 +170,28 @@ function ChildSwitcher() {
 // ── Layout shell ──────────────────────────────────────────────────────────────
 
 function ParentLayoutInner({ children }) {
+  const { t } = useTranslation("parent");
   const { pathname } = useLocation();
   const { count: unreadCount } = useUnreadCount();
+  const { planLocks } = useAuth();
+  const hasChat = !planLocks?.some(l => l.feature === "PARENT_CHAT");
+  const { any: chatUnread } = useChatUnread(hasChat);
 
-  // Register FCM push notification token once on session start.
+  // Register FCM push notification token once on session start, silently when
+  // permission is already granted; the card below asks from a tap otherwise.
   // The hook is fully safe: exits early if the browser doesn't support push,
-  // if permission is denied, or if the VAPID key is not configured.
-  usePushNotifications();
+  // or if permission is denied.
+  const { enable: enablePush } = usePushNotifications();
+  const { language } = useAuth();
+  const [, setLanguageLater] = useState(false);   // re-render once "Later" is tapped
 
   return (
     <div style={{ minHeight: "100vh", background: T.bg, display: "flex", flexDirection: "column" }}>
+      {/* First open: language first, alerts after (never both at once). */}
+      <LanguageWelcome theme={parentTheme} onLater={() => setLanguageLater(true)} />
+      {!shouldAskLanguage(language) && (
+        <PushAlertsPrompt onEnable={enablePush} subtitle={t("layout.alertsSubtitle")} />
+      )}
 
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <header style={{
@@ -186,23 +207,42 @@ function ParentLayoutInner({ children }) {
       }}>
         {/* Logo mark */}
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div style={{
-            width: 30, height: 30, borderRadius: radius.sm,
-            background: colors.brand.gradient,
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontWeight: typography.weight.extra, fontSize: typography.size.sm, color: colors.text.onYellow,
-            boxShadow: shadows.primary,
-          }}>{PLATFORM_NAME.charAt(0)}</div>
+          {/* Decorative: the product name is written right beside it. */}
+          <img
+            src="/icons/logo-original.png"
+            alt=""
+            width={36}
+            height={36}
+            style={{ display: "block", objectFit: "contain", flexShrink: 0 }}
+          />
           <span style={{ fontWeight: typography.weight.bold, fontSize: typography.size.sm, color: T.text, letterSpacing: typography.tracking.tight }}>
             {PLATFORM_NAME}
           </span>
         </div>
 
-        {/* Right: child switcher (multi-child only) + notification bell */}
+        {/* Right: child switcher (multi-child only) + messages + notification bell */}
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <ChildSwitcher />
+          {/* Messages with the centre; a dot when a reply is unread */}
+          {hasChat && <Link to="/parent-chat" aria-label={chatUnread ? t("layout.messagesNewReply") : t("layout.messages")} style={{
+            position: "relative",
+            width: 34, height: 34, borderRadius: radius.sm,
+            background: pathname === "/parent-chat" ? colors.yellow100 : colors.surface.raised,
+            border: `1px solid ${colors.surface.border}`,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            textDecoration: "none",
+          }}>
+            <ChatIcon active={chatUnread || pathname === "/parent-chat"} />
+            {chatUnread && (
+              <span style={{
+                position: "absolute", top: -3, right: -3, width: 10, height: 10,
+                background: colors.danger, borderRadius: radius.pill,
+                border: `2px solid ${colors.surface.background}`,
+              }} />
+            )}
+          </Link>}
           {/* Bell icon with unread badge */}
-          <Link to="/parent-notifications" style={{
+          <Link to="/parent-notifications" aria-label={t("layout.notifications")} style={{
             position: "relative",
             width: 34, height: 34, borderRadius: radius.sm,
             background: colors.surface.raised,
@@ -262,7 +302,8 @@ function ParentLayoutInner({ children }) {
         boxShadow: shadows.lg,
         display: "flex", alignItems: "stretch",
       }}>
-        {TABS.map(({ path, label, icon: Icon, center }) => {
+        {TABS.map(({ path, labelKey, icon: Icon, center }) => {
+          const label = t(labelKey);
           const active = pathname === path || (path !== "/parent-home" && pathname.startsWith(path));
 
           // ── Center "Daily Care" — raised, emphasized primary tab ──
@@ -358,6 +399,16 @@ function BellIcon({ hasUnread }) {
       strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
       <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  );
+}
+
+function ChatIcon({ active }) {
+  return (
+    <svg viewBox="0 0 24 24" width={18} height={18} fill="none"
+      stroke={active ? colors.yellow600 : colors.gray500}
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.9 8.9 0 0 1-3.8-.8L3 21l1.9-5A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z" />
     </svg>
   );
 }

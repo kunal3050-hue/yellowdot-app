@@ -14,6 +14,7 @@ import { Component, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { SIDEBAR_GROUPS, PARENT_MENU } from "../../config/sidebarConfig";
+import { PAGE_SECTIONS } from "../../config/pageSections";
 import { ROUTES, ROLE_PERMISSIONS, ROLE_LABELS, ROLE_HIERARCHY } from "../../config/permissions";
 
 // ── LocalStorage helpers ──────────────────────────────────────────────────────
@@ -49,7 +50,7 @@ const ROUTE_REGISTRY = [
   // renders the same profile shell as /students -- not a primary nav entry.
 
   // Attendance & Daily Ops
-  { path: "/attendance",          routeKey: ROUTES.ATTENDANCE,             label: "Attendance",           category: "app",    layout: "bare"   },
+  { path: "/child-presence",      routeKey: ROUTES.ATTENDANCE,             label: "Gate Register",        category: "app",    layout: "main"   },
   { path: "/nap-tracker",         routeKey: ROUTES.NAP_TRACKER,            label: "Nap Tracker",          category: "app",    layout: "bare"   },
   { path: "/food-menu",           routeKey: ROUTES.FOOD_MENU,              label: "Food Menu",            category: "app",    layout: "bare"   },
   { path: "/food-consumption",    routeKey: ROUTES.FOOD_CONSUMPTION,       label: "Food Consumption",     category: "app",    layout: "bare"   },
@@ -80,7 +81,7 @@ const ROUTE_REGISTRY = [
 
   // Parent layout
   { path: "/parent-home",         routeKey: ROUTES.DASHBOARD,              label: "Parent Dashboard",     category: "parent", layout: "parent" },
-  { path: "/parent-checkin",      routeKey: ROUTES.PARENT_CHECKIN,         label: "Parent Check-In",      category: "parent", layout: "parent" },
+  { path: "/parent-checkin",      routeKey: ROUTES.PARENT_CHECKIN,         label: "Parent Check-In",      category: "app",    layout: "bare"   },
 
   // Dev
   { path: "/dev/modules",         routeKey: ROUTES.DEV_TOOLS,              label: "Module Explorer",      category: "dev",    layout: "main"   },
@@ -96,6 +97,10 @@ function buildSidebarLookup() {
       for (const item of group.items) {
         if (item?.routeKey) {
           map[item.routeKey] = { ...item, groupId: group.id, groupLabel: group.label };
+        }
+        // Pages reached as tabs of this item.
+        for (const tab of PAGE_SECTIONS.find(s => s.id === item?.section)?.tabs ?? []) {
+          map[tab.routeKey] ??= { ...item, ...tab, groupId: group.id, groupLabel: group.label };
         }
       }
     }

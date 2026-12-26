@@ -1,7 +1,8 @@
 /**
  * cctvParentSettingsService.js — Parent CCTV settings + school-hours gate
  * ─────────────────────────────────────────────────────────────────────────────
- * Settings live in Firestore settings/cctv_parent (generic key/value section):
+ * One document per school, settings/cctv_parent_{schoolId} (see
+ * schoolSettingsStore.js for the original school's fallback):
  *   enabled        "true"|"false"   master switch for parent live view
  *   schoolOpen     "HH:MM"          start of viewing window (local)
  *   schoolClose    "HH:MM"          end of viewing window (local)
@@ -11,7 +12,9 @@
  * No streaming, no credentials. Pure settings + a time check.
  */
 
-const { db } = require("../firebaseAdmin");
+const store = require("./schoolSettingsStore");
+
+const SECTION = "cctv_parent";
 
 const DEFAULTS = {
   enabled:      "false",          // off until an admin enables it
@@ -21,20 +24,19 @@ const DEFAULTS = {
   timezone:     "Asia/Kolkata",
 };
 
-async function getSettings() {
-  const snap = await db.collection("settings").doc("cctv_parent").get();
-  return { ...DEFAULTS, ...(snap.exists ? snap.data() : {}) };
+async function getSettings(schoolId) {
+  return { ...DEFAULTS, ...(await store.readSection(schoolId, SECTION)), schoolId };
 }
 
-async function saveSettings(data, actorUserId = "system") {
-  const clean = {};
+async function saveSettings(schoolId, data, actorUserId = "system") {
+  const clean = { schoolId };
   ["enabled", "schoolOpen", "schoolClose", "enforceHours", "timezone"].forEach(k => {
     if (data[k] !== undefined) clean[k] = String(data[k]);
   });
   clean.updatedAt = new Date().toISOString();
   clean.updatedBy = actorUserId;
-  await db.collection("settings").doc("cctv_parent").set(clean, { merge: true });
-  return getSettings();
+  await store.sectionRef(schoolId, SECTION).set(clean, { merge: true });
+  return getSettings(schoolId);
 }
 
 // "HH:MM" in the configured timezone → minutes since midnight.
@@ -57,11 +59,11 @@ function toMin(hhmm) {
 }
 
 /**
- * Is parent live viewing currently open?
+ * Is parent live viewing currently open at this school?
  * @returns {{ open:boolean, reason:string, settings }}
  */
-async function isParentViewingOpen() {
-  const s = await getSettings();
+async function isParentViewingOpen(schoolId) {
+  const s = await getSettings(schoolId);
   if (String(s.enabled).toLowerCase() !== "true") {
     return { open: false, reason: "parent-cctv-disabled", settings: s };
   }

@@ -25,13 +25,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { IndianRupee, Receipt, Ban, Undo2, ScissorsLineDashed, Printer } from "lucide-react";
+import { IndianRupee, Receipt, Ban, Undo2, ScissorsLineDashed, Printer, BadgePercent } from "lucide-react";
 import {
   PageShell, PageHeader, StatusBadge, Badge, Button, Modal, Select, Input,
   FormGrid, Field, Card, EmptyState, LoadingPage, PageError, useToast,
 } from "../../components/ui";
 import InvoiceDocumentView from "./InvoiceDocumentView";
 import ReceiptDocumentView from "./ReceiptDocumentView";
+import InvoiceDiscountDialog from "../feeAdjustments/InvoiceDiscountDialog";
+import { WaiveDialog } from "../feeAdjustments/LateFeesTab";
+import { RaiseRefund } from "../feeAdjustments/RefundsTab";
 import { useAuth } from "../../contexts/AuthContext";
 import billingService from "../../services/billingService";
 import {
@@ -103,6 +106,13 @@ export default function InvoiceDetail() {
   // "delete" is the reversal tier: void, credit note and payment reversal.
   // The server enforces the same split independently with authorize().
   const canUnwind  = canDo("billing", "delete");
+  // Discounts, Late Fees, Refunds & GST: a one-off discount or a late-fee
+  // waiver (edit) and raising a refund (create). routes/feeAdjustmentRoutes.js
+  // enforces the same checks.
+  const canAdjust  = canDo("fee_adjustments", "edit");
+  const canRefund  = canDo("fee_adjustments", "create");
+  const canApproveRefund = canDo("fee_adjustments", "approve");
+  const [adjust, setAdjust] = useState(null);  // "discount" | "waive" | { refund: payment }
 
   /**
    * Which face of the invoice is showing.
@@ -302,11 +312,17 @@ export default function InvoiceDetail() {
                     ? { label: "Record a payment", icon: <IndianRupee size={14} strokeWidth={2} />, onClick: openPayment }
                     : undefined
           }
-          secondaryActions={tab !== "register" ? undefined : canUnwind ? [
-            ...(invoice.voided || invoice.balance <= 0 ? [] : [{
+          secondaryActions={tab !== "register" ? undefined : (canUnwind || canAdjust) ? [
+            ...(canAdjust && !invoice.voided && invoice.balance > 0 ? [{
+              key: "discount", label: "Add discount", onClick: () => setAdjust("discount"),
+            }] : []),
+            ...(canAdjust && !invoice.voided && invoice.lateFee > 0 ? [{
+              key: "waive", label: "Waive late fee", onClick: () => setAdjust("waive"),
+            }] : []),
+            ...(!canUnwind || invoice.voided || invoice.balance <= 0 ? [] : [{
               key: "credit", label: "Credit note", onClick: () => { setActionError(""); setAction("credit"); },
             }]),
-            ...(invoice.voided ? [] : [{
+            ...(!canUnwind || invoice.voided ? [] : [{
               key: "void", label: "Void", onClick: () => { setActionError(""); setAction("void"); },
             }]),
           ] : undefined}
@@ -406,16 +422,24 @@ export default function InvoiceDetail() {
             </thead>
             <tbody>
               {invoice.lines.map(line => (
-                <tr key={line.lineId}>
-                  <td>{line.label}</td>
-                  <td><Badge variant="neutral">{labelFor(line.feeType)}</Badge></td>
+                <tr key={line.lineId} className={line.kind === "discount" ? "yd-invoice-lines__adjustment" : undefined}>
+                  <td>
+                    {line.kind === "discount" && <><BadgePercent size={12} strokeWidth={2} aria-hidden="true" />{" "}</>}
+                    {line.label}
+                  </td>
+                  <td>
+                    {line.kind === "discount" ? <Badge variant="success">Discount</Badge>
+                      : line.kind === "late_fee" ? <Badge variant="warn">Late fee</Badge>
+                        : <Badge variant="neutral">{labelFor(line.feeType)}</Badge>}
+                  </td>
                   {/* A fee whose plan sets its own due day shows that date.
                       The rest follow the invoice, and say so rather than
                       repeating the same date on every row. */}
                   <td>
                     {line.dueDate
                       ? prettyDate(line.dueDate)
-                      : <span className="yd-invoice-lines__muted">With the invoice</span>}
+                      : line.kind === "discount" ? null
+                        : <span className="yd-invoice-lines__muted">With the invoice</span>}
                   </td>
                   <td className="yd-num">{inr(line.amount)}</td>
                 </tr>
@@ -434,12 +458,22 @@ export default function InvoiceDetail() {
               ))}
             </tbody>
             <tfoot>
-              {invoice.adjustments.length > 0 && (
+              {(invoice.adjustments.length > 0 || invoice.taxRows?.length > 0) && (
                 <tr>
-                  <td colSpan={3}>Charged</td>
+                  <td colSpan={3}>{invoice.taxRows?.length > 0 ? "Before GST" : "Charged"}</td>
                   <td className="yd-num">{inr(invoice.subtotal)}</td>
                 </tr>
               )}
+              {(invoice.taxRows || []).flatMap(t => [
+                <tr key={`c${t.feeType}`}>
+                  <td colSpan={3}>CGST {t.rate / 2}% on {labelFor(t.feeType)} ({inr(t.taxable)})</td>
+                  <td className="yd-num">{inr(t.cgst)}</td>
+                </tr>,
+                <tr key={`s${t.feeType}`}>
+                  <td colSpan={3}>SGST {t.rate / 2}% on {labelFor(t.feeType)}</td>
+                  <td className="yd-num">{inr(t.sgst)}</td>
+                </tr>,
+              ])}
               <tr className="yd-invoice-lines__total">
                 <td colSpan={3}>Total owed</td>
                 <td className="yd-num">{inr(invoice.totalAmount)}</td>
@@ -455,6 +489,8 @@ export default function InvoiceDetail() {
             </tfoot>
           </table>
 
+          {invoice.gstin && <p className="yd-invoice-detail__notes">GSTIN {invoice.gstin}</p>}
+          {invoice.lateFeeWaived && <p className="yd-invoice-detail__notes">Late fee waived — {invoice.lateFeeWaiveReason}</p>}
           {invoice.notes && <p className="yd-invoice-detail__notes">{invoice.notes}</p>}
         </Card>
 
@@ -544,6 +580,15 @@ export default function InvoiceDetail() {
                         onClick={() => { setActionError(""); setAction({ reverse: p }); }}
                       >
                         Reverse
+                      </Button>
+                    )}
+                    {canRefund && !p.reversed && (
+                      <Button
+                        variant="ghost" size="xs"
+                        leftIcon={<IndianRupee size={12} strokeWidth={2} />}
+                        onClick={() => setAdjust({ refund: p })}
+                      >
+                        Refund
                       </Button>
                     )}
                   </div>
@@ -687,6 +732,25 @@ export default function InvoiceDetail() {
         }
         confirmLabel="Reverse the payment"
       />
+
+      {/* ── Discounts, late fees and refunds (fee_adjustments) ─────────── */}
+      {adjust === "discount" && (
+        <InvoiceDiscountDialog invoice={invoice} onClose={() => setAdjust(null)}
+          onDone={async () => { setAdjust(null); await load(); }} />
+      )}
+      {adjust === "waive" && (
+        <WaiveDialog invoice={invoice} onClose={() => setAdjust(null)}
+          onDone={async () => { setAdjust(null); toast("Late fee waived.", "success"); await load(); }} />
+      )}
+      {adjust?.refund && (
+        <RaiseRefund payment={adjust.refund} canApprove={canApproveRefund} onClose={() => setAdjust(null)}
+          onDone={async (r) => {
+            setAdjust(null);
+            toast(r.status === "approved"
+              ? "Refund approved. Record the payout in Discounts & GST once the money is sent."
+              : "Refund raised. An owner or admin needs to approve it in Discounts & GST.", "success");
+          }} />
+      )}
 
       {tab === "register" && canUnwind && !invoice.voided && (
         <div className="yd-invoice-detail__danger-hint">

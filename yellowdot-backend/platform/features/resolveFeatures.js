@@ -5,7 +5,7 @@
  *
  *   1. kill switch      →  platform says OFF, unconditionally
  *   2. tenant override  →  explicit true/false on tenants/{id}.features
- *   3. plan grant       →  the subscription plan's feature list
+ *   3. plan limit       →  OFF when the school's plan does not include it
  *   4. platform default →  catalog defaultByEnv (or envVar, where set)
  *
  * Pure and synchronous: it takes an already-loaded tenant record and returns a
@@ -14,7 +14,7 @@
  */
 
 const { FEATURES, BY_KEY, currentEnv } = require("./catalog");
-const { planIncludes, DEFAULT_PLAN } = require("./plans");
+const { planIncludes, minPlanOf, isEnrolled, DEFAULT_PLAN } = require("./plans");
 
 /**
  * The layer-4 default for one feature.
@@ -48,13 +48,11 @@ function resolveFeature(key, tenant = null, env = currentEnv()) {
     return { enabled: Boolean(overrides[key]), source: "tenant-override" };
   }
 
-  // 3. Plan grant — only meaningful for features that declare a minPlan.
-  if (feature.minPlan != null) {
-    const plan = tenant?.subscriptionPlan || DEFAULT_PLAN;
-    if (!planIncludes(plan, feature.minPlan)) {
-      return { enabled: false, source: "plan-excluded" };
-    }
-    return { enabled: true, source: "plan" };
+  // 3. Plan limit — only for schools that are on a plan (plans.isEnrolled).
+  //    It can only take away: an included feature still falls through to the
+  //    platform default, so buying a plan never switches on unreleased work.
+  if (isEnrolled(tenant) && !planIncludes(tenant.subscriptionPlan || DEFAULT_PLAN, minPlanOf(feature))) {
+    return { enabled: false, source: "plan-excluded" };
   }
 
   // 4. Platform default.

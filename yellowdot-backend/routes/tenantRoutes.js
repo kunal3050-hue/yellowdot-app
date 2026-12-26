@@ -7,6 +7,9 @@
  * Endpoints:
  *   GET    /api/tenants                          — list all tenants
  *   POST   /api/tenants                          — create tenant
+ *   GET    /api/tenants/plans                    — packages, prices and which modules each includes
+ *   PUT    /api/tenants/plans                    — change them (super_admin / developer)
+ *   GET    /api/tenants/:tenantId/plan-usage     — usage and monthly charge
  *   GET    /api/tenants/analytics                — aggregate analytics
  *   GET    /api/tenants/audit-logs               — all audit logs (recent 200)
  *   GET    /api/tenants/:tenantId                — get single tenant
@@ -59,6 +62,8 @@ const superAdminOnly = [authenticate, authorize("super_admin", "developer")];
 const platformOps = [authenticate, authorize("super_admin", "developer", "platform_admin")];
 
 // ── Static sub-routes first (before /:tenantId) ───────────────────────────────
+router.get ("/api/tenants/plans",      ...platformOps, ctrl.listPlans);
+router.put ("/api/tenants/plans",      ...superAdminOnly, ctrl.savePlans);
 router.get ("/api/tenants/analytics",  ...platformOps, ctrl.getAnalytics);
 router.get ("/api/tenants/audit-logs", ...platformOps, ctrl.getAuditLogs);
 
@@ -68,6 +73,7 @@ router.post("/api/tenants",            ...superAdminOnly, ctrl.createTenant);
 
 // ── Per-tenant routes ─────────────────────────────────────────────────────────
 router.get   ("/api/tenants/:tenantId",              ...platformOps, ctrl.getTenant);
+router.get   ("/api/tenants/:tenantId/plan-usage",   ...platformOps, ctrl.getPlanUsage);
 router.put   ("/api/tenants/:tenantId",              ...superAdminOnly, ctrl.updateTenant);
 router.delete("/api/tenants/:tenantId",              ...superAdminOnly, ctrl.deleteTenant);
 router.post  ("/api/tenants/:tenantId/status",       ...platformOps, ctrl.setTenantStatus);
