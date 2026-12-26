@@ -663,7 +663,7 @@ Staged Releases Dashboard (/releases):
 | `parents` | Parent profiles — uid, studentIds[], schoolId, fcmToken. Lazily provisioned from student email fields on first parent login |
 | `roles` | Custom role definitions per school |
 | `permissionAuditLogs` | Role permission change history |
-| `settings` | System config (doc-per-section, e.g. `cctv_parent`) |
+| `settings` | System config (one doc per section and school, e.g. `cctv_parent_{schoolId}`) |
 | `auditLogs` | General auth/action audit trail |
 | `_counters` | Atomic sequence generators (student ID counter) |
 
