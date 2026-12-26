@@ -636,8 +636,8 @@ Staged Releases Dashboard (/releases):
 |--------|------|-------------|
 | GET/POST/PUT/DELETE | `/api/roles(/:roleId)` | Role CRUD |
 | PUT | `/api/roles/:roleId/permissions` | Update permissions |
-| GET | `/api/settings` | Get all settings |
-| PUT | `/api/settings/:section` | Save settings section |
+| GET | `/api/settings` | Get the caller's school settings (name and logo only without the settings page) |
+| PUT | `/api/settings/:section` | Save one known section for the caller's school |
 | GET | `/api/version` | Server version + build info (public) |
 | GET | `/` | Health check (public) |
 

@@ -1701,7 +1701,7 @@ async function getLetterhead({ schoolId, settings }) {
 
   let app = {};
   try {
-    app = await settingsSvc.getAllSettings();
+    app = await settingsSvc.getAllSettings(schoolId);
   } catch (err) {
     console.warn(`[billing] settings lookup failed for ${schoolId}: ${err.message}`);
   }

@@ -217,9 +217,9 @@ async function openFile(schoolId, id, which) {
 }
 
 /** The school's name for the reel's closing card ("" when it has none). */
-async function schoolName() {
+async function schoolName(schoolId) {
   try {
-    const app = await settingsSvc.getAllSettings();
+    const app = await settingsSvc.getAllSettings(schoolId);
     return text(app?.school?.name || app?.branding?.schoolName || app?.branding?.reportHeader || "", 80);
   } catch {
     return "";
@@ -232,10 +232,10 @@ async function schoolName() {
  * recorded, and the logo usually lives on such a site (Firebase Storage,
  * Drive). Returns null when the school has no logo or it cannot be read.
  */
-async function logo({ fetchImpl = fetch } = {}) {
+async function logo(schoolId, { fetchImpl = fetch } = {}) {
   let url = "";
   try {
-    const app = await settingsSvc.getAllSettings();
+    const app = await settingsSvc.getAllSettings(schoolId);
     url = directImageUrl(String(app?.branding?.logoUrl || app?.school?.logoUrl || "").trim());
   } catch {
     return null;

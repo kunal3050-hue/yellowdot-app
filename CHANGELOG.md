@@ -8,6 +8,9 @@ Format is loosely [Keep a Changelog](https://keepachangelog.com/); dates are `YY
 
 ## [Unreleased]
 
+### Security
+- **Settings are per school, and no longer handed to everyone (2026-12-26).** `GET /api/settings` returned the whole `settings` collection (billing, `feeRules_*`, `tallyExport_*`) to any signed-in user, parents included, and `PUT /api/settings/:section` let an admin write any document in it. Sections are now stored as `settings/{section}_{schoolId}`, limited to school, academic, attendance, branding, notifications and parent; other names get 400 `UNKNOWN_SECTION`. People who can open Settings get their own school's sections; everyone else gets the school's name and logo. Letterheads and Reel Maker read the school they are for. The old unscoped documents are a read-only fallback for the deployment's own school (`SCHOOL_ID`), so no migration is needed. `firestore.rules` now denies direct client access to `settings`; **production needs** `firebase deploy --only firestore:rules`.
+
 ### Changed
 - **Reel Maker takes photo consent from the admission form (2026-12-23).** Schools collect photo consent on the admission form, which the app does not hold, so Reel Maker's ideas, `GET /api/reels/media` and the Monday reminder no longer require a digital photo consent form. Every child counts as consented unless their parent said no in the app (declined the school's newest photo consent form, or answered no to its social media / website question); photos with such a child, staff-only entries and untagged photos are still held back. The Monday reminder now finds schools through their active staff instead of through consent forms.
 

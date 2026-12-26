@@ -180,6 +180,7 @@ const notif             = require("./services/notificationService");
 
 // ── Auth middleware ────────────────────────────────────────────────
 const { authenticate, authorize, blockUnknown, staffOnly } = require("./middleware/authMiddleware");
+const { isBypassRole } = require("./config/permissionsBackend");
 
 // ── Mount route modules ────────────────────────────────────────────
 // Tenant management (super_admin only — no tenant enforcement needed here)
@@ -570,10 +571,18 @@ app.put("/api/settings/users/:id", authenticate, authorize("admin","super_admin"
   res.status(410).json(RETIRED_USERS_WRITE);
 });
 
-app.get("/api/settings", authenticate, async (req, res) => {
+// Every section goes only to people who can open the Settings page. Everyone
+// else signed in (teachers, parents) gets the school's name and logo, which is
+// all the topbar shows.
+app.get("/api/settings", authenticate, blockUnknown, async (req, res) => {
   try {
-    const settings = await settingsSvc.getAllSettings();
-    res.json(settings);
+    const { schoolId } = resolveContext(req);
+    const { role, permissions = [] } = req.user;
+    const canOpenSettings = isBypassRole(role) ||
+      (role !== "parent" && (permissions.includes("*") || permissions.includes("settings")));
+    res.json(canOpenSettings
+      ? await settingsSvc.getAllSettings(schoolId)
+      : await settingsSvc.getIdentitySettings(schoolId));
   } catch (e) {
     logRouteError("GET /api/settings", e);
     res.status(500).json({ error: "Failed to load settings", details: e.message });
@@ -582,12 +591,16 @@ app.get("/api/settings", authenticate, async (req, res) => {
 
 app.put("/api/settings/:section", authenticate, authorize("admin","super_admin","developer"), async (req, res) => {
   try {
+    const { schoolId } = resolveContext(req);
     const { section } = req.params;
     const data = req.body?.data || req.body || {};
-    if (!section || typeof data !== "object") {
+    if (!settingsSvc.isSection(section)) {
+      return res.status(400).json({ error: "Unknown settings section.", code: "UNKNOWN_SECTION" });
+    }
+    if (typeof data !== "object" || Array.isArray(data)) {
       return res.status(400).json({ error: "section param and data body are required" });
     }
-    await settingsSvc.saveSection(section, data);
+    await settingsSvc.saveSection(schoolId, section, data);
     res.json({ success: true, section });
   } catch (e) {
     logRouteError(`PUT /api/settings/${req.params.section}`, e);
