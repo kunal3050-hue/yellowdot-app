@@ -18,7 +18,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { Search, Bell, ChevronDown as ChevronDownLucide, Menu, Check, School } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { ROLE_LABELS, isBypassRole } from "../config/permissions";
-import settingsService from "../services/settingsService";
+import settingsService, { SETTINGS_SAVED_EVENT } from "../services/settingsService";
 import directImageUrl from "../utils/directImageUrl";
 import StaffNotificationList from "./staffNotifications/StaffNotificationList";
 import UnreadBadge from "./staffNotifications/UnreadBadge";
@@ -640,7 +640,7 @@ export default function Topbar({ onMenuToggle }) {
   // the branch line below still comes from the user's own `activeCenter`.
   const [tenant, setTenant] = useState({ name: "", logoUrl: "" });
   useEffect(() => {
-    settingsService.getAll().then(s => {
+    const refresh = () => settingsService.getAll().then(s => {
       setTenant({
         name:    s?.branding?.reportHeader || s?.school?.name || "",
         // Same normalisation the printed documents use: a Drive share link
@@ -648,6 +648,9 @@ export default function Topbar({ onMenuToggle }) {
         logoUrl: directImageUrl(s?.branding?.logoUrl || s?.school?.logoUrl || ""),
       });
     }).catch(() => {});
+    refresh();
+    window.addEventListener(SETTINGS_SAVED_EVENT, refresh);
+    return () => window.removeEventListener(SETTINGS_SAVED_EVENT, refresh);
   }, []);
 
   // Derived values
