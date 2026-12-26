@@ -691,6 +691,11 @@
       "serverError": "Something went wrong on our end. Please try again.",
       "fallback": "Live view is not available right now."
     },
+    "connecting": "Connecting…",
+    "reconnecting": "Reconnecting…",
+    "cameras": "Cameras",
+    "fullscreen": "View full screen",
+    "exitFullscreen": "Exit full screen",
     "cameraN": "Camera {{n}}",
     "camera": "Camera",
     "dropping": "The camera stream keeps dropping. Please try again in a moment.",
