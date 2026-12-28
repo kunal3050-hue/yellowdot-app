@@ -115,6 +115,9 @@ const MyFranchise         = lazy(() => import("./pages/franchise/MyFranchise"));
 const HqOverview          = lazy(() => import("./pages/franchise/HqOverview"));
 const HqFranchises        = lazy(() => import("./pages/franchise/HqFranchises"));
 const HqRoyalty           = lazy(() => import("./pages/franchise/HqRoyalty"));
+const HqAudits            = lazy(() => import("./pages/franchise/HqAudits"));
+const HqAudit             = lazy(() => import("./pages/franchise/HqAudit"));
+const HqCurriculum        = lazy(() => import("./pages/franchise/HqCurriculum"));
 const MultiBranch         = lazy(() => import("./pages/multiBranch/MultiBranch"));
 const ReelMaker           = lazy(() => import("./pages/reelMaker/ReelMaker"));
 const WhatsappSms         = lazy(() => import("./pages/whatsappSms/WhatsappSms"));
@@ -883,6 +886,9 @@ function App() {
             <Route path="/franchise-hq"            element={<FranchiseRoute><HqOverview /></FranchiseRoute>} />
             <Route path="/franchise-hq/franchises" element={<FranchiseRoute><HqFranchises /></FranchiseRoute>} />
             <Route path="/franchise-hq/royalty"    element={<FranchiseRoute><HqRoyalty /></FranchiseRoute>} />
+            <Route path="/franchise-hq/audits"     element={<FranchiseRoute><HqAudits /></FranchiseRoute>} />
+            <Route path="/franchise-hq/audits/:id" element={<FranchiseRoute><HqAudit /></FranchiseRoute>} />
+            <Route path="/franchise-hq/curriculum" element={<FranchiseRoute><HqCurriculum /></FranchiseRoute>} />
             {/* Inventory & School Store — desktop only, like Expense & Profit. */}
             <Route
               path="/inventory"

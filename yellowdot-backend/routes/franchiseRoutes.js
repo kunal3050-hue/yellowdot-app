@@ -13,10 +13,30 @@
  *   POST /api/franchise-hq/statements/:id/issue          { preparedAt }
  *   POST /api/franchise-hq/statements/:id/paid           { paidOn, paidMode, paidReference }
  *   POST /api/franchise-hq/statements/:id/unpaid
+ *   GET / PUT  /api/franchise-hq/audit-template          the checklist
+ *   GET / POST /api/franchise-hq/audits                  { schoolId, visitDate }
+ *   GET / DELETE /api/franchise-hq/audits/:id            only a draft can be deleted
+ *   PUT  /api/franchise-hq/audits/:id/points/:pointId    { result, note, dueDate }
+ *   PUT  /api/franchise-hq/audits/:id/summary            { summary }
+ *   POST /api/franchise-hq/audits/:id/points/:pointId/photos   the photo as the body
+ *   GET / DELETE /api/franchise-hq/audits/:id/photos/:photoId
+ *   POST /api/franchise-hq/audits/:id/publish            shows it to the school, makes the fixes
+ *   GET  /api/franchise-hq/fixes, /fixes/:id/photos/:photoId
+ *   POST /api/franchise-hq/fixes/:id/accept | /return    { reason, dueDate }
+ *   /api/franchise-hq/curriculum/*                       the lesson plan API in head office's own space,
+ *                                                        plus GET /sent and POST /send { kind, id, schoolIds }
  *
  * Franchise owner (the "my-franchise" page: my_franchise.view, center_owner)
  *   GET  /api/my-franchise
  *   GET  /api/my-franchise/agreement
+ *   GET  /api/my-franchise/audits                        published audits and the fixes
+ *   GET  /api/my-franchise/audits|fixes/:id/photos/:photoId
+ *   POST /api/my-franchise/fixes/:id/photos, DELETE .../photos/:photoId
+ *   POST /api/my-franchise/fixes/:id/submit              { note }
+ *
+ * Anyone at a franchise who can open Lesson Plans
+ *   GET  /api/franchise-curriculum                       what head office sent
+ *   POST /api/franchise-curriculum/:id/use               { classIds, period, replace }
  *
  * Platform console (super_admin / developer)
  *   GET / POST /api/franchise-orgs, PUT /api/franchise-orgs/:id
@@ -27,6 +47,11 @@ const router  = express.Router();
 const { authenticate, authorize, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const orgs = require("../services/franchiseOrgService");
 const svc  = require("../services/franchiseService");
+const audits  = require("../services/franchiseAuditService");
+const shared  = require("../services/franchiseCurriculumService");
+const lessons = require("../services/lessonPlanService");
+const alerts  = require("../services/staffNotificationService");
+const { isBypassRole } = require("../config/permissionsBackend");
 
 const HQ = "/api/franchise-hq";
 
@@ -38,6 +63,7 @@ const hqOnly = (req, res, next) => (req.user?.role === orgs.ROLE && req.user.fra
 
 router.use(HQ, authenticate, hqOnly);
 router.use("/api/my-franchise", authenticate, blockUnknown, staffOnly, authorizeRoute("my-franchise"));
+router.use("/api/franchise-curriculum", authenticate, blockUnknown, staffOnly, authorizeRoute("lesson-plans"));
 router.use("/api/franchise-orgs", authenticate, authorize("super_admin", "developer"));
 
 const handle = (where, fn) => async (req, res) => {
@@ -45,7 +71,7 @@ const handle = (where, fn) => async (req, res) => {
     const out = await fn(req, res);
     if (out !== undefined && !res.headersSent) res.json({ success: true, ...out });
   } catch (e) {
-    if (e instanceof orgs.FranchiseError) return res.status(e.status).json({ success: false, error: e.message, code: e.code });
+    if (e instanceof orgs.FranchiseError || e instanceof lessons.LessonPlanError) return res.status(e.status).json({ success: false, error: e.message, code: e.code });
     console.error(`[${where}]`, e?.message);
     res.status(500).json({ success: false, error: "Could not complete the request. Please try again." });
   }
@@ -71,6 +97,12 @@ const file = (req, res, next) => rawFile(req, res, err => {
   res.status(big ? 413 : 400).json({ success: false, error: big ? "The file is too large. The limit is 10 MB." : "The file did not arrive in full. Please try again." });
 });
 const headerText = (req, name) => { try { return decodeURIComponent(req.get(name) || ""); } catch { return ""; } };
+
+const photo = file;   // the same 10 MB limit
+function sendPhoto(res, { buffer, contentType }) {
+  res.set({ "Content-Type": contentType, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" });
+  res.end(buffer);
+}
 
 // ── Head office ──────────────────────────────────────────────────────────────
 
@@ -104,12 +136,85 @@ router.post(`${HQ}/statements/:id/unpaid`, handle("POST unpaid", async req => ({
   statement: await svc.setPaid(org(req), req.params.id, false, {}, req.user),
 })));
 
+// Brand audits
+router.get(`${HQ}/audit-template`, handle("GET audit template", req => audits.getTemplate(org(req))));
+router.put(`${HQ}/audit-template`, handle("PUT audit template", req => audits.saveTemplate(org(req), req.body, req.user)));
+router.get(`${HQ}/audits`, handle("GET audits", req => audits.listAudits(org(req))));
+router.post(`${HQ}/audits`, handle("POST audits", async (req, res) => {
+  const audit = await audits.startAudit(org(req), req.body, req.user);
+  res.status(201);
+  return { audit };
+}));
+router.get(`${HQ}/audits/:id`, handle("GET audit", async req => ({ audit: await audits.getAudit(org(req), req.params.id) })));
+router.delete(`${HQ}/audits/:id`, handle("DELETE audit", req => audits.deleteDraft(org(req), req.params.id, req.user)));
+router.put(`${HQ}/audits/:id/points/:pointId`, handle("PUT audit point", req => audits.savePoint(org(req), req.params.id, req.params.pointId, req.body)));
+router.put(`${HQ}/audits/:id/summary`, handle("PUT audit summary", req => audits.saveSummary(org(req), req.params.id, req.body?.summary)));
+router.post(`${HQ}/audits/:id/points/:pointId/photos`, photo, handle("POST audit photo", req => audits.addPhoto(org(req), req.params.id, req.params.pointId, req.body)));
+router.get(`${HQ}/audits/:id/photos/:photoId`, handle("GET audit photo", async (req, res) => {
+  sendPhoto(res, await audits.openAuditPhoto(org(req), req.params.id, req.params.photoId));
+}));
+router.delete(`${HQ}/audits/:id/photos/:photoId`, handle("DELETE audit photo", req => audits.removePhoto(org(req), req.params.id, req.params.photoId)));
+router.post(`${HQ}/audits/:id/publish`, handle("POST publish audit", async req => {
+  const { audit, fixes, schoolId, score } = await audits.publish(org(req), req.params.id, req.user);
+  alerts.franchiseAudit({ schoolId, score: score ?? 0, count: fixes });
+  return { audit, fixes };
+}));
+router.get(`${HQ}/fixes`, handle("GET fixes", req => audits.listFixes(org(req))));
+router.get(`${HQ}/fixes/:id/photos/:photoId`, handle("GET fix photo", async (req, res) => {
+  sendPhoto(res, await audits.openFixPhoto(org(req), req.params.id, req.params.photoId));
+}));
+router.post(`${HQ}/fixes/:id/accept`, handle("POST accept fix", req => audits.acceptFix(org(req), req.params.id, req.user)));
+router.post(`${HQ}/fixes/:id/return`, handle("POST return fix", async req => {
+  const { fix, schoolId, text: title, dueDate } = await audits.returnFix(org(req), req.params.id, req.body, req.user);
+  alerts.franchiseFixReturned({ schoolId, title, dueDate });
+  return { fix };
+}));
+
+// Shared curriculum: answers in the shapes /api/lesson-plans uses, so the same page can edit it.
+const CUR = `${HQ}/curriculum`;
+const space = req => shared.ctxOf(org(req), req.user);
+router.get(`${CUR}/meta`, handle("GET curriculum meta", async () => shared.meta()));
+router.get(`${CUR}/sent`, handle("GET curriculum sent", req => shared.sentList(org(req))));
+router.post(`${CUR}/send`, handle("POST curriculum send", async req => {
+  const { sent, schoolIds, title } = await shared.send(org(req), req.body || {}, req.user);
+  schoolIds.forEach(schoolId => alerts.franchisePlanSent({ schoolId, title }));
+  return { sent };
+}));
+router.get(`${CUR}/activities`, handle("GET curriculum activities", async req => ({ activities: await lessons.listActivities(space(req).schoolId) })));
+router.post(`${CUR}/activities`, handle("POST curriculum activity", async req => ({ activity: await lessons.createActivity(req.body, space(req)) })));
+router.put(`${CUR}/activities/:id`, handle("PUT curriculum activity", async req => ({ activity: await lessons.updateActivity(req.params.id, req.body, space(req)) })));
+router.delete(`${CUR}/activities/:id`, handle("DELETE curriculum activity", req => lessons.removeActivity(req.params.id, space(req))));
+router.get(`${CUR}/plans`, handle("GET curriculum plans", req => lessons.listPlans(space(req).schoolId, { level: req.query.level, period: req.query.period })));
+router.put(`${CUR}/plans`, handle("PUT curriculum plan", async req => ({ plan: await lessons.savePlan(req.body, space(req)) })));
+router.delete(`${CUR}/plans/:id`, handle("DELETE curriculum plan", req => lessons.removePlan(req.params.id, space(req))));
+router.post(`${CUR}/plans/:id/copy`, handle("POST curriculum copy", req => lessons.copyWeek(req.params.id, req.body, space(req))));
+
 // ── Franchise owner ──────────────────────────────────────────────────────────
 
 router.get("/api/my-franchise", handle("GET my-franchise", req => svc.mine(req.user.schoolId)));
 router.get("/api/my-franchise/agreement", handle("GET my agreement", async (req, res) => {
   sendFile(res, await svc.openMyAgreement(req.user.schoolId));
 }));
+
+router.get("/api/my-franchise/audits", handle("GET my audits", req => audits.mine(req.user.schoolId)));
+router.get("/api/my-franchise/audits/:id/photos/:photoId", handle("GET my audit photo", async (req, res) => {
+  sendPhoto(res, await audits.openMyAuditPhoto(req.user.schoolId, req.params.id, req.params.photoId));
+}));
+router.get("/api/my-franchise/fixes/:id/photos/:photoId", handle("GET my fix photo", async (req, res) => {
+  sendPhoto(res, await audits.openMyFixPhoto(req.user.schoolId, req.params.id, req.params.photoId));
+}));
+router.post("/api/my-franchise/fixes/:id/photos", photo, handle("POST proof photo", req => audits.addProofPhoto(req.user.schoolId, req.params.id, req.body)));
+router.delete("/api/my-franchise/fixes/:id/photos/:photoId", handle("DELETE proof photo", req => audits.removeProofPhoto(req.user.schoolId, req.params.id, req.params.photoId)));
+router.post("/api/my-franchise/fixes/:id/submit", handle("POST proof", req => audits.submitProof(req.user.schoolId, req.params.id, req.body, req.user)));
+
+// ── Lesson Plans at a franchise ──────────────────────────────────────────────
+
+const MANAGE_ROLES = ["admin", "center_admin", "center_owner"];   // as in lessonPlanRoutes
+router.get("/api/franchise-curriculum", handle("GET from head office", req => shared.inbox(req.user.schoolId)));
+router.post("/api/franchise-curriculum/:id/use", handle("POST use plan", req => shared.use(req.params.id, req.body, {
+  schoolId: req.user.schoolId, centerId: req.user.centerId || "", actor: { id: actorId(req), name: req.user.name || "" },
+  canManage: MANAGE_ROLES.includes(req.user.role) || isBypassRole(req.user.role),
+})));
 
 // ── Platform console ─────────────────────────────────────────────────────────
 

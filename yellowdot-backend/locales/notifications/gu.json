@@ -421,6 +421,21 @@
       "title": "💉 કૃપા કરી {{name}} ની {{vaccine}} તપાસો",
       "message": "શાળા તેની પુષ્ટિ કરી શકી નથી: {{reason}}"
     },
+    "staffFranchiseAudit": {
+      "title": "મુખ્ય કાર્યાલય તરફથી નવું ઑડિટ",
+      "message_one": "તમારો સ્કોર {{score}}% છે. 1 વસ્તુ સુધારવાની છે. જોવા માટે My Franchise ખોલો.",
+      "message_other": "તમારો સ્કોર {{score}}% છે. {{count}} વસ્તુઓ સુધારવાની છે. જોવા માટે My Franchise ખોલો.",
+      "message_clear": "તમારો સ્કોર {{score}}% છે. કંઈ સુધારવાની જરૂર નથી."
+    },
+    "staffFranchiseFixReturned": {
+      "title": "મુખ્ય કાર્યાલયે એક સુધારો પાછો મોકલ્યો",
+      "message": "“{{title}}” પર હજી કામ બાકી છે. કૃપા કરીને {{dueDate}} સુધીમાં સુધારો."
+    },
+    "staffFranchisePlanSent": {
+      "title": "મુખ્ય કાર્યાલય તરફથી નવું",
+      "message": "“{{title}}” આવી ગયું છે. વાપરવા માટે કમ્પ્યુટર પર Lesson Plans ખોલો.",
+      "message_untitled": "એક નવી યોજના આવી ગઈ છે. વાપરવા માટે કમ્પ્યુટર પર Lesson Plans ખોલો."
+    },
     "staffReelIdeaEvent": {
       "title": "{{title}} ની રીલ બનાવો",
       "message_one": "ચાઇલ્ડ જર્નીમાં વાલીઓની સંમતિવાળો 1 ફોટો તૈયાર છે. એક મિનિટમાં રીલ બનાવવા ટૅપ કરો.",

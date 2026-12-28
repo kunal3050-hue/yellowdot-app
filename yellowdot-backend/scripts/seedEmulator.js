@@ -697,6 +697,7 @@ async function main() {
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
     "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
     "franchiseOrgs", "franchises", "royaltyStatements", "franchiseCounters", "franchiseAuditLog",
+    "franchiseAuditTemplates", "franchiseAudits", "franchiseFixes", "franchiseCurriculum",
     "jobOpenings", "jobApplicants", "jobApplicantActivity", "trainings", "trainingRecords", "trainingSessions", "staffDevelopmentReminders",
   ]);
 

@@ -1,6 +1,7 @@
 /**
  * MyFranchise.jsx — a franchise owner's side: agreement, renewal, royalty
- * statements, and exactly what head office can see. Read-only.
+ * statements, brand audits, and exactly what head office can see. Read-only,
+ * except for the proof an owner sends for a fix.
  */
 import { useCallback, useEffect, useState } from "react";
 import { PageShell, PageHeader, Button, Badge, Modal, useToast } from "../../components/ui";
@@ -9,6 +10,7 @@ import { reportError } from "../../services/reportCenterService";
 import { ErrorLine } from "../reportCenter/reportKit";
 import { card, muted, inr, fmtDate, fmtMonth } from "../reportCenter/reportUtils";
 import StatementDetail from "./StatementDetail";
+import MyAudits from "./MyAudits";
 import { money, renewalText, RENEWAL_TONE, STATUS, termsText } from "./franchiseUtils";
 
 const box = { ...card, padding: 16, marginBottom: 16 };
@@ -82,9 +84,11 @@ export default function MyFranchise() {
             ))}
           </section>
 
+          <MyAudits box={box} h2={h2} />
+
           <section style={box}>
             <h2 style={h2}>What head office can see</h2>
-            <p style={{ margin: "0 0 6px", fontSize: 14 }}>Monthly totals only: number of children and places, attendance rate, fees billed, collected, refunded and outstanding, enquiries and admissions.</p>
+            <p style={{ margin: "0 0 6px", fontSize: 14 }}>Monthly totals only: number of children and places, attendance rate, fees billed, collected, refunded and outstanding, enquiries and admissions. They also see their own audits and the proof you send for a fix, and which of their plans your school has used.</p>
             <p style={{ ...muted, margin: 0 }}>They cannot see any child's, parent's or staff member's name, salaries, expenses or your profit.</p>
           </section>
         </>

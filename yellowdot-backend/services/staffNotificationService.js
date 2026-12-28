@@ -54,6 +54,7 @@ const TYPES = {
   JOB_APPLICATION:       "job_application",
   INTERVIEW:             "interview",
   TRAINING:              "training",
+  FRANCHISE:             "franchise",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -115,6 +116,7 @@ const PUSHED_TYPES = new Set([
   TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED,
   TYPES.CHECKLIST_OVERDUE, TYPES.CHECKLIST_ESCALATED, TYPES.STORE_ORDER_PLACED,
   TYPES.REEL_IDEAS, TYPES.JOB_APPLICATION, TYPES.INTERVIEW, TYPES.TRAINING,
+  TYPES.FRANCHISE,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
 
@@ -466,6 +468,27 @@ const reelIdeas = quietly(async ({ schoolId, idea }) => {
   });
 });
 
+// ── Franchise head office ────────────────────────────────────────────
+
+const franchiseAlert = async ({ schoolId, routeKey, match, deepLink }, words) => send({
+  schoolId, to: await staffWith({ schoolId, routeKey, match }), type: TYPES.FRANCHISE, ...words, deepLink, priority: "medium",
+});
+
+/** Head office published a brand audit: whoever can open My Franchise. */
+const franchiseAudit = quietly(({ schoolId, score, count }) => franchiseAlert(
+  { schoolId, routeKey: "my-franchise", deepLink: "/my-franchise" },
+  text("staffFranchiseAudit", { score, count, ...(count ? {} : { _variant: "clear" }) })));
+
+/** Head office was not satisfied with the proof for a fix. */
+const franchiseFixReturned = quietly(({ schoolId, title, dueDate }) => franchiseAlert(
+  { schoolId, routeKey: "my-franchise", deepLink: "/my-franchise" },
+  text("staffFranchiseFixReturned", { title, dueDate })));
+
+/** Head office sent a plan or activity: the leaders, who pass it on or use it. */
+const franchisePlanSent = quietly(({ schoolId, title }) => franchiseAlert(
+  { schoolId, routeKey: "lesson-plans", match: u => LEADERS.has(u.role), deepLink: "/lesson-plans?tab=office" },
+  text("staffFranchisePlanSent", { title, ...(title ? {} : { _variant: "untitled" }) })));
+
 // ── Staff Hiring & Training ───────────────────────────────────────────
 
 /** Someone applied through the public link: everyone who runs hiring. */
@@ -597,6 +620,7 @@ module.exports = {
   checklistOverdue, checklistEscalated,
   storeOrderPlaced,
   reelIdeas,
+  franchiseAudit, franchiseFixReturned, franchisePlanSent,
   jobApplicationReceived, interviewAssigned, interviewToday,
   trainingSentIn, trainingChecked, trainingExpiry, trainingSession, trainingWeekly,
   staffWith,

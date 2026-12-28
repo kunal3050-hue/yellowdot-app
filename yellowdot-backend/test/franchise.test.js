@@ -214,7 +214,7 @@ test("head office sees counts and sums, never names, salaries, expenses or profi
   assert.equal(s1.fees.collected, 5000);
   assert.ok(!r.body.centres.some(c => c.schoolId === "S3"), "another brand's school");
   assert.doesNotMatch(JSON.stringify(r.body), /Secret|home\.com|studentName|payroll|salary|expense|profit|staff/i);
-  assert.deepEqual(Object.keys(s1).sort(), ["admissions", "attendance", "children", "city", "errors", "fees", "name", "schoolId"]);
+  assert.deepEqual(Object.keys(s1).sort(), ["admissions", "attendance", "audits", "children", "city", "errors", "fees", "name", "schoolId"]);
 });
 
 // ── Royalty arithmetic ──────────────────────────────────────────────────────

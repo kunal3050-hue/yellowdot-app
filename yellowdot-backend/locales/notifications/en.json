@@ -421,6 +421,21 @@
       "title": "💉 Please check {{vaccine}} for {{name}}",
       "message": "The school could not confirm it: {{reason}}"
     },
+    "staffFranchiseAudit": {
+      "title": "New audit from head office",
+      "message_one": "You scored {{score}}%. There is 1 thing to fix. Open My Franchise to see it.",
+      "message_other": "You scored {{score}}%. There are {{count}} things to fix. Open My Franchise to see them.",
+      "message_clear": "You scored {{score}}%. There is nothing to fix."
+    },
+    "staffFranchiseFixReturned": {
+      "title": "Head office sent a fix back",
+      "message": "“{{title}}” still needs work. Please fix it by {{dueDate}}."
+    },
+    "staffFranchisePlanSent": {
+      "title": "New from head office",
+      "message": "“{{title}}” has arrived. Open Lesson Plans on a computer to use it.",
+      "message_untitled": "A new plan has arrived. Open Lesson Plans on a computer to use it."
+    },
     "staffReelIdeaEvent": {
       "title": "Make a reel of {{title}}",
       "message_one": "1 photo is ready in Child Journey, with parents' consent. Tap to make a reel in a minute.",

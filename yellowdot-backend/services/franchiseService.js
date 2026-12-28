@@ -27,9 +27,10 @@
  */
 
 const { db } = require("../firebaseAdmin");
-const { FranchiseError } = require("./franchiseOrgService");
+const { FranchiseError, nowISO, notFound, notLinked, str, isRealDate, audit, schoolNames, orgOfSchool } = require("./franchiseShared");
+const audits = require("./franchiseAuditService");
 const calc = require("./franchiseRoyalty");
-const { money, sumMoney, isISODate, isPeriod, periodEnd } = require("./billingMoney");
+const { money, sumMoney, isPeriod, periodEnd } = require("./billingMoney");
 const { schoolToday } = require("../utils/schoolDate");
 const billing = require("./billingService");
 const refundsSvc = require("./feeRefundService");
@@ -46,18 +47,7 @@ const PAY_MODES = Object.freeze(["bank_transfer", "upi", "cheque", "cash", "othe
 
 const col = () => db.collection("franchises");
 const stCol = () => db.collection("royaltyStatements");
-const nowISO = () => new Date().toISOString();
 const idOf = (orgId, schoolId) => `${orgId}__${schoolId}`;
-const notFound = what => new FranchiseError(`${what} not found.`, 404, "NOT_FOUND");
-const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-
-async function audit(action, { orgId, schoolId = "", actor, details = {} }) {
-  try {
-    await db.collection("franchiseAuditLog").add({
-      orgId, schoolId, action, actorId: actor?.userId || "", actorEmail: actor?.email || "", details, createdAt: nowISO(),
-    });
-  } catch (e) { console.warn(`[franchise] audit write failed (${action}):`, e.message); }
-}
 
 /** Run `fn` over a list, a few at a time, keeping the order. */
 async function inTurn(list, fn) {
@@ -67,14 +57,6 @@ async function inTurn(list, fn) {
     while (next < list.length) { const i = next++; out[i] = await fn(list[i]); }
   }));
   return out;
-}
-
-async function schoolNames(schoolIds) {
-  const snaps = await Promise.all(schoolIds.map(id => db.collection("tenants").doc(id).get()));
-  return new Map(schoolIds.map((id, i) => {
-    const t = snaps[i].exists ? snaps[i].data() : {};
-    return [id, { name: t.schoolName || t.name || id, city: t.city || "" }];
-  }));
 }
 
 // ── Register ─────────────────────────────────────────────────────────────────
@@ -105,9 +87,6 @@ function shape(id, d) {
     renewal: renewalOf(d), updatedAt: d.updatedAt || "",
   };
 }
-
-/** isISODate checks the shape; this also refuses 31 February. */
-const isRealDate = s => isISODate(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 
 function amount(v, label, max = 1e9) {
   if (v === undefined || v === null || v === "") return 0;
@@ -168,7 +147,7 @@ async function register(org) {
 
 async function createFranchise(org, input, actor) {
   const schoolId = str(input?.schoolId, 64);
-  if (!org.schoolIds.includes(schoolId)) throw new FranchiseError("That school is not linked to your head office. Ask KUE BOXS Care to link it.", 403, "NOT_LINKED");
+  if (!org.schoolIds.includes(schoolId)) throw notLinked();
   const data = clean(input);
   const now = nowISO();
   const id = idOf(org.orgId, schoolId);
@@ -249,9 +228,11 @@ async function overview(org, month, today = schoolToday()) {
   if (m > today.slice(0, 7)) throw new FranchiseError("That month has not started yet.", 400, "FUTURE_MONTH");
   const isCurrent = m === today.slice(0, 7);
   const range = { month: m, from: `${m}-01`, to: isCurrent ? today : periodEnd(m), isCurrent };
-  const names = await schoolNames(org.schoolIds);
-  const centres = (await inTurn(org.schoolIds, id => centreTotals(id, range)))
-    .map(c => ({ ...c, ...names.get(c.schoolId) }))
+  const [names, checks, rows] = await Promise.all([
+    schoolNames(org.schoolIds), audits.summary(org.orgId, today), inTurn(org.schoolIds, id => centreTotals(id, range)),
+  ]);
+  const centres = rows
+    .map(c => ({ ...c, ...names.get(c.schoolId), audits: checks.get(c.schoolId) || null }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const sum = pick => {
     const v = centres.map(pick).filter(n => typeof n === "number");
@@ -447,9 +428,8 @@ async function setPaid(org, statementId, paid, input = {}, actor, today = school
 
 /** This school's entry with the head office it is linked to now. */
 async function entryForSchool(schoolId) {
-  const orgs = await db.collection("franchiseOrgs").where("schoolIds", "array-contains", schoolId).limit(1).get();
-  if (orgs.empty) return null;
-  const org = { orgId: orgs.docs[0].id, name: orgs.docs[0].data().name || "" };
+  const org = await orgOfSchool(schoolId);
+  if (!org) return null;
   const snap = await col().doc(idOf(org.orgId, schoolId)).get();
   return { org, id: snap.id, data: snap.exists ? snap.data() : null };
 }
