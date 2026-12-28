@@ -75,6 +75,7 @@ export const PERMISSION_CATEGORIES = [
       // Every centre an owner runs, side by side. Other centres come only from a
       // centre group the platform made (routes/multiBranchRoutes.js).
       { id: "multi_branch",  label: "Multi-branch Dashboard", actions: ["view", "export"] },
+      { id: "my_franchise",  label: "My Franchise", actions: ["view"] },
     ],
   },
   {
@@ -263,6 +264,7 @@ const MODULE_ROUTE_MAP = {
   admissions:        ["admissions", "students"],
   report_center:     ["report-center"],
   multi_branch:      ["multi-branch"],
+  my_franchise:      ["my-franchise"],
   expense_profit:    ["expense-profit"],
   inventory:         ["inventory"],
   fee_adjustments:   ["fee-adjustments"],
@@ -486,6 +488,9 @@ export const PERMISSION_DESCRIPTIONS = {
     delete: "Permanently remove student profiles",
     export: "Download student data as spreadsheets",
   },
+  my_franchise: {
+    view:   "Open My Franchise: the franchise agreement and royalty statements from head office",
+  },
   multi_branch: {
     view:   "Open the Multi-branch Dashboard on a computer: children, attendance, fees, profit, admissions and staff for every centre this owner runs",
     export: "Download the Multi-branch Dashboard as a spreadsheet (CSV)",
@@ -699,6 +704,7 @@ export const RISK_LEVELS = {
   "analytics.export":         "sensitive",
   "report_center.export":     "sensitive",
   "multi_branch.view":        "sensitive",
+  "my_franchise.view":        "sensitive",
   "multi_branch.export":      "sensitive",
   "whatsapp_sms.edit":        "sensitive",
   "expense_profit.view":      "sensitive",

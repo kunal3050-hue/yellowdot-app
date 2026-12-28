@@ -164,6 +164,11 @@ const ACCESS = {
     routeKeys: ["multi-branch"],
     modules: ["multi_branch"],
   },
+  FRANCHISE: {
+    paths: ["/api/my-franchise"],
+    routeKeys: ["my-franchise"],
+    modules: ["my_franchise"],
+  },
 };
 
 function isLocked(tenant, key) {

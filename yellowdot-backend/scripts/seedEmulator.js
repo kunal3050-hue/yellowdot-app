@@ -225,6 +225,7 @@ async function seedRoles() {
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
         multi_branch: { view: true, export: true },
+        my_franchise: { view: true },
         inventory:      { view: true, create: true, edit: true, delete: true, export: true },
         reels:          { view: true, create: true, edit: true, delete: true },
         whatsapp_sms:   { view: true, edit: true },
@@ -695,6 +696,7 @@ async function main() {
     "lessonPlans", "curriculumActivities", "homeActivities", "homeActivityResponses", "homeActivityPhotos", "homeActivityReminders", "timetables", "timetableChanges", "transportRoutes", "transportTrips", "vaccineSchedules", "vaccineRecords", "vaccineCardPhotos", "growthMeasurements", "vaccineReminderClaims",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
     "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
+    "franchiseOrgs", "franchises", "royaltyStatements", "franchiseCounters", "franchiseAuditLog",
     "jobOpenings", "jobApplicants", "jobApplicantActivity", "trainings", "trainingRecords", "trainingSessions", "staffDevelopmentReminders",
   ]);
 
@@ -717,6 +719,7 @@ async function main() {
     dailyCare: await seedDailyCare(students),
     enquiries: await require("./seedAdmissionsDemo").seedAdmissions({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
     expenses:  await require("./seedExpenseDemo").seedExpenses({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO }),
+    franchise: await require("./seedFranchiseDemo").seedFranchise({ db, auth, SCHOOL_ID, TODAY_ISO, password: DEMO_PASSWORD }),
     timetable: await require("./seedTimetableDemo").seedTimetables({ db, SCHOOL_ID, TODAY_ISO }),
     checklists: await require("./seedStaffChecklistsDemo").seedStaffChecklists({ db, SCHOOL_ID, TODAY_ISO }),
     development: await require("./seedStaffDevelopmentDemo").seedStaffDevelopment({ db, SCHOOL_ID, TODAY_ISO }),

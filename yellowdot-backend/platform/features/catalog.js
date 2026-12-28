@@ -80,6 +80,7 @@ const FEATURES = [
   { key: "TRANSPORT",          label: "Transport",           stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
   { key: "WHATSAPP_SMS",       label: "WhatsApp & SMS",      stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
   { key: "REEL_MAKER",         label: "Reel Maker",          stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
+  { key: "FRANCHISE",          label: "My Franchise",        stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
   { key: "CCTV",               label: "CCTV",                stage: "ga", defaultByEnv: ALL,      minPlan: "camera" },
   { key: "MULTI_BRANCH",       label: "Multi-branch Dashboard", stage: "ga", defaultByEnv: ALL,   minPlan: "camera" },
 
