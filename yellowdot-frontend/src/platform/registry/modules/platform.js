@@ -38,6 +38,8 @@ export const tenantManagementModule = defineModule({
     // Centre groups for the Multi-branch Dashboard. PlatformRoute requires
     // canManageTenants (developer, super_admin), matching /api/centre-groups.
     { path: "/platform/centre-groups",      routeKey: "tenant-management", ungated: true },
+    // Franchise head offices: who signs in and which schools each one sees. Same guard.
+    { path: "/platform/head-offices",       routeKey: "tenant-management", ungated: true },
     // Subscription packages: names, prices and which modules each includes.
     // Same guard as centre groups, matching PUT /api/tenants/plans.
     { path: "/platform/packages",           routeKey: "tenant-management", ungated: true },

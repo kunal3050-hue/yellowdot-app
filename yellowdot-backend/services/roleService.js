@@ -175,6 +175,8 @@ const MODULE_ROUTE_MAP = {
   expense_profit:    ["expense-profit"],
   // Multi-branch dashboard: every centre an owner runs, side by side (read-only).
   multi_branch:      ["multi-branch"],
+  // My Franchise: a franchise owner's agreement and royalty statements (read-only).
+  my_franchise:      ["my-franchise"],
   // Reel Maker: one page (make a reel in the browser, keep a library of them).
   reels:             ["reel-maker"],
   // WhatsApp & SMS: one page (messages sent to parents, what goes out, on/off).
@@ -339,6 +341,7 @@ async function getPermissionsForRole(roleId, schoolId) {
   if (roleId === "developer" || roleId === "super_admin") return ["*"];
   if (roleId === "parent") return STATIC_ROLE_PERMS.parent;
   if (roleId === "platform_admin") return STATIC_ROLE_PERMS.platform_admin;
+  if (roleId === "franchise_hq") return [];   // its pages go by role, not permissions (franchiseOrgService)
 
   const key    = _cacheKey(roleId, schoolId);
   const cached = _cache.get(key);
@@ -359,7 +362,7 @@ async function getRoleMatrix(roleId, schoolId) {
   // Empty like parent's: the console gates on role, not on granular actions,
   // and an invented matrix here would be a second source of truth for the
   // same grant.
-  if (roleId === "platform_admin") return {};
+  if (roleId === "platform_admin" || roleId === "franchise_hq") return {};
 
   const key    = _cacheKey(roleId, schoolId);
   const cached = _cache.get(key);
@@ -475,6 +478,7 @@ const SYSTEM_ROLES = [
       report_center:     { view: true, export: true },
       expense_profit:    { view: true, create: true, edit: true, delete: true, approve: true, export: true },
       multi_branch:      { view: true, export: true },
+      my_franchise:      { view: true },
       inventory:         { view: true, create: true, edit: true, delete: true, export: true },
       reels:             { view: true, create: true, edit: true, delete: true },
       whatsapp_sms:      { view: true, edit: true },

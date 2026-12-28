@@ -123,6 +123,14 @@ export const SIDEBAR_GROUPS = [
         icon:        "Network",
         desktopOnly: true,
       },
+      {
+        // Owners only: the agreement and royalty statements from head office.
+        id:          "my_franchise",
+        label:       "My Franchise",
+        path:        "/my-franchise",
+        routeKey:    ROUTES.MY_FRANCHISE,
+        icon:        "Building2",
+      },
     ],
   },
 

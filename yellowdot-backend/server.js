@@ -162,6 +162,7 @@ const enquiryRoutes          = require("./routes/enquiryRoutes");
 const reportCenterRoutes     = require("./routes/reportCenterRoutes");
 const expenseRoutes          = require("./routes/expenseRoutes");
 const multiBranchRoutes      = require("./routes/multiBranchRoutes");
+const franchiseRoutes        = require("./routes/franchiseRoutes");
 const reelRoutes             = require("./routes/reelRoutes");
 const inventoryRoutes        = require("./routes/inventoryRoutes");
 const feeAdjustmentRoutes    = require("./routes/feeAdjustmentRoutes");
@@ -268,6 +269,7 @@ app.use(inventoryRoutes);      // /api/inventory/* (Inventory & School Store —
 app.use(expenseRoutes);        // /api/expenses/*, /api/profit/* (Expense & Profit — owners/admins, desktop only)
 app.use(reelRoutes);           // /api/reels/* (Reel Maker — owners/admins; rendered in the browser)
 app.use(multiBranchRoutes);    // /api/multi-branch/*, /api/centre-groups/* (Multi-branch dashboard — owners, desktop only)
+app.use(franchiseRoutes);      // /api/franchise-hq/* (head office), /api/my-franchise/* (owners), /api/franchise-orgs (platform)
 app.use(feeAdjustmentRoutes);  // /api/fee-adjustments/* (Discounts, Late Fees, Refunds & GST — owners/admins, desktop only)
 app.use(timetableRoutes);      // /api/timetable/*     (Timetable — admins edit, teachers view)
 app.use(staffChecklistRoutes); // /api/staff-checklists/* (Staff Checklists — staff tick, managers build)

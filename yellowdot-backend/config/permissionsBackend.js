@@ -106,6 +106,8 @@ const ROLE_HOME = {
   parent:       "/parent-home",
   // The console, not the school dashboard — a platform_admin has no school.
   platform_admin: "/platform/tenants",
+  // A franchise head office has no school either; it has its own pages.
+  franchise_hq: "/franchise-hq",
 };
 
 module.exports = { BYPASS_ROLES, ROLE_PERMISSIONS, ROLE_HOME, isBypassRole };

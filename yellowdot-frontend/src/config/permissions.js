@@ -164,6 +164,7 @@ export const ROUTES = {
   ADMISSIONS:                    "admissions",
   REPORT_CENTER:                 "report-center",
   MULTI_BRANCH:                  "multi-branch",
+  MY_FRANCHISE:                  "my-franchise",
   EXPENSE_PROFIT:                "expense-profit",
   INVENTORY:                     "inventory",
   REEL_MAKER:                    "reel-maker",
@@ -269,6 +270,8 @@ export const ROLE_PERMISSIONS = {
     ROUTES.STAFF_HIRING, ROUTES.STAFF_TRAINING, ROUTES.STAFF_TRAINING_MANAGE,
     // Multi-branch dashboard: owners only, not center_admin (Dec 2026 scope).
     ROUTES.MULTI_BRANCH,
+    // My Franchise: the agreement is with the owner, so owners only.
+    ROUTES.MY_FRANCHISE,
   ],
 
   teacher: [

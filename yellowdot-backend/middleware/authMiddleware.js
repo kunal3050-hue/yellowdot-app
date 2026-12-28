@@ -36,6 +36,8 @@ const { auth, db }       = require("../firebaseAdmin");
 const { isBypassRole, ROLE_PERMISSIONS } = require("../config/permissionsBackend");
 const roleSvc            = require("../services/roleService");
 
+const franchiseOrgs      = require("../services/franchiseOrgService");
+
 const DEFAULT_SCHOOL_ID  = process.env.SCHOOL_ID || "yd-main";
 
 // tenantMiddleware -> tenantService -> firebaseAdmin never reaches back here,
@@ -384,6 +386,42 @@ async function _authenticateOnly(req, res, next) {
       }
     }
 
+    // ── 1d. Franchise head office — franchiseOrgs directory ───────────────────
+    // Staff of a franchise BRAND, with no school (services/franchiseOrgService).
+    // Matched by email only, so the email must be verified: otherwise anyone
+    // could register a password account in a head office's name.
+    // After users and platformUsers, so nobody loses an identity they hold.
+    if (email) {
+      const org = await franchiseOrgs.findByEmail(email);
+      if (org && decoded.email_verified !== true) {
+        console.warn(`[AUTH-DEBUG] franchiseOrgs/${org.orgId} matched an UNVERIFIED email — denying`);
+        return res.status(403).json({
+          error: "Verify your email address, or sign in with Google, to open head office.",
+          code:  "EMAIL_NOT_VERIFIED",
+        });
+      }
+      if (org && org.status !== "active") {
+        return res.status(403).json({ error: "This head office account is not active.", code: "FRANCHISE_INACTIVE" });
+      }
+      if (org) {
+        // No school id here, deliberately, as for a platform operator. The
+        // gate in authenticate() is what keeps this login out of school routes.
+        req.user = {
+          userId:       uid,
+          email,
+          name:         decoded.name    || "",
+          photoUrl:     decoded.picture || "",
+          role:         franchiseOrgs.ROLE,
+          isFranchise:  true,
+          franchiseOrg: { orgId: org.orgId, name: org.name, schoolIds: org.schoolIds },
+          permissions:  [],
+          roleMatrix:   {},
+        };
+        console.log(`[AUTH-DEBUG] Franchise head office resolved — uid=${uid} org=${org.orgId}`);
+        return next();
+      }
+    }
+
     // ── 2. Parent — email match in students collection ────────────────────────
     if (email) {
       // AUTH STEP 4 — parent lookup
@@ -613,6 +651,13 @@ async function authenticate(req, res, next) {
     if (err) return next(err);
     // Routes that authenticate optionally can reach here with no user.
     if (!req.user) return next();
+    // A franchise head office reaches its own API and nothing else. Default
+    // deny, here rather than per route: many routes ask only "is this person
+    // signed in?" and then fall back to the main school for a caller with none.
+    if (req.user.isFranchise || req.user.role === franchiseOrgs.ROLE) {
+      if (franchiseOrgs.isAllowedPath(req.baseUrl + req.path)) return next();
+      return res.status(403).json({ error: "Head office accounts cannot open school pages.", code: "FRANCHISE_SCOPE" });
+    }
     if (TENANT_GATE_EXEMPT.has(req.path)) return attachTenantStatus(req, res, next);
     return enforceTenant(req, res, next);
   });

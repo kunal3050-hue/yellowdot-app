@@ -35,6 +35,11 @@ export const authModule = defineModule({
     { path: "/unauthorized",       public: true },
     { path: "/select-center",      public: true },
     { path: "/impersonate",        public: true },
+    // Franchise head office: a login with no school and no permission keys.
+    // FranchiseRoute guards these by role, and /api/franchise-hq by login type.
+    { path: "/franchise-hq",            public: true },
+    { path: "/franchise-hq/franchises", public: true },
+    { path: "/franchise-hq/royalty",    public: true },
     // RootRedirect — resolves the post-login landing page. Becomes /dashboard
     // for every non-parent role in §12 Phase 8 (frozen decision Q3).
     { path: "/",                   public: true },
@@ -157,6 +162,29 @@ export const multiBranchModule = defineModule({
   ],
 });
 
+/**
+ * My Franchise — a franchise owner's side of Franchise Management: agreement,
+ * renewal and royalty statements, read-only. Head office has its own login and
+ * pages (/franchise-hq), which no school role can open.
+ */
+export const myFranchiseModule = defineModule({
+  id: "my_franchise",
+  label: "My Franchise",
+  icon: "Building2",
+  category: "overview",
+  capability: "my_franchise.view",
+  actions: ["view"],
+  keywords: ["franchise", "royalty", "head office", "agreement", "renewal", "statement"],
+  routes: [
+    {
+      path: "/my-franchise", routeKey: "my-franchise", label: "My Franchise", icon: "Building2",
+      nav: [{ category: "overview", order: 46 }],
+      grid: { section: "dashboard", label: "My Franchise", icon: "Building2",
+              description: "Your franchise agreement, renewal date and royalty statements from head office." },
+    },
+  ],
+});
+
 export const profileModule = defineModule({
   id: "profile",
   label: "Profile",
@@ -194,5 +222,5 @@ export const settingsModule = defineModule({
 });
 
 export default [
-  authModule, dashboardModule, reportCenterModule, multiBranchModule, profileModule, settingsModule,
+  authModule, dashboardModule, reportCenterModule, multiBranchModule, myFranchiseModule, profileModule, settingsModule,
 ];

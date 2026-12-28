@@ -12,6 +12,7 @@ import { canManageTenants, canViewReleases } from "./config/permissions";
 import Login             from "./pages/auth/Login";
 import MainLayout        from "./layouts/MainLayout";
 import PlatformLayout    from "./layouts/PlatformLayout";
+import FranchiseRoute    from "./components/auth/FranchiseRoute";
 import { parentRoutes } from "./modules/parent";
 import DevRoleSwitch     from "./components/DevRoleSwitch";
 import InstallPrompt     from "./components/InstallPrompt";
@@ -110,6 +111,10 @@ const VaccinationGrowth   = lazy(() => import("./pages/vaccination/VaccinationGr
 const Assessments         = lazy(() => import("./pages/assessments/Assessments"));
 const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
+const MyFranchise         = lazy(() => import("./pages/franchise/MyFranchise"));
+const HqOverview          = lazy(() => import("./pages/franchise/HqOverview"));
+const HqFranchises        = lazy(() => import("./pages/franchise/HqFranchises"));
+const HqRoyalty           = lazy(() => import("./pages/franchise/HqRoyalty"));
 const MultiBranch         = lazy(() => import("./pages/multiBranch/MultiBranch"));
 const ReelMaker           = lazy(() => import("./pages/reelMaker/ReelMaker"));
 const WhatsappSms         = lazy(() => import("./pages/whatsappSms/WhatsappSms"));
@@ -164,6 +169,7 @@ const TenantCreate        = lazy(() => import("./pages/superadmin/TenantCreate")
 const TenantDetail        = lazy(() => import("./pages/superadmin/TenantDetail"));
 const PlatformAnalytics   = lazy(() => import("./pages/superadmin/PlatformAnalytics"));
 const AuditLogs           = lazy(() => import("./pages/superadmin/AuditLogs"));
+const FranchiseOrgs       = lazy(() => import("./pages/superadmin/FranchiseOrgs"));
 const CentreGroups        = lazy(() => import("./pages/superadmin/CentreGroups"));
 const Packages            = lazy(() => import("./pages/superadmin/Packages"));
 const ReleasesDashboard   = lazy(() => import("./pages/releases/ReleasesDashboard"));
@@ -863,6 +869,20 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            {/* My Franchise — a franchise owner's agreement and royalty statements. */}
+            <Route
+              path="/my-franchise"
+              element={
+                <ProtectedRoute routeKey="my-franchise">
+                  <MainLayout><MyFranchise /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Franchise head office — its own login, no school. FranchiseRoute
+                guards and frames these; the API refuses every other login. */}
+            <Route path="/franchise-hq"            element={<FranchiseRoute><HqOverview /></FranchiseRoute>} />
+            <Route path="/franchise-hq/franchises" element={<FranchiseRoute><HqFranchises /></FranchiseRoute>} />
+            <Route path="/franchise-hq/royalty"    element={<FranchiseRoute><HqRoyalty /></FranchiseRoute>} />
             {/* Inventory & School Store — desktop only, like Expense & Profit. */}
             <Route
               path="/inventory"
@@ -1087,6 +1107,14 @@ function App() {
               }
             />
             <Route
+              path="/platform/head-offices"
+              element={
+                <PlatformRoute requires={canManageTenants}>
+                  <PlatformLayout><FranchiseOrgs /></PlatformLayout>
+                </PlatformRoute>
+              }
+            />
+            <Route
               path="/platform/packages"
               element={
                 <PlatformRoute requires={canManageTenants}>
@@ -1168,6 +1196,7 @@ function RootRedirect() {
   if (loading) return null; // splash handles the loading UI
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (role === "parent") return <Navigate to="/parent-home" replace />;
+  if (role === "franchise_hq") return <Navigate to="/franchise-hq" replace />;
   // Item 6 of the approved staff-review priority list (S1, 2026-07-30): a
   // Super Admin's job is platform health across every tenant school, not one
   // school's day-to-day operations — landing them on the single-school

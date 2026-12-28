@@ -24,7 +24,7 @@ import {
   ClipboardList, Heart, CalendarDays, Bell, Megaphone, CreditCard, FileText,
   Wallet, TrendingUp, Handshake, MessageSquareText, Briefcase, UserCheck, FileSignature, NotebookPen, CalendarClock, ClipboardCheck,
   Shield, Car, History, QrCode, Camera, AlertTriangle, Settings,
-  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Syringe, House, Boxes, Network, HeartHandshake, Clapperboard,
+  Repeat, Undo2, ScrollText, Award, Pill, MessageCircle, IdCard, FileBarChart, PiggyBank, BadgePercent, Bus, Syringe, House, Boxes, Network, Building2, HeartHandshake, Clapperboard,
 } from "lucide-react";
 
 // Per-category accent — a soft color family used for that category's card
@@ -57,6 +57,7 @@ export const SECTIONS = [
       // desktopOnly: Control Center leaves it out on a phone-sized screen.
       { id: "report_center",  label: "Report Center",  path: "/report-center",  routeKey: "report-center", icon: FileBarChart, desktopOnly: true, description: "Attendance, fees, staff and admissions reports in one place, with downloads." },
       { id: "multi_branch",   label: "Multi-branch Dashboard", path: "/multi-branch", routeKey: "multi-branch", icon: Network, desktopOnly: true, description: "Every centre you run side by side: children, attendance, fees, profit, admissions and staff." },
+      { id: "my_franchise",   label: "My Franchise", path: "/my-franchise", routeKey: "my-franchise", icon: Building2, description: "Your franchise agreement, renewal date and royalty statements from head office." },
     ],
   },
   {

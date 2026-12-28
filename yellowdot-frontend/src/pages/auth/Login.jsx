@@ -302,6 +302,7 @@ function EmulatorSignIn({ onSubmit }) {
     ["reception@demo.local",   "Reception"],  // the front desk: Gate Register, Pickup, Visitors
     ["owner@demo.local",       "Owner"],
     ["super@demo.local",       "Super admin"],
+    ["hq@demo.local",          "Head office"],
     ["parent@demo.local",      "Parent"],   // seeded too; needed to check parent screens locally
   ];
   const [busy, setBusy] = useState("");
