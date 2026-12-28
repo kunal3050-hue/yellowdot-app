@@ -43,6 +43,8 @@ export const authModule = defineModule({
     { path: "/franchise-hq/audits",     public: true },
     { path: "/franchise-hq/audits/:id", public: true },
     { path: "/franchise-hq/curriculum", public: true },
+    { path: "/franchise-hq/enquiries",  public: true },
+    { path: "/franchise-hq/enquiries/:id", public: true },
     // RootRedirect — resolves the post-login landing page. Becomes /dashboard
     // for every non-parent role in §12 Phase 8 (frozen decision Q3).
     { path: "/",                   public: true },

@@ -55,12 +55,13 @@ const STARTER = [
 const fixedId = text => `p${crypto.createHash("sha1").update(text).digest("hex").slice(0, 12)}`;
 const STARTER_SECTIONS = STARTER.map(([name, points]) => ({ id: fixedId(name), name, points: points.map(text => ({ id: fixedId(`${name}/${text}`), text })) }));
 
-function cleanTemplate(input) {
+/** `extra(point)` adds fields of its own to each point; the opening checklist uses it for its days. */
+function cleanTemplate(input, extra = () => ({})) {
   const seen = new Set();
   const idFor = v => { const id = isId(v) && !seen.has(v) ? v : newId(); seen.add(id); return id; };
   const sections = (Array.isArray(input?.sections) ? input.sections : []).map(s => ({
     id: idFor(s?.id), name: str(s?.name, 80),
-    points: (Array.isArray(s?.points) ? s.points : []).map(p => ({ text: str(p?.text, 200), id: p?.id })).filter(p => p.text).map(p => ({ id: idFor(p.id), text: p.text })),
+    points: (Array.isArray(s?.points) ? s.points : []).map(p => ({ text: str(p?.text, 200), id: p?.id, extra: extra(p) })).filter(p => p.text).map(p => ({ id: idFor(p.id), text: p.text, ...p.extra })),
   })).filter(s => s.points.length);
   if (!sections.length) throw new FranchiseError("Add at least one point to check.");
   if (sections.some(s => !s.name)) throw new FranchiseError("Give every section a name.");
@@ -425,7 +426,7 @@ async function summary(orgId, today = schoolToday()) {
 }
 
 module.exports = {
-  RESULTS, MAX_PHOTOS, MAX_PHOTO_BYTES, STARTER_SECTIONS, scoreOf, cleanTemplate,
+  RESULTS, MAX_PHOTOS, MAX_PHOTO_BYTES, STARTER_SECTIONS, scoreOf, cleanTemplate, fixedId, newId,
   getTemplate, saveTemplate, listAudits, getAudit, startAudit, savePoint, saveSummary, addPhoto, removePhoto, deleteDraft, publish,
   listFixes, acceptFix, returnFix, mine, addProofPhoto, removeProofPhoto, submitProof,
   openAuditPhoto, openFixPhoto, openMyAuditPhoto, openMyFixPhoto, summary,
