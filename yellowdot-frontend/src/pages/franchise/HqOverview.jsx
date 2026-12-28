@@ -15,6 +15,8 @@ import { money, renewalText, RENEWAL_TONE } from "./franchiseUtils";
 const count = v => (typeof v === "number" ? num(v) : "—");
 const rate = v => (typeof v === "number" ? pct(v) : "—");
 
+const fixesText = a => `${num(a.openFixes)} to fix${a.overdueFixes ? `, ${num(a.overdueFixes)} late` : ""}`;
+
 const COLUMNS = [
   { label: "Children",         value: c => count(c.children?.enrolled), total: t => count(t.enrolled) },
   { label: "Capacity",         value: c => count(c.children?.capacity) },
@@ -25,6 +27,7 @@ const COLUMNS = [
   { label: "Outstanding now",  value: c => money(c.fees?.outstanding), total: t => money(t.outstanding) },
   { label: "Enquiries",        value: c => count(c.admissions?.enquiries), total: t => count(t.enquiries) },
   { label: "Admitted",         value: c => count(c.admissions?.admitted), total: t => count(t.admitted) },
+  { label: "Last audit",       value: c => <>{rate(c.audits?.score)}{c.audits?.openFixes > 0 && <div style={{ ...muted, fontSize: 12 }}>{fixesText(c.audits)}</div>}</> },
 ];
 
 export default function HqOverview() {
@@ -49,6 +52,7 @@ export default function HqOverview() {
 
   const t = data?.totals;
   const reminders = (register?.franchises || []).filter(f => ["due", "expired"].includes(f.renewal.state));
+  const toCheck = (data?.centres || []).reduce((n, c) => n + (c.audits?.toCheck || 0), 0);
   const broken = (data?.centres || []).filter(c => c.errors.length);
   const cell = { ...td, textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" };
 
@@ -71,6 +75,12 @@ export default function HqOverview() {
             </div>
           ))}
         </section>
+      )}
+
+      {toCheck > 0 && (
+        <p style={{ ...card, padding: "12px 16px", margin: "0 0 16px", fontSize: 14 }}>
+          {toCheck} {toCheck === 1 ? "fix has" : "fixes have"} new proof to check. <Link to="/franchise-hq/audits?tab=fixes" style={{ textDecoration: "underline" }}>Check now</Link>
+        </p>
       )}
 
       {t && (

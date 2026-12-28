@@ -165,7 +165,7 @@ const ACCESS = {
     modules: ["multi_branch"],
   },
   FRANCHISE: {
-    paths: ["/api/my-franchise"],
+    paths: ["/api/my-franchise", "/api/franchise-curriculum"],
     routeKeys: ["my-franchise"],
     modules: ["my_franchise"],
   },

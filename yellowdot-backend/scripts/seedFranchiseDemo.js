@@ -48,7 +48,36 @@ async function seedFranchise({ db, auth, SCHOOL_ID, TODAY_ISO, password }) {
     agreement: null, issuedCount: 0, createdAt: now, createdBy: "seed", updatedAt: now, updatedBy: "seed",
   });
   await batch.commit();
+  await seedPhase2({ SCHOOL_ID, TODAY_ISO, inDays });
   return 2;
+}
+
+/** One published audit with a fix, and a week plan waiting in Lesson Plans, made the way the pages make them. */
+async function seedPhase2({ SCHOOL_ID, TODAY_ISO, inDays }) {
+  const audits = require("../services/franchiseAuditService");
+  const shared = require("../services/franchiseCurriculumService");
+  const lessons = require("../services/lessonPlanService");
+  const org = { orgId: ORG, name: "Little Steps", schoolIds: [SCHOOL_ID, SECOND] };
+  const actor = { userId: "demo-hq", email: "hq@demo.local", name: "Hema Headoffice" };
+
+  const { auditId, sections } = await audits.startAudit(org, { schoolId: SCHOOL_ID, visitDate: inDays(-3) }, actor);
+  const points = sections.flatMap(s => s.points);
+  for (const [i, p] of points.entries()) {
+    await audits.savePoint(org, auditId, p.id, i === 5 ? { result: "fail", note: "The camera by the back gate is off.", dueDate: inDays(10) }
+      : i === 1 ? { result: "partly", note: "Old posters at reception." } : { result: "pass" });
+  }
+  await audits.saveSummary(org, auditId, "A warm, well-run school. Please sort out the back gate camera soon.");
+  await audits.publish(org, auditId, actor);
+
+  const ctx = shared.ctxOf(org, actor);
+  const song = await lessons.createActivity({ title: "Little Steps welcome song", learningArea: "music", ageGroups: ["nursery"], durationMins: 10, objective: "Greet friends by name", materials: "None", steps: "Sit in a circle\nSing the song\nEach child waves when named" }, ctx);
+  const item = a => ({ activityId: a.id, title: a.title, learningArea: a.learningArea, durationMins: a.durationMins, note: "" });
+  const pick = lessons.STARTER_ACTIVITIES.slice(0, 4).map(item);
+  const plan = await lessons.savePlan({
+    level: "week", classId: "nursery", period: lessons.addDays(lessons.weekStart(TODAY_ISO), 7), theme: "Our community helpers", goals: "Name three people who help us.",
+    days: { mon: [item(song), pick[0]], tue: [pick[1]], wed: [item(song), pick[2]], thu: [pick[3]], fri: [item(song)] },
+  }, ctx);
+  await shared.send(org, { kind: "plan", id: plan.id, schoolIds: [SCHOOL_ID] }, actor);
 }
 
 module.exports = { seedFranchise };
