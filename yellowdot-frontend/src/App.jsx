@@ -112,6 +112,7 @@ const Admissions          = lazy(() => import("./pages/admissions/Admissions"));
 const ReportCenter        = lazy(() => import("./pages/reportCenter/ReportCenter"));
 const MultiBranch         = lazy(() => import("./pages/multiBranch/MultiBranch"));
 const ReelMaker           = lazy(() => import("./pages/reelMaker/ReelMaker"));
+const WhatsappSms         = lazy(() => import("./pages/whatsappSms/WhatsappSms"));
 const ExpenseProfit       = lazy(() => import("./pages/expenseProfit/ExpenseProfit"));
 const Inventory           = lazy(() => import("./pages/inventory/Inventory"));
 const FeeAdjustments      = lazy(() => import("./pages/feeAdjustments/FeeAdjustments"));
@@ -868,6 +869,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="inventory">
                   <MainLayout><Inventory /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* WhatsApp & SMS to parents — desktop only, like Report Center. */}
+            <Route
+              path="/whatsapp-sms"
+              element={
+                <ProtectedRoute routeKey="whatsapp-sms">
+                  <MainLayout><WhatsappSms /></MainLayout>
                 </ProtectedRoute>
               }
             />

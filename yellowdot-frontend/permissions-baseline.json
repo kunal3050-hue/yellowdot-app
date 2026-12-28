@@ -59,7 +59,8 @@
     "transport",
     "user-management",
     "vaccination-growth",
-    "visitors"
+    "visitors",
+    "whatsapp-sms"
   ],
   "center_admin": [
     "academics-batches",
@@ -115,7 +116,8 @@
     "transport",
     "user-management",
     "vaccination-growth",
-    "visitors"
+    "visitors",
+    "whatsapp-sms"
   ],
   "center_owner": [
     "academics-batches",
@@ -172,7 +174,8 @@
     "transport",
     "user-management",
     "vaccination-growth",
-    "visitors"
+    "visitors",
+    "whatsapp-sms"
   ],
   "teacher": [
     "academics-batches",

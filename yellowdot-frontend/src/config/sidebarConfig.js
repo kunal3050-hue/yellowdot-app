@@ -403,6 +403,14 @@ export const SIDEBAR_GROUPS = [
         routeKey: ROUTES.REEL_MAKER,
         icon:     "Clapperboard",
       },
+      {
+        id:          "whatsapp-sms",
+        label:       "WhatsApp & SMS",
+        path:        "/whatsapp-sms",
+        routeKey:    ROUTES.WHATSAPP_SMS,
+        icon:        "MessageSquareText",
+        desktopOnly: true,
+      },
     ],
   },
 

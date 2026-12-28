@@ -166,6 +166,8 @@ export const PERMISSION_CATEGORIES = [
       // Reels are rendered in the owner's browser and kept in a private library
       // (routes/reelRoutes.js). Nothing is shown to parents.
       { id: "reels",         label: "Reel Maker",      actions: ["view", "create", "edit", "delete"] },
+      // Sent by the server when an alert is raised (backend parentMessageService).
+      { id: "whatsapp_sms",  label: "WhatsApp & SMS",  actions: ["view", "edit"] },
     ],
   },
   {
@@ -326,6 +328,7 @@ const MODULE_ROUTE_MAP = {
   ptm:           ["ptm"],
   consent_forms: ["consent-forms"],
   reels:         ["reel-maker"],
+  whatsapp_sms:  ["whatsapp-sms"],
   lesson_plans:  ["lesson-plans"],
   home_activities: ["home-activities"],
   timetable:     ["timetable"],
@@ -597,6 +600,10 @@ export const PERMISSION_DESCRIPTIONS = {
   announcements: { view: "View announcements" },
   events:        { view: "View scheduled events" },
   ptm:           { view: "View parent-teacher meeting scheduling" },
+  whatsapp_sms: {
+    view: "Open WhatsApp & SMS on a computer: messages sent to parents and whether they arrived",
+    edit: "Switch messages on or off, choose what goes out, send a test and stop a number (messages are charged)",
+  },
   reels: {
     view:   "Watch and download the school's reels",
     create: "Make reels from photos and videos and save them to the library",
@@ -693,6 +700,7 @@ export const RISK_LEVELS = {
   "report_center.export":     "sensitive",
   "multi_branch.view":        "sensitive",
   "multi_branch.export":      "sensitive",
+  "whatsapp_sms.edit":        "sensitive",
   "expense_profit.view":      "sensitive",
   "expense_profit.approve":   "sensitive",
   "expense_profit.delete":    "sensitive",

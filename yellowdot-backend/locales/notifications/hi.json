@@ -440,6 +440,16 @@
       "title": "🏡 इस सप्ताहांत {{name}} के साथ कुछ नया करें",
       "message_one": "स्कूल से आई 1 गतिविधि बाकी है। साथ बिताए दस मिनट भी काफ़ी हैं।",
       "message_other": "स्कूल से आई {{count}} गतिविधियाँ बाकी हैं। कोई एक चुनें; साथ बिताए दस मिनट भी काफ़ी हैं।"
+    },
+    "eventReminder": {
+      "title": "कल: {{title}}",
+      "message": "{{title}} {{date}} को है।",
+      "message_time": "{{title}} {{date}} को {{time}} बजे है।"
+    },
+    "ptmReminder": {
+      "title": "कल अभिभावक-शिक्षक बैठक है",
+      "message": "{{name}} के लिए आपकी बैठक {{date}} को है।",
+      "message_time": "{{name}} के लिए आपकी बैठक {{date}} को {{time}} बजे है।"
     }
   },
   "values": {

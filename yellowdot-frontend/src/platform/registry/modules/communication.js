@@ -178,6 +178,30 @@ export const reelMakerModule = defineModule({
   ],
 });
 
+/**
+ * WhatsApp & SMS — fee, notice, safety and event alerts that also go to
+ * parents' phones through MSG91. Nothing is written here: the server sends
+ * them when the alert is raised. Desktop only.
+ */
+export const whatsappSmsModule = defineModule({
+  id: "whatsapp-sms",
+  label: "WhatsApp & SMS",
+  icon: "MessageSquareText",
+  category: "communications",
+  capability: "whatsapp_sms.view",
+  actions: ["view", "edit"],
+  desktopOnly: true,
+  keywords: ["whatsapp", "sms", "text message", "text messages", "msg91", "reminder", "parents", "delivery", "stop messages"],
+  routes: [
+    {
+      path: "/whatsapp-sms", routeKey: "whatsapp-sms", label: "WhatsApp & SMS", icon: "MessageSquareText",
+      nav: [{ category: "communications", order: 70 }],
+      grid: { section: "communication", label: "WhatsApp & SMS", icon: "MessageSquareText",
+              description: "Fee, notice, safety and event messages to parents, and whether they arrived." },
+    },
+  ],
+});
+
 export default [
-  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule, consentFormsModule, parentChatModule, reelMakerModule,
+  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule, consentFormsModule, parentChatModule, reelMakerModule, whatsappSmsModule,
 ];

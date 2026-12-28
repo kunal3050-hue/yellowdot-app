@@ -175,6 +175,7 @@ const homeActivityRoutes     = require("./routes/homeActivityRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
+const parentMessageRoutes    = require("./routes/parentMessageRoutes");
 const studentDocumentRoutes  = require("./routes/studentDocumentRoutes");
 const careRoutes             = require("./routes/careRoutes");
 const medicationRoutes       = require("./routes/medicationRoutes");
@@ -203,6 +204,8 @@ const staffDevelopmentReminders = require("./services/staffDevelopmentReminders"
 const billingNotifications   = require("./services/billingNotifications");
 const vaccineReminders       = require("./services/vaccineReminders");
 const homeActivityReminders  = require("./services/homeActivityReminders");
+const dayBeforeReminders = require("./services/dayBeforeReminders");
+const parentMessages = require("./services/parentMessageService");
 const homeActivitySvc        = require("./services/homeActivityService");
 
 // ── Services (for inline routes below) ────────────────────────────
@@ -244,6 +247,7 @@ app.use(cctvRoutes);           // /api/cctv/cameras  (CCTV V2 — metadata CRUD,
 app.use(notificationRoutes);   // /api/parent/notifications/*  (must be before parentRoutes)
 app.use(staffNotificationRoutes); // /api/staff-notifications/*  (the staff bell)
 app.use(pushReceiptRoutes);    // /api/push-receipt  (devices report pushes; no auth, logs only)
+app.use(parentMessageRoutes);  // /api/parent-messages/* (WhatsApp & SMS), /api/msg91/* (delivery reports; shared secret)
 app.use(studentDocumentRoutes); // /api/students/:id/documents + /api/parent/child/:id/documents  (must be before parentRoutes)
 app.use(careRoutes);           // /api/care/*  (Care & Hygiene — staff only)
 app.use(medicationRoutes);     // /api/medication/*  (Medication Log — staff only)
@@ -722,6 +726,9 @@ if (require.main === module) {
     // Same guard: tests must never push vaccine reminders to parents.
     vaccineReminders.start();
     homeActivityReminders.start();
+    // Same guard: tests must never remind or message parents.
+    dayBeforeReminders.start();
+    parentMessages.start();
   });
 
 }
