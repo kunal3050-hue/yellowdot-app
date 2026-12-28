@@ -154,6 +154,11 @@ const ACCESS = {
     routeKeys: ["reel-maker"],
     modules: ["reels"],
   },
+  WHATSAPP_SMS: {
+    paths: ["/api/parent-messages"],
+    routeKeys: ["whatsapp-sms"],
+    modules: ["whatsapp_sms"],
+  },
   MULTI_BRANCH: {
     paths: ["/api/multi-branch"],
     routeKeys: ["multi-branch"],

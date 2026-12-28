@@ -34,6 +34,7 @@ const { webPushMessage, newPushId, isDeadToken, DEAD_TOKEN } = require("./pushMe
 const { FieldValue } = require("firebase-admin/firestore");
 const { render, localise, text } = require("./notificationText");
 const languageSvc = require("./languageService");
+const parentMessages = require("./parentMessageService");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const nowISO    = () => new Date().toISOString();
@@ -369,6 +370,9 @@ async function createOne(parent, payload, lang) {
 
 // ── Fire a notification for all parents linked to a student ───────
 async function fireForStudent(studentId, schoolId, payload) {
+  // WhatsApp/SMS uses the numbers on the student record, so it also reaches
+  // parents who never signed in and have no parents/{uid} doc.
+  parentMessages.fromAlertAsync({ schoolId, studentId, payload });
   const parents = await getParentsByStudentId(studentId, schoolId);
   if (!parents.length) return [];
   const langs = await languagesFor(parents);
@@ -380,6 +384,7 @@ async function fireForStudent(studentId, schoolId, payload) {
 // Used for holidays, circulars, announcements, emergency closures.
 // childId is null; each parent only sees one notification (not one per child).
 async function fireForSchool(schoolId, payload) {
+  parentMessages.fromAlertAsync({ schoolId, payload });
   const parents = await getAllParents(schoolId);
   if (!parents.length) return [];
 

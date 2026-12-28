@@ -440,6 +440,16 @@
       "title": "🏡 Something to try with {{name}} this weekend",
       "message_one": "1 home activity from school is waiting. Even ten minutes together counts.",
       "message_other": "{{count}} home activities from school are waiting. Pick any one; even ten minutes together counts."
+    },
+    "eventReminder": {
+      "title": "Tomorrow: {{title}}",
+      "message": "{{title}} is on {{date}}.",
+      "message_time": "{{title}} is on {{date}} at {{time}}."
+    },
+    "ptmReminder": {
+      "title": "Parent-teacher meeting tomorrow",
+      "message": "Your meeting for {{name}} is on {{date}}.",
+      "message_time": "Your meeting for {{name}} is on {{date}} at {{time}}."
     }
   },
   "values": {
