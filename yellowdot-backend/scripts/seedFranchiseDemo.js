@@ -49,6 +49,7 @@ async function seedFranchise({ db, auth, SCHOOL_ID, TODAY_ISO, password }) {
   });
   await batch.commit();
   await seedPhase2({ SCHOOL_ID, TODAY_ISO, inDays });
+  await seedPhase3({ inDays });
   return 2;
 }
 
@@ -78,6 +79,24 @@ async function seedPhase2({ SCHOOL_ID, TODAY_ISO, inDays }) {
     days: { mon: [item(song), pick[0]], tue: [pick[1]], wed: [item(song), pick[2]], thu: [pick[3]], fri: [item(song)] },
   }, ctx);
   await shared.send(org, { kind: "plan", id: plan.id, schoolIds: [SCHOOL_ID] }, actor);
+}
+
+/** Three people who want a franchise: one new, one meeting today, one centre being opened. */
+async function seedPhase3({ inDays }) {
+  const enquiries = require("../services/franchiseEnquiryService");
+  const org = { orgId: ORG, name: "Little Steps", schoolIds: [SECOND] };
+  const actor = { userId: "demo-hq", email: "hq@demo.local", name: "Hema Headoffice" };
+  const add = body => enquiries.create(org, { allowDuplicate: true, ...body }, actor);
+
+  await add({ name: "Farah Demo", phone: "9800000101", city: "Panvel", source: "website", receivedOn: inDays(-1), details: "Runs a tuition centre. Wants to know the cost." });
+  const meet = await add({ name: "Gopal Demo", phone: "9800000102", city: "Kharghar", source: "referral", receivedOn: inDays(-12), details: "Has 2,500 sq ft on the ground floor." });
+  await enquiries.setStage(org, meet.enquiryId, { stage: "meeting" }, actor);
+  await enquiries.addNote(org, meet.enquiryId, { text: "Visited the site. Good road, small parking area." }, actor);
+  await enquiries.setNext(org, meet.enquiryId, { date: inDays(0), note: "Send the draft agreement" }, actor);
+  const open = await add({ name: "Isha Demo", phone: "9800000103", email: "isha@demo.local", city: "Nerul", source: "event", receivedOn: inDays(-60) });
+  await enquiries.setStage(org, open.enquiryId, { stage: "agreement" }, actor);
+  const { tasks } = await enquiries.setOpening(org, open.enquiryId, { date: inDays(50) }, actor);
+  for (const t of tasks.slice(0, 5)) await enquiries.saveTask(org, open.enquiryId, t.id, { done: true });
 }
 
 module.exports = { seedFranchise };

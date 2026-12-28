@@ -61,6 +61,30 @@ export const audits = {
   returnFix:    (id, body)  => api.post(`${HQ}/fixes/${enc(id)}/return`, body),
 };
 
+/** People who want a franchise, and opening their centre. Every change answers with the enquiry as it now is. */
+const ENQ = `${HQ}/enquiries`;
+const one = r => r.data.enquiry;
+export const enquiries = {
+  template:     ()          => api.get(`${HQ}/opening-template`).then(r => r.data),
+  saveTemplate: sections    => api.put(`${HQ}/opening-template`, { sections }).then(r => r.data),
+  list:       ()            => api.get(ENQ).then(r => r.data.enquiries),
+  get:        id            => api.get(`${ENQ}/${enc(id)}`).then(r => r.data),
+  add:        body          => api.post(ENQ, body).then(one),
+  save:       (id, body)    => api.put(`${ENQ}/${enc(id)}`, body).then(one),
+  remove:     id            => api.delete(`${ENQ}/${enc(id)}`),
+  addNote:    (id, text)    => api.post(`${ENQ}/${enc(id)}/notes`, { text }).then(one),
+  setNext:    (id, date, note) => api.put(`${ENQ}/${enc(id)}/next`, { date, note }).then(one),
+  setStage:   (id, stage)   => api.post(`${ENQ}/${enc(id)}/stage`, { stage }).then(one),
+  setOpening: (id, date)    => api.post(`${ENQ}/${enc(id)}/opening`, { date }).then(one),
+  addTask:    (id, body)    => api.post(`${ENQ}/${enc(id)}/tasks`, body).then(one),
+  saveTask:   (id, taskId, body) => api.put(`${ENQ}/${enc(id)}/tasks/${enc(taskId)}`, body).then(one),
+  removeTask: (id, taskId)  => api.delete(`${ENQ}/${enc(id)}/tasks/${enc(taskId)}`).then(one),
+  /** An empty schoolId undoes it. */
+  goLive:     (id, schoolId) => api.post(`${ENQ}/${enc(id)}/live`, { schoolId }).then(one),
+  close:      (id, reason, note) => api.post(`${ENQ}/${enc(id)}/close`, { reason, note }).then(one),
+  reopen:     id            => api.post(`${ENQ}/${enc(id)}/reopen`).then(one),
+};
+
 /** Head office's own plans: the same calls as lessonPlanService, so the Lesson Plans page can edit them. */
 const CUR = `${HQ}/curriculum`;
 export const curriculum = {

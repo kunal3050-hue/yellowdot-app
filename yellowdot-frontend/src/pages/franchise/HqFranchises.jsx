@@ -40,7 +40,7 @@ export default function HqFranchises() {
           <h2 style={{ fontSize: 14, margin: "0 0 8px" }}>Schools without an agreement here</h2>
           {data.unregistered.map(s => (
             <div key={s.schoolId} style={{ display: "flex", gap: 12, alignItems: "center", padding: "4px 0" }}>
-              <span style={{ flex: 1 }}>{s.name}{s.city && <span style={muted}> · {s.city}</span>}</span>
+              <span style={{ flex: 1 }}>{s.name}{s.city && <span style={muted}> · {s.city}</span>}{s.ownerName && <span style={muted}> · opened for {s.ownerName}</span>}</span>
               <Button size="sm" variant="primary" onClick={() => setEditing(s)}>Add agreement</Button>
             </div>
           ))}

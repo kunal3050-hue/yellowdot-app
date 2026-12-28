@@ -29,6 +29,7 @@
 const { db } = require("../firebaseAdmin");
 const { FranchiseError, nowISO, notFound, notLinked, str, isRealDate, audit, schoolNames, orgOfSchool } = require("./franchiseShared");
 const audits = require("./franchiseAuditService");
+const enquiries = require("./franchiseEnquiryService");
 const calc = require("./franchiseRoyalty");
 const { money, sumMoney, isPeriod, periodEnd } = require("./billingMoney");
 const { schoolToday } = require("../utils/schoolDate");
@@ -133,7 +134,7 @@ async function entriesOf(orgId) {
 }
 
 async function register(org) {
-  const entries = await entriesOf(org.orgId);
+  const [entries, opened] = await Promise.all([entriesOf(org.orgId), enquiries.ownersOfOpened(org.orgId)]);
   const names = await schoolNames([...new Set([...org.schoolIds, ...entries.map(e => e.data.schoolId)])]);
   const have = new Set(entries.map(e => e.data.schoolId));
   return {
@@ -141,7 +142,7 @@ async function register(org) {
     franchises: entries
       .map(e => ({ ...shape(e.id, e.data), ...names.get(e.data.schoolId), linked: org.schoolIds.includes(e.data.schoolId) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
-    unregistered: org.schoolIds.filter(id => !have.has(id)).map(id => ({ schoolId: id, ...names.get(id) })),
+    unregistered: org.schoolIds.filter(id => !have.has(id)).map(id => ({ schoolId: id, ...names.get(id), ...opened.get(id) })),
   };
 }
 
@@ -228,8 +229,8 @@ async function overview(org, month, today = schoolToday()) {
   if (m > today.slice(0, 7)) throw new FranchiseError("That month has not started yet.", 400, "FUTURE_MONTH");
   const isCurrent = m === today.slice(0, 7);
   const range = { month: m, from: `${m}-01`, to: isCurrent ? today : periodEnd(m), isCurrent };
-  const [names, checks, rows] = await Promise.all([
-    schoolNames(org.schoolIds), audits.summary(org.orgId, today), inTurn(org.schoolIds, id => centreTotals(id, range)),
+  const [names, checks, pipeline, rows] = await Promise.all([
+    schoolNames(org.schoolIds), audits.summary(org.orgId, today), enquiries.summary(org.orgId, today), inTurn(org.schoolIds, id => centreTotals(id, range)),
   ]);
   const centres = rows
     .map(c => ({ ...c, ...names.get(c.schoolId), audits: checks.get(c.schoolId) || null }))
@@ -239,7 +240,7 @@ async function overview(org, month, today = schoolToday()) {
     return v.length ? sumMoney(v.map(n => ({ n })), "n") : null;
   };
   return {
-    ...range, centres,
+    ...range, centres, pipeline,
     totals: {
       centres: centres.length, enrolled: sum(c => c.children?.enrolled), joined: sum(c => c.children?.joined),
       billed: sum(c => c.fees?.billed), collected: sum(c => c.fees?.collected),

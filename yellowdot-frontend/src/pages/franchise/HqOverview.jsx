@@ -83,6 +83,8 @@ export default function HqOverview() {
         </p>
       )}
 
+      {data && <Pipeline {...data.pipeline} />}
+
       {t && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 20 }}>
@@ -129,6 +131,41 @@ export default function HqOverview() {
         </>
       )}
     </PageShell>
+  );
+}
+
+/** Enquiries to follow up today, and centres on their way to opening. */
+function Pipeline({ due, opening }) {
+  if (!due.length && !opening.length) return null;
+  const row = { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: "4px 0", fontSize: 14 };
+  const link = e => <Link to={`/franchise-hq/enquiries/${e.enquiryId}`} style={{ textDecoration: "underline" }}>{e.name}</Link>;
+  const today = schoolToday();
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, marginBottom: 16 }}>
+      {due.length > 0 && (
+        <section style={{ ...card, padding: "14px 16px" }}>
+          <h2 style={{ fontSize: 14, margin: "0 0 8px" }}>Enquiries to follow up</h2>
+          {due.slice(0, 5).map(e => (
+            <div key={e.enquiryId} style={row}>
+              <Badge variant={e.nextDate < today ? "danger" : "warn"}>{e.nextDate < today ? `Since ${fmtDate(e.nextDate)}` : "Today"}</Badge>
+              {link(e)}<span style={muted}>{e.nextNote}</span>
+            </div>
+          ))}
+          {due.length > 5 && <Link to="/franchise-hq/enquiries" style={{ fontSize: 13, textDecoration: "underline" }}>See all {due.length}</Link>}
+        </section>
+      )}
+      {opening.length > 0 && (
+        <section style={{ ...card, padding: "14px 16px" }}>
+          <h2 style={{ fontSize: 14, margin: "0 0 8px" }}>Centres opening</h2>
+          {opening.map(e => (
+            <div key={e.enquiryId} style={row}>
+              {link(e)}<span style={muted}>{[e.city, `opens ${fmtDate(e.date)}`, `${e.done} of ${e.total} jobs done`].filter(Boolean).join(" · ")}</span>
+              {e.late > 0 && <Badge variant="danger">{e.late} late</Badge>}
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
   );
 }
 

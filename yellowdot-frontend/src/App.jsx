@@ -118,6 +118,8 @@ const HqRoyalty           = lazy(() => import("./pages/franchise/HqRoyalty"));
 const HqAudits            = lazy(() => import("./pages/franchise/HqAudits"));
 const HqAudit             = lazy(() => import("./pages/franchise/HqAudit"));
 const HqCurriculum        = lazy(() => import("./pages/franchise/HqCurriculum"));
+const HqEnquiries         = lazy(() => import("./pages/franchise/HqEnquiries"));
+const HqEnquiry           = lazy(() => import("./pages/franchise/HqEnquiry"));
 const MultiBranch         = lazy(() => import("./pages/multiBranch/MultiBranch"));
 const ReelMaker           = lazy(() => import("./pages/reelMaker/ReelMaker"));
 const WhatsappSms         = lazy(() => import("./pages/whatsappSms/WhatsappSms"));
@@ -889,6 +891,8 @@ function App() {
             <Route path="/franchise-hq/audits"     element={<FranchiseRoute><HqAudits /></FranchiseRoute>} />
             <Route path="/franchise-hq/audits/:id" element={<FranchiseRoute><HqAudit /></FranchiseRoute>} />
             <Route path="/franchise-hq/curriculum" element={<FranchiseRoute><HqCurriculum /></FranchiseRoute>} />
+            <Route path="/franchise-hq/enquiries"  element={<FranchiseRoute><HqEnquiries /></FranchiseRoute>} />
+            <Route path="/franchise-hq/enquiries/:id" element={<FranchiseRoute><HqEnquiry /></FranchiseRoute>} />
             {/* Inventory & School Store — desktop only, like Expense & Profit. */}
             <Route
               path="/inventory"

@@ -18,6 +18,7 @@ const NAV = [
   { to: "/franchise-hq/royalty",    label: "Royalty",    icon: "🧾" },
   { to: "/franchise-hq/audits",     label: "Audits",     icon: "✅" },
   { to: "/franchise-hq/curriculum", label: "Curriculum", icon: "📚" },
+  { to: "/franchise-hq/enquiries",  label: "Enquiries",  icon: "🤝" },
 ];
 
 export default function FranchiseRoute({ children }) {

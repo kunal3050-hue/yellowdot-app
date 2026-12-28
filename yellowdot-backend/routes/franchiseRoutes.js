@@ -25,6 +25,12 @@
  *   POST /api/franchise-hq/fixes/:id/accept | /return    { reason, dueDate }
  *   /api/franchise-hq/curriculum/*                       the lesson plan API in head office's own space,
  *                                                        plus GET /sent and POST /send { kind, id, schoolIds }
+ *   GET / POST /api/franchise-hq/enquiries               people who want a franchise
+ *   GET / PUT / DELETE /api/franchise-hq/enquiries/:id   only a closed one can be deleted
+ *   POST .../:id/notes { text }, PUT .../:id/next { date, note }
+ *   POST .../:id/stage { stage }, /opening { date }, /live { schoolId }, /close { reason, note }, /reopen
+ *   POST .../:id/tasks { text, dueDate }, PUT / DELETE .../:id/tasks/:taskId
+ *   GET / PUT  /api/franchise-hq/opening-template        the opening checklist
  *
  * Franchise owner (the "my-franchise" page: my_franchise.view, center_owner)
  *   GET  /api/my-franchise
@@ -49,6 +55,7 @@ const orgs = require("../services/franchiseOrgService");
 const svc  = require("../services/franchiseService");
 const audits  = require("../services/franchiseAuditService");
 const shared  = require("../services/franchiseCurriculumService");
+const enquiries = require("../services/franchiseEnquiryService");
 const lessons = require("../services/lessonPlanService");
 const alerts  = require("../services/staffNotificationService");
 const { isBypassRole } = require("../config/permissionsBackend");
@@ -169,6 +176,35 @@ router.post(`${HQ}/fixes/:id/return`, handle("POST return fix", async req => {
   alerts.franchiseFixReturned({ schoolId, title, dueDate });
   return { fix };
 }));
+
+// Enquiries and opening a centre
+const ENQ = `${HQ}/enquiries`;
+router.get(`${HQ}/opening-template`, handle("GET opening template", req => enquiries.getTemplate(org(req))));
+router.put(`${HQ}/opening-template`, handle("PUT opening template", req => enquiries.saveTemplate(org(req), req.body, req.user)));
+router.get(ENQ, handle("GET enquiries", req => enquiries.list(org(req))));
+router.post(ENQ, handle("POST enquiry", async (req, res) => {
+  const enquiry = await enquiries.create(org(req), req.body, req.user);
+  res.status(201);
+  return { enquiry };
+}));
+router.get(`${ENQ}/:id`, handle("GET enquiry", req => enquiries.get(org(req), req.params.id)));
+router.delete(`${ENQ}/:id`, handle("DELETE enquiry", req => enquiries.remove(org(req), req.params.id, req.user)));
+router.delete(`${ENQ}/:id/tasks/:taskId`, handle("DELETE opening task", async req => ({
+  enquiry: await enquiries.removeTask(org(req), req.params.id, req.params.taskId),
+})));
+router.put(`${ENQ}/:id/tasks/:taskId`, handle("PUT opening task", async req => ({
+  enquiry: await enquiries.saveTask(org(req), req.params.id, req.params.taskId, req.body),
+})));
+// Each of these is (org, id, body, actor) and answers with the enquiry as it now is.
+for (const [method, path, fn] of [
+  ["put", "", enquiries.update], ["post", "/notes", enquiries.addNote], ["put", "/next", enquiries.setNext],
+  ["post", "/stage", enquiries.setStage], ["post", "/opening", enquiries.setOpening], ["post", "/tasks", enquiries.addTask],
+  ["post", "/live", enquiries.goLive], ["post", "/close", enquiries.close], ["post", "/reopen", enquiries.reopen],
+]) {
+  router[method](`${ENQ}/:id${path}`, handle(`${method.toUpperCase()} enquiry${path}`, async req => ({
+    enquiry: await fn(org(req), req.params.id, req.body, req.user),
+  })));
+}
 
 // Shared curriculum: answers in the shapes /api/lesson-plans uses, so the same page can edit it.
 const CUR = `${HQ}/curriculum`;
