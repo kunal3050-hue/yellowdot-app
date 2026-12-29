@@ -4,12 +4,14 @@
  * page, for the date and time. Going back keeps everything typed.
  * The few fields the desk needs come first; the rest wait behind one button,
  * open from the start when any of them is already filled in.
+ * A booking nobody came for opens on the date page alone, to move it to a new day.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
 import { Button, Input, Modal, Select } from "../../components/ui";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { isMissed } from "./visitorMeta";
 import "./visitors.css";
 
 /** Most common at the gate first. Keys match services/visitorService.js on the server. */
@@ -23,8 +25,9 @@ const BLANK = {
 export default function VisitorForm({ visit, hosts, today, saving, onSave, onClose }) {
   const { t } = useTranslation("staff");
   const isMobile = useIsMobile();
-  const [fields, setFields] = useState(() => (visit ? { ...BLANK, ...visit } : BLANK));
-  const [dating, setDating] = useState(false);   // on the date and time page
+  const rebook = !!visit && isMissed(visit, today);
+  const [fields, setFields] = useState(() => ({ ...BLANK, ...visit, ...(rebook ? { expectedDate: "", expectedTime: "" } : {}) }));
+  const [dating, setDating] = useState(rebook);   // on the date and time page
   const [more, setMore] = useState(!!visit && !!(visit.company || visit.badgeNumber || visit.vehicleNumber || visit.notes || visit.partySize > 1));
   const [tried, setTried] = useState("");       // the button last pressed; its missing fields turn red
   const set = (k, v) => setFields(f => ({ ...f, [k]: v }));
@@ -66,8 +69,8 @@ export default function VisitorForm({ visit, hosts, today, saving, onSave, onClo
       <Modal
         isOpen onClose={() => !saving && onClose()} title={t("visitorForm.whenTitle", { name: fields.name.trim() })} size="wide"
         footer={<>
-          {button(t("visitorForm.back"), () => { setTried(""); setDating(false); })}
-          {button(t("visitorForm.bookBtn"), () => press("book"), "primary")}
+          {button(t("visitorForm.back"), rebook ? onClose : () => { setTried(""); setDating(false); })}
+          {button(t("visitorForm.bookBtn"), () => press(rebook ? "edit" : "book"), "primary")}
         </>}
       >
         <div className="vz-form">{dates}</div>

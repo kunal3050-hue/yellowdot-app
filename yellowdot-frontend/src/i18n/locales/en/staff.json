@@ -529,8 +529,8 @@
     "search": "Name, phone or badge",
     "noMatch": "No visitors match.",
     "emptyOnSite": "Nobody is signed in right now.",
-    "emptyExpected": "No visits are booked for the next 30 days.",
-    "emptyHistory": "No visitors in the last week.",
+    "emptyExpected": "No visits are booked.",
+    "emptyHistory": "No visitors on these days.",
     "onSite": "On site",
     "expected": "Expected",
     "log": "Log",
@@ -577,7 +577,11 @@
       "guest": "Guest",
       "other": "Other"
     },
-    "add": "Add visitor"
+    "add": "Add visitor",
+    "missed": "Booked for {{day}}, did not come",
+    "rebook": "Rebook",
+    "from": "From",
+    "to": "to"
   },
   "meds": {
     "chooseDay": "Choose day",

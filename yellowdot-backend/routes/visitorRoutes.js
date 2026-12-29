@@ -3,6 +3,8 @@
  * ──────────────────────────────────────────────────────────────────
  *   GET  /api/visitors?from=&to=        — visits on those days (default today),
  *                                         plus everyone still on site
+ *   GET  /api/visitors/board            — the desk's working list: on site, booked,
+ *                                         recently missed, and waiting for remarks
  *   GET  /api/visitors/hosts            — staff a visitor can be here to see
  *   POST /api/visitors                  — { mode: "walk_in" | "book", ... }
  *   PUT  /api/visitors/:id              — change an open visit's details
@@ -62,6 +64,11 @@ function tellHost(req, visit) {
 
 router.get("/api/visitors/hosts", handle("GET visitors/hosts", 200,
   async req => ({ hosts: await svc.listHosts(req.user.schoolId) })));
+
+router.get("/api/visitors/board", handle("GET visitors/board", 200, async req => {
+  const { visits, pending, today } = await svc.board(req.user.schoolId);
+  return { visits: visits.map(v => seenBy(req, v)), pending: pending.map(v => seenBy(req, v)), today };
+}));
 
 router.get("/api/visitors/pending", handle("GET visitors/pending", 200,
   async req => ({ visits: (await svc.listPending(req.user.schoolId)).map(v => seenBy(req, v)) })));

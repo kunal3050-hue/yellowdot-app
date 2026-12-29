@@ -9,21 +9,24 @@ import { useState } from "react";
 import { ChevronRight, History, UserPlus } from "lucide-react";
 import { MobileBarActions } from "../components/MobileBar";
 import { Avatar, Empty, GhostList, Problem, Sheet, useSearch } from "../components/PhoneUI";
+import LogRange from "../../pages/visitors/LogRange";
 import VisitDetail from "../../pages/visitors/VisitDetail";
-import { STATUS, isStale } from "../../pages/visitors/visitorMeta";
+import { STATUS, isMissed, isStale } from "../../pages/visitors/visitorMeta";
 import { typeName, whenText, stayed, dayName } from "../visitorWords";
 import { useTranslation } from "react-i18next";
 
-function Row({ v, view, today, now, busy, onOpen, onSignOut, onArrive, onRemark }) {
+function Row({ v, view, today, now, busy, onOpen, onSignOut, onArrive, onEdit, onRemark }) {
   const { t } = useTranslation("staff");
+  const missed = isMissed(v, today);
   const about = [v.hostName ? t("visitors.toSee", { name: v.hostName }) : v.company || typeName(t, v.visitorType), v.badgeNumber && `${t("visitors.badge")}\u00a0${v.badgeNumber}`]
     .filter(Boolean).join(" · ");
   const when = view === "on_site" ? t("visitors.here", { d: stayed(v, now) })
     : [v.status === "signed_out" && v.day !== today && dayName(v.day), whenText(t, v, today),
       view === "history" && (v.remarksState === "pending" ? t("visitorRemarks.pending")
-        : v.status !== "signed_out" && v.status !== "cancelled" && t(`visitors.statuses.${v.status}`, { defaultValue: STATUS[v.status].label }))]
+        : !missed && v.status !== "signed_out" && v.status !== "cancelled" && t(`visitors.statuses.${v.status}`, { defaultValue: STATUS[v.status].label }))]
       .filter(Boolean).join(" · ");
   const act = view === "on_site" ? [t("visitors.signOut"), onSignOut, "plain"]
+    : view === "expected" && missed ? [t("visitors.rebook"), onEdit, "plain"]
     : view === "expected" ? [t("visitors.arrivedBtn"), onArrive, v.expectedDate === today ? "out" : "plain"]
     : view === "pending" && v.canRemark ? [t("visitorRemarks.add"), onRemark, "out"] : null;
   return (
@@ -34,7 +37,7 @@ function Row({ v, view, today, now, busy, onOpen, onSignOut, onArrive, onRemark 
           <span className="pu-name">{v.name}{v.partySize > 1 && ` +${v.partySize - 1}`}</span>
           {isStale(v, today) && <span className="pu-note pu-note--bad">{t("visitors.inSince", { day: dayName(v.day) })}</span>}
           <span className="pu-meta">{about}</span>
-          {!isStale(v, today) && <span className="pu-meta">{when}</span>}
+          {!isStale(v, today) && <span className={missed ? "pu-note pu-note--bad" : "pu-meta"}>{when}</span>}
         </span>
         {!act && <ChevronRight size={18} className="pu-chev" aria-hidden="true" />}
       </button>
@@ -47,7 +50,7 @@ function Row({ v, view, today, now, busy, onOpen, onSignOut, onArrive, onRemark 
 
 export default function PhoneVisitors({
   view, onView, loading, error, onRetry, visits, counts, today, now, busyId,
-  search, onSearch, onAdd, ...actions
+  search, onSearch, range, onRange, onAdd, ...actions
 }) {
   const { t } = useTranslation("staff");
   const searchBox = useSearch(search, onSearch, t("visitors.search"));
@@ -83,6 +86,7 @@ export default function PhoneVisitors({
             <b><History size={19} aria-hidden="true" /></b><span>{t("visitors.log")}</span>
           </button>
         </div>
+        {view === "history" && <LogRange range={range} onRange={onRange} />}
       </div>
 
       {loading ? <GhostList /> : error ? <Problem text={error} onRetry={onRetry} />

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Clock, MessageCircle, Phone, TriangleAlert } from "lucide-react";
 import { typeName, whenText, stayed, clock, dayName } from "../../staffMobile/visitorWords";
 import { telLink, whatsappLink } from "../../utils/phoneLinks";
-import { isStale } from "./visitorMeta";
+import { isMissed, isStale } from "./visitorMeta";
 import "./visitors.css";
 
 /** What this visit still needs from someone, if anything. */
@@ -31,6 +31,7 @@ export default function VisitDetail({ v, today, now, onSignOut, onArrive, onEdit
   const tel = telLink(v.phone);
   const chat = whatsappLink(v.phone);
   const here = v.status === "on_site";
+  const missed = isMissed(v, today);
   const facts = [
     [t("visitors.purpose"), v.purpose],
     [t("visitors.hereToSee"), v.hostName],
@@ -80,9 +81,9 @@ export default function VisitDetail({ v, today, now, onSignOut, onArrive, onEdit
         <button className={`vz-btn${v.remarksState === "pending" ? " vz-btn--main" : ""}`} onClick={() => onRemark(v)}>{t("visitorRemarks.add")}</button>
       )}
       {(here || v.status === "expected") && (
-        <button className="vz-btn" onClick={() => onEdit(v)}>{here ? t("visitors.editDetails") : t("visitors.editBooking")}</button>
+        <button className="vz-btn" onClick={() => onEdit(v)}>{here ? t("visitors.editDetails") : missed ? t("visitors.rebook") : t("visitors.editBooking")}</button>
       )}
-      {v.status === "expected" && <button className="vz-btn vz-btn--bad" onClick={() => onCancel(v)}>{t("visitors.cancelVisit")}</button>}
+      {v.status === "expected" && !missed && <button className="vz-btn vz-btn--bad" onClick={() => onCancel(v)}>{t("visitors.cancelVisit")}</button>}
     </div>
   );
 }

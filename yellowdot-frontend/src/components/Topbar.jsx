@@ -523,6 +523,7 @@ function ProfileDropdown({ user, role, devRole, onClose, onLogout, navigate, has
       {/* Navigation links */}
       <div style={{ padding: "4px" }}>
         <DropdownBtn icon="👤" label="My Profile"        onClick={() => go("/profile")} />
+        <DropdownBtn icon="🪪" label="My Visitors"       onClick={() => go("/my-visitors")} />
         <DropdownBtn icon="🔒" label="Security Settings" onClick={() => go("/settings/security")} />
         {hasMultiCenter && (
           <DropdownBtn icon="📍" label="Switch Center" onClick={() => go("/select-center")} />

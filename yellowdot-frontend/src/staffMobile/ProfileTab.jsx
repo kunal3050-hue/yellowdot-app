@@ -22,7 +22,7 @@
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ShieldCheck, Phone, Mail, Building2, Check } from "lucide-react";
+import { IdCard, ShieldCheck, Phone, Mail, Building2, Check } from "lucide-react";
 import { colors, spacing, radius, shadows, typography } from "../theme/staffMobile";
 import { useAuth } from "../contexts/AuthContext";
 import { ROLE_HIERARCHY } from "../config/permissions";
@@ -30,7 +30,7 @@ import { PLATFORM_NAME } from "../config/environment";
 import InstallAppButton from "../components/InstallAppButton";
 import LanguagePicker from "../components/common/LanguagePicker";
 import { useTranslation } from "react-i18next";
-import { roleName } from "./names";
+import { moduleName, roleName } from "./names";
 
 const THEME = { colors, spacing, radius, shadows, typography };
 
@@ -99,6 +99,35 @@ function BranchSwitcher({ centers, active, onSelect }) {
       })}
       {error && <div role="alert" style={{ ...typography.caption, color: colors.dangerStrong, paddingBottom: spacing.sm }}>{error}</div>}
     </div>
+  );
+}
+
+function LinkRow({ icon: Icon, label, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        width: "100%",
+        display: "flex", alignItems: "center", gap: spacing.md,
+        background: colors.surface.card,
+        border: `1px solid ${colors.surface.border}`,
+        borderRadius: radius.card,
+        padding: spacing.lg,
+        textAlign: "left",
+        cursor: "pointer",
+        marginBottom: spacing.sm,
+      }}
+    >
+      <span style={{
+        width: 34, height: 34, borderRadius: radius.md, flexShrink: 0,
+        background: colors.yellow100, border: `1px solid ${colors.yellow200}`,
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}>
+        <Icon size={16} strokeWidth={1.8} color={colors.yellow700} />
+      </span>
+      <span style={{ ...typography.title, color: colors.text.primary, flex: 1 }}>{label}</span>
+      <span style={{ color: colors.text.faint, fontSize: 16 }}>›</span>
+    </button>
   );
 }
 
@@ -182,30 +211,8 @@ export default function ProfileTab() {
         </label>
       )}
 
-      <button
-        onClick={() => navigate("/profile")}
-        style={{
-          width: "100%",
-          display: "flex", alignItems: "center", gap: spacing.md,
-          background: colors.surface.card,
-          border: `1px solid ${colors.surface.border}`,
-          borderRadius: radius.card,
-          padding: spacing.lg,
-          textAlign: "left",
-          cursor: "pointer",
-          marginBottom: spacing.sm,
-        }}
-      >
-        <span style={{
-          width: 34, height: 34, borderRadius: radius.md, flexShrink: 0,
-          background: colors.yellow100, border: `1px solid ${colors.yellow200}`,
-          display: "flex", alignItems: "center", justifyContent: "center",
-        }}>
-          <ShieldCheck size={16} strokeWidth={1.8} color={colors.yellow700} />
-        </span>
-        <span style={{ ...typography.title, color: colors.text.primary, flex: 1 }}>{t("profile.security")}</span>
-        <span style={{ color: colors.text.faint, fontSize: 16 }}>›</span>
-      </button>
+      <LinkRow icon={IdCard} label={moduleName("my_visitors", "My Visitors")} onClick={() => navigate("/my-visitors")} />
+      <LinkRow icon={ShieldCheck} label={t("profile.security")} onClick={() => navigate("/profile")} />
 
       <button
         onClick={() => logout("user_initiated")}

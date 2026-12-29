@@ -16,7 +16,12 @@
  * A walk-in is created straight into on_site. A booking is created as
  * expected for a day (and optionally a time) and signed in when they arrive.
  * Signed-out and cancelled visits are a record of what happened and are not
- * edited or deleted.
+ * edited or deleted. A booking whose day has passed stays "expected" here; the
+ * pages show it as "did not come", and it can still be signed in or moved to
+ * another day.
+ *
+ * Every change reads and writes in one transaction, so two people at the desk
+ * cannot both sign a booking in, or give out one badge twice.
  *
  * Leaving the building and what came of the visit are kept apart. The desk
  * signs a visitor out as they leave, so "on site" is always true to life. If
@@ -56,6 +61,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_RANGE_DAYS = 31;
 const MAX_PARTY = 20;
+const MISSED_DAYS = 7;   // how long a booking nobody came for stays in view
 
 class VisitorError extends Error {
   constructor(message, status = 400, code = "INVALID") {
@@ -131,6 +137,8 @@ async function resolveHost(hostUserId, schoolId) {
 
 // ── Reading ──────────────────────────────────────────────────────────
 
+const daysBefore = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) - n * 86400000).toISOString().slice(0, 10);
+
 /** Every school day from `from` to `to`, inclusive. */
 function daysBetween(from, to) {
   const out = [];
@@ -168,6 +176,20 @@ async function list(schoolId, { from, to } = {}) {
   const when = v => v.signedInAt || `${v.day}T${v.expectedTime || "00:00"}`;
   const visits = [...byId.values()].sort((a, b) => when(b).localeCompare(when(a)));
   return { visits, from: start, to: end, today };
+}
+
+/**
+ * What the desk works from: everyone on site whatever day they came in, every
+ * booking from today on however far ahead, the bookings nobody came for in the
+ * last MISSED_DAYS, and the visits waiting for remarks.
+ */
+async function board(schoolId) {
+  const today = schoolToday();
+  const since = daysBefore(today, MISSED_DAYS);
+  const withStatus = status => col().where("schoolId", "==", schoolId).where("status", "==", status).get();
+  const [here, booked, pending] = await Promise.all([withStatus("on_site"), withStatus("expected"), listPending(schoolId)]);
+  const visits = [...here.docs, ...booked.docs.filter(d => (d.data().expectedDate || "") >= since)].map(d => shape(d.id, d.data()));
+  return { visits, pending, today };
 }
 
 const byNewest = (a, b) => (b.signedInAt || "").localeCompare(a.signedInAt || "");
@@ -242,9 +264,9 @@ function cleanBooking(input, today) {
 }
 
 /** A badge is handed back at sign-out, so two people on site cannot hold the same one. */
-async function checkBadge(schoolId, badgeNumber, selfId) {
+async function checkBadge(tx, schoolId, badgeNumber, selfId) {
   if (!badgeNumber) return;
-  const snap = await col().where("schoolId", "==", schoolId).where("status", "==", "on_site").get();
+  const snap = await tx.get(col().where("schoolId", "==", schoolId).where("status", "==", "on_site"));
   const holder = snap.docs.find(d => d.id !== selfId && (d.data().badgeNumber || "").toUpperCase() === badgeNumber);
   if (holder) {
     throw new VisitorError(`Badge ${badgeNumber} is with ${holder.data().name}, who has not signed out.`, 409, "BADGE_IN_USE");
@@ -255,6 +277,20 @@ const cleanBadge = v => text(v, 12).toUpperCase();
 
 function requirePhone(phone) {
   if (!phone) throw new VisitorError("A phone number is needed to sign a visitor in.", 400, "NO_PHONE");
+}
+
+/**
+ * Change one visit: `patchOf(before, tx)` checks it and returns what to write.
+ * It can run again if someone else changes the visit meanwhile, and then sees
+ * their change.
+ */
+async function change(id, { schoolId, actor }, patchOf) {
+  return db.runTransaction(async tx => {
+    const before = (await requireOwned(id, schoolId, ref => tx.get(ref))).data();
+    const patch = { ...await patchOf(before, tx), updatedAt: nowISO(), updatedBy: actor.id };
+    tx.update(col().doc(id), patch);
+    return shape(id, { ...before, ...patch });
+  });
 }
 
 const actorFields = (prefix, actor) => ({
@@ -275,14 +311,14 @@ async function create(input, { schoolId, centerId = "", actor }) {
   const details = await cleanDetails(input, schoolId);
   const now = nowISO();
   let doc;
+  let badgeNumber = "";
 
   if (mode === "book") {
     const booking = cleanBooking(input, today);
     doc = { ...details, ...booking, day: booking.expectedDate, status: "expected", badgeNumber: "" };
   } else {
     requirePhone(details.phone);
-    const badgeNumber = cleanBadge(input.badgeNumber);
-    await checkBadge(schoolId, badgeNumber);
+    badgeNumber = cleanBadge(input.badgeNumber);
     doc = {
       ...details, expectedDate: "", expectedTime: "", day: today, status: "on_site", badgeNumber,
       ...actorFields("signedIn", actor),
@@ -294,76 +330,68 @@ async function create(input, { schoolId, centerId = "", actor }) {
     createdAt: now, createdBy: actor.id, createdByName: actor.name, updatedAt: now, updatedBy: actor.id,
   };
   const ref = col().doc();
-  await ref.set(full);
+  await db.runTransaction(async tx => {
+    await checkBadge(tx, schoolId, badgeNumber);
+    tx.set(ref, full);
+  });
   return { visit: shape(ref.id, full), arrived: full.status === "on_site" };
 }
 
 /** Change the details of a visit that is still open (expected or on site). */
 async function update(id, input, { schoolId, actor }) {
-  const snap = await requireOwned(id, schoolId);
-  const before = snap.data();
-  if (!["expected", "on_site"].includes(before.status)) {
-    throw new VisitorError("A finished visit is part of the log and cannot be changed.", 409, "CLOSED");
-  }
-  const keepHost = { hostUserId: before.hostUserId || "", hostName: before.hostName || "" };
-  const details = await cleanDetails({ ...before, ...input }, schoolId, keepHost);
-  const patch = { ...details, updatedAt: nowISO(), updatedBy: actor.id };
-
-  if (before.status === "expected") {
-    const booking = cleanBooking({ ...before, ...input }, schoolToday());
-    Object.assign(patch, booking, { day: booking.expectedDate });
-  } else {
+  return change(id, { schoolId, actor }, async (before, tx) => {
+    if (!["expected", "on_site"].includes(before.status)) {
+      throw new VisitorError("A finished visit is part of the log and cannot be changed.", 409, "CLOSED");
+    }
+    const keepHost = { hostUserId: before.hostUserId || "", hostName: before.hostName || "" };
+    const details = await cleanDetails({ ...before, ...input }, schoolId, keepHost);
+    if (before.status === "expected") {
+      const booking = cleanBooking({ ...before, ...input }, schoolToday());
+      return { ...details, ...booking, day: booking.expectedDate };
+    }
     requirePhone(details.phone);
     const badgeNumber = cleanBadge(input.badgeNumber !== undefined ? input.badgeNumber : before.badgeNumber);
-    await checkBadge(schoolId, badgeNumber, id);
-    patch.badgeNumber = badgeNumber;
-  }
-  await col().doc(id).update(patch);
-  return shape(id, { ...before, ...patch });
+    await checkBadge(tx, schoolId, badgeNumber, id);
+    return { ...details, badgeNumber };
+  });
 }
 
 /** An expected visitor has arrived. Phone and badge may be given at the desk. */
 async function signIn(id, input, { schoolId, actor }) {
-  const snap = await requireOwned(id, schoolId);
-  const before = snap.data();
-  if (before.status !== "expected") {
-    const why = { on_site: "is already signed in", signed_out: "has already been and gone", cancelled: "was cancelled" };
-    throw new VisitorError(`This visit ${why[before.status] || "cannot be signed in"}.`, 409, "BAD_STATE");
-  }
-  const phone = input.phone !== undefined && input.phone !== "" ? cleanPhone(input.phone) : before.phone || "";
-  requirePhone(phone);
-  const badgeNumber = cleanBadge(input.badgeNumber);
-  await checkBadge(schoolId, badgeNumber, id);
+  return change(id, { schoolId, actor }, async (before, tx) => {
+    if (before.status !== "expected") {
+      const why = { on_site: "is already signed in", signed_out: "has already been and gone", cancelled: "was cancelled" };
+      throw new VisitorError(`This visit ${why[before.status] || "cannot be signed in"}.`, 409, "BAD_STATE");
+    }
+    const phone = input.phone !== undefined && input.phone !== "" ? cleanPhone(input.phone) : before.phone || "";
+    requirePhone(phone);
+    const badgeNumber = cleanBadge(input.badgeNumber);
+    await checkBadge(tx, schoolId, badgeNumber, id);
 
-  const partySize = input.partySize === undefined || input.partySize === "" ? before.partySize || 1 : Number(input.partySize);
-  if (!Number.isInteger(partySize) || partySize < 1 || partySize > MAX_PARTY) {
-    throw new VisitorError(`The number of people must be from 1 to ${MAX_PARTY}.`, 400, "BAD_PARTY");
-  }
-  const patch = {
-    status: "on_site", phone, badgeNumber, partySize,
-    // A booking signed in on another day belongs to the day they really came.
-    day: schoolToday(),
-    ...actorFields("signedIn", actor), updatedAt: nowISO(), updatedBy: actor.id,
-  };
-  await col().doc(id).update(patch);
-  return shape(id, { ...before, ...patch });
+    const partySize = input.partySize === undefined || input.partySize === "" ? before.partySize || 1 : Number(input.partySize);
+    if (!Number.isInteger(partySize) || partySize < 1 || partySize > MAX_PARTY) {
+      throw new VisitorError(`The number of people must be from 1 to ${MAX_PARTY}.`, 400, "BAD_PARTY");
+    }
+    return {
+      status: "on_site", phone, badgeNumber, partySize,
+      // A booking signed in on another day belongs to the day they really came.
+      day: schoolToday(),
+      ...actorFields("signedIn", actor),
+    };
+  });
 }
 
 const needsRemarks = v => !!v.hostUserId && REMARKS_NEEDED.includes(v.visitorType);
 
-// In a transaction with addRemarks: the host may be writing them at this moment.
 async function signOut(id, { schoolId, actor }) {
-  return db.runTransaction(async tx => {
-    const before = (await requireOwned(id, schoolId, ref => tx.get(ref))).data();
+  return change(id, { schoolId, actor }, before => {
     if (before.status !== "on_site") {
       throw new VisitorError("Only a visitor who is on site can be signed out.", 409, "BAD_STATE");
     }
-    const patch = {
-      status: "signed_out", ...actorFields("signedOut", actor), updatedAt: nowISO(), updatedBy: actor.id,
+    return {
+      status: "signed_out", ...actorFields("signedOut", actor),
       ...(!before.remarksAt && needsRemarks(before) ? { remarksState: "pending" } : {}),
     };
-    tx.update(col().doc(id), patch);
-    return shape(id, { ...before, ...patch });
   });
 }
 
@@ -379,34 +407,27 @@ function canRemark(visit, { id, role }) {
 /** What came of the visit, in the host's words. This closes it. */
 async function addRemarks(id, input, { schoolId, actor }) {
   const remarks = typeof input.remarks === "string" ? input.remarks.trim() : "";
-  return db.runTransaction(async tx => {
-    const before = (await requireOwned(id, schoolId, ref => tx.get(ref))).data();
+  return change(id, { schoolId, actor }, before => {
     if (!canRemark(before, actor)) {
       if (before.remarksAt) throw new VisitorError("Remarks have already been added to this visit.", 409, "HAS_REMARKS");
       throw new VisitorError("Only the person they came to see, or a school leader once the visitor has left, can add remarks.", 403, "NOT_HOST");
     }
     if (!remarks) throw new VisitorError("Write what came of the visit.", 400, "NO_REMARKS");
     if (remarks.length > MAX_REMARKS) throw new VisitorError(`Keep the remarks to ${MAX_REMARKS} characters.`, 400, "REMARKS_TOO_LONG");
-    const patch = {
-      remarks, remarksState: "closed", ...actorFields("remarks", actor), updatedAt: nowISO(), updatedBy: actor.id,
-    };
-    tx.update(col().doc(id), patch);
-    return shape(id, { ...before, ...patch });
+    return { remarks, remarksState: "closed", ...actorFields("remarks", actor) };
   });
 }
 
 async function cancel(id, { schoolId, actor }) {
-  const snap = await requireOwned(id, schoolId);
-  const before = snap.data();
-  if (before.status !== "expected") {
-    throw new VisitorError("Only a visit that has not started can be cancelled.", 409, "BAD_STATE");
-  }
-  const patch = { status: "cancelled", ...actorFields("cancelled", actor), updatedAt: nowISO(), updatedBy: actor.id };
-  await col().doc(id).update(patch);
-  return shape(id, { ...before, ...patch });
+  return change(id, { schoolId, actor }, before => {
+    if (before.status !== "expected") {
+      throw new VisitorError("Only a visit that has not started can be cancelled.", 409, "BAD_STATE");
+    }
+    return { status: "cancelled", ...actorFields("cancelled", actor) };
+  });
 }
 
 module.exports = {
   STATUSES, TYPES, REMARKS_NEEDED, MAX_RANGE_DAYS, MAX_PARTY, MAX_REMARKS, VisitorError,
-  listHosts, list, listPending, listForHost, canRemark, addRemarks, create, update, signIn, signOut, cancel,
+  listHosts, list, board, listPending, listForHost, canRemark, addRemarks, create, update, signIn, signOut, cancel,
 };

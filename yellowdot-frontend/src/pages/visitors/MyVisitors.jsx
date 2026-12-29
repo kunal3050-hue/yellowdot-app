@@ -1,8 +1,8 @@
 /**
  * MyVisitors.jsx — the visitors who came to see me: who is here now, and
  * whose visit still needs my remarks. For any member of staff, since a teacher
- * can be a host without holding the Visitors page. Reached from the alert;
- * ?open=<id> opens that visit's remarks straight away.
+ * can be a host without holding the Visitors page. Reached from the alert
+ * and from Profile; ?open=<id> opens that visit's remarks straight away.
  */
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -30,6 +30,12 @@ export default function MyVisitors() {
     .catch(() => setFailed(true)), []);
   // Again when another alert is tapped while this page is open.
   useEffect(() => { load(); }, [load, openId]);
+
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  }, [load]);
 
   const open = id => setParams(id ? { open: id } : {}, { replace: true });
   const writing = visits?.find(v => v.id === openId && v.canRemark);
