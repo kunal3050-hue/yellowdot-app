@@ -2,12 +2,12 @@
   "layout": {
     "tabHome": "होम",
     "tabDailyCare": "दैनिक देखभाल",
+    "tabChat": "चैट",
     "tabProfile": "प्रोफ़ाइल",
     "selectChild": "चुनें",
     "switchChild": "बच्चा बदलें",
     "alertsSubtitle": "आपके बच्चे की अपडेट",
-    "messages": "संदेश",
-    "messagesNewReply": "संदेश, नया जवाब",
+    "messagesNewReply": "चैट, नया जवाब",
     "notifications": "सूचनाएँ"
   },
   "home": {

@@ -2,12 +2,12 @@
   "layout": {
     "tabHome": "Home",
     "tabDailyCare": "Daily Care",
+    "tabChat": "Chat",
     "tabProfile": "Profile",
     "selectChild": "Select",
     "switchChild": "Switch Child",
     "alertsSubtitle": "Your child's updates",
-    "messages": "Messages",
-    "messagesNewReply": "Messages, new reply",
+    "messagesNewReply": "Chat, new reply",
     "notifications": "Notifications"
   },
   "home": {
