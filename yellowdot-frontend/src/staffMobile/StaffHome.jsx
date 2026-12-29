@@ -17,7 +17,7 @@
  * copy of Parent's theme, not an import), zero imports from
  * modules/parent/. Parent Home is not modified by this file in any way.
  *
- * Tabs are fixed (Home / Care / Profile) and live in the address
+ * Tabs (Home / Care, and Profile from the top right) live in the address
  * (/staff-mobile?tab=care), so Back from a module returns to its tab.
  * StaffDock is the same bar every module shows on a phone.
  * Permission-driven variation happens INSIDE each tab's content
@@ -31,11 +31,11 @@ import { Bell } from "lucide-react";
 import * as staffTheme from "../theme/staffMobile";
 import { colors, spacing, typography, layout } from "../theme/staffMobile";
 import { PLATFORM_NAME } from "../config/environment";
-import { useAuth } from "../contexts/AuthContext";
 import HomeFeed from "./HomeFeed";
 import CareFeed from "./CareFeed";
 import ProfileTab from "./ProfileTab";
 import StaffDock from "./components/StaffDock";
+import ProfileButton from "./components/ProfileButton";
 import UnreadBadge from "../components/staffNotifications/UnreadBadge";
 import { useTranslation } from "react-i18next";
 import LanguageWelcome from "../components/common/LanguageWelcome";
@@ -43,13 +43,10 @@ import LanguageWelcome from "../components/common/LanguageWelcome";
 const TABS = { home: HomeFeed, care: CareFeed, profile: ProfileTab };
 
 export default function StaffHome() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const activeTab = TABS[params.get("tab")] ? params.get("tab") : "home";
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { t } = useTranslation("staff");
-  const firstName = (user?.name || "").split(" ")[0];
-  const initial = (user?.name || "?").charAt(0).toUpperCase();
 
   const ActiveContent = TABS[activeTab];
 
@@ -83,7 +80,7 @@ export default function StaffHome() {
           </span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
+        <div style={{ display: "flex", alignItems: "center", marginRight: -6 }}>
         <button
           onClick={() => navigate("/notifications")}
           style={{
@@ -96,20 +93,7 @@ export default function StaffHome() {
           <Bell size={21} strokeWidth={1.9} />
           <UnreadBadge />
         </button>
-        <button
-          onClick={() => setParams({ tab: "profile" }, { replace: true })}
-          style={{
-            width: 32, height: 32, borderRadius: "50%",
-            background: colors.brand.glowSoft,
-            border: `1px solid ${colors.surface.border}`,
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: 13, fontWeight: typography.weight.bold, color: colors.yellow700,
-            cursor: "pointer",
-          }}
-          aria-label={firstName ? t("shell.profileOf", { name: firstName }) : t("shell.profile")}
-        >
-          {initial}
-        </button>
+        <ProfileButton active={activeTab === "profile"} replace />
         </div>
       </header>
 

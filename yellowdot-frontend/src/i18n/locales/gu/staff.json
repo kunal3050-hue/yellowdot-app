@@ -4,11 +4,13 @@
     "profileOf": "{{name}}ની પ્રોફાઇલ",
     "profile": "પ્રોફાઇલ",
     "mainNav": "મુખ્ય",
-    "unread": "ન વાંચેલી સૂચનાઓ"
+    "unread": "ન વાંચેલી સૂચનાઓ",
+    "chatUnread": "વાલીનો નવો સંદેશ"
   },
   "nav": {
     "home": "હોમ",
     "care": "સંભાળ",
+    "chat": "વાલી ચેટ",
     "profile": "પ્રોફાઇલ"
   },
   "modules": {
