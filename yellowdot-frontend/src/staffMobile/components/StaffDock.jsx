@@ -63,6 +63,7 @@ export default function StaffDock({ activeTab, replace = false }) {
           return (
             <button
               key={id}
+              className="yd-dock-btn"
               onClick={() => open(id)}
               aria-current={active ? "page" : undefined}
               style={{
@@ -95,6 +96,7 @@ export default function StaffDock({ activeTab, replace = false }) {
         return (
           <button
             key={id}
+            className="yd-dock-btn"
             onClick={() => open(id)}
             aria-current={active ? "page" : undefined}
             style={{

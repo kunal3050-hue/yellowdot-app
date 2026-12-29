@@ -18,6 +18,7 @@ const LOOK = {
   medication_overdue:    [Pill,          "bad"],
   chat_message:          [MessageCircle, "info"],
   visitor_arrived:       [IdCard,        "info"],
+  visitor_remarks:       [IdCard,        "warn"],
   store_order_placed:    [ShoppingBag,   "info"],
   reel_ideas:            [Clapperboard,  "info"],
   franchise:             [Building2,     "info"],

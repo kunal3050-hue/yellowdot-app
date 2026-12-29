@@ -251,6 +251,15 @@
       "message_one": "{{who}} બીજી {{count}} વ્યક્તિ સાથે રિસેપ્શન પર છે: {{purpose}}",
       "message_other": "{{who}} બીજા {{count}} લોકો સાથે રિસેપ્શન પર છે: {{purpose}}"
     },
+    "staffVisitorRemarks": {
+      "title": "મુલાકાત કેવી રહી?",
+      "message": "{{who}} ગયા છે ({{purpose}}). મુલાકાત બંધ કરવા તમારો અભિપ્રાય ઉમેરો."
+    },
+    "staffVisitorRemarksReminder": {
+      "title_one": "1 મુલાકાત પર તમારો અભિપ્રાય બાકી છે",
+      "title_other": "{{count}} મુલાકાતો પર તમારો અભિપ્રાય બાકી છે",
+      "message": "બંધ કરવા અભિપ્રાય ઉમેરો: {{names}}"
+    },
     "staffEnquiryFollowUps": {
       "title_one": "આજે 1 પૂછપરછનું ફોલો-અપ કરવાનું છે",
       "title_other": "આજે {{count}} પૂછપરછનું ફોલો-અપ કરવાનું છે",

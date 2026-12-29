@@ -18,6 +18,14 @@
  * Signed-out and cancelled visits are a record of what happened and are not
  * edited or deleted.
  *
+ * Leaving the building and what came of the visit are kept apart. The desk
+ * signs a visitor out as they leave, so "on site" is always true to life. If
+ * the visitor is a type in REMARKS_NEEDED and came to see someone, the visit
+ * then waits (remarksState "pending") for that person's remarks, which close
+ * it. The host may also write them while the visitor is still here, or for a
+ * type that does not need them. Leaders can close a pending visit for a host
+ * who cannot. Remarks are written once.
+ *
  * Collection
  *   visitorLog/{id}
  *     schoolId, centerId, status, name, phone, company, visitorType, purpose,
@@ -26,6 +34,8 @@
  *     day — the school day the visit belongs to: the booked day, or the day
  *           they were actually signed in,
  *     signedInAt/By/ByName, signedOutAt/By/ByName, cancelledAt/By/ByName,
+ *     remarksState ("" | "pending" | "closed"), remarks, remarksAt/By/ByName,
+ *     remarksRemindedAt (visitorRemarksReminders.js),
  *     createdAt, createdBy, createdByName, updatedAt, updatedBy
  *
  * Only "==" queries are used, so no composite index is needed.
@@ -39,6 +49,9 @@ const nowISO = () => new Date().toISOString();
 
 const STATUSES = ["expected", "on_site", "signed_out", "cancelled"];
 const TYPES = ["vendor", "inspector", "prospective_parent", "service", "delivery", "guest", "other"];
+const REMARKS_NEEDED = ["prospective_parent", "inspector", "vendor"];
+const LEADERS = ["admin", "center_owner", "center_admin", "developer", "super_admin"];
+const MAX_REMARKS = 500;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_RANGE_DAYS = 31;
@@ -83,6 +96,8 @@ const shape = (id, d) => ({
   signedInAt: d.signedInAt || "", signedInByName: d.signedInByName || "",
   signedOutAt: d.signedOutAt || "", signedOutByName: d.signedOutByName || "",
   cancelledAt: d.cancelledAt || "", cancelledByName: d.cancelledByName || "",
+  remarksState: d.remarksState || "", remarks: d.remarks || "",
+  remarksAt: d.remarksAt || "", remarksByName: d.remarksByName || "",
   createdAt: d.createdAt || "", createdByName: d.createdByName || "",
   updatedAt: d.updatedAt || "",
 });
@@ -155,14 +170,32 @@ async function list(schoolId, { from, to } = {}) {
   return { visits, from: start, to: end, today };
 }
 
-async function owned(id, schoolId) {
+const byNewest = (a, b) => (b.signedInAt || "").localeCompare(a.signedInAt || "");
+
+/** Every visit still waiting for remarks, whatever day it was. */
+async function listPending(schoolId) {
+  const snap = await col().where("schoolId", "==", schoolId).where("remarksState", "==", "pending").get();
+  return snap.docs.map(d => shape(d.id, d.data())).sort(byNewest);
+}
+
+/** One host's own open visits: who is here for them now, and whose remarks they owe. */
+async function listForHost(schoolId, hostUserId) {
+  const mine = () => col().where("schoolId", "==", schoolId).where("hostUserId", "==", hostUserId);
+  const snaps = await Promise.all([
+    mine().where("status", "==", "on_site").get(),
+    mine().where("remarksState", "==", "pending").get(),
+  ]);
+  return snaps.flatMap(s => s.docs.map(d => shape(d.id, d.data()))).sort(byNewest);
+}
+
+async function owned(id, schoolId, read = ref => ref.get()) {
   if (!id || typeof id !== "string") return null;
-  const snap = await col().doc(id).get();
+  const snap = await read(col().doc(id));
   return snap.exists && snap.data().schoolId === schoolId ? snap : null;
 }
 
-async function requireOwned(id, schoolId) {
-  const snap = await owned(id, schoolId);
+async function requireOwned(id, schoolId, read) {
+  const snap = await owned(id, schoolId, read);
   // 404 for another school's visit too, so an id never confirms it exists.
   if (!snap) throw new VisitorError("Visit not found.", 404, "NOT_FOUND");
   return snap;
@@ -316,15 +349,50 @@ async function signIn(id, input, { schoolId, actor }) {
   return shape(id, { ...before, ...patch });
 }
 
+const needsRemarks = v => !!v.hostUserId && REMARKS_NEEDED.includes(v.visitorType);
+
+// In a transaction with addRemarks: the host may be writing them at this moment.
 async function signOut(id, { schoolId, actor }) {
-  const snap = await requireOwned(id, schoolId);
-  const before = snap.data();
-  if (before.status !== "on_site") {
-    throw new VisitorError("Only a visitor who is on site can be signed out.", 409, "BAD_STATE");
-  }
-  const patch = { status: "signed_out", ...actorFields("signedOut", actor), updatedAt: nowISO(), updatedBy: actor.id };
-  await col().doc(id).update(patch);
-  return shape(id, { ...before, ...patch });
+  return db.runTransaction(async tx => {
+    const before = (await requireOwned(id, schoolId, ref => tx.get(ref))).data();
+    if (before.status !== "on_site") {
+      throw new VisitorError("Only a visitor who is on site can be signed out.", 409, "BAD_STATE");
+    }
+    const patch = {
+      status: "signed_out", ...actorFields("signedOut", actor), updatedAt: nowISO(), updatedBy: actor.id,
+      ...(!before.remarksAt && needsRemarks(before) ? { remarksState: "pending" } : {}),
+    };
+    tx.update(col().doc(id), patch);
+    return shape(id, { ...before, ...patch });
+  });
+}
+
+// ── Remarks ──────────────────────────────────────────────────────────
+
+/** May this person (`{ id, role }`) write the remarks on this visit now? */
+function canRemark(visit, { id, role }) {
+  if (visit.remarksAt || !["on_site", "signed_out"].includes(visit.status)) return false;
+  if (visit.hostUserId && visit.hostUserId === id) return true;
+  return visit.remarksState === "pending" && LEADERS.includes(role);
+}
+
+/** What came of the visit, in the host's words. This closes it. */
+async function addRemarks(id, input, { schoolId, actor }) {
+  const remarks = typeof input.remarks === "string" ? input.remarks.trim() : "";
+  return db.runTransaction(async tx => {
+    const before = (await requireOwned(id, schoolId, ref => tx.get(ref))).data();
+    if (!canRemark(before, actor)) {
+      if (before.remarksAt) throw new VisitorError("Remarks have already been added to this visit.", 409, "HAS_REMARKS");
+      throw new VisitorError("Only the person they came to see, or a school leader once the visitor has left, can add remarks.", 403, "NOT_HOST");
+    }
+    if (!remarks) throw new VisitorError("Write what came of the visit.", 400, "NO_REMARKS");
+    if (remarks.length > MAX_REMARKS) throw new VisitorError(`Keep the remarks to ${MAX_REMARKS} characters.`, 400, "REMARKS_TOO_LONG");
+    const patch = {
+      remarks, remarksState: "closed", ...actorFields("remarks", actor), updatedAt: nowISO(), updatedBy: actor.id,
+    };
+    tx.update(col().doc(id), patch);
+    return shape(id, { ...before, ...patch });
+  });
 }
 
 async function cancel(id, { schoolId, actor }) {
@@ -339,6 +407,6 @@ async function cancel(id, { schoolId, actor }) {
 }
 
 module.exports = {
-  STATUSES, TYPES, MAX_RANGE_DAYS, MAX_PARTY, VisitorError,
-  listHosts, list, create, update, signIn, signOut, cancel,
+  STATUSES, TYPES, REMARKS_NEEDED, MAX_RANGE_DAYS, MAX_PARTY, MAX_REMARKS, VisitorError,
+  listHosts, list, listPending, listForHost, canRemark, addRemarks, create, update, signIn, signOut, cancel,
 };

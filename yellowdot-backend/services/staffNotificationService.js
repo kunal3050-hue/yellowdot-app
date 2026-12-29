@@ -46,6 +46,7 @@ const TYPES = {
   MEDICATION_OVERDUE:    "medication_overdue",
   CHAT_MESSAGE:          "chat_message",
   VISITOR_ARRIVED:       "visitor_arrived",
+  VISITOR_REMARKS:       "visitor_remarks",
   ENQUIRY_FOLLOW_UPS:    "enquiry_follow_ups",
   CHECKLIST_OVERDUE:     "checklist_overdue",
   CHECKLIST_ESCALATED:   "checklist_escalated",
@@ -113,7 +114,7 @@ async function loginOfStaff(staffId, schoolId) {
 // now. The two reminder types come from medicationReminders.js.
 const PUSHED_TYPES = new Set([
   TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, TYPES.MEDICATION_DUE, TYPES.MEDICATION_OVERDUE,
-  TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED,
+  TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED, TYPES.VISITOR_REMARKS,
   TYPES.CHECKLIST_OVERDUE, TYPES.CHECKLIST_ESCALATED, TYPES.STORE_ORDER_PLACED,
   TYPES.REEL_IDEAS, TYPES.JOB_APPLICATION, TYPES.INTERVIEW, TYPES.TRAINING,
   TYPES.FRANCHISE,
@@ -202,7 +203,7 @@ const incidentReported = quietly(async (incident, { centerId, actor } = {}) => {
 /**
  * A visitor was signed in at the desk: tell the person they came to see, so
  * nobody is left waiting in reception. The host may not hold Visitor
- * Management at all (a teacher, say), so the alert opens nothing.
+ * Management at all (a teacher, say), so it opens their own visitors.
  */
 const visitorArrived = quietly(async (visit, { schoolId, actor } = {}) => {
   const who = visit.company ? `${visit.name} (${visit.company})` : visit.name;
@@ -212,10 +213,28 @@ const visitorArrived = quietly(async (visit, { schoolId, actor } = {}) => {
     to:       await resolveStaff(visit.hostUserId, schoolId),
     type:     TYPES.VISITOR_ARRIVED,
     ...text("staffVisitorArrived", { who, purpose: visit.purpose, ...party }),
-    deepLink: "",
+    deepLink: "/my-visitors",
     priority: "high",
   });
 });
+
+/** Their visitor has left and the visit waits for what came of it: the host. */
+const visitorRemarksNeeded = quietly(async (visit, { schoolId, actor } = {}) => send({
+  schoolId, actor,
+  to:       await resolveStaff(visit.hostUserId, schoolId),
+  type:     TYPES.VISITOR_REMARKS,
+  ...text("staffVisitorRemarks", { who: visit.name, purpose: visit.purpose }),
+  deepLink: `/my-visitors?open=${encodeURIComponent(visit.id)}`,
+}));
+
+/** The next morning, once (visitorRemarksReminders.js): one alert for all a host owes. */
+const visitorRemarksReminder = quietly(async ({ schoolId, hostUserId, visits }) => send({
+  schoolId,
+  to:       await resolveStaff(hostUserId, schoolId),
+  type:     TYPES.VISITOR_REMARKS,
+  ...text("staffVisitorRemarksReminder", { count: visits.length, names: visits.map(v => v.name).join(", ") }),
+  deepLink: visits.length === 1 ? `/my-visitors?open=${encodeURIComponent(visits[0].id)}` : "/my-visitors",
+}));
 
 /** A parent sent a paper for their child's file. */
 const documentReceived = quietly(async (document, { student }) => {
@@ -616,7 +635,7 @@ module.exports = {
   TYPES,
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
   medicationRequested, medicationStopped, medicationReminder,
-  chatMessageReceived, visitorArrived, enquiryFollowUps,
+  chatMessageReceived, visitorArrived, visitorRemarksNeeded, visitorRemarksReminder, enquiryFollowUps,
   checklistOverdue, checklistEscalated,
   storeOrderPlaced,
   reelIdeas,

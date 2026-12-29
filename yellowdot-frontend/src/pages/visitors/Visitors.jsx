@@ -11,6 +11,9 @@
  * signed out (or expected → cancelled); a finished visit is part of the log
  * and is never changed or deleted.
  *
+ * Signing out never waits for anything, so "on site" stays true. Some visits
+ * then need the host's remarks: they sit under Pending until written.
+ *
  * This page owns the data and every action. On a phone it renders
  * staffMobile/screens/PhoneVisitors.jsx with the same state and dialogs.
  * /visitors?new=1 opens the sign-in form straight away (Gate Register's
@@ -18,17 +21,18 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CalendarPlus, IdCard, LogIn, LogOut, Pencil, Search, UserPlus, X } from "lucide-react";
+import { CalendarPlus, IdCard, LogIn, LogOut, MessageSquareText, Pencil, Search, UserPlus, X } from "lucide-react";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useNow } from "../../hooks/useNow";
 import { schoolToday } from "../../utils/schoolDate";
 import { PageShell, PageHeader, KpiRow, KpiCard, Tabs, Button, Modal, Input, Select, Badge, useToast } from "../../components/ui";
 import visitorService, { visitorError } from "../../services/visitorService";
 import PhoneVisitors from "../../staffMobile/screens/PhoneVisitors";
+import RemarksDialog from "./RemarksDialog";
 import VisitEnquiryPrompt from "../admissions/VisitEnquiryPrompt";
 import { usePermissions } from "../../platform/permissions/usePermissions";
 import {
-  VISITOR_TYPES, STATUS, typeLabel, fmtSince, addDays, partyText, whenText, matches, sortVisits,
+  VISITOR_TYPES, STATUS, typeLabel, fmtSince, addDays, fmtDay, partyText, whenText, matches, sortVisits,
 } from "./visitorMeta";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "../../i18n";
@@ -72,6 +76,8 @@ export default function Visitors() {
   const [arriving, setArriving]   = useState(null);
   const [arrival, setArrival]     = useState({ phone: "", badgeNumber: "", partySize: 1 });
   const [cancelling, setCancelling] = useState(null);
+  const [remarking, setRemarking] = useState(null);
+  const [pending, setPending]     = useState([]);
   const [busyId, setBusyId]       = useState(null);
   const [saving, setSaving]       = useState(false);
 
@@ -79,8 +85,8 @@ export default function Visitors() {
     setLoading(true); setError("");
     try {
       const t = schoolToday();
-      const data = await visitorService.list({ from: t, to: addDays(t, 30) });
-      setVisits(data.visits); setToday(data.today);
+      const [data, waiting] = await Promise.all([visitorService.list({ from: t, to: addDays(t, 30) }), visitorService.pending()]);
+      setPending(waiting); setVisits(data.visits); setToday(data.today);
     } catch (e) { setError(visitorError(e, i18n.t("staff:visitorForm.loadFailed"))); }
     finally { setLoading(false); }
   }, []);
@@ -110,14 +116,16 @@ export default function Visitors() {
     expectedToday: expected.filter(v => v.expectedDate === today).length,
     upcoming: expected.length,
     doneToday: doneToday.length,
+    pending: pending.length,
   };
-  const shown = (view === "on_site" ? onSite : view === "expected" ? expected : sortVisits(history, "history"))
+  const shown = (view === "on_site" ? onSite : view === "expected" ? expected : view === "pending" ? pending : sortVisits(history, "history"))
     .filter(v => matches(v, search));
 
   // ── Actions ────────────────────────────────────────────────────────────────
   const replace = updated => {
     setVisits(list => (list.some(v => v.id === updated.id) ? list.map(v => (v.id === updated.id ? updated : v)) : [updated, ...list]));
     setHistory(list => list.map(v => (v.id === updated.id ? updated : v)));
+    setPending(list => [...(updated.remarksState === "pending" ? [updated] : []), ...list.filter(v => v.id !== updated.id)]);
   };
 
   function openForm(mode, visit = null) {
@@ -178,8 +186,10 @@ export default function Visitors() {
   async function signOut(v) {
     setBusyId(v.id);
     try {
-      const saved = await visitorService.signOut(v.id);
+      const { visit: saved, isHost } = await visitorService.signOut(v.id);
       replace(saved);
+      // Nobody is alerted about their own action, so a host at the desk is asked here.
+      if (isHost && saved.remarksState === "pending") setRemarking(saved);
       toast(t("visitorForm.signedOut", { name: saved.name }) + (saved.badgeNumber ? t("visitorForm.collectBadge", { badge: saved.badgeNumber }) : ""), "success");
     } catch (e) { toast(visitorError(e, t("visitorForm.signOutFailed")), "error"); }
     finally { setBusyId(null); }
@@ -196,7 +206,7 @@ export default function Visitors() {
     finally { setSaving(false); }
   }
 
-  const actions = { onSignOut: signOut, onArrive: openArrival, onEdit: v => openForm("edit", v), onCancel: setCancelling };
+  const actions = { onSignOut: signOut, onArrive: openArrival, onEdit: v => openForm("edit", v), onCancel: setCancelling, onRemark: setRemarking };
 
   // ── Dialogs (shared by both layouts) ───────────────────────────────────────
   const set = (k, v) => setFields(f => ({ ...f, [k]: v }));
@@ -294,6 +304,9 @@ export default function Visitors() {
           </p>
         )}
       </Modal>
+      {remarking && (
+        <RemarksDialog key={remarking.id} visit={remarking} onClose={() => setRemarking(null)} onSaved={v => { replace(v); setRemarking(null); }} />
+      )}
       {prospect && <VisitEnquiryPrompt visit={prospect} canCreate={can("admissions.create")} onClose={() => setProspect(null)} />}
     </>
   );
@@ -346,6 +359,7 @@ export default function Visitors() {
           tabs={[
             { id: "on_site", label: "On site", count: counts.onSite || undefined },
             { id: "expected", label: "Expected", count: counts.upcoming || undefined },
+            { id: "pending", label: "Pending", count: counts.pending || undefined },
             { id: "history", label: "Log" },
           ]}
           activeTab={view} onChange={setView}
@@ -392,11 +406,12 @@ function emptyText(view, search) {
   return {
     on_site: "Nobody is signed in right now.",
     expected: "No visits are booked for the next 30 days.",
+    pending: "No visits are waiting for remarks.",
     history: "No visitors on these days.",
   }[view];
 }
 
-function VisitCard({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel }) {
+function VisitCard({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, onRemark }) {
   const stale = v.status === "on_site" && v.day && v.day < today;
   const details = [typeLabel(v.visitorType), v.hostName && `To see ${v.hostName}`, partyText(v), v.vehicleNumber && `Vehicle ${v.vehicleNumber}`]
     .filter(Boolean).join(" · ");
@@ -413,16 +428,25 @@ function VisitCard({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel 
         <div style={{ fontSize: 14, color: "var(--yd-charcoal)", marginTop: 2 }}>{v.purpose}</div>
         <div style={{ fontSize: 12, color: "var(--yd-text-soft)", marginTop: 2 }}>{details}</div>
         <div style={{ fontSize: 12, color: stale ? "var(--yd-danger)" : "var(--yd-text-muted)", marginTop: 4 }}>
-          {whenText(v, today)}
+          {v.status === "signed_out" && v.day !== today && `${fmtDay(v.day)}, `}{whenText(v, today)}
           {v.status === "on_site" && ` · here ${fmtSince(v.signedInAt, now)}`}
           {stale && " · never signed out. Check they have left, then sign them out."}
           {v.phone && ` · ${v.phone}`}
           {v.notes && ` · ${v.notes}`}
         </div>
+        {v.remarks && <div style={remarksBox}><strong>Remarks</strong> by {v.remarksByName}: {v.remarks}</div>}
       </div>
-      {v.status !== "on_site" && v.status !== "expected" && <Badge variant={STATUS[v.status].badge}>{STATUS[v.status].label}</Badge>}
+      {v.status !== "on_site" && v.status !== "expected" && (
+        v.remarksState === "pending"
+          ? <Badge variant="warn">{v.hostName ? `Waiting for ${v.hostName}'s remarks` : "Remarks pending"}</Badge>
+          : <Badge variant={STATUS[v.status].badge}>{STATUS[v.status].label}</Badge>
+      )}
+      {v.canRemark && v.status === "signed_out" && (
+        <Button size="sm" variant={v.remarksState === "pending" ? "primary" : "ghost"} leftIcon={<MessageSquareText size={13} />} onClick={() => onRemark(v)}>Add remarks</Button>
+      )}
       {v.status === "on_site" && (
         <div style={{ display: "flex", gap: 6 }}>
+          {v.canRemark && <Button size="sm" variant="ghost" leftIcon={<MessageSquareText size={13} />} onClick={() => onRemark(v)}>Add remarks</Button>}
           <Button size="sm" variant="ghost" leftIcon={<Pencil size={13} />} onClick={() => onEdit(v)}>Edit</Button>
           <Button size="sm" variant="primary" leftIcon={<LogOut size={13} />} loading={busy} onClick={() => onSignOut(v)}>Sign out</Button>
         </div>
@@ -453,6 +477,7 @@ const lead     = { marginTop: 0, fontSize: 13, color: "var(--yd-charcoal)" };
 const muted    = { color: "var(--yd-text-muted)", fontSize: 13 };
 const errorBox = { background: "var(--yd-danger-soft)", color: "var(--yd-danger)", border: "1px solid var(--yd-danger-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 13 };
 const badge    = { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 600, padding: "1px 7px", borderRadius: 6, background: "var(--yd-bg-sunken)", color: "var(--yd-charcoal)", border: "1px solid var(--yd-border)" };
+const remarksBox = { marginTop: 8, padding: "8px 10px", borderRadius: 8, background: "var(--yd-surface)", border: "1px solid var(--yd-border-light)", fontSize: 13, color: "var(--yd-charcoal)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" };
 const EDGE = { on_site: "var(--yd-success)", expected: "var(--yd-info)", signed_out: "var(--yd-border)", cancelled: "var(--yd-border)" };
 const card = (status, stale) => ({
   display: "flex", alignItems: "center", gap: 14, padding: "12px 16px",
