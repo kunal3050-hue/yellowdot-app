@@ -1,21 +1,25 @@
 /**
  * RecentActivity.jsx — Home's short list of what was done today
  *
- * Arrivals and departures, care entries and incidents, newest first. Five show,
- * the rest a few at a time: the owner wants Home kept short. Each source is the
- * same read its own page uses, and is skipped for someone who cannot open that
- * page. A source that fails drops its rows, never the whole list.
+ * Arrivals and departures, meals, naps, medicines, care entries and incidents,
+ * newest first. Five show, the rest a few at a time: the owner wants Home kept
+ * short. Meals are logged a class at a time, so each meal is one row per class.
+ * Each source is the same read its own page uses, and is skipped for someone who
+ * cannot open that page. A source that fails drops its rows, never the whole list.
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Heart, LogIn, LogOut } from "lucide-react";
+import { AlertTriangle, Heart, LogIn, LogOut, Moon, Pill, Sun, Utensils } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import attendanceService from "../../services/attendanceService";
 import { getCareHistory } from "../../services/careService";
 import { getIncidents } from "../../services/incidentService";
+import foodConsumptionService from "../../services/foodConsumptionService";
+import napService from "../../services/napService";
+import medicationService from "../../services/medicationService";
 import { schoolToday } from "../../utils/schoolDate";
 import { formatTime } from "../../i18n/format";
-import { translateValue } from "../../i18n/values";
+import { formatDuration, translateValue } from "../../i18n/values";
 import "./homeFeed.css";
 
 const FIRST = 5;
@@ -23,6 +27,21 @@ const STEP = 10;
 
 /** checkIn/checkOut hold a bare UTC clock time, or a full timestamp on some rows. */
 const instant = (at, time, date) => at || (!time || time.includes("T") ? time : `${date}T${time}Z`);
+
+/** Entries logged for one meal in one class: a single row, timed at the last. */
+function mealRow(entries) {
+  const e = entries[0];
+  const meal = () => translateValue("meal", e.mealType);
+  const one = entries.length === 1;
+  return {
+    id: `meal-${e.mealType}-${e.class}`, Icon: Utensils, tone: "warn",
+    at: entries.map(x => x.updatedAt || x.createdAt).sort().pop(),
+    title: t => (one
+      ? t("activity.meal", { name: e.studentName, meal: meal() })
+      : t("activity.mealMany", { meal: meal(), count: entries.length })),
+    note: t => (!one ? e.class : e.status === "Ate" ? `${e.quantity} ${e.unit}` : t("meals.didntEat")),
+  };
+}
 
 // Titles are worded at render time, so they follow a language change.
 const SOURCES = [
@@ -41,6 +60,36 @@ const SOURCES = [
       id: `care-${r.logId}`, Icon: Heart, tone: "info", at: r.loggedAt || r.createdAt, note: r.notes,
       title: t => t("activity.care", { name: r.studentName, type: translateValue("care", r.type) }),
     }));
+  }],
+  ["food-consumption", async day => {
+    const groups = new Map();
+    for (const e of await foodConsumptionService.getConsumption({ date: day })) {
+      if (!e.status) continue;
+      const key = `${e.mealType}|${e.class}`;
+      groups.set(key, [...(groups.get(key) || []), e]);
+    }
+    return [...groups.values()].map(mealRow);
+  }],
+  ["nap-tracker", async day => {
+    const naps = await napService.getNapHistory({ date: day });
+    return naps.flatMap(n => [
+      { id: `nap-${n.napId}`, Icon: Moon, tone: "info", at: instant("", n.startTime, day), note: n.class,
+        title: t => t("activity.slept", { name: n.studentName }) },
+      { id: `woke-${n.napId}`, Icon: Sun, tone: "good", at: instant("", n.endTime, day),
+        note: t => (n.duration == null ? n.class : t("activity.sleptFor", { d: formatDuration(n.duration) })),
+        title: t => t("activity.woke", { name: n.studentName }) },
+    ]);
+  }],
+  ["medication", async day => {
+    const { rows = [] } = await medicationService.getDay(day);
+    return rows.filter(r => r.dose).map(({ doseId, dose }) => {
+      const given = dose.status === "given";
+      return {
+        id: `dose-${doseId}`, Icon: Pill, tone: given ? "good" : "bad", at: dose.recordedAt,
+        note: [`${dose.medicineName} ${dose.dosage}`.trim(), dose.note].filter(Boolean).join(" · "),
+        title: t => t(given ? "activity.medicineGiven" : "activity.medicineNotGiven", { name: dose.studentName }),
+      };
+    });
   }],
   ["incidents", async day => {
     const res = await getIncidents({ limit: 20 });
@@ -93,7 +142,7 @@ export default function RecentActivity() {
               <span className={`yd-sn-icon yd-sn-icon--${tone}`} aria-hidden="true"><Icon size={16} /></span>
               <span className="yd-ra-text">
                 <span className="yd-ra-what">{title(t)}</span>
-                {note && <span className="yd-ra-note">{note}</span>}
+                {note && <span className="yd-ra-note">{typeof note === "function" ? note(t) : note}</span>}
               </span>
               <time dateTime={at}>{clock(at)}</time>
             </li>

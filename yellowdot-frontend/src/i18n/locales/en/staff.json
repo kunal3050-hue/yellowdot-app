@@ -153,7 +153,15 @@
     "left": "{{name}} went home",
     "care": "{{name}} — {{type}}",
     "incident": "Incident — {{name}}",
-    "student": "student"
+    "student": "student",
+    "meal": "{{name}} — {{meal}}",
+    "mealMany_one": "{{meal}} — {{count}} child",
+    "mealMany_other": "{{meal}} — {{count}} children",
+    "slept": "{{name}} fell asleep",
+    "woke": "{{name}} woke up",
+    "sleptFor": "Slept {{d}}",
+    "medicineGiven": "{{name}} — medicine given",
+    "medicineNotGiven": "{{name}} — medicine not given"
   },
   "care": {
     "layout": "Module layout",

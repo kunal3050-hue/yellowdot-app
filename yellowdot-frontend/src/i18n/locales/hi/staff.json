@@ -153,7 +153,15 @@
     "left": "{{name}} — घर रवाना",
     "care": "{{name}} — {{type}}",
     "incident": "घटना — {{name}}",
-    "student": "विद्यार्थी"
+    "student": "विद्यार्थी",
+    "meal": "{{name}} — {{meal}}",
+    "mealMany_one": "{{meal}} — {{count}} बच्चा",
+    "mealMany_other": "{{meal}} — {{count}} बच्चे",
+    "slept": "{{name}} — झपकी शुरू",
+    "woke": "{{name}} — झपकी पूरी",
+    "sleptFor": "नींद {{d}}",
+    "medicineGiven": "{{name}} — दवा दी गई",
+    "medicineNotGiven": "{{name}} — दवा नहीं दी गई"
   },
   "care": {
     "layout": "मॉड्यूल लेआउट",
