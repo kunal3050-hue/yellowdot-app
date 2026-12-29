@@ -6,16 +6,16 @@
  *
  * Structure:
  *   ┌────────────────────┐
- *   │  Top bar           │  48px — subtle, just logo + bell + avatar
+ *   │  Top bar           │  48px — logo, child switcher, profile, bell
  *   ├────────────────────┤
  *   │                    │
  *   │  Content           │  scrollable, warm ivory bg
  *   │                    │
  *   ├────────────────────┤
- *   │  Bottom tab bar    │  64px fixed — Home | Attendance | Profile
+ *   │  Bottom tab bar    │  64px fixed — Home | Daily Care | Chat
  *   └────────────────────┘
  *
- * V1 dock: Home · Attendance · Profile. No CCTV / Camera, no check-in.
+ * A school whose plan has no Parent Chat keeps Profile in the dock instead.
  */
 
 import { useState } from "react";
@@ -53,8 +53,9 @@ const T = {
 const TABS = [
   { path: "/parent-home",       labelKey: "layout.tabHome",      icon: HomeIcon                  },
   { path: "/parent-daily-care", labelKey: "layout.tabDailyCare", icon: null,        center: true },
-  { path: "/parent-profile",    labelKey: "layout.tabProfile",   icon: ProfileIcon               },
 ];
+const CHAT_TAB    = { path: "/parent-chat",    labelKey: "layout.tabChat",    icon: ChatIcon    };
+const PROFILE_TAB = { path: "/parent-profile", labelKey: "layout.tabProfile", icon: ProfileIcon };
 
 // ── Child switcher dropdown ───────────────────────────────────────────────────
 
@@ -176,6 +177,7 @@ function ParentLayoutInner({ children }) {
   const { planLocks } = useAuth();
   const hasChat = !planLocks?.some(l => l.feature === "PARENT_CHAT");
   const { any: chatUnread } = useChatUnread(hasChat);
+  const onProfile = pathname === PROFILE_TAB.path;
 
   // Register FCM push notification token once on session start, silently when
   // permission is already granted; the card below asks from a tap otherwise.
@@ -220,26 +222,19 @@ function ParentLayoutInner({ children }) {
           </span>
         </div>
 
-        {/* Right: child switcher (multi-child only) + messages + notification bell */}
+        {/* Right: child switcher (multi-child only) + profile + notification bell */}
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <ChildSwitcher />
-          {/* Messages with the centre; a dot when a reply is unread */}
-          {hasChat && <Link to="/parent-chat" aria-label={chatUnread ? t("layout.messagesNewReply") : t("layout.messages")} style={{
-            position: "relative",
+          {/* Profile; in the dock instead when there is no chat to put there */}
+          {hasChat && <Link to={PROFILE_TAB.path} aria-label={t(PROFILE_TAB.labelKey)} aria-current={onProfile ? "page" : undefined} style={{
             width: 34, height: 34, borderRadius: radius.sm,
-            background: pathname === "/parent-chat" ? colors.yellow100 : colors.surface.raised,
+            background: onProfile ? colors.yellow100 : colors.surface.raised,
             border: `1px solid ${colors.surface.border}`,
+            color: onProfile ? colors.yellow600 : colors.gray500,
             display: "flex", alignItems: "center", justifyContent: "center",
             textDecoration: "none",
           }}>
-            <ChatIcon active={chatUnread || pathname === "/parent-chat"} />
-            {chatUnread && (
-              <span style={{
-                position: "absolute", top: -3, right: -3, width: 10, height: 10,
-                background: colors.danger, borderRadius: radius.pill,
-                border: `2px solid ${colors.surface.background}`,
-              }} />
-            )}
+            <ProfileIcon active={onProfile} />
           </Link>}
           {/* Bell icon with unread badge */}
           <Link to="/parent-notifications" aria-label={t("layout.notifications")} style={{
@@ -302,8 +297,9 @@ function ParentLayoutInner({ children }) {
         boxShadow: shadows.lg,
         display: "flex", alignItems: "stretch",
       }}>
-        {TABS.map(({ path, labelKey, icon: Icon, center }) => {
+        {[...TABS, hasChat ? CHAT_TAB : PROFILE_TAB].map(({ path, labelKey, icon: Icon, center }) => {
           const label = t(labelKey);
+          const unread = path === CHAT_TAB.path && chatUnread;
           const active = pathname === path || (path !== "/parent-home" && pathname.startsWith(path));
 
           // ── Center "Daily Care" — raised, emphasized primary tab ──
@@ -334,7 +330,7 @@ function ParentLayoutInner({ children }) {
           }
 
           return (
-            <Link key={path} to={path} style={{
+            <Link key={path} to={path} aria-label={unread ? t("layout.messagesNewReply") : undefined} style={{
               flex: 1, display: "flex", flexDirection: "column",
               alignItems: "center", justifyContent: "center",
               gap: 3, textDecoration: "none",
@@ -355,7 +351,17 @@ function ParentLayoutInner({ children }) {
                   pointerEvents: "none",
                 }} />
               )}
-              <Icon active={active} />
+              <span style={{ position: "relative", display: "flex" }}>
+                <Icon active={active} />
+                {/* A reply the parent has not read */}
+                {unread && (
+                  <span style={{
+                    position: "absolute", top: -4, right: -5, width: 11, height: 11, boxSizing: "border-box",
+                    background: colors.danger, borderRadius: radius.pill,
+                    border: `2px solid ${colors.surface.background}`,
+                  }} />
+                )}
+              </span>
               <span style={{
                 fontSize: 9.5,
                 fontWeight: active ? typography.weight.bold : typography.weight.medium,
@@ -405,9 +411,7 @@ function BellIcon({ hasUnread }) {
 
 function ChatIcon({ active }) {
   return (
-    <svg viewBox="0 0 24 24" width={18} height={18} fill="none"
-      stroke={active ? colors.yellow600 : colors.gray500}
-      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" {...SZ} strokeWidth={active ? "2.2" : "1.8"}>
       <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.9 8.9 0 0 1-3.8-.8L3 21l1.9-5A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z" />
     </svg>
   );
