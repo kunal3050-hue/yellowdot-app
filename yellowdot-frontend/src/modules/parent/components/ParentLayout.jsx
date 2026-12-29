@@ -25,6 +25,7 @@ import { useUnreadCount } from "../hooks/useNotifications";
 import useChatUnread from "../hooks/useChatUnread";
 import usePushNotifications from "../hooks/usePushNotifications";
 import PushAlertsPrompt from "../../../components/PushAlertsPrompt";
+import MascotBox from "./MascotBox";
 import LanguageWelcome from "../../../components/common/LanguageWelcome";
 import { useAuth } from "../../../contexts/AuthContext";
 import { shouldAskLanguage } from "../../../i18n/languages";
@@ -48,7 +49,8 @@ const T = {
 };
 
 // ── Bottom tab definitions ────────────────────────────────────────────────────
-// Daily Care is the central, emphasized hub (raised button).
+// Daily Care is the central, emphasized hub (raised button). Its mascot opens
+// the lid while that page is showing.
 // `labelKey` is looked up in the "parent" translations at render.
 const TABS = [
   { path: "/parent-home",       labelKey: "layout.tabHome",      icon: HomeIcon                  },
@@ -306,7 +308,7 @@ function ParentLayoutInner({ children }) {
           if (center) {
             return (
               <Link key={path} to={path} style={{
-                flex: 1, position: "relative", textDecoration: "none",
+                flex: 1, position: "relative", textDecoration: "none", borderRadius: radius["2xl"],
                 display: "flex", flexDirection: "column",
                 alignItems: "center", justifyContent: "flex-end",
                 paddingBottom: 8,
@@ -314,12 +316,12 @@ function ParentLayoutInner({ children }) {
                 <div style={{
                   position: "absolute", top: -24, left: "50%", transform: "translateX(-50%)",
                   width: 58, height: 58, borderRadius: radius.pill,
-                  background: colors.brand.gradient,
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  fontSize: 28,
+                  background: colors.yellow50,
+                  display: "flex", alignItems: "flex-end", justifyContent: "center",
+                  paddingBottom: 3, boxSizing: "border-box",
                   boxShadow: shadows.primary,
-                  border: `3px solid ${colors.surface.card}`,
-                }}>☀️</div>
+                  border: `3px solid ${colors.yellow500}`,
+                }}><MascotBox open={active} /></div>
                 <span style={{
                   fontSize: 9.5, fontWeight: typography.weight.bold,
                   letterSpacing: typography.tracking.wide,
@@ -338,6 +340,7 @@ function ParentLayoutInner({ children }) {
               transition: "color 0.18s",
               position: "relative",
               minHeight: 0,
+              borderRadius: radius["2xl"],
             }}>
               {/* Active glow orb */}
               {active && (
