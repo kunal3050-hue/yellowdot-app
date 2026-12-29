@@ -60,7 +60,9 @@
   font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer;
 }
 .vz-btn:active { filter: brightness(0.95); }
-.vz-btn:focus-visible, .vz-seg button:focus-visible, .vz-chips button:focus-visible, .vz-more:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
+.vz-btn:focus-visible, .vz-seg button:focus-visible, .vz-chips button:focus-visible, .vz-when-pick button:focus-visible, .vz-more:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
+/* A phone can leave the focus ring on what was tapped, a second outline on the chosen box. */
+@media (hover: none) and (pointer: coarse) { .vz-seg button:focus-visible, .vz-chips button:focus-visible, .vz-when-pick button:focus-visible { outline: none; } }
 .vz-btn:disabled { opacity: 0.55; }
 .vz-btn--main { border-color: var(--yd-yellow); background: var(--yd-yellow); color: #0F172A; }
 .vz-btn--bad { color: var(--yd-danger); }
@@ -68,6 +70,10 @@
 /* ── The form ─────────────────────────────────────────────────────────── */
 .vz-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 .vz-wide { grid-column: 1 / -1; }
+.vz-when-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--yd-border); border-radius: 14px; }
+.vz-when-pick button { min-height: 44px; border: none; border-radius: 11px; background: none; color: var(--yd-text-soft); font: 700 14px var(--yd-font); cursor: pointer; }
+.vz-when-pick button[aria-pressed="true"] { background: var(--yd-yellow-light); color: #0F172A; box-shadow: inset 0 0 0 1.5px var(--yd-yellow); }
+.vz-date { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .vz-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .vz-chips button { min-height: 40px; padding: 0 14px; border: 1px solid var(--yd-border-warm); border-radius: 20px; background: var(--yd-surface); color: var(--yd-text); font: 600 13.5px var(--yd-font); cursor: pointer; }
 .vz-chips button[aria-pressed="true"] { border-color: var(--yd-charcoal); background: var(--yd-charcoal); color: var(--yd-surface); }

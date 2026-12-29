@@ -5,7 +5,7 @@
  * the data, the actions and the dialogs.
  */
 import { useEffect, useState } from "react";
-import { CalendarPlus, History, MoreVertical, RefreshCw, Search, UserPlus, X } from "lucide-react";
+import { History, MoreVertical, RefreshCw, Search, UserPlus, X } from "lucide-react";
 import { Button, Drawer, PageHeader } from "../../components/ui";
 import { avatarGradient, initials } from "../gateRegister/helpers";
 import VisitDetail from "./VisitDetail";
@@ -75,7 +75,7 @@ function Row({ v, view, today, now, busy, menuOpen, onMenu, onOpen, onSignOut, o
 
 export default function DesktopVisitors({
   view, onView, loading, error, onRetry, visits, counts, today, now, busyId,
-  search, onSearch, range, onRange, onWalkIn, onBook, ...actions
+  search, onSearch, range, onRange, onAdd, ...actions
 }) {
   const [menuId, setMenuId] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -106,8 +106,7 @@ export default function DesktopVisitors({
         subtitle={counts ? `${day} · ${people} ${people === 1 ? "person" : "people"} on site` : day}
         actions={<>
           <Button variant="outline" size="md" icon onClick={onRetry} aria-label="Refresh" title="Refresh"><RefreshCw size={15} /></Button>
-          <Button variant="outline" size="md" leftIcon={<CalendarPlus size={15} />} onClick={onBook}>Book a visit</Button>
-          <Button variant="primary" size="md" leftIcon={<UserPlus size={15} />} onClick={onWalkIn}>Sign in visitor</Button>
+          <Button variant="primary" size="md" leftIcon={<UserPlus size={15} />} onClick={onAdd}>Add visitor</Button>
         </>}
       />
 

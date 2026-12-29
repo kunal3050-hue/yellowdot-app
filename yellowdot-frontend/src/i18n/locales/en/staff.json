@@ -531,8 +531,6 @@
     "emptyOnSite": "Nobody is signed in right now.",
     "emptyExpected": "No visits are booked for the next 30 days.",
     "emptyHistory": "No visitors in the last week.",
-    "book": "Book a visit",
-    "signIn": "Sign in visitor",
     "onSite": "On site",
     "expected": "Expected",
     "log": "Log",
@@ -578,7 +576,8 @@
       "inspector": "Inspector",
       "guest": "Guest",
       "other": "Other"
-    }
+    },
+    "add": "Add visitor"
   },
   "meds": {
     "chooseDay": "Choose day",
@@ -1148,8 +1147,6 @@
     "cancelFailed": "Could not cancel the visit.",
     "back": "Back",
     "editTitle": "Edit {{name}}",
-    "bookTitle": "Book a visit",
-    "walkInTitle": "Sign in a visitor",
     "saveChanges": "Save changes",
     "bookBtn": "Book visit",
     "signInBtn": "Sign in",
@@ -1186,7 +1183,10 @@
     "more": "Company, people, badge, vehicle, notes",
     "moreBooking": "Company, people, vehicle, notes",
     "signOutTitle": "Sign out {{name}}?",
-    "signOutAsk": "Check they have left. This cannot be undone."
+    "signOutAsk": "Check they have left. This cannot be undone.",
+    "when": "When are they coming?",
+    "hereNow": "Here now",
+    "comingLater": "Coming later"
   },
   "studentForm": {
     "errName": "Name required.",

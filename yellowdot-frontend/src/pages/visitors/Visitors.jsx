@@ -63,9 +63,9 @@ export default function Visitors() {
   const [histLoading, setHistLoading] = useState(false);
   const [histError, setHistError]     = useState("");
 
-  // Dialogs: the visitor form ({ mode, visit? }), signing a booking in, cancelling one.
+  // Dialogs: the visitor form ({ visit }, null to add one), signing a booking in, cancelling one.
   // Gate Register's "Visitor Entry" lands here with ?new=1: open the sign-in form.
-  const [form, setForm]           = useState(() => (params.get("new") === "1" ? { mode: "walk_in", visit: null } : null));
+  const [form, setForm]           = useState(() => (params.get("new") === "1" ? { visit: null } : null));
   const [arriving, setArriving]   = useState(null);
   const [arrival, setArrival]     = useState({ phone: "", badgeNumber: "", partySize: 1 });
   const [cancelling, setCancelling] = useState(null);
@@ -119,8 +119,6 @@ export default function Visitors() {
     setPending(list => [...(updated.remarksState === "pending" ? [updated] : []), ...list.filter(v => v.id !== updated.id)]);
   };
 
-  const openForm = (mode, visit = null) => setForm({ mode, visit });
-
   // Drop ?new=1 once read, so a reload does not open the form again.
   useEffect(() => {
     if (params.get("new") === "1") {
@@ -129,10 +127,10 @@ export default function Visitors() {
     }
   }, [params, setParams]);
 
-  async function saveForm(fields) {
+  async function saveForm(fields, mode) {
     setSaving(true);
     try {
-      const { mode, visit } = form;
+      const { visit } = form;
       if (mode === "edit") {
         const saved = await visitorService.update(visit.id, fields);
         replace(saved);
@@ -266,8 +264,8 @@ export default function Visitors() {
     onRetry: () => { load(); if (inLog) loadHistory(histRange); },
     counts: loading || error ? null : counts,
     search, onSearch: setSearch,
-    onWalkIn: () => openForm("walk_in"), onBook: () => openForm("book"),
-    onSignOut: setLeaving, onArrive: openArrival, onEdit: v => openForm("edit", v), onCancel: setCancelling, onRemark: setRemarking,
+    onAdd: () => setForm({ visit: null }),
+    onSignOut: setLeaving, onArrive: openArrival, onEdit: visit => setForm({ visit }), onCancel: setCancelling, onRemark: setRemarking,
   };
   return (
     <>
