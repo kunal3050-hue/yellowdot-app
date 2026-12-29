@@ -7,16 +7,18 @@
  * opened from instead of always landing on Home.
  */
 import { useNavigate } from "react-router-dom";
-import { Home, CheckSquare, User } from "lucide-react";
+import { Home, User } from "lucide-react";
+import MascotBox from "../../components/ui/MascotBox";
 import { useStaffUnread } from "../../hooks/useStaffUnread";
 import { colors, radius, shadows, typography, layout } from "../../theme/staffMobile";
 import { useTranslation } from "react-i18next";
 
 // Care is the center, raised/emphasized tab — same treatment and position as
-// Parent Home's "Daily Care" dock button. It is the "go do something" hub.
+// the parent app's "Daily Care" dock button. It is the "go do something" hub.
+// Its mascot opens the lid while Care, or a module opened from it, is showing.
 const TABS = [
   { id: "home",    icon: Home },
-  { id: "care",    icon: CheckSquare, center: true },
+  { id: "care",    center: true },
   { id: "profile", icon: User },
 ];
 
@@ -60,12 +62,13 @@ export default function StaffDock({ activeTab, replace = false }) {
               <div style={{
                 position: "absolute", top: -24, left: "50%", transform: "translateX(-50%)",
                 width: 58, height: 58, borderRadius: radius.pill,
-                background: colors.brand.gradient,
-                display: "flex", alignItems: "center", justifyContent: "center",
+                background: colors.yellow50,
+                display: "flex", alignItems: "flex-end", justifyContent: "center",
+                paddingBottom: 3, boxSizing: "border-box",
                 boxShadow: shadows.primary,
-                border: `3px solid ${colors.surface.card}`,
+                border: `3px solid ${colors.yellow500}`,
               }}>
-                <Icon size={24} strokeWidth={2.2} color={colors.text.onYellow} />
+                <MascotBox open={active} />
               </div>
               <span style={{
                 fontSize: 9.5, fontWeight: typography.weight.bold,
