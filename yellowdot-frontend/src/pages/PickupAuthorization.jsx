@@ -10,15 +10,18 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
-import pickupAuthorizationService from "../services/pickupAuthorizationService";
+import { CameraOff, Pencil, Phone, Plus, Search, ShieldAlert, Trash2, UserX, X } from "lucide-react";
+import pickupAuthorizationService, { pickupError } from "../services/pickupAuthorizationService";
 import { api } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { classesOf } from "../staffMobile/components/PhoneUI";
 import { PhoneAdults, PhoneChildren } from "../staffMobile/screens/PhonePickupPeople";
 import ChildFace from "../components/ui/ChildFace";
 import { Trans, useTranslation } from "react-i18next";
-import i18n from "../i18n";
 
+const GRID  = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-5";
+const LABEL = "block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5";
 const RELATIONS = ["Father","Mother","Grandmother","Grandfather","Uncle","Aunt","Driver","Guardian","Other"];
 
 // ── Image compression ─────────────────────────────────────────────
@@ -92,11 +95,24 @@ function ToastStack({ toasts, onDismiss }) {
   );
 }
 
+function useEscape(onClose) {
+  useEffect(() => {
+    const onKey = e => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+}
+
 // ── Add / Edit Modal ──────────────────────────────────────────────
 function PersonModal({ student, person, onSave, onClose, saving }) {
   const { t } = useTranslation("staff");
+  useEscape(onClose);
   const isEdit = !!person?.entryId;
   const fileInputRef = useRef(null);
+  // A parent's name and relation come from the child's record; the server
+  // refuses anything else, so the form does not offer it.
+  const locked     = isEdit && (person.isParent || person.isProtected);
+  const recordName = (locked && { Father: student?.father, Mother: student?.mother }[person.relation] || "").trim();
 
   const [form, setForm] = useState({
     pickupName: person?.pickupName || "",
@@ -104,7 +120,6 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
     mobile:     person?.mobile     || "",
     photoUrl:   person?.photoUrl   || "",
     emergency:  person?.emergency  || false,
-    status:     person?.status     || "Active",
   });
   const [photoPreview,  setPhotoPreview ] = useState(person?.photoUrl || "");
   const [photoLoading,  setPhotoLoading ] = useState(false);
@@ -152,19 +167,19 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
   }
 
   return (
-    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="pickup-form-title" className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[95vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div>
-            <h2 className="text-xl font-black text-gray-900">
+            <h2 id="pickup-form-title" className="text-xl font-black text-gray-900">
               {isEdit ? t("pickup.editTitle") : t("pickup.addTitle")}
             </h2>
             <p className="text-sm text-gray-500 mt-0.5">
               <Trans t={t} i18nKey="pickup.forChild" values={{ name: student?.name }} components={{ b: <span className="font-semibold text-yd-navy" /> }} />
             </p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 transition-colors font-bold">✕</button>
+          <button onClick={onClose} aria-label={t("form.cancel")} className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center text-gray-600 hover:bg-gray-200 transition-colors"><X size={16}/></button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
@@ -193,49 +208,57 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
                          bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors border border-blue-200">
               {photoPreview ? t("pickup.changePhoto") : t("pickup.uploadPhoto")}
             </button>
-            <input ref={fileInputRef} type="file" accept="image/*" capture="user"
+            <input ref={fileInputRef} type="file" accept="image/*"
               className="hidden" onChange={handleFileChange}/>
             {errors.photo && <p className="text-xs text-rose-500 font-medium">{errors.photo}</p>}
           </div>
 
+          {locked ? (
+            <div className="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3">
+              <p className="text-sm font-bold text-gray-900">{form.pickupName}</p>
+              <p className="text-sm text-gray-600">{t(`pickup.relations.${person.relation}`, person.relation)}</p>
+              <p className="text-xs text-gray-600 mt-2">{t("pickup.parentLocked")}</p>
+              {recordName && recordName !== form.pickupName && (
+                <button type="button" onClick={() => set("pickupName", recordName)}
+                  className="mt-2 text-sm font-bold text-yd-navy underline underline-offset-2">
+                  {t("pickup.useRecordName", { name: recordName })}
+                </button>
+              )}
+            </div>
+          ) : (<>
           {/* Name */}
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
-              {t("pickup.fullName")}
-            </label>
-            <input value={form.pickupName} onChange={e => set("pickupName", e.target.value)}
+            <label htmlFor="pickup-name" className={LABEL}>{t("pickup.fullName")}</label>
+            <input id="pickup-name" value={form.pickupName} onChange={e => set("pickupName", e.target.value)}
               placeholder={t("pickup.namePh")}
               className={`w-full border rounded-xl px-4 py-2.5 text-sm font-medium text-gray-800
                          focus:outline-none focus:ring-2 focus:ring-yd-navy/30 focus:border-yd-navy
                          ${errors.pickupName ? "border-rose-400 bg-rose-50" : "border-gray-200"}`}/>
-            {errors.pickupName && <p className="text-xs text-rose-500 mt-1">{errors.pickupName}</p>}
+            {errors.pickupName && <p className="text-xs text-rose-600 mt-1">{errors.pickupName}</p>}
           </div>
 
           {/* Relation */}
-          <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
-              {t("pickup.relation")}
-            </label>
+          <div role="group" aria-labelledby="pickup-relation">
+            <p id="pickup-relation" className={LABEL}>{t("pickup.relation")}</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {RELATIONS.map(r => (
-                <button key={r} type="button" onClick={() => set("relation", r)}
+                <button key={r} type="button" onClick={() => set("relation", r)} aria-pressed={form.relation === r}
                   className={`py-2 rounded-xl text-xs font-bold border transition-all
                     ${form.relation === r
                       ? "bg-yd-yellow text-yd-navy border-yd-yellow shadow-md"
-                      : "bg-gray-50 text-gray-600 border-gray-200 hover:border-gray-400"}`}>
+                      : "bg-gray-50 text-gray-700 border-gray-200 hover:border-gray-400"}`}>
                   {t(`pickup.relations.${r}`)}
                 </button>
               ))}
             </div>
-            {errors.relation && <p className="text-xs text-rose-500 mt-1">{errors.relation}</p>}
+            {errors.relation && <p className="text-xs text-rose-600 mt-1">{errors.relation}</p>}
           </div>
+          </>)}
 
           {/* Mobile */}
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
-              {t("pickup.mobileLabel")}
-            </label>
-            <input value={form.mobile} onChange={e => set("mobile", e.target.value.replace(/\D/g,"").slice(0,10))}
+            <label htmlFor="pickup-mobile" className={LABEL}>{t("pickup.mobileLabel")}</label>
+            <input id="pickup-mobile" type="tel" inputMode="numeric" value={form.mobile} onChange={e => set("mobile", e.target.value.replace(/\D/g,"").slice(0,10))}
               placeholder={t("pickup.mobilePh")}
               className={`w-full border rounded-xl px-4 py-2.5 text-sm font-medium text-gray-800
                          focus:outline-none focus:ring-2 focus:ring-yd-navy/30 focus:border-yd-navy
@@ -243,32 +266,11 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
             {errors.mobile && <p className="text-xs text-rose-500 mt-1">{errors.mobile}</p>}
           </div>
 
-          {/* Toggles */}
-          <div className="grid grid-cols-2 gap-3">
-            {/* Emergency toggle */}
-            <button type="button" onClick={() => set("emergency", !form.emergency)}
-              className={`flex items-center gap-2 px-3 py-3 rounded-xl border-2 text-sm font-bold transition-all
-                ${form.emergency
-                  ? "bg-amber-50 border-amber-400 text-amber-700"
-                  : "bg-gray-50 border-gray-200 text-gray-500 hover:border-gray-300"}`}>
-              <div className={`w-4 h-4 rounded border-2 flex items-center justify-center
-                ${form.emergency ? "bg-amber-400 border-amber-400" : "border-gray-300"}`}>
-                {form.emergency && <span className="text-white text-[10px] font-black">✓</span>}
-              </div>
-              {t("pickup.emergencyToggle")}
-            </button>
-
-            {/* Status toggle */}
-            <button type="button" onClick={() => set("status", form.status === "Active" ? "Inactive" : "Active")}
-              className={`flex items-center gap-2 px-3 py-3 rounded-xl border-2 text-sm font-bold transition-all
-                ${form.status === "Active"
-                  ? "bg-emerald-50 border-emerald-400 text-emerald-700"
-                  : "bg-gray-50 border-gray-200 text-gray-500"}`}>
-              <div className={`w-4 h-4 rounded-full border-2
-                ${form.status === "Active" ? "bg-emerald-400 border-emerald-400" : "border-gray-300"}`}/>
-              {form.status === "Active" ? t("pickup.active") : t("pickup.inactiveToggle")}
-            </button>
-          </div>
+          <label className="flex items-center gap-2.5 text-sm font-semibold text-gray-800 cursor-pointer">
+            <input type="checkbox" checked={form.emergency} onChange={e => set("emergency", e.target.checked)}
+              className="w-4 h-4 accent-yd-navy"/>
+            {t("pickup.emergency")}
+          </label>
 
           {/* Actions */}
           <div className="flex gap-3 pt-2">
@@ -276,7 +278,7 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
               className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold text-sm hover:bg-gray-50 transition-colors">
               {t("form.cancel")}
             </button>
-            <button type="submit" disabled={saving}
+            <button type="submit" disabled={saving || photoLoading}
               className="flex-1 py-3 rounded-xl bg-yd-yellow text-yd-navy font-black text-sm
                          hover:bg-yd-yellow-dark transition-colors disabled:opacity-60 disabled:cursor-not-allowed
                          shadow-yd flex items-center justify-center gap-2">
@@ -296,27 +298,25 @@ function PersonModal({ student, person, onSave, onClose, saving }) {
   );
 }
 
-// ── Delete Confirm Modal ──────────────────────────────────────────
-function DeleteConfirmModal({ person, onConfirm, onClose, deleting }) {
+// ── Confirm (remove, stop pickup, allow pickup) ───────────────────
+function ConfirmModal({ title, body, confirmLabel, danger, busy, onConfirm, onClose }) {
   const { t } = useTranslation("staff");
+  useEscape(onClose);
   return (
-    <div className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center">
-        <div className="text-5xl mb-4">🗑️</div>
-        <h2 className="text-xl font-black text-gray-900 mb-2">{t("pickup.removeTitle")}</h2>
-        <p className="text-gray-500 text-sm mb-6 leading-relaxed">
-          <Trans t={t} i18nKey="pickup.removeBody" values={{ name: person?.pickupName }} components={{ b: <span className="font-bold text-gray-800" /> }} />
-        </p>
+    <div role="alertdialog" aria-modal="true" aria-labelledby="pickup-confirm-title"
+      className="yd-sheet-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-7">
+        <h2 id="pickup-confirm-title" className="text-lg font-black text-gray-900 mb-2">{title}</h2>
+        <p className="text-gray-600 text-sm mb-6 leading-relaxed">{body}</p>
         <div className="flex gap-3">
-          <button onClick={onClose}
-            className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-600 font-bold text-sm hover:bg-gray-50">
+          <button onClick={onClose} autoFocus
+            className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50">
             {t("form.cancel")}
           </button>
-          <button onClick={onConfirm} disabled={deleting}
-            className="flex-1 py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-black text-sm
-                       transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
-            {deleting ? <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"/> : null}
-            {t("pickup.removeBtn")}
+          <button onClick={onConfirm} disabled={busy}
+            className={`flex-1 py-3 rounded-xl font-black text-sm transition-colors disabled:opacity-60
+              ${danger ? "bg-rose-600 hover:bg-rose-700 text-white" : "bg-yd-yellow hover:bg-yd-yellow-dark text-yd-navy"}`}>
+            {confirmLabel}
           </button>
         </div>
       </div>
@@ -324,112 +324,81 @@ function DeleteConfirmModal({ person, onConfirm, onClose, deleting }) {
   );
 }
 
-// ── Pickup Person Card ────────────────────────────────────────────
-function PersonCard({ person, onEdit, onDelete }) {
-  const statusColor = person.status === "Active"
-    ? "bg-emerald-100 text-emerald-700 border-emerald-200"
-    : "bg-gray-100 text-gray-500 border-gray-200";
-
-  const isProtected = person.isProtected;
-  const isParent    = person.isParent;
+// ── Pickup Person Card (desktop) ──────────────────────────────────
+function PersonCard({ person, onEdit, onToggle, onDelete }) {
+  const allowed = person.status === "Active";
+  const action  = "flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-bold rounded-xl border border-gray-200 transition-colors";
 
   return (
-    <div className={`relative bg-white rounded-2xl border-2 shadow-sm hover:shadow-md transition-all p-5
-      ${isProtected ? "border-yellow-200" : person.status === "Active" ? "border-gray-100" : "border-gray-200 opacity-70"}
-      ${person.emergency ? "ring-2 ring-amber-300 ring-offset-1" : ""}`}>
-
-      {/* Emergency badge */}
-      {person.emergency && (
-        <div className="absolute -top-2.5 left-4 px-2.5 py-0.5 bg-amber-400 text-amber-900 text-[10px] font-black rounded-full shadow-sm">
-          🚨 EMERGENCY
-        </div>
-      )}
-
-      {/* Protected badge */}
-      {isProtected && (
-        <div className="absolute -top-2.5 right-4 px-2.5 py-0.5 bg-yellow-400 text-yellow-900 text-[10px] font-black rounded-full shadow-sm">
-          🛡️ Protected
-        </div>
-      )}
-
+    <div className={`flex flex-col rounded-2xl border shadow-sm p-5 ${allowed ? "bg-white border-gray-200" : "bg-gray-50 border-gray-300"}`}>
       <div className="flex items-start gap-4">
-        {/* Photo */}
-        <div className="flex-shrink-0">
-          {person.photoUrl ? (
-            <img src={person.photoUrl} alt={person.pickupName}
-              className={`w-16 h-16 rounded-2xl object-cover border-2 shadow-sm ${
-                isProtected ? "border-yellow-200" : "border-gray-100"
-              }`}/>
-          ) : (
-            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center border-2
-                            ${isProtected
-                              ? "bg-gradient-to-br from-yellow-100 to-amber-200 border-yellow-200"
-                              : "bg-gradient-to-br from-blue-100 to-indigo-200 border-gray-100"}`}>
-              <span className={`text-xl font-black ${isProtected ? "text-yellow-700" : "text-yd-navy/50"}`}>
-                {initials(person.pickupName)}
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h3 className="font-black text-gray-900 text-base leading-tight truncate">{person.pickupName}</h3>
-              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                <p className="text-sm text-gray-500 font-medium">{person.relation}</p>
-                {isParent && (
-                  <span className="text-[10px] font-bold bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded-full border border-blue-100">
-                    Parent
-                  </span>
-                )}
-              </div>
-              {person.mobile && (
-                <p className="text-xs text-gray-400 mt-1 font-mono">📞 {person.mobile}</p>
-              )}
-              {isParent && (
-                <div className="flex gap-1 mt-1.5 flex-wrap">
-                  <span className="text-[10px] font-bold bg-green-50 text-green-600 px-1.5 py-0.5 rounded-full">✓ Default</span>
-                  <span className="text-[10px] font-bold bg-green-50 text-green-600 px-1.5 py-0.5 rounded-full">✓ Verified</span>
-                </div>
-              )}
-            </div>
-            {/* Status chip */}
-            <span className={`flex-shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border ${statusColor}`}>
-              {person.status}
-            </span>
+        {person.photoUrl ? (
+          <img src={person.photoUrl} alt={person.pickupName}
+            className={`w-20 h-20 flex-shrink-0 rounded-2xl object-cover border border-gray-200 ${allowed ? "" : "grayscale"}`}/>
+        ) : (
+          <div className="w-20 h-20 flex-shrink-0 rounded-2xl flex items-center justify-center bg-gray-100 border border-gray-200">
+            <span className="text-xl font-black text-gray-500">{initials(person.pickupName)}</span>
           </div>
+        )}
+
+        <div className="flex-1 min-w-0">
+          <h3 className="font-black text-gray-900 text-base leading-tight break-words">{person.pickupName}</h3>
+          <p className="text-sm text-gray-600 mt-0.5">
+            {person.relation}{person.emergency && " · Emergency contact"}
+          </p>
+          {person.mobile ? (
+            <a href={`tel:${person.mobile}`}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-yd-navy hover:underline mt-1">
+              <Phone size={14} aria-hidden="true"/>{person.mobile}
+            </a>
+          ) : <p className="text-sm text-gray-600 mt-1">No mobile number</p>}
+          {!allowed && (
+            <p className="flex items-center gap-1.5 text-sm font-bold text-rose-700 mt-1.5">
+              <ShieldAlert size={14} aria-hidden="true"/>Not allowed to collect
+            </p>
+          )}
+          {allowed && !person.photoUrl && (
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-800 mt-1.5">
+              <CameraOff size={14} aria-hidden="true"/>No photo
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Actions */}
       {(onEdit || onDelete) && (
-        <div className="flex gap-2 mt-4">
+        <div className="flex gap-2 pt-4 mt-auto">
           {onEdit && (
-            <button onClick={() => onEdit(person)}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-bold
-                         text-yd-navy bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors border border-blue-100">
-              ✏️ Edit
+            <button onClick={() => onEdit(person)} className={`${action} flex-1 text-gray-800 hover:bg-gray-100`}>
+              <Pencil size={14} aria-hidden="true"/>Edit
             </button>
           )}
-          {/* Delete blocked for protected (Father/Mother) records */}
-          {onDelete && !isProtected && (
-            <button onClick={() => onDelete(person)}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-bold
-                         text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors border border-rose-100">
-              🗑️ Remove
+          {onToggle && (
+            <button onClick={() => onToggle(person)}
+              className={`${action} flex-1 whitespace-nowrap ${allowed ? "text-rose-700 hover:bg-rose-50" : "text-emerald-800 hover:bg-emerald-50"}`}>
+              {allowed ? "Stop pickup" : "Allow pickup"}
             </button>
           )}
-          {onDelete && isProtected && (
-            <div className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-bold
-                            text-gray-400 bg-gray-50 rounded-xl border border-gray-100 cursor-not-allowed"
-                 title="Father and Mother are protected records. Disable them instead of deleting.">
-              🔒 Cannot Delete
-            </div>
+          {/* A parent is never removed, only stopped. */}
+          {onDelete && !person.isProtected && (
+            <button onClick={() => onDelete(person)} aria-label={`Remove ${person.pickupName}`} title="Remove"
+              className={`${action} text-rose-700 hover:bg-rose-50`}>
+              <Trash2 size={16} aria-hidden="true"/>
+            </button>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function LoadFailed({ children, onRetry }) {
+  return (
+    <div role="alert" className="flex flex-col items-center justify-center text-center py-16 px-4">
+      <p className="text-base font-bold text-gray-900 mb-1">{children}</p>
+      <p className="text-sm text-gray-600 mb-5">Check the internet connection and try again.</p>
+      <button onClick={onRetry} className="px-5 py-2.5 rounded-xl bg-yd-yellow text-yd-navy font-bold text-sm hover:bg-yd-yellow-dark">
+        Try again
+      </button>
     </div>
   );
 }
@@ -451,29 +420,39 @@ export default function PickupAuthorization() {
   // Students
   const [students,        setStudents       ] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(true);
+  const [studentsFailed,  setStudentsFailed ] = useState(false);
   const [studentSearch,   setStudentSearch  ] = useState("");
-  const [deskStudent,     setSelectedStudent] = useState(null);
+  const [classFilter,     setClassFilter    ] = useState("");
+  // Per child: { active, noPhoto }. Null until it loads, or if it fails.
+  const [summary,         setSummary        ] = useState(null);
+  const [deskId,          setDeskId         ] = useState(null);
 
   // On a phone the child is in the address (?student=…), so the list and one
   // child's people are two screens and Back goes from one to the other.
   const isMobile = useIsMobile();
   const [params, setParams] = useSearchParams();
-  const phoneStudent = isMobile && students.find(s => String(s.Student_ID || s.id) === params.get("student"));
-  const selectedStudent = !isMobile ? deskStudent : !phoneStudent ? null : {
-    id:   phoneStudent.Student_ID || phoneStudent.id,
-    name: phoneStudent.Student_Name || phoneStudent.name,
-    cls:  phoneStudent.Class || phoneStudent.class,
+  const chosenId = isMobile ? params.get("student") : deskId;
+  const chosen   = students.find(s => String(s.Student_ID || s.id) === String(chosenId));
+  const selectedStudent = !chosen ? null : {
+    id:     chosen.Student_ID || chosen.id,
+    name:   chosen.Student_Name || chosen.name,
+    cls:    chosen.Class || chosen.class,
+    father: chosen.Father_Name,
+    mother: chosen.Mother_Name,
   };
   const selectedId = selectedStudent?.id;
 
   // Pickup persons
   const [persons,        setPersons       ] = useState([]);
   const [personsLoading, setPersonsLoading] = useState(false);
+  const [personsFailed,  setPersonsFailed ] = useState(false);
 
   // Modal state
   const [modalOpen,   setModalOpen  ] = useState(false);
   const [editPerson,  setEditPerson ] = useState(null);
   const [deletePerson,setDeletePerson]= useState(null);
+  const [togglePerson,setTogglePerson]= useState(null);
+  const [toggling,    setToggling   ] = useState(false);
   const [saving,      setSaving     ] = useState(false);
   const [deleting,    setDeleting   ] = useState(false);
 
@@ -483,8 +462,7 @@ export default function PickupAuthorization() {
   }, []);
 
   // ── Load students ───────────────────────────────────────────────
-  useEffect(() => {
-    setStudentsLoading(true);
+  const loadStudents = useCallback(() => {
     api.get("/students")
       .then(r => r.data)
       .then(data => {
@@ -493,18 +471,21 @@ export default function PickupAuthorization() {
           s => (s.Status || s.status || "Active") === "Active"
         );
         setStudents(list);
-        if (list.length > 0 && !deskStudent) {
-          const first = list[0];
-          setSelectedStudent({
-            id:   first.Student_ID || first.id,
-            name: first.Student_Name || first.name,
-            cls:  first.Class || first.class,
-          });
-        }
+        if (list.length > 0) setDeskId(id => id ?? (list[0].Student_ID || list[0].id));
       })
-      .catch(() => toast.error(i18n.t("staff:pickup.studentsFailed")))
+      .catch(() => { if (mountedRef.current) setStudentsFailed(true); })
       .finally(() => { if (mountedRef.current) setStudentsLoading(false); });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { loadStudents(); }, [loadStudents]);
+  const retryStudents = () => { setStudentsLoading(true); setStudentsFailed(false); loadStudents(); };
+
+  useEffect(() => {
+    if (isMobile) return;
+    pickupAuthorizationService.getSummary()
+      .then(r => { if (mountedRef.current) setSummary(prev => ({ ...r.summary, ...prev })); })
+      .catch(() => {});   // the list still works without the photo marks
+  }, [isMobile]);
 
   // ── Load pickup persons for selected student ────────────────────
   const wantedRef = useRef(null);
@@ -512,17 +493,23 @@ export default function PickupAuthorization() {
     // Never leave one child's people on screen under another child's name.
     if (wantedRef.current !== studentId) setPersons([]);
     wantedRef.current = studentId;
+    setPersonsFailed(false);
     if (!studentId) return;
     setPersonsLoading(true);
     try {
       const result = await pickupAuthorizationService.getPersons({ studentId });
-      if (mountedRef.current && wantedRef.current === studentId) setPersons(result.entries || []);
-    } catch (e) {
-      if (mountedRef.current) toast.error(i18n.t("staff:pickup.peopleFailed"));
+      if (!mountedRef.current) return;
+      const people = result.entries || [];
+      const active = people.filter(p => p.status === "Active");
+      setSummary(prev => ({ ...prev, [studentId]: { active: active.length, noPhoto: active.filter(p => !p.photoUrl).length } }));
+      if (wantedRef.current === studentId) setPersons(people);
+    } catch {
+      // Must not look like an empty list: "nobody may collect" is a different fact.
+      if (mountedRef.current && wantedRef.current === studentId) { setPersons([]); setPersonsFailed(true); }
     } finally {
       if (mountedRef.current && wantedRef.current === studentId) setPersonsLoading(false);
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     loadPersons(selectedId);
@@ -560,7 +547,7 @@ export default function PickupAuthorization() {
       setEditPerson(null);
       await loadPersons(selectedStudent.id);
     } catch (e) {
-      toast.error(e.message || t("pickup.saveFailed"));
+      toast.error(pickupError(e, t("pickup.saveFailed")));
     } finally {
       if (mountedRef.current) setSaving(false);
     }
@@ -586,17 +573,51 @@ export default function PickupAuthorization() {
       if (code === "PROTECTED_RECORD") {
         toast.error(t("pickup.protectedErr"));
       } else {
-        toast.error(e.message || t("pickup.removeFailed"));
+        toast.error(pickupError(e, t("pickup.removeFailed")));
       }
     } finally {
       if (mountedRef.current) setDeleting(false);
     }
   };
 
-  // ── Stats ───────────────────────────────────────────────────────
-  const activeCount     = persons.filter(p => p.status === "Active").length;
-  const emergencyCount  = persons.filter(p => p.emergency).length;
-  const inactiveCount   = persons.filter(p => p.status === "Inactive").length;
+  // ── Stop / allow pickup ─────────────────────────────────────────
+  const handleToggle = async () => {
+    const stopping = togglePerson.status === "Active";
+    setToggling(true);
+    try {
+      await pickupAuthorizationService.updatePerson(togglePerson.entryId, { status: stopping ? "Inactive" : "Active" });
+      toast.success(t(stopping ? "pickup.stopped" : "pickup.allowed", { name: togglePerson.pickupName }));
+      setTogglePerson(null);
+      await loadPersons(selectedStudent?.id);
+    } catch (e) {
+      toast.error(pickupError(e, t("pickup.saveFailed")));
+    } finally {
+      if (mountedRef.current) setToggling(false);
+    }
+  };
+
+  const closeForm   = useCallback(() => { setModalOpen(false); setEditPerson(null); }, []);
+  const closeDelete = useCallback(() => setDeletePerson(null), []);
+  const closeToggle = useCallback(() => setTogglePerson(null), []);
+  const openAdd     = perm.create ? () => { setEditPerson(null); setModalOpen(true); } : null;
+  const openEdit    = perm.edit   ? p => { setEditPerson(p); setModalOpen(true); } : null;
+  const openToggle  = perm.edit   ? setTogglePerson : null;
+  const stopping    = togglePerson?.status === "Active";
+
+  // ── Counts ──────────────────────────────────────────────────────
+  const allowedCount = persons.filter(p => p.status === "Active").length;
+  const noPhotoCount = persons.filter(p => p.status === "Active" && !p.photoUrl).length;
+  const stoppedCount = persons.length - allowedCount;
+
+  const deskRows = filteredStudents.filter(s => !classFilter || (s.Class || s.class) === classFilter);
+  // A child not in the summary has never been opened: the parents named on their
+  // record are added then, without photos.
+  const markFor = (sid, s) => {
+    if (!summary) return null;
+    const { active, noPhoto } = summary[sid] || { active: +!!(s.Father_Name || s.Mother_Name), noPhoto: 1 };
+    if (!active) return { Icon: UserX, text: "No one can collect", color: "text-rose-700" };
+    return noPhoto ? { Icon: CameraOff, text: "Adult without a photo", color: "text-amber-700" } : null;
+  };
 
   return (
     <div className={isMobile ? undefined : "flex h-full bg-gray-50 overflow-hidden"}>
@@ -608,177 +629,147 @@ export default function PickupAuthorization() {
           student={selectedStudent}
           person={editPerson}
           onSave={handleSave}
-          onClose={() => { setModalOpen(false); setEditPerson(null); }}
+          onClose={closeForm}
           saving={saving}
         />
       )}
       {deletePerson && (
-        <DeleteConfirmModal
-          person={deletePerson}
-          onConfirm={handleDelete}
-          onClose={() => setDeletePerson(null)}
-          deleting={deleting}
+        <ConfirmModal
+          danger busy={deleting} onConfirm={handleDelete} onClose={closeDelete}
+          title={t("pickup.removeTitle")} confirmLabel={t("pickup.removeBtn")}
+          body={<Trans t={t} i18nKey="pickup.removeBody" values={{ name: deletePerson.pickupName }} components={{ b: <b /> }} />}
+        />
+      )}
+      {togglePerson && (
+        <ConfirmModal
+          danger={stopping} busy={toggling} onConfirm={handleToggle} onClose={closeToggle}
+          title={t(stopping ? "pickup.stopTitle" : "pickup.allowTitle", { name: togglePerson.pickupName })}
+          body={t(stopping ? "pickup.stopBody" : "pickup.allowBody", { child: selectedStudent?.name })}
+          confirmLabel={t(stopping ? "pickup.stop" : "pickup.allow")}
         />
       )}
 
       {isMobile ? (selectedStudent ? (
         <PhoneAdults
           child={selectedStudent} loading={personsLoading} people={persons}
-          onAdd={perm.create ? () => { setEditPerson(null); setModalOpen(true); } : null}
-          onEdit={perm.edit ? p => { setEditPerson(p); setModalOpen(true); } : null}
+          failed={personsFailed} onRetry={() => loadPersons(selectedId)}
+          onAdd={openAdd} onEdit={openEdit} onToggle={openToggle}
           onRemove={perm.approve ? setDeletePerson : null}
         />
       ) : (
         <PhoneChildren
-          loading={studentsLoading} students={filteredStudents} allStudents={students}
+          loading={studentsLoading} failed={studentsFailed} onRetry={retryStudents} students={filteredStudents} allStudents={students}
           search={studentSearch} onSearch={setStudentSearch}
           onOpen={id => setParams({ student: id })}
         />
       )) : (<>
-      {/* -- Sidebar ------------------------------------------------- */}
-      <div className="w-[240px] flex-shrink-0 bg-white border-r border-gray-100 flex flex-col h-full">
-
-        {/* Student search */}
-        <div className="p-3 border-b border-gray-100 flex-shrink-0">
-          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1 mb-2">Students</p>
-          <input
-            value={studentSearch}
-            onChange={e => setStudentSearch(e.target.value)}
-            placeholder="🔍 Search students…"
-            className="w-full text-xs border border-gray-200 rounded-xl px-3 py-2 text-gray-700
-                       focus:outline-none focus:ring-2 focus:ring-blue-900/20 focus:border-yd-navy"/>
+      {/* -- Children ------------------------------------------------ */}
+      <div className="w-[264px] flex-shrink-0 bg-white border-r border-gray-200 flex flex-col h-full">
+        <div className="p-3 border-b border-gray-200 flex-shrink-0 space-y-2">
+          <div className="relative">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true"/>
+            <input
+              value={studentSearch}
+              onChange={e => setStudentSearch(e.target.value)}
+              placeholder="Search name or ID" aria-label="Search children"
+              className="w-full text-sm border border-gray-300 rounded-xl pl-9 pr-3 py-2 text-gray-800
+                         focus:outline-none focus:ring-2 focus:ring-yd-navy/20 focus:border-yd-navy"/>
+          </div>
+          <select value={classFilter} onChange={e => setClassFilter(e.target.value)} aria-label="Class"
+            className="w-full text-sm border border-gray-300 rounded-xl px-3 py-2 text-gray-800 bg-white
+                       focus:outline-none focus:ring-2 focus:ring-yd-navy/20 focus:border-yd-navy">
+            <option value="">All classes</option>
+            {classesOf(students).map(cl => <option key={cl} value={cl}>{cl}</option>)}
+          </select>
         </div>
 
-        {/* Student list */}
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
           {studentsLoading ? (
             [...Array(5)].map((_, i) => (
               <div key={i} className="h-12 rounded-xl bg-gray-100 animate-pulse mx-1 mb-1"/>
             ))
-          ) : filteredStudents.length === 0 ? (
-            <p className="text-center text-gray-400 text-xs py-8">No students found.</p>
-          ) : filteredStudents.map(s => {
+          ) : studentsFailed ? (
+            <LoadFailed onRetry={retryStudents}>Couldn't load the children</LoadFailed>
+          ) : deskRows.length === 0 ? (
+            <p className="text-center text-gray-600 text-sm py-8">No children found.</p>
+          ) : deskRows.map(s => {
             const sid  = s.Student_ID || s.id;
             const name = s.Student_Name || s.name;
-            const cls  = s.Class || s.class;
-            const sel  = selectedStudent?.id === sid;
+            const sel  = selectedId === sid;
+            const mark = markFor(sid, s);
             return (
-              <button key={sid}
-                onClick={() => setSelectedStudent({ id: sid, name, cls })}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all
-                  ${sel ? "bg-yd-yellow text-yd-navy shadow-md" : "text-gray-700 hover:bg-gray-50"}`}>
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black flex-shrink-0
-                  ${sel ? "bg-white/40 text-yd-navy" : "bg-blue-100 text-yd-navy"}`}>
+              <button key={sid} onClick={() => setDeskId(sid)} aria-current={sel || undefined}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors
+                  ${sel ? "bg-yd-yellow" : "hover:bg-gray-100"}`}>
+                <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-xs font-black flex-shrink-0 text-yd-navy
+                  ${sel ? "bg-white/40" : "bg-gray-100"}`}>
                   <ChildFace photo={s.Profile_Image}>{initials(name)}</ChildFace>
                 </div>
-                <div className="min-w-0">
-                  <p className={`text-xs font-bold truncate ${sel ? "text-yd-navy" : "text-gray-800"}`}>{name}</p>
-                  <p className={`text-[10px] ${sel ? "text-yd-navy/70" : "text-gray-400"}`}>{cls} · {sid}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold truncate text-gray-900" title={name}>{name}</p>
+                  <p className={`text-xs truncate ${sel ? "text-yd-navy" : "text-gray-600"}`}>{s.Class || s.class} · {sid}</p>
                 </div>
+                {mark && (
+                  <span title={mark.text} className={`relative flex-shrink-0 ${sel ? "text-yd-navy" : mark.color}`}>
+                    <mark.Icon size={15} aria-hidden="true"/><span className="sr-only">{mark.text}</span>
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* ── Main content ─────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-
-        {/* Header */}
-        <div className="bg-white border-b border-gray-100 px-8 py-5 flex items-center justify-between flex-shrink-0 shadow-sm">
-          <div>
-            {selectedStudent ? (
-              <>
-                <h2 className="text-2xl font-black text-gray-900">
-                  {selectedStudent.name}
-                </h2>
-                <p className="text-gray-500 text-sm mt-0.5">
-                  {selectedStudent.cls} · ID: {selectedStudent.id} · Authorized Pickup Persons
-                </p>
-              </>
-            ) : (
-              <h2 className="text-2xl font-black text-gray-900">Pickup Authorization</h2>
+      {/* ── Who can collect this child ───────────────────────────── */}
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        <div className="bg-white border-b border-gray-200 px-8 py-5 flex items-center justify-between gap-4 flex-shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-2xl font-black text-gray-900 truncate">
+              {selectedStudent ? `Who can collect ${selectedStudent.name}` : "Pickup Authorization"}
+            </h2>
+            {selectedStudent && (
+              <p className="text-gray-600 text-sm mt-0.5">
+                {selectedStudent.cls} · {selectedStudent.id}
+                {!personsLoading && !personsFailed && persons.length > 0 && (<>
+                  {" · "}<b className="text-gray-900">{allowedCount} can collect</b>
+                  {noPhotoCount > 0 && <span className="font-semibold text-amber-800"> · {noPhotoCount} without a photo</span>}
+                  {stoppedCount > 0 && <span className="font-semibold text-rose-700"> · {stoppedCount} not allowed</span>}
+                </>)}
+              </p>
             )}
           </div>
-          {selectedStudent && perm.create && (
-            <button
-              onClick={() => { setEditPerson(null); setModalOpen(true); }}
-              className="flex items-center gap-2 px-5 py-2.5 bg-yd-yellow text-yd-navy font-bold text-sm
-                         rounded-xl hover:bg-yd-yellow-dark transition-colors shadow-yd active:scale-95">
-              + Add Person
+          {selectedStudent && openAdd && (
+            <button onClick={openAdd}
+              className="flex flex-shrink-0 items-center gap-2 px-5 py-2.5 bg-yd-yellow text-yd-navy font-bold text-sm
+                         rounded-xl hover:bg-yd-yellow-dark transition-colors shadow-yd">
+              <Plus size={16} aria-hidden="true"/>Add person
             </button>
           )}
         </div>
 
-        {/* Stats bar */}
-        {selectedStudent && !personsLoading && (
-          <div className="bg-white border-b border-gray-100 px-8 py-3 flex items-center gap-6 flex-shrink-0">
-            <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-emerald-400"/>
-              <span className="text-sm font-semibold text-gray-600">
-                <span className="text-emerald-600 font-black">{activeCount}</span> Active
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-amber-400"/>
-              <span className="text-sm font-semibold text-gray-600">
-                <span className="text-amber-600 font-black">{emergencyCount}</span> Emergency
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-gray-300"/>
-              <span className="text-sm font-semibold text-gray-600">
-                <span className="text-gray-500 font-black">{inactiveCount}</span> Inactive
-              </span>
-            </div>
-            {persons.length === 0 && (
-              <div className="ml-auto flex items-center gap-1.5 text-amber-600 text-sm font-semibold">
-                ⚠️ No authorized persons — add one for safe pickup verification
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Persons grid */}
         <div className="flex-1 overflow-y-auto p-8">
           {!selectedStudent ? (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-              <div className="text-6xl mb-4">👈</div>
-              <h3 className="text-xl font-black text-gray-700 mb-2">Select a Student</h3>
-              <p className="text-gray-400 text-sm max-w-xs leading-relaxed">
-                Choose a student from the sidebar to manage their authorized pickup persons.
-              </p>
-            </div>
-          ) : personsLoading ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-5">
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="h-48 rounded-2xl bg-white border border-gray-100 animate-pulse shadow-sm"/>
+            !studentsLoading && !studentsFailed && <p className="text-center text-gray-600 text-sm py-16">Choose a child to see who can collect them.</p>
+          ) : personsFailed ? (
+            <LoadFailed onRetry={() => loadPersons(selectedId)}>{`Couldn't load who can collect ${selectedStudent.name}`}</LoadFailed>
+          ) : personsLoading && persons.length === 0 ? (
+            <div className={GRID}>
+              {[...Array(2)].map((_, i) => (
+                <div key={i} className="h-44 rounded-2xl bg-white border border-gray-200 animate-pulse"/>
               ))}
             </div>
           ) : persons.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center py-20">
-              <div className="w-24 h-24 rounded-3xl bg-blue-50 flex items-center justify-center mb-5 text-4xl">🔐</div>
-              <h3 className="text-xl font-black text-gray-700 mb-2">No Authorized Persons</h3>
-              <p className="text-gray-400 text-sm max-w-sm leading-relaxed mb-6">
-                No pickup persons are authorized for <strong>{selectedStudent.name}</strong> yet.
-                Add trusted adults who are allowed to pick up this student.
+            <div className="text-center py-16">
+              <h3 className="text-lg font-black text-gray-900 mb-1">No one can collect {selectedStudent.name} yet</h3>
+              <p className="text-gray-600 text-sm">
+                {openAdd ? "Use Add person to list the adults who may collect them." : "Ask an admin to add the adults who may collect them."}
               </p>
-              <button
-                onClick={() => { setEditPerson(null); setModalOpen(true); }}
-                className="flex items-center gap-2 px-6 py-3 bg-yd-yellow text-yd-navy font-bold text-sm
-                           rounded-xl hover:bg-yd-yellow-dark transition-colors shadow-yd">
-                + Add First Pickup Person
-              </button>
             </div>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-5">
+            <div className={GRID}>
               {persons.map(person => (
-                <PersonCard
-                  key={person.entryId}
-                  person={person}
-                  onEdit={perm.edit ? p => { setEditPerson(p); setModalOpen(true); } : null}
-                  onDelete={perm.approve ? p => setDeletePerson(p) : null}
-                />
+                <PersonCard key={person.entryId} person={person}
+                  onEdit={openEdit} onToggle={openToggle} onDelete={perm.approve ? setDeletePerson : null}/>
               ))}
             </div>
           )}
