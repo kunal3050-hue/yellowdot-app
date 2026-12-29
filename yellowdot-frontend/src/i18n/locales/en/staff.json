@@ -161,7 +161,9 @@
     "woke": "{{name}} woke up",
     "sleptFor": "Slept {{d}}",
     "medicineGiven": "{{name}} — medicine given",
-    "medicineNotGiven": "{{name}} — medicine not given"
+    "medicineNotGiven": "{{name}} — medicine not given",
+    "visitorArrived": "Visitor {{name}} arrived",
+    "visitorLeft": "Visitor {{name}} left"
   },
   "care": {
     "layout": "Module layout",
