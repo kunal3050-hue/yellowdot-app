@@ -95,3 +95,37 @@ test("admission photos are kept", run(async () => {
   const mother = (await list())[1];
   assert.deepEqual([mother.photoUrl, mother.mobile], ["data:x", "9000000001"]);
 }));
+
+test("a parent's card cannot be turned into someone else", run(async () => {
+  const father = (await list())[0];
+  const put = (body) => call(ctrl.updatePickupPerson, { params: { id: father.entryId }, body });
+  assert.equal((await put({ pickupName: "Stranger" })).code, 403);
+  assert.equal((await put({ relation: "Uncle" })).code, 403);
+  assert.deepEqual([(await list())[0].pickupName, (await list())[0].relation], ["Raj", "Father"]);
+  // The phone's form sends every field back, unchanged ones included.
+  assert.equal((await put({ pickupName: "Raj", relation: "Father", mobile: "9000000002" })).code, 200);
+  assert.equal((await list())[0].mobile, "9000000002");
+}));
+
+test("a parent's card takes the name on the child's record", run(async (fake) => {
+  seedPerson(fake, { pickupName: "Lata old", isParent: true, isProtected: true });
+  const put = (body) => call(ctrl.updatePickupPerson, { params: { id: "P1" }, body });
+  assert.equal((await put({ pickupName: "Raj" })).code, 403, "not the other parent's name");
+  assert.equal((await put({ pickupName: "Lata" })).code, 200);
+  assert.equal(fake.all("pickupLogs").find(p => p.entryId === "P1").pickupName, "Lata");
+}));
+
+test("anyone who is not a parent can still be renamed", run(async (fake) => {
+  seedPerson(fake, { pickupName: "Ramu", relation: "Driver" });
+  const res = await call(ctrl.updatePickupPerson, { params: { id: "P1" }, body: { pickupName: "Ramesh", relation: "Uncle" } });
+  assert.equal(res.code, 200);
+}));
+
+test("the summary counts who may collect and who has no photo, for this school only", run(async (fake) => {
+  seedPerson(fake);
+  fake.seed("pickupLogs", "P2", { entryId: "P2", type: "authorization", studentId: "YD1", pickupName: "A", photoUrl: "data:x", status: "Active", schoolId: "school-A", centerId: "c1" });
+  fake.seed("pickupLogs", "P3", { entryId: "P3", type: "authorization", studentId: "YD1", pickupName: "B", status: "Inactive", schoolId: "school-A", centerId: "c1" });
+  fake.seed("pickupLogs", "P4", { entryId: "P4", type: "authorization", studentId: "ZZ1", pickupName: "C", status: "Active", schoolId: "school-B", centerId: "c9" });
+  const res = await call(ctrl.getPickupSummary);
+  assert.deepEqual(res.body.summary, { YD1: { active: 2, noPhoto: 1 } });
+}));
