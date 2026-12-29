@@ -101,6 +101,7 @@ const Events              = lazy(() => import("./pages/Events"));
 const PTM                 = lazy(() => import("./pages/PTM"));
 const Incidents           = lazy(() => import("./pages/Incidents"));
 const Visitors            = lazy(() => import("./pages/visitors/Visitors"));
+const MyVisitors          = lazy(() => import("./pages/visitors/MyVisitors"));
 const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms"));
 const HomeActivities      = lazy(() => import("./pages/homeActivities/HomeActivities"));
 const LessonPlans         = lazy(() => import("./pages/lessonPlans/LessonPlans"));
@@ -760,6 +761,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="incidents">
                   <MainLayout><Incidents /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* The visitors who came to see me: any staff, like /notifications. */}
+            <Route
+              path="/my-visitors"
+              element={
+                <ProtectedRoute routeKey="profile">
+                  <MainLayout><MyVisitors /></MainLayout>
                 </ProtectedRoute>
               }
             />

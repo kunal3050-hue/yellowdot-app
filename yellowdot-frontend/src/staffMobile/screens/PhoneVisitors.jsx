@@ -9,10 +9,10 @@ import { CalendarPlus, ChevronRight, UserPlus } from "lucide-react";
 import { MobileBarActions } from "../components/MobileBar";
 import { Avatar, BarButton, Chip, Empty, GhostList, PhoneTools, Problem, Sheet, useSearch } from "../components/PhoneUI";
 import { STATUS } from "../../pages/visitors/visitorMeta";
-import { typeName, whenText, since } from "../visitorWords";
+import { typeName, whenText, since, dayName } from "../visitorWords";
 import { useTranslation } from "react-i18next";
 
-function Detail({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, onClose }) {
+function Detail({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, onRemark, onClose }) {
   const { t } = useTranslation("staff");
   const parts = [
     [t("visitors.purpose"), v.purpose],
@@ -25,6 +25,7 @@ function Detail({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, on
     [t("visitors.notes"), v.notes],
     [t("visitors.signedInBy"), v.signedInByName],
     [t("visitors.signedOutBy"), v.signedOutByName],
+    [t("visitorRemarks.heading"), v.remarks && `${v.remarks} (${v.remarksByName})`],
   ].filter(([, text]) => text);
   const close = fn => () => { onClose(); fn(v); };
 
@@ -32,7 +33,7 @@ function Detail({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, on
     <Sheet title={v.name} onClose={onClose}>
       <div className="pu-body">
         {v.company && <p><b>{v.company}</b></p>}
-        <p>{whenText(t, v, today)}{v.status === "on_site" ? t("visitors.hereFor", { d: since(v.signedInAt, now) }) : ""}</p>
+        <p>{v.status === "signed_out" && v.day !== today ? `${dayName(v.day)}, ` : ""}{whenText(t, v, today)}{v.status === "on_site" ? t("visitors.hereFor", { d: since(v.signedInAt, now) }) : ""}</p>
         {parts.map(([title, text]) => <div key={title}><h3>{title}</h3><p>{text}</p></div>)}
       </div>
       {v.status === "on_site" && (
@@ -41,6 +42,7 @@ function Detail({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, on
           <button className="pu-item" onClick={close(onEdit)}>{t("visitors.editDetails")}</button>
         </>
       )}
+      {v.canRemark && <button className={`pu-item${v.status === "on_site" ? "" : " pu-item--refresh"}`} onClick={close(onRemark)}>{t("visitorRemarks.add")}</button>}
       {v.status === "expected" && (
         <>
           <button className="pu-item pu-item--refresh" onClick={close(onArrive)}>{t("visitors.arrived")}</button>
@@ -54,7 +56,7 @@ function Detail({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, on
 
 export default function PhoneVisitors({
   view, onView, loading, error, onRetry, visits, counts, today, now, busyId,
-  search, onSearch, onWalkIn, onBook, onSignOut, onArrive, onEdit, onCancel,
+  search, onSearch, onWalkIn, onBook, onSignOut, onArrive, onEdit, onCancel, onRemark,
 }) {
   const { t } = useTranslation("staff");
   const searchBox = useSearch(search, onSearch, t("visitors.search"));
@@ -64,6 +66,7 @@ export default function PhoneVisitors({
   const empty = search ? t("visitors.noMatch") : {
     on_site: t("visitors.emptyOnSite"),
     expected: t("visitors.emptyExpected"),
+    pending: t("visitorRemarks.nonePending"),
     history: t("visitors.emptyHistory"),
   }[view];
 
@@ -78,6 +81,7 @@ export default function PhoneVisitors({
       <PhoneTools search={searchBox.field}>
         <Chip label={t("visitors.onSite")} count={loading ? null : counts.onSite} active={view === "on_site"} onClick={() => onView("on_site")} />
         <Chip label={t("visitors.expected")} count={loading ? null : counts.upcoming} active={view === "expected"} onClick={() => onView("expected")} />
+        <Chip label={t("visitorRemarks.pending")} count={loading ? null : counts.pending} active={view === "pending"} onClick={() => onView("pending")} />
         <Chip label={t("visitors.log")} active={view === "history"} onClick={() => onView("history")} />
       </PhoneTools>
 
@@ -98,6 +102,7 @@ export default function PhoneVisitors({
                     <span className="pu-name">{v.name}{v.badgeNumber ? ` · ${v.badgeNumber}` : ""}</span>
                     <span className="pu-meta">{[v.company || typeName(t, v.visitorType), v.hostName && t("visitors.toSee", { name: v.hostName })].filter(Boolean).join(" · ")}</span>
                     {stale ? <span className="pu-note pu-note--bad">{t("visitors.neverOut")}</span>
+                      : view === "pending" ? <span className="pu-meta">{[v.day !== today && dayName(v.day), whenText(t, v, today)].filter(Boolean).join(" · ")}</span>
                       : <span className="pu-meta">{whenText(t, v, today)}{view === "history" ? ` · ${t(`visitors.statuses.${v.status}`, { defaultValue: STATUS[v.status].label })}` : ""}</span>}
                   </span>
                   <ChevronRight size={18} className="pu-chev" aria-hidden="true" />
@@ -111,7 +116,7 @@ export default function PhoneVisitors({
       {open && (
         <Detail
           v={open} today={today} now={now} busy={busyId === open.id} onClose={() => setOpenId(null)}
-          onSignOut={onSignOut} onArrive={onArrive} onEdit={onEdit} onCancel={onCancel}
+          onSignOut={onSignOut} onArrive={onArrive} onEdit={onEdit} onCancel={onCancel} onRemark={onRemark}
         />
       )}
     </div>

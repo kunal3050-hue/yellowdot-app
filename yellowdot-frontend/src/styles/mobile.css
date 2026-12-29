@@ -1373,6 +1373,11 @@ html, body {
 .yd-mbar-btn[aria-pressed="true"] { background: var(--yd-yellow-light); }
 .yd-mbar-btn:focus-visible { outline: 2px solid var(--yd-yellow); outline-offset: -2px; }
 
+/* The dock. A phone can leave the focus ring on a tapped tab, a box cut off by
+   the screen edge; a keyboard's ring stays, drawn inside the button. */
+.yd-dock-btn:focus-visible { outline-offset: -4px; border-radius: 16px; }
+@media (hover: none) and (pointer: coarse) { .yd-dock-btn:focus-visible { outline: none; } }
+
 /* 24px is the Care button standing proud of the dock. */
 .yd-app-frame .yd-scroll-area {
   padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;

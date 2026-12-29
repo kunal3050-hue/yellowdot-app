@@ -45,6 +45,7 @@
     "parent-chat": "Parents Chat",
     "incidents": "Incident Reports",
     "visitors": "Visitors",
+    "my_visitors": "My Visitors",
     "pickup_auth": "Pickup Authorization",
     "pickup_history": "Pickup History",
     "qr_management": "QR Management",
@@ -1100,6 +1101,22 @@
     "updateFailed": "Could not update menu.",
     "deleted": "Menu for {{date}} deleted",
     "deleteFailed": "Could not delete menu."
+  },
+  "visitorRemarks": {
+    "title": "Remarks: {{name}}",
+    "label": "What came of the visit?",
+    "placeholder": "e.g. Toured Nursery, wants a January start, call Friday",
+    "once": "This closes the visit. Remarks cannot be changed afterwards.",
+    "save": "Save and close",
+    "later": "Later",
+    "add": "Add remarks",
+    "saved": "{{name}}'s visit is closed.",
+    "saveFailed": "Could not save the remarks.",
+    "heading": "Remarks",
+    "pending": "Pending",
+    "nonePending": "No visits are waiting for remarks.",
+    "empty": "No visitors are waiting for you.",
+    "subtitle": "Who is here to see you, and visits that need your remarks"
   },
   "visitorForm": {
     "told": " {{name}} has been told.",

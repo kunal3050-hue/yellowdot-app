@@ -17,8 +17,14 @@ const visitorService = {
   update:  (id, data)          => api.put(`${BASE}/${enc(id)}`, data).then(r => r.data.visit),
   /** → { visit, hostTold }: hostTold is false when there is no host, or the host signed them in. */
   signIn:  (id, data)          => api.post(`${BASE}/${enc(id)}/sign-in`, data).then(r => r.data),
-  signOut: (id)                => api.post(`${BASE}/${enc(id)}/sign-out`).then(r => r.data.visit),
+  /** → { visit, isHost }: isHost when the person signing them out is the one they came to see. */
+  signOut: (id)                => api.post(`${BASE}/${enc(id)}/sign-out`).then(r => r.data),
   cancel:  (id)                => api.post(`${BASE}/${enc(id)}/cancel`).then(r => r.data.visit),
+  /** Signed out, still waiting for the host's remarks, whatever day. */
+  pending: ()                  => api.get(`${BASE}/pending`).then(r => r.data.visits),
+  /** The signed-in person's own visitors: here now, or remarks owed. Any staff. */
+  mine:    ()                  => api.get("/api/my-visitors").then(r => r.data.visits),
+  addRemarks: (id, remarks)    => api.post(`/api/my-visitors/${enc(id)}/remarks`, { remarks }).then(r => r.data.visit),
 };
 
 /** The server's reason, or a plain fallback. */

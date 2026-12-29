@@ -623,7 +623,7 @@ async function seedLessonPlans() {
   return { plans: 4, activities: 1 };
 }
 
-/** Visitor Management: one visitor on site, one expected later today, one gone. */
+/** Visitor Management: one visitor on site, one expected later today, one gone, one gone with remarks owed. */
 async function seedVisitors() {
   const batch = db.batch();
   const base = {
@@ -643,6 +643,11 @@ async function seedVisitors() {
       badgeNumber: "V2", expectedDate: "", expectedTime: "",
       signedInAt: atTime(8, 15), signedInBy: "demo-reception", signedInByName: "Rhea Reception",
       signedOutAt: atTime(9, 5), signedOutBy: "demo-reception", signedOutByName: "Rhea Reception" },
+    { id: "vis-004", status: "signed_out", name: "Farhan Shaikh", phone: "9811122233", company: "",
+      visitorType: "prospective_parent", purpose: "Nursery tour", hostUserId: "demo-teacher", hostName: "Tara Teacher",
+      badgeNumber: "", expectedDate: "", expectedTime: "",
+      signedInAt: atTime(8, 20), signedInBy: "demo-reception", signedInByName: "Rhea Reception",
+      signedOutAt: atTime(8, 50), signedOutBy: "demo-reception", signedOutByName: "Rhea Reception", remarksState: "pending" },
   ];
   for (const r of rows) {
     const { id, ...rest } = r;

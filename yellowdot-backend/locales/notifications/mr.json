@@ -251,6 +251,15 @@
       "message_one": "{{who}} आणखी {{count}} व्यक्तीसोबत रिसेप्शनवर आहेत: {{purpose}}",
       "message_other": "{{who}} आणखी {{count}} लोकांसोबत रिसेप्शनवर आहेत: {{purpose}}"
     },
+    "staffVisitorRemarks": {
+      "title": "भेट कशी झाली?",
+      "message": "{{who}} गेले आहेत ({{purpose}}). भेट बंद करण्यासाठी तुमचा अभिप्राय जोडा."
+    },
+    "staffVisitorRemarksReminder": {
+      "title_one": "1 भेटीवर तुमचा अभिप्राय बाकी आहे",
+      "title_other": "{{count}} भेटींवर तुमचा अभिप्राय बाकी आहे",
+      "message": "बंद करण्यासाठी अभिप्राय जोडा: {{names}}"
+    },
     "staffEnquiryFollowUps": {
       "title_one": "आज 1 चौकशीचा पाठपुरावा करायचा आहे",
       "title_other": "आज {{count}} चौकशींचा पाठपुरावा करायचा आहे",

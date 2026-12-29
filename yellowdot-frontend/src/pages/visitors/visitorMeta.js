@@ -77,7 +77,7 @@ export function whenText(v, today) {
 export function matches(v, q) {
   if (!q) return true;
   const s = q.trim().toLowerCase();
-  return [v.name, v.company, v.phone, v.purpose, v.hostName, v.badgeNumber, v.vehicleNumber, typeLabel(v.visitorType)]
+  return [v.name, v.company, v.phone, v.purpose, v.hostName, v.badgeNumber, v.vehicleNumber, v.remarks, typeLabel(v.visitorType)]
     .some(f => (f || "").toLowerCase().includes(s));
 }
 

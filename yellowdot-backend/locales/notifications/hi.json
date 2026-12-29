@@ -251,6 +251,15 @@
       "message_one": "{{who}} {{count}} और व्यक्ति के साथ रिसेप्शन पर हैं: {{purpose}}",
       "message_other": "{{who}} {{count}} और लोगों के साथ रिसेप्शन पर हैं: {{purpose}}"
     },
+    "staffVisitorRemarks": {
+      "title": "मुलाकात कैसी रही?",
+      "message": "{{who}} जा चुके हैं ({{purpose}})। मुलाकात बंद करने के लिए अपनी टिप्पणी जोड़ें।"
+    },
+    "staffVisitorRemarksReminder": {
+      "title_one": "1 मुलाकात पर आपकी टिप्पणी बाकी है",
+      "title_other": "{{count}} मुलाकातों पर आपकी टिप्पणी बाकी है",
+      "message": "बंद करने के लिए टिप्पणी जोड़ें: {{names}}"
+    },
     "staffEnquiryFollowUps": {
       "title_one": "आज 1 पूछताछ पर फ़ॉलो-अप करना है",
       "title_other": "आज {{count}} पूछताछ पर फ़ॉलो-अप करना है",

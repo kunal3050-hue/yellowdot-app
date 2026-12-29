@@ -198,6 +198,7 @@ const billingRoutes          = require("./routes/billingRoutes");
 const billingScheduler       = require("./services/billingScheduler");
 const medicationReminders    = require("./services/medicationReminders");
 const enquiryFollowUps       = require("./services/enquiryFollowUps");
+const visitorRemarksReminders = require("./services/visitorRemarksReminders");
 const milestoneScheduler     = require("./services/milestoneScheduler");
 const staffChecklistScheduler = require("./services/staffChecklistScheduler");
 const reelIdeaReminders       = require("./services/reelIdeaReminders");
@@ -257,7 +258,7 @@ app.use(academicsRoutes);      // /api/academics/*  (Class Management)
 app.use(eventRoutes);          // /api/events/*  (Events — staff CRUD)
 app.use(ptmRoutes);            // /api/ptm/*       (PTM — staff CRUD + slot management)
 app.use(incidentRoutes);       // /api/incidents/* (Incident Reports — staff CRUD)
-app.use(visitorRoutes);        // /api/visitors/* (Visitor Management — front desk gate log)
+app.use(visitorRoutes);        // /api/visitors/*, /api/my-visitors/* (Visitor Management — front desk gate log)
 app.use(consentFormRoutes);    // /api/consent-forms/* (Digital Forms & Consent — staff side)
 app.use(languageRoutes);       // /api/languages/*     (app language — own choice + school's offered languages)
 app.use(homeActivityRoutes);   // /api/home-activities/* (Home activities — weekly ideas for families)
@@ -716,6 +717,7 @@ if (require.main === module) {
     // Same guard: tests import `app` and must never ring the staff bell.
     medicationReminders.start();
     enquiryFollowUps.start();
+    visitorRemarksReminders.start();
     // Same guard: tests must never post birthdays to real Journeys.
     milestoneScheduler.start();
     // Same guard: tests must never ring the staff bell about checklists.
