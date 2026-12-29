@@ -33,6 +33,7 @@ import { FILTERS } from "./effects";
 import ReelIdeas from "./ReelIdeas";
 import SlideEditor from "./SlideEditor";
 import CameraRecorder from "./CameraRecorder";
+import { whatsappLink } from "../../utils/phoneLinks";
 
 const card = {
   background: "var(--yd-surface, #fff)",
@@ -62,14 +63,7 @@ function savedClosing() {
   } catch { /* nothing saved */ }
   return { phone: "", qrMode: "whatsapp", link: "", madeWith: true };
 }
-/** A WhatsApp chat link for an Indian mobile number, or "" when it is not one. */
-function whatsappLink(phone) {
-  let d = String(phone || "").replace(/\D/g, "");
-  if (d.length === 10) d = `91${d}`;
-  else if (d.length === 11 && d.startsWith("0")) d = `91${d.slice(1)}`;
-  if (d.length < 11 || d.length > 13) return "";
-  return `https://wa.me/${d}?text=${encodeURIComponent("Hi! I saw your reel and would like to know about admissions.")}`;
-}
+const REEL_MESSAGE = "Hi! I saw your reel and would like to know about admissions.";
 
 let fontsReady = null;
 function waitForFonts() {
@@ -128,7 +122,7 @@ export default function MakeReel({ limits, schoolName, onSaved, onOpenLibrary })
 
   const supported = useMemo(() => !!recordingMime(), []);
   const tpl = templateById(template);
-  const qrValue = closingSaved.qrMode === "whatsapp" ? whatsappLink(closingSaved.phone)
+  const qrValue = closingSaved.qrMode === "whatsapp" ? whatsappLink(closingSaved.phone, REEL_MESSAGE)
     : closingSaved.qrMode === "link" && /^https?:\/\/\S+\.\S+/i.test(closingSaved.link.trim()) ? closingSaved.link.trim() : "";
   const closing = useMemo(() => (closingOn ? {
     enabled: true,

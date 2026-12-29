@@ -514,16 +514,12 @@
   },
   "visitors": {
     "purpose": "उद्देश",
-    "type": "प्रकार",
     "hereToSee": "कोणाला भेटायला",
     "phone": "फोन",
     "badge": "बॅज",
     "people": "लोक",
     "vehicle": "वाहन",
     "notes": "टीप",
-    "signedInBy": "साइन इन करणारे",
-    "signedOutBy": "साइन आउट करणारे",
-    "hereFor": " · {{d}} पासून इथे",
     "signingOut": "साइन आउट होत आहे…",
     "signOut": "साइन आउट",
     "editDetails": "तपशील संपादित करा",
@@ -541,7 +537,6 @@
     "expected": "अपेक्षित",
     "log": "नोंद",
     "toSee": "{{name}} यांना भेटायला",
-    "neverOut": "साइन आउट झाले नाही",
     "partySize": "{{count}} लोक",
     "inAt": "{{time}} ला आले",
     "inAtOn": "{{day}} रोजी {{time}} ला आले",
@@ -564,6 +559,25 @@
       "expected": "अपेक्षित",
       "signed_out": "साइन आउट",
       "cancelled": "रद्द"
+    },
+    "neverOutHelp": "साइन आउट झाले नाही. ते गेले आहेत का ते पाहा, मग साइन आउट करा.",
+    "waitingFor": "{{name}} यांचा अभिप्राय बाकी आहे",
+    "waiting": "अभिप्राय बाकी आहे",
+    "inBy": "आले, साइन इन: {{name}}",
+    "outBy": "गेले, साइन आउट: {{name}}",
+    "here": "{{d}} पासून इथे",
+    "stayed": "{{d}} थांबले",
+    "inSince": "{{day}} पासून साइन इन",
+    "arrivedBtn": "आले",
+    "call": "कॉल करा",
+    "shortTypes": {
+      "prospective_parent": "नवीन पालक",
+      "vendor": "विक्रेता",
+      "delivery": "डिलिव्हरी",
+      "service": "सेवा",
+      "inspector": "निरीक्षक",
+      "guest": "पाहुणे",
+      "other": "इतर"
     }
   },
   "meds": {
@@ -1145,8 +1159,6 @@
     "phoneReq": "फोन *",
     "phonePh": "उदा. 98765 43210",
     "phoneHint": "साइन इन करताना लागतो; तुमच्याकडे असल्यास आत्ताच जोडा.",
-    "type": "अभ्यागताचा प्रकार *",
-    "choose": "निवडा…",
     "company": "कंपनी किंवा संस्था",
     "optional": "ऐच्छिक",
     "purpose": "भेटीचा उद्देश *",
@@ -1167,7 +1179,12 @@
     "cancelTitle": "ही भेट रद्द करायची?",
     "cancelBtn": "भेट रद्द करा",
     "noLongerExpected": "<b>{{name}}</b> आता {{when}} अपेक्षित नाहीत.",
-    "staysInLog": "बुकिंग नोंदीत रद्द म्हणून राहील."
+    "staysInLog": "बुकिंग नोंदीत रद्द म्हणून राहील.",
+    "who": "ते कोण आहेत? *",
+    "fillIn": "हे भरा",
+    "pickOne": "एक निवडा",
+    "more": "कंपनी, लोक, बॅज, वाहन, टीप",
+    "moreBooking": "कंपनी, लोक, वाहन, टीप"
   },
   "studentForm": {
     "errName": "नाव आवश्यक.",
