@@ -69,6 +69,7 @@ export default function Visitors() {
   const [arriving, setArriving]   = useState(null);
   const [arrival, setArrival]     = useState({ phone: "", badgeNumber: "", partySize: 1 });
   const [cancelling, setCancelling] = useState(null);
+  const [leaving, setLeaving]     = useState(null);   // asked "Sign out?": it cannot be undone
   const [remarking, setRemarking] = useState(null);
   const [pending, setPending]     = useState([]);
   const [busyId, setBusyId]       = useState(null);
@@ -241,6 +242,16 @@ export default function Visitors() {
           </p>
         )}
       </Modal>
+      <Modal
+        isOpen={!!leaving} onClose={() => setLeaving(null)} title={leaving ? t("visitorForm.signOutTitle", { name: leaving.name }) : ""}
+        footer={footer(() => setLeaving(null), t("visitors.signOut"), () => { setLeaving(null); signOut(leaving); })}
+      >
+        {leaving && (
+          <p style={{ ...lead, marginBottom: 0 }}>
+            {t("visitorForm.signOutAsk")}{leaving.badgeNumber && t("visitorForm.collectBadge", { badge: leaving.badgeNumber })}
+          </p>
+        )}
+      </Modal>
       {remarking && (
         <RemarksDialog key={remarking.id} visit={remarking} onClose={() => setRemarking(null)} onSaved={v => { replace(v); setRemarking(null); }} />
       )}
@@ -256,7 +267,7 @@ export default function Visitors() {
     counts: loading || error ? null : counts,
     search, onSearch: setSearch,
     onWalkIn: () => openForm("walk_in"), onBook: () => openForm("book"),
-    onSignOut: signOut, onArrive: openArrival, onEdit: v => openForm("edit", v), onCancel: setCancelling, onRemark: setRemarking,
+    onSignOut: setLeaving, onArrive: openArrival, onEdit: v => openForm("edit", v), onCancel: setCancelling, onRemark: setRemarking,
   };
   return (
     <>
