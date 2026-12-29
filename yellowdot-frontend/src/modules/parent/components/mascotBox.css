@@ -1,0 +1,13 @@
+/* See MascotBox.jsx. The lid turns about its hinge, 31% down the picture. */
+.mascot-box { position: relative; display: block; aspect-ratio: 207 / 240; }
+.mascot-box img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; transform-origin: 50% 31%; pointer-events: none; }
+
+.mascot-box__open { opacity: 0; transform: scaleY(0.25); transition: transform 0.18s ease-in, opacity 0.12s 0.06s; }
+.mascot-box__shut { transition: transform 0.2s 0.08s ease-out, opacity 0.08s 0.08s; }
+
+.mascot-box--open .mascot-box__open { opacity: 1; transform: none; transition: transform 0.42s 0.08s cubic-bezier(0.34, 1.7, 0.5, 1), opacity 0.1s 0.08s; }
+.mascot-box--open .mascot-box__shut { opacity: 0; transform: translateY(-14%); transition: transform 0.16s ease-in, opacity 0.08s 0.1s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-box .mascot-box__open, .mascot-box .mascot-box__shut { transition: none; }
+}
