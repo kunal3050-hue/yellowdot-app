@@ -2,10 +2,10 @@
  * HomeFeed.jsx — the staff phone app's Home tab
  *
  * Deliberately short, at the owner's request (2026-12-29): the greeting, the
- * next holiday, and the important alerts this person has not seen yet
- * (ImportantAlerts). The number cards and the activity list that used to fill
- * it were removed; those pages open from Care, and the numbers are still on
- * the desktop Dashboard.
+ * next holiday, the important alerts this person has not seen yet
+ * (ImportantAlerts), and what was done today (RecentActivity). The number cards
+ * that used to fill it were removed; those pages open from Care, and the
+ * numbers are still on the desktop Dashboard.
  */
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -13,6 +13,7 @@ import { colors, spacing, radius, shadows, typography } from "../theme/staffMobi
 import { useAuth } from "../contexts/AuthContext";
 import communicationService from "../services/communicationService";
 import ImportantAlerts from "./components/ImportantAlerts";
+import RecentActivity from "./components/RecentActivity";
 import { schoolToday } from "../utils/schoolDate";
 import { formatDate } from "../i18n/format";
 import { useTranslation } from "react-i18next";
@@ -132,6 +133,7 @@ export default function HomeFeed() {
 
       <NextHoliday />
       <ImportantAlerts />
+      <RecentActivity />
     </div>
   );
 }
