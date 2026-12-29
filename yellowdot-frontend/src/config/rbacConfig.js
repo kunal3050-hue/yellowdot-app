@@ -160,7 +160,7 @@ export const PERMISSION_CATEGORIES = [
       { id: "announcements", label: "Announcements", actions: ["view"] },
       { id: "events",        label: "Events",        actions: ["view"] },
       { id: "ptm",           label: "PTM",           actions: ["view"] },
-      { id: "parent_chat",   label: "Parent Chat",   actions: ["view"] },
+      { id: "parent_chat",   label: "Parents Chat",   actions: ["view"] },
       // Reading the tracker and reminding parents needs view; writing, sending
       // and closing forms is kept to the admin tier by routes/consentFormRoutes.js.
       { id: "consent_forms", label: "Forms & Consent", actions: ["view", "create", "edit", "delete"] },

@@ -133,7 +133,7 @@ export const SECTIONS = [
       { id: "holidays",      label: "Holidays",      path: "/holidays",      routeKey: "holidays",      icon: CalendarDays, description: "Plan and publish the academic holiday calendar." },
       { id: "notices",       label: "Notices",       path: "/notices",       routeKey: "notices",       icon: Bell,         description: "Share important notices with staff and parents." },
       { id: "announcements", label: "Announcements", path: "/announcements", routeKey: "announcements", icon: Megaphone,    description: "Broadcast school-wide announcements instantly." },
-      { id: "parent-chat",   label: "Parent Chat",   path: "/chat",          routeKey: "parent-chat",   icon: MessageCircle, description: "Read and answer messages from parents." },
+      { id: "parent-chat",   label: "Parents Chat",   path: "/chat",          routeKey: "parent-chat",   icon: MessageCircle, description: "Read and answer messages from parents." },
       { id: "reel-maker",    label: "Reel Maker",    path: "/reel-maker",    routeKey: "reel-maker",    icon: Clapperboard,  description: "Turn photos and videos into a reel for Instagram and WhatsApp." },
       { id: "whatsapp-sms",  label: "WhatsApp & SMS", path: "/whatsapp-sms", routeKey: "whatsapp-sms",  icon: MessageSquareText, desktopOnly: true, description: "Fee, notice, safety and event messages to parents, and whether they arrived." },
     ],

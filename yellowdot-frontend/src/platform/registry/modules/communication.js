@@ -136,7 +136,7 @@ export const consentFormsModule = defineModule({
  */
 export const parentChatModule = defineModule({
   id: "parent-chat",
-  label: "Parent Chat",
+  label: "Parents Chat",
   icon: "MessageCircle",
   category: "communications",
   capability: "parent_chat.view",
@@ -145,9 +145,9 @@ export const parentChatModule = defineModule({
   surfaces: { care: { order: 58, roles: { teacher: 58, admin: 58 } } },
   routes: [
     {
-      path: "/chat", routeKey: "parent-chat", label: "Parent Chat", icon: "MessageCircle",
+      path: "/chat", routeKey: "parent-chat", label: "Parents Chat", icon: "MessageCircle",
       nav: [{ category: "communications", order: 10 }],
-      grid: { section: "communication", label: "Parent Chat", icon: "MessageCircle",
+      grid: { section: "communication", label: "Parents Chat", icon: "MessageCircle",
               description: "Read and answer messages from parents." },
     },
   ],
