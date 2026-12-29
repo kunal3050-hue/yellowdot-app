@@ -15,6 +15,7 @@ import { ArrowLeft, Camera, MessageCircle, Plus, RefreshCw, Search, Send, X } fr
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useMobileFrame } from "../staffMobile/mobileFrame";
 import { setChatThreads } from "../hooks/useStaffChat";
+import { markChatAlertsSeen } from "../hooks/useStaffNotifications";
 import { PageShell, PageHeader, Button, Modal } from "../components/ui";
 import chatService from "../services/chatService";
 import { getStudents } from "../services/studentService";
@@ -78,6 +79,7 @@ export default function ParentChat() {
   // Opening a conversation reads it: clear its dot here without waiting for the poll.
   const onRead = useCallback(studentId => {
     setThreads(list => list.map(t => (t.studentId === studentId ? { ...t, unread: false } : t)));
+    markChatAlertsSeen(studentId);
   }, []);
   // The staff app's Chat button shows a dot from this same list.
   useEffect(() => { if (threads.length) setChatThreads(threads); }, [threads]);

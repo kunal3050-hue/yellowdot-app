@@ -141,9 +141,10 @@
     "holiday": "રજા",
     "daysLeft_one": "{{count}} દિવસ બાકી",
     "daysLeft_other": "{{count}} દિવસ બાકી",
-    "loadFailed": "હમણાં લોડ થઈ શક્યું નહીં",
-    "emptyTitle": "અહીં હજુ બતાવવા જેવું કંઈ નથી",
-    "emptyBody": "તમારા ખાતાને કોઈ ડેશબોર્ડ ઇનસાઇટની ઍક્સેસ નથી."
+    "important": "મહત્વનું",
+    "markSeen": "જોયેલું તરીકે ચિહ્નિત કરો",
+    "allSeen": "કોઈ નવો મહત્વનો સંદેશ નથી",
+    "more": "વધુ {{count}}"
   },
   "care": {
     "layout": "મોડ્યુલ ગોઠવણી",
@@ -168,16 +169,6 @@
     "ownRole": "મારી પોતાની ભૂમિકા",
     "security": "ખાતું અને સુરક્ષા",
     "signOut": "સાઇન આઉટ"
-  },
-  "timeline": {
-    "recent": "તાજેતરની પ્રવૃત્તિ",
-    "today": "આજે",
-    "yesterday": "ગઈકાલે",
-    "earlier": "આ અઠવાડિયે અગાઉ",
-    "marked": "{{name}} — {{status}}",
-    "care": "{{name}} — {{type}}",
-    "incident": "ઘટના — {{name}}",
-    "student": "વિદ્યાર્થી"
   },
   "widgets": {
     "attendance-today": {
