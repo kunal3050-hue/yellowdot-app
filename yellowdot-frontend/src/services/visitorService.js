@@ -16,6 +16,8 @@ const visitorService = {
   hosts:   ()                  => api.get(`${BASE}/hosts`).then(r => r.data.hosts),
   /** { mode: "walk_in" | "book", name, phone, visitorType, purpose, ... } → { visit, hostTold } */
   create:  (data)              => api.post(BASE, data).then(r => r.data),
+  /** Who has come before with this number: [{ name, visitorType, company, vehicleNumber, lastDay, here }] */
+  find:    (phone)             => api.post(`${BASE}/find`, { phone }).then(r => r.data.people),
   update:  (id, data)          => api.put(`${BASE}/${enc(id)}`, data).then(r => r.data.visit),
   /** → { visit, hostTold }: hostTold is false when there is no host, or the host signed them in. */
   signIn:  (id, data)          => api.post(`${BASE}/${enc(id)}/sign-in`, data).then(r => r.data),

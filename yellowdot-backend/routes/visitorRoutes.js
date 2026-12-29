@@ -5,6 +5,8 @@
  *                                         plus everyone still on site
  *   GET  /api/visitors/board            — the desk's working list: on site, booked,
  *                                         recently missed, and waiting for remarks
+ *   POST /api/visitors/find             — { phone }: who has come before with it
+ *                                         (a POST so the number stays out of URLs and logs)
  *   GET  /api/visitors/hosts            — staff a visitor can be here to see
  *   POST /api/visitors                  — { mode: "walk_in" | "book", ... }
  *   PUT  /api/visitors/:id              — change an open visit's details
@@ -83,6 +85,9 @@ router.post("/api/visitors", handle("POST visitors", 201, async req => {
   const { visit, arrived } = await svc.create(req.body || {}, ctx(req));
   return { visit: seenBy(req, visit), hostTold: arrived && tellHost(req, visit) };
 }));
+
+router.post("/api/visitors/find", handle("POST visitors find", 200,
+  async req => ({ people: await svc.findByPhone(req.user.schoolId, (req.body || {}).phone) })));
 
 router.put("/api/visitors/:id", handle("PUT visitors", 200,
   async req => ({ visit: seenBy(req, await svc.update(req.params.id, req.body || {}, ctx(req))) })));

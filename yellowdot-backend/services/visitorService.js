@@ -61,6 +61,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_RANGE_DAYS = 31;
 const MAX_PARTY = 20;
+const MAX_FOUND = 3;     // people offered for one phone number
 const MISSED_DAYS = 7;   // how long a booking nobody came for stays in view
 
 class VisitorError extends Error {
@@ -190,6 +191,33 @@ async function board(schoolId) {
   const [here, booked, pending] = await Promise.all([withStatus("on_site"), withStatus("expected"), listPending(schoolId)]);
   const visits = [...here.docs, ...booked.docs.filter(d => (d.data().expectedDate || "") >= since)].map(d => shape(d.id, d.data()));
   return { visits, pending, today };
+}
+
+/**
+ * Who has come before with this phone number, newest first: one entry per
+ * name, since people from one company may share a number. The number may have
+ * been saved with or without 0 or 91 in front. Under ten digits finds nobody.
+ */
+async function findByPhone(schoolId, phone) {
+  const key = String(phone || "").replace(/\D/g, "").slice(-10);
+  if (key.length < 10) return [];
+  const snaps = await Promise.all([key, `0${key}`, `91${key}`, `+91${key}`]
+    .map(p => col().where("schoolId", "==", schoolId).where("phone", "==", p).get()));
+  const visits = snaps.flatMap(s => s.docs.map(d => shape(d.id, d.data())))
+    .filter(v => v.status !== "cancelled")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const byName = new Map();
+  for (const v of visits) {
+    const who = v.name.toLowerCase();
+    if (!byName.has(who)) byName.set(who, { name: v.name, visitorType: v.visitorType, company: "", vehicleNumber: "", lastDay: "", here: false });
+    const p = byName.get(who);
+    p.company = p.company || v.company;
+    p.vehicleNumber = p.vehicleNumber || v.vehicleNumber;
+    if (v.signedInAt && v.day > p.lastDay) p.lastDay = v.day;
+    if (v.status === "on_site") p.here = true;
+  }
+  return [...byName.values()].slice(0, MAX_FOUND);
 }
 
 const byNewest = (a, b) => (b.signedInAt || "").localeCompare(a.signedInAt || "");
@@ -429,5 +457,5 @@ async function cancel(id, { schoolId, actor }) {
 
 module.exports = {
   STATUSES, TYPES, REMARKS_NEEDED, MAX_RANGE_DAYS, MAX_PARTY, MAX_REMARKS, VisitorError,
-  listHosts, list, board, listPending, listForHost, canRemark, addRemarks, create, update, signIn, signOut, cancel,
+  listHosts, list, board, findByPhone, listPending, listForHost, canRemark, addRemarks, create, update, signIn, signOut, cancel,
 };

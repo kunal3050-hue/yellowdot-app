@@ -65,7 +65,7 @@
   font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer;
 }
 .vz-btn:active { filter: brightness(0.95); }
-.vz-btn:focus-visible, .vz-seg button:focus-visible, .vz-chips button:focus-visible, .vz-more:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
+.vz-btn:focus-visible, .vz-seg button:focus-visible, .vz-chips button:focus-visible, .vz-known button:focus-visible, .vz-more:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
 /* A phone can leave the focus ring on what was tapped, a second outline on the chosen box. */
 @media (hover: none) and (pointer: coarse) { .vz-seg button:focus-visible, .vz-chips button:focus-visible { outline: none; } }
 .vz-btn:disabled { opacity: 0.55; }
@@ -73,8 +73,17 @@
 .vz-btn--bad { color: var(--yd-danger); }
 
 /* ── The form ─────────────────────────────────────────────────────────── */
-.vz-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.vz-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; /* name stays beside phone when a returning visitor is offered */ gap: 14px 16px; }
 .vz-wide { grid-column: 1 / -1; }
+.vz-known { margin: 0; padding: 0; list-style: none; border: 1px solid var(--yd-yellow); border-radius: 12px; background: var(--yd-yellow-light); color: #0F172A; }
+.vz-known li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.vz-known li + li { border-top: 1px solid var(--yd-yellow); }
+.vz-known svg { flex-shrink: 0; }
+.vz-known li > span { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.vz-known b, .vz-known li > span > span { display: block; }
+.vz-known b { font-size: 14.5px; }
+.vz-known .vz-known-here { color: #B91C1C; font-weight: 600; }
+.vz-known button { flex-shrink: 0; min-height: 44px; padding: 0 14px; border: none; border-radius: 10px; background: var(--yd-yellow); color: #0F172A; font: 700 13.5px var(--yd-font); cursor: pointer; }
 .vz-date { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .vz-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .vz-chips button { min-height: 40px; padding: 0 14px; border: 1px solid var(--yd-border-warm); border-radius: 20px; background: var(--yd-surface); color: var(--yd-text); font: 600 13.5px var(--yd-font); cursor: pointer; }
