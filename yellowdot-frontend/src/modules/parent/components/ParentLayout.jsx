@@ -25,7 +25,7 @@ import { useUnreadCount } from "../hooks/useNotifications";
 import useChatUnread from "../hooks/useChatUnread";
 import usePushNotifications from "../hooks/usePushNotifications";
 import PushAlertsPrompt from "../../../components/PushAlertsPrompt";
-import MascotBox from "./MascotBox";
+import MascotBox from "../../../components/ui/MascotBox";
 import LanguageWelcome from "../../../components/common/LanguageWelcome";
 import { useAuth } from "../../../contexts/AuthContext";
 import { shouldAskLanguage } from "../../../i18n/languages";

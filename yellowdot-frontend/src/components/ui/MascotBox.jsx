@@ -6,9 +6,9 @@
  * public/icons/source/kueboxs-mascot-master.png, so the character is the same
  * one as the logo. Decorative: whatever holds it must have its own label.
  */
-import body from "../assets/mascot-body.webp";
-import openLid from "../assets/mascot-open.webp";
-import shutLid from "../assets/mascot-lid.webp";
+import body from "../../assets/mascot/mascot-body.webp";
+import openLid from "../../assets/mascot/mascot-open.webp";
+import shutLid from "../../assets/mascot/mascot-lid.webp";
 import "./mascotBox.css";
 
 export default function MascotBox({ open, width = 48 }) {
