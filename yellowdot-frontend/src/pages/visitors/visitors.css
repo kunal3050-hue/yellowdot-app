@@ -1,0 +1,77 @@
+/* Visitor Management. The desktop list borrows the Gate Register's rows
+   (desktopRegister.css) and the phone list PhoneUI's; this is what they lack. */
+
+/* ── Counts that are the views ────────────────────────────────────────── */
+.gd-stats.vz-stats { grid-template-columns: repeat(4, 1fr); }
+.gd-stat.vz-stat--wait b, .vz-seg .vz-stat--wait b { color: #B45309; }
+.dark .gd-stat.vz-stat--wait b, .dark .vz-seg .vz-stat--wait b { color: #FBBF24; }
+.gd-stat.vz-stat--wait[aria-pressed="true"] b, .vz-seg .vz-stat--wait[aria-pressed="true"] b { color: #B45309; }
+.vz-stats b svg { display: block; }
+.vz-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 10px 12px; padding: 3px; border: 1px solid var(--yd-border); border-radius: 16px; }
+.vz-seg button {
+  min-width: 0; min-height: 56px; padding: 6px 2px; border: none; border-radius: 13px; background: none;
+  color: var(--yd-text-soft); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.25; cursor: pointer;
+}
+.vz-seg b { display: flex; align-items: center; justify-content: center; height: 24px; font-size: 19px; font-weight: 800; color: var(--yd-charcoal); font-variant-numeric: tabular-nums; }
+.vz-seg button[aria-pressed="true"] { background: var(--yd-yellow-light); color: #0F172A; box-shadow: inset 0 0 0 1.5px var(--yd-yellow); }
+.vz-seg button[aria-pressed="true"] b { color: #0F172A; }
+
+/* ── Desktop rows ─────────────────────────────────────────────────────── */
+.vz-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: none; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.vz-open .gd-name, .vz-open .gd-meta { display: block; overflow-wrap: anywhere; }
+.vz-open:hover .gd-name { text-decoration: underline; }
+.gd-row.vz-row--stale { border-color: var(--yd-danger-border); }
+.vz-said { color: var(--yd-text); }
+.gd-act.vz-act--main, .gd-act.vz-act--main:hover { border-color: var(--yd-yellow); background: var(--yd-yellow); color: #0F172A; }
+.vz-range { display: flex; align-items: center; gap: 8px; color: var(--yd-text-soft); font-size: 13px; }
+.vz-range input { height: 42px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--yd-border); border-radius: var(--yd-radius-button); background: var(--yd-surface); color: var(--yd-text); font: 500 14px var(--yd-font); }
+
+/* ── Phone: the main action stays in reach, clear of the raised Care button ── */
+.vz-phone { padding-bottom: 72px; }
+.vz-phone .pu-name, .vz-phone .pu-meta { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.vz-foot { position: fixed; left: 16px; right: 16px; bottom: calc(var(--yd-dock-space, 0px) + 28px); z-index: 6; }
+.vz-foot .vz-btn { box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18); }
+:root:has(.vz-foot) .yd-toast-container { bottom: calc(var(--yd-dock-space, 0px) + 88px); }
+/* Signing in or out can open a form at once: its message must not cover the field. */
+:root:has(.vz-foot):has(.yd-overlay) .yd-toast-container { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
+
+/* ── A visit in full ──────────────────────────────────────────────────── */
+.vz-detail { display: flex; flex-direction: column; gap: 14px; font-size: 14.5px; color: var(--yd-text); }
+.pu-sheet .vz-detail { padding: 0 20px 4px; }
+.vz-detail p, .vz-detail h3, .vz-detail dl, .vz-detail dd, .vz-detail ol { margin: 0; }
+.vz-kind { color: var(--yd-text-soft); font-size: 13.5px; }
+.vz-alert { display: flex; gap: 8px; padding: 10px 12px; border: 1px solid var(--yd-warning-border); border-radius: 12px; background: var(--yd-warning-soft); color: #92400E; font-weight: 600; }
+.vz-alert svg { flex-shrink: 0; margin-top: 2px; }
+.vz-alert--bad { border-color: var(--yd-danger-border); background: var(--yd-danger-soft); color: #B91C1C; }
+.dark .vz-alert { border-color: rgba(252, 211, 77, 0.3); background: rgba(252, 211, 77, 0.12); color: #FCD34D; }
+.dark .vz-alert--bad { border-color: rgba(252, 165, 165, 0.3); background: rgba(248, 113, 113, 0.14); color: #FCA5A5; }
+.vz-remarks { padding: 12px; border-radius: 12px; background: var(--yd-bg-sunken); }
+.vz-remarks h3, .vz-remarks span, .vz-facts dt { font-size: 13px; font-weight: 600; color: var(--yd-text-soft); }
+.vz-remarks p { margin: 3px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vz-line { padding: 0 0 0 14px; border-left: 2px solid var(--yd-border-warm); list-style: none; display: grid; gap: 6px; }
+.vz-line-day, .vz-line-total { color: var(--yd-text-soft); font-size: 13.5px; }
+.vz-when { font-weight: 600; }
+.vz-facts { display: grid; gap: 10px; }
+.vz-facts dd { overflow-wrap: anywhere; }
+.vz-pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.vz-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; box-sizing: border-box; padding: 0 14px;
+  border: 1px solid var(--yd-border-warm); border-radius: 14px; background: var(--yd-surface); color: var(--yd-charcoal);
+  font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.vz-btn:active { filter: brightness(0.95); }
+.vz-btn:focus-visible, .vz-seg button:focus-visible, .vz-chips button:focus-visible, .vz-more:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
+.vz-btn:disabled { opacity: 0.55; }
+.vz-btn--main { border-color: var(--yd-yellow); background: var(--yd-yellow); color: #0F172A; }
+.vz-btn--bad { color: var(--yd-danger); }
+
+/* ── The form ─────────────────────────────────────────────────────────── */
+.vz-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.vz-wide { grid-column: 1 / -1; }
+.vz-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.vz-chips button { min-height: 40px; padding: 0 14px; border: 1px solid var(--yd-border-warm); border-radius: 20px; background: var(--yd-surface); color: var(--yd-text); font: 600 13.5px var(--yd-font); cursor: pointer; }
+.vz-chips button[aria-pressed="true"] { border-color: var(--yd-charcoal); background: var(--yd-charcoal); color: var(--yd-surface); }
+.vz-more { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: none; background: none; color: var(--yd-text); font: 600 14px var(--yd-font); text-align: left; cursor: pointer; }
+.vz-more svg { transition: transform 0.15s ease; }
+.vz-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (max-width: 600px) { .vz-form > * { grid-column: 1 / -1; } }

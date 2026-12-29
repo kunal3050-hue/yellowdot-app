@@ -56,8 +56,8 @@ export function addDays(ymd, n) {
   return new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 }
 
-export const who = v => (v.company ? `${v.name} · ${v.company}` : v.name);
-export const partyText = v => (v.partySize > 1 ? `${v.partySize} people` : "");
+/** Signed in on an earlier day and never signed out. */
+export const isStale = (v, today) => v.status === "on_site" && !!v.day && v.day < today;
 
 /** The one line that says where a visit stands. */
 export function whenText(v, today) {

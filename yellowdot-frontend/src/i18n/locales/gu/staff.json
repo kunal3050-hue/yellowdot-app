@@ -514,16 +514,12 @@
   },
   "visitors": {
     "purpose": "હેતુ",
-    "type": "પ્રકાર",
     "hereToSee": "કોને મળવા",
     "phone": "ફોન",
     "badge": "બેજ",
     "people": "લોકો",
     "vehicle": "વાહન",
     "notes": "નોંધ",
-    "signedInBy": "સાઇન ઇન કરનાર",
-    "signedOutBy": "સાઇન આઉટ કરનાર",
-    "hereFor": " · {{d}}થી અહીં",
     "signingOut": "સાઇન આઉટ થઈ રહ્યું છે…",
     "signOut": "સાઇન આઉટ",
     "editDetails": "વિગતો સંપાદિત કરો",
@@ -541,7 +537,6 @@
     "expected": "અપેક્ષિત",
     "log": "નોંધ",
     "toSee": "{{name}}ને મળવા",
-    "neverOut": "સાઇન આઉટ થયું નથી",
     "partySize": "{{count}} લોકો",
     "inAt": "{{time}}એ આવ્યા",
     "inAtOn": "{{day}}એ {{time}}એ આવ્યા",
@@ -564,6 +559,25 @@
       "expected": "અપેક્ષિત",
       "signed_out": "સાઇન આઉટ",
       "cancelled": "રદ"
+    },
+    "neverOutHelp": "સાઇન આઉટ થયું નથી. તેઓ ગયા છે કે નહીં તે જુઓ, પછી સાઇન આઉટ કરો.",
+    "waitingFor": "{{name}}નો અભિપ્રાય બાકી છે",
+    "waiting": "અભિપ્રાય બાકી છે",
+    "inBy": "આવ્યા, સાઇન ઇન: {{name}}",
+    "outBy": "ગયા, સાઇન આઉટ: {{name}}",
+    "here": "{{d}}થી અહીં",
+    "stayed": "{{d}} રોકાયા",
+    "inSince": "{{day}}થી સાઇન ઇન",
+    "arrivedBtn": "આવી ગયા",
+    "call": "કૉલ કરો",
+    "shortTypes": {
+      "prospective_parent": "નવા વાલી",
+      "vendor": "વિક્રેતા",
+      "delivery": "ડિલિવરી",
+      "service": "સર્વિસ",
+      "inspector": "નિરીક્ષક",
+      "guest": "મહેમાન",
+      "other": "અન્ય"
     }
   },
   "meds": {
@@ -1145,8 +1159,6 @@
     "phoneReq": "ફોન *",
     "phonePh": "દા.ત. 98765 43210",
     "phoneHint": "સાઇન ઇન વખતે જરૂરી; તમારી પાસે હોય તો હમણાં ઉમેરો.",
-    "type": "મુલાકાતીનો પ્રકાર *",
-    "choose": "પસંદ કરો…",
     "company": "કંપની અથવા સંસ્થા",
     "optional": "વૈકલ્પિક",
     "purpose": "મુલાકાતનો હેતુ *",
@@ -1167,7 +1179,12 @@
     "cancelTitle": "આ મુલાકાત રદ કરવી છે?",
     "cancelBtn": "મુલાકાત રદ કરો",
     "noLongerExpected": "<b>{{name}}</b> હવે {{when}} અપેક્ષિત નથી.",
-    "staysInLog": "બુકિંગ નોંધમાં રદ તરીકે રહેશે."
+    "staysInLog": "બુકિંગ નોંધમાં રદ તરીકે રહેશે.",
+    "who": "તેઓ કોણ છે? *",
+    "fillIn": "આ ભરો",
+    "pickOne": "એક પસંદ કરો",
+    "more": "કંપની, લોકો, બેજ, વાહન, નોંધ",
+    "moreBooking": "કંપની, લોકો, વાહન, નોંધ"
   },
   "studentForm": {
     "errName": "નામ જરૂરી.",

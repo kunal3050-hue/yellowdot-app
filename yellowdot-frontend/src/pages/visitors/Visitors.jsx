@@ -14,34 +14,28 @@
  * Signing out never waits for anything, so "on site" stays true. Some visits
  * then need the host's remarks: they sit under Pending until written.
  *
- * This page owns the data and every action. On a phone it renders
- * staffMobile/screens/PhoneVisitors.jsx with the same state and dialogs.
+ * This page owns the data, every action and the dialogs. DesktopVisitors.jsx
+ * and, on a phone, staffMobile/screens/PhoneVisitors.jsx only draw them.
  * /visitors?new=1 opens the sign-in form straight away (Gate Register's
  * "Visitor Entry" button).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CalendarPlus, IdCard, LogIn, LogOut, MessageSquareText, Pencil, Search, UserPlus, X } from "lucide-react";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useNow } from "../../hooks/useNow";
 import { schoolToday } from "../../utils/schoolDate";
-import { PageShell, PageHeader, KpiRow, KpiCard, Tabs, Button, Modal, Input, Select, Badge, useToast } from "../../components/ui";
+import { Button, Modal, Input, useToast } from "../../components/ui";
 import visitorService, { visitorError } from "../../services/visitorService";
 import PhoneVisitors from "../../staffMobile/screens/PhoneVisitors";
+import DesktopVisitors from "./DesktopVisitors";
 import RemarksDialog from "./RemarksDialog";
+import VisitorForm from "./VisitorForm";
 import VisitEnquiryPrompt from "../admissions/VisitEnquiryPrompt";
 import { usePermissions } from "../../platform/permissions/usePermissions";
-import {
-  VISITOR_TYPES, STATUS, typeLabel, fmtSince, addDays, fmtDay, partyText, whenText, matches, sortVisits,
-} from "./visitorMeta";
+import { addDays, matches, sortVisits } from "./visitorMeta";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "../../i18n";
 import { typeName, dayName, whenText as phoneWhen } from "../../staffMobile/visitorWords";
-
-const BLANK = {
-  name: "", phone: "", visitorType: "", company: "", purpose: "", hostUserId: "",
-  partySize: 1, badgeNumber: "", vehicleNumber: "", notes: "", expectedDate: "", expectedTime: "",
-};
 
 export default function Visitors() {
   const isMobile = useIsMobile();
@@ -72,7 +66,6 @@ export default function Visitors() {
   // Dialogs: the visitor form ({ mode, visit? }), signing a booking in, cancelling one.
   // Gate Register's "Visitor Entry" lands here with ?new=1: open the sign-in form.
   const [form, setForm]           = useState(() => (params.get("new") === "1" ? { mode: "walk_in", visit: null } : null));
-  const [fields, setFields]       = useState(BLANK);
   const [arriving, setArriving]   = useState(null);
   const [arrival, setArrival]     = useState({ phone: "", badgeNumber: "", partySize: 1 });
   const [cancelling, setCancelling] = useState(null);
@@ -109,13 +102,10 @@ export default function Visitors() {
   // ── Derived lists ──────────────────────────────────────────────────────────
   const onSite   = useMemo(() => sortVisits(visits.filter(v => v.status === "on_site"), "on_site"), [visits]);
   const expected = useMemo(() => sortVisits(visits.filter(v => v.status === "expected"), "expected"), [visits]);
-  const doneToday = useMemo(() => visits.filter(v => v.day === today && v.status === "signed_out"), [visits, today]);
   const counts = {
     onSite: onSite.length,
     people: onSite.reduce((n, v) => n + (v.partySize || 1), 0),
-    expectedToday: expected.filter(v => v.expectedDate === today).length,
     upcoming: expected.length,
-    doneToday: doneToday.length,
     pending: pending.length,
   };
   const shown = (view === "on_site" ? onSite : view === "expected" ? expected : view === "pending" ? pending : sortVisits(history, "history"))
@@ -128,10 +118,7 @@ export default function Visitors() {
     setPending(list => [...(updated.remarksState === "pending" ? [updated] : []), ...list.filter(v => v.id !== updated.id)]);
   };
 
-  function openForm(mode, visit = null) {
-    setFields(visit ? { ...BLANK, ...visit } : { ...BLANK, expectedDate: mode === "book" ? schoolToday() : "" });
-    setForm({ mode, visit });
-  }
+  const openForm = (mode, visit = null) => setForm({ mode, visit });
 
   // Drop ?new=1 once read, so a reload does not open the form again.
   useEffect(() => {
@@ -141,7 +128,7 @@ export default function Visitors() {
     }
   }, [params, setParams]);
 
-  async function saveForm() {
+  async function saveForm(fields) {
     setSaving(true);
     try {
       const { mode, visit } = form;
@@ -206,13 +193,7 @@ export default function Visitors() {
     finally { setSaving(false); }
   }
 
-  const actions = { onSignOut: signOut, onArrive: openArrival, onEdit: v => openForm("edit", v), onCancel: setCancelling, onRemark: setRemarking };
-
   // ── Dialogs (shared by both layouts) ───────────────────────────────────────
-  const set = (k, v) => setFields(f => ({ ...f, [k]: v }));
-  const mode = form?.mode === "edit" ? (form.visit.status === "expected" ? "book" : "walk_in") : form?.mode;
-  const canSave = fields.name.trim() && fields.visitorType && fields.purpose.trim()
-    && (mode === "book" ? !!fields.expectedDate : fields.phone.trim());
   const footer = (onCancel, label, onOk, ok = true, variant = "primary") => (
     <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, width: "100%" }}>
       <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>{t("visitorForm.back")}</Button>
@@ -222,53 +203,9 @@ export default function Visitors() {
 
   const dialogs = (
     <>
-      <Modal
-        isOpen={!!form} onClose={() => !saving && setForm(null)} size="wide"
-        title={form?.mode === "edit" ? t("visitorForm.editTitle", { name: form.visit.name }) : form?.mode === "book" ? t("visitorForm.bookTitle") : t("visitorForm.walkInTitle")}
-        footer={footer(() => setForm(null),
-          form?.mode === "edit" ? t("visitorForm.saveChanges") : form?.mode === "book" ? t("visitorForm.bookBtn") : t("visitorForm.signInBtn"), saveForm, canSave)}
-      >
-        {form && (
-          <div style={grid}>
-            <Input label={t("visitorForm.name")} value={fields.name} maxLength={80} autoFocus
-              onChange={e => set("name", e.target.value)} placeholder={t("visitorForm.namePh")} />
-            <Input label={mode === "book" ? t("visitorForm.phone") : t("visitorForm.phoneReq")} value={fields.phone} maxLength={20} inputMode="tel"
-              onChange={e => set("phone", e.target.value)} placeholder={t("visitorForm.phonePh")}
-              hint={mode === "book" ? t("visitorForm.phoneHint") : undefined} />
-            <Select label={t("visitorForm.type")} value={fields.visitorType} placeholder={t("visitorForm.choose")}
-              options={VISITOR_TYPES.map(o => ({ ...o, label: typeName(t, o.value) }))} onChange={e => set("visitorType", e.target.value)} />
-            <Input label={t("visitorForm.company")} value={fields.company} maxLength={80}
-              onChange={e => set("company", e.target.value)} placeholder={t("visitorForm.optional")} />
-            <div style={full}>
-              <Input label={t("visitorForm.purpose")} value={fields.purpose} maxLength={200}
-                onChange={e => set("purpose", e.target.value)} placeholder={t("visitorForm.purposePh")} />
-            </div>
-            <Select label={t("visitorForm.host")} value={fields.hostUserId}
-              options={[{ value: "", label: t("visitorForm.noHost") }, ...hosts.map(h => ({ value: h.userId, label: h.name }))]}
-              onChange={e => set("hostUserId", e.target.value)}
-              hint={fields.hostUserId ? t("visitorForm.hostHint") : undefined} />
-            <Input label={t("visitorForm.party")} type="number" min={1} max={20} value={fields.partySize}
-              onChange={e => set("partySize", e.target.value === "" ? "" : Number(e.target.value))} />
-            {mode === "book" ? (
-              <>
-                <Input label={t("visitorForm.expectedOn")} type="date" min={today} value={fields.expectedDate}
-                  onChange={e => set("expectedDate", e.target.value)} />
-                <Input label={t("visitorForm.expectedAt")} type="time" value={fields.expectedTime}
-                  onChange={e => set("expectedTime", e.target.value)} hint={t("visitorForm.anyTimeHint")} />
-              </>
-            ) : (
-              <Input label={t("visitorForm.badge")} value={fields.badgeNumber} maxLength={12}
-                onChange={e => set("badgeNumber", e.target.value)} placeholder={t("visitorForm.badgePh")} />
-            )}
-            <Input label={t("visitorForm.vehicle")} value={fields.vehicleNumber} maxLength={20}
-              onChange={e => set("vehicleNumber", e.target.value)} placeholder={t("visitorForm.optional")} />
-            <div style={full}>
-              <Input label={t("visitorForm.notes")} value={fields.notes} maxLength={300}
-                onChange={e => set("notes", e.target.value)} placeholder={t("visitorForm.optional")} />
-            </div>
-          </div>
-        )}
-      </Modal>
+      {form && (
+        <VisitorForm {...form} hosts={hosts} today={today} saving={saving} onSave={saveForm} onClose={() => setForm(null)} />
+      )}
 
       <Modal
         isOpen={!!arriving} onClose={() => !saving && setArriving(null)}
@@ -311,177 +248,22 @@ export default function Visitors() {
     </>
   );
 
-  // ── Phone ──────────────────────────────────────────────────────────────────
-  if (isMobile) {
-    return (
-      <>
-        <PhoneVisitors
-          view={view} onView={setView} loading={view === "history" ? histLoading : loading}
-          error={view === "history" ? histError : error}
-          onRetry={view === "history" ? () => loadHistory(histRange) : load}
-          visits={shown} counts={counts} today={today} now={now} busyId={busyId}
-          search={search} onSearch={setSearch}
-          onWalkIn={() => openForm("walk_in")} onBook={() => openForm("book")} {...actions}
-        />
-        {dialogs}
-      </>
-    );
-  }
-
-  // ── Desktop ────────────────────────────────────────────────────────────────
+  const inLog = view === "history";
+  const layout = {
+    view, onView: setView, visits: shown, today, now, busyId,
+    loading: inLog ? histLoading : loading, error: inLog ? histError : error,
+    onRetry: () => { load(); if (inLog) loadHistory(histRange); },
+    counts: loading || error ? null : counts,
+    search, onSearch: setSearch,
+    onWalkIn: () => openForm("walk_in"), onBook: () => openForm("book"),
+    onSignOut: signOut, onArrive: openArrival, onEdit: v => openForm("edit", v), onCancel: setCancelling, onRemark: setRemarking,
+  };
   return (
-    <PageShell
-      header={
-        <PageHeader
-          title="Visitors"
-          tag="Front desk"
-          subtitle="Who is on the premises, who is expected, and who came and went"
-          onRefresh={() => { load(); if (view === "history") loadHistory(histRange); }}
-          actions={
-            <div style={{ display: "flex", gap: 8 }}>
-              <Button variant="outline" size="sm" leftIcon={<CalendarPlus size={14} />} onClick={() => openForm("book")}>Book a visit</Button>
-              <Button variant="primary" size="sm" leftIcon={<UserPlus size={14} />} onClick={() => openForm("walk_in")}>Sign in visitor</Button>
-            </div>
-          }
-        />
-      }
-      kpis={
-        <KpiRow maxWidth={720}>
-          <KpiCard label="On site now" value={counts.onSite} loading={loading}
-            comparison={counts.people > counts.onSite ? `${counts.people} people` : undefined} onClick={() => setView("on_site")} />
-          <KpiCard label="Expected today" value={counts.expectedToday} loading={loading} onClick={() => setView("expected")} />
-          <KpiCard label="Signed out today" value={counts.doneToday} loading={loading} />
-        </KpiRow>
-      }
-    >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-        <Tabs
-          tabs={[
-            { id: "on_site", label: "On site", count: counts.onSite || undefined },
-            { id: "expected", label: "Expected", count: counts.upcoming || undefined },
-            { id: "pending", label: "Pending", count: counts.pending || undefined },
-            { id: "history", label: "Log" },
-          ]}
-          activeTab={view} onChange={setView}
-        />
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          {view === "history" && (
-            <>
-              <input type="date" className="yd-input" style={{ width: 160 }} aria-label="From" value={histRange.from} max={histRange.to}
-                onChange={e => e.target.value && setHistRange(r => ({ ...r, from: e.target.value }))} />
-              <span style={muted}>to</span>
-              <input type="date" className="yd-input" style={{ width: 160 }} aria-label="To" value={histRange.to} min={histRange.from}
-                onChange={e => e.target.value && setHistRange(r => ({ ...r, to: e.target.value }))} />
-            </>
-          )}
-          <div style={{ position: "relative" }}>
-            <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--yd-text-muted)" }} />
-            <input className="yd-input" style={{ paddingLeft: 30, width: 230 }} aria-label="Search visitors"
-              placeholder="Name, phone, company, badge" value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
-        </div>
-      </div>
-
-      {(view === "history" ? histError : error) && (
-        <div style={errorBox}>
-          {view === "history" ? histError : error}{" "}
-          <Button size="xs" variant="ghost" onClick={view === "history" ? () => loadHistory(histRange) : load}>Try again</Button>
-        </div>
-      )}
-
-      {(view === "history" ? histLoading : loading) ? <p style={muted}>Loading…</p>
-        : shown.length === 0 ? <Empty text={emptyText(view, search)} />
-        : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {shown.map(v => <VisitCard key={v.id} v={v} today={today} now={now} busy={busyId === v.id} {...actions} />)}
-          </div>
-        )}
+    <>
+      {isMobile ? <PhoneVisitors {...layout} /> : <DesktopVisitors {...layout} range={histRange} onRange={setHistRange} />}
       {dialogs}
-    </PageShell>
+    </>
   );
 }
 
-function emptyText(view, search) {
-  if (search) return "No visitors match your search.";
-  return {
-    on_site: "Nobody is signed in right now.",
-    expected: "No visits are booked for the next 30 days.",
-    pending: "No visits are waiting for remarks.",
-    history: "No visitors on these days.",
-  }[view];
-}
-
-function VisitCard({ v, today, now, busy, onSignOut, onArrive, onEdit, onCancel, onRemark }) {
-  const stale = v.status === "on_site" && v.day && v.day < today;
-  const details = [typeLabel(v.visitorType), v.hostName && `To see ${v.hostName}`, partyText(v), v.vehicleNumber && `Vehicle ${v.vehicleNumber}`]
-    .filter(Boolean).join(" · ");
-  return (
-    <div style={card(v.status, stale)}>
-      <div style={{ flex: 1, minWidth: 220 }}>
-        <div style={{ fontWeight: 700, color: "var(--yd-charcoal)", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          {v.name}
-          {v.company && <span style={{ fontWeight: 500, color: "var(--yd-text-muted)", fontSize: 12 }}>{v.company}</span>}
-          {v.badgeNumber && (
-            <span style={badge}><IdCard size={12} aria-hidden="true" /> {v.badgeNumber}</span>
-          )}
-        </div>
-        <div style={{ fontSize: 14, color: "var(--yd-charcoal)", marginTop: 2 }}>{v.purpose}</div>
-        <div style={{ fontSize: 12, color: "var(--yd-text-soft)", marginTop: 2 }}>{details}</div>
-        <div style={{ fontSize: 12, color: stale ? "var(--yd-danger)" : "var(--yd-text-muted)", marginTop: 4 }}>
-          {v.status === "signed_out" && v.day !== today && `${fmtDay(v.day)}, `}{whenText(v, today)}
-          {v.status === "on_site" && ` · here ${fmtSince(v.signedInAt, now)}`}
-          {stale && " · never signed out. Check they have left, then sign them out."}
-          {v.phone && ` · ${v.phone}`}
-          {v.notes && ` · ${v.notes}`}
-        </div>
-        {v.remarks && <div style={remarksBox}><strong>Remarks</strong> by {v.remarksByName}: {v.remarks}</div>}
-      </div>
-      {v.status !== "on_site" && v.status !== "expected" && (
-        v.remarksState === "pending"
-          ? <Badge variant="warn">{v.hostName ? `Waiting for ${v.hostName}'s remarks` : "Remarks pending"}</Badge>
-          : <Badge variant={STATUS[v.status].badge}>{STATUS[v.status].label}</Badge>
-      )}
-      {v.canRemark && v.status === "signed_out" && (
-        <Button size="sm" variant={v.remarksState === "pending" ? "primary" : "ghost"} leftIcon={<MessageSquareText size={13} />} onClick={() => onRemark(v)}>Add remarks</Button>
-      )}
-      {v.status === "on_site" && (
-        <div style={{ display: "flex", gap: 6 }}>
-          {v.canRemark && <Button size="sm" variant="ghost" leftIcon={<MessageSquareText size={13} />} onClick={() => onRemark(v)}>Add remarks</Button>}
-          <Button size="sm" variant="ghost" leftIcon={<Pencil size={13} />} onClick={() => onEdit(v)}>Edit</Button>
-          <Button size="sm" variant="primary" leftIcon={<LogOut size={13} />} loading={busy} onClick={() => onSignOut(v)}>Sign out</Button>
-        </div>
-      )}
-      {v.status === "expected" && (
-        <div style={{ display: "flex", gap: 6 }}>
-          <Button size="sm" variant="ghost" leftIcon={<X size={13} />} onClick={() => onCancel(v)}>Cancel</Button>
-          <Button size="sm" variant="ghost" leftIcon={<Pencil size={13} />} onClick={() => onEdit(v)}>Edit</Button>
-          <Button size="sm" variant={v.expectedDate === today ? "primary" : "outline"} leftIcon={<LogIn size={13} />} onClick={() => onArrive(v)}>Arrived</Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Empty({ text }) {
-  return (
-    <div style={{ textAlign: "center", padding: "48px 16px", color: "var(--yd-text-muted)", border: "1.5px dashed var(--yd-border)", borderRadius: 14 }}>
-      <IdCard size={28} style={{ marginBottom: 8, opacity: 0.6 }} />
-      <p style={{ margin: 0, fontSize: 14 }}>{text}</p>
-    </div>
-  );
-}
-
-const grid     = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "14px 16px" };
-const full     = { gridColumn: "1 / -1" };
-const lead     = { marginTop: 0, fontSize: 13, color: "var(--yd-charcoal)" };
-const muted    = { color: "var(--yd-text-muted)", fontSize: 13 };
-const errorBox = { background: "var(--yd-danger-soft)", color: "var(--yd-danger)", border: "1px solid var(--yd-danger-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 13 };
-const badge    = { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 600, padding: "1px 7px", borderRadius: 6, background: "var(--yd-bg-sunken)", color: "var(--yd-charcoal)", border: "1px solid var(--yd-border)" };
-const remarksBox = { marginTop: 8, padding: "8px 10px", borderRadius: 8, background: "var(--yd-surface)", border: "1px solid var(--yd-border-light)", fontSize: 13, color: "var(--yd-charcoal)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" };
-const EDGE = { on_site: "var(--yd-success)", expected: "var(--yd-info)", signed_out: "var(--yd-border)", cancelled: "var(--yd-border)" };
-const card = (status, stale) => ({
-  display: "flex", alignItems: "center", gap: 14, padding: "12px 16px",
-  background: status === "signed_out" || status === "cancelled" ? "var(--yd-bg-sunken)" : "var(--yd-surface)",
-  border: "1px solid var(--yd-border)", borderLeft: `4px solid ${stale ? "var(--yd-danger)" : EDGE[status]}`,
-  borderRadius: 12, boxShadow: "var(--yd-shadow-xs)", flexWrap: "wrap",
-});
+const lead = { marginTop: 0, fontSize: 13, color: "var(--yd-charcoal)" };

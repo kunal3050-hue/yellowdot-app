@@ -9,9 +9,10 @@ import { formatDuration } from "../i18n/values";
 import { formatTime } from "../i18n/format";
 
 export const typeName = (t, v) => t(`visitors.types.${v}`, { defaultValue: typeLabel(v) });
-const clock = iso => (iso ? formatTime(iso, { hour: "numeric", minute: "2-digit", hour12: true, timeZone: SCHOOL_TIMEZONE }) : "");
+export const clock = iso => (iso ? formatTime(iso, { hour: "numeric", minute: "2-digit", hour12: true, timeZone: SCHOOL_TIMEZONE }) : "");
 export const dayName = ymd => (ymd ? formatDay(ymd, { weekday: "short", day: "numeric", month: "short" }) : "");
-export const since = (iso, now) => (iso ? formatDuration(Math.max(0, Math.round((now - Date.parse(iso)) / 60000))) : "");
+/** How long the visit lasted, or has lasted so far. */
+export const stayed = (v, now) => formatDuration(Math.max(0, Math.round(((v.signedOutAt ? Date.parse(v.signedOutAt) : now) - Date.parse(v.signedInAt)) / 60000)));
 export function whenText(t, v, today) {
   if (v.status === "on_site") {
     return v.day && v.day < today
