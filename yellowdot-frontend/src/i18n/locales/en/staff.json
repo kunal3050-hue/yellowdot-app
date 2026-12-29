@@ -1155,7 +1155,7 @@
     "phone": "Phone",
     "phoneReq": "Phone *",
     "phonePh": "e.g. 98765 43210",
-    "phoneHint": "Needed when they sign in; add it now if you have it.",
+    "phoneHint": "Needed to sign in, optional for a booking.",
     "company": "Company or organisation",
     "optional": "Optional",
     "purpose": "Purpose of visit *",
@@ -1184,9 +1184,8 @@
     "moreBooking": "Company, people, vehicle, notes",
     "signOutTitle": "Sign out {{name}}?",
     "signOutAsk": "Check they have left. This cannot be undone.",
-    "when": "When are they coming?",
-    "hereNow": "Here now",
-    "comingLater": "Coming later"
+    "whenTitle": "When is {{name}} coming?",
+    "scheduleBtn": "Schedule"
   },
   "studentForm": {
     "errName": "Name required.",
