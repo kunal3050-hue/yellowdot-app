@@ -28,6 +28,11 @@
 
 /* ── Phone: the main action stays in reach, clear of the raised Care button ── */
 .vz-phone { padding-bottom: 72px; }
+/* mobile.css clears the first child's top margin, which left a gap under the title bar. */
+.yd-scroll-area > .vz-phone:first-child { margin-top: -16px; }
+@media (min-width: 481px) { .yd-scroll-area > .vz-phone:first-child { margin-top: -20px; } }
+.vz-phone .vz-range { padding: 0 12px 10px; }
+.vz-phone .vz-range input { flex: 1; min-width: 0; height: 44px; font-size: 16px; /* smaller makes iPhones zoom in */ }
 .vz-phone .pu-name, .vz-phone .pu-meta { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 .vz-foot { position: fixed; left: 16px; right: 16px; bottom: calc(var(--yd-dock-space, 0px) + 28px); z-index: 6; }
 .vz-foot .vz-btn { box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18); }

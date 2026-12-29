@@ -263,6 +263,32 @@ test("another school's visit answers 404 to every action, and never appears in i
   assert.deepEqual(hosts.body.hosts.map(h => h.userId), ["x1"]);
 });
 
+test("the desk's list has far bookings and recent no-shows; a no-show can be moved or signed in", async () => {
+  const far = await call("reception", "POST", "/api/visitors", { ...booking, name: "Far Ahead", expectedDate: dayAfter(45) });
+  const missed = (id, n) => fake.seed("visitorLog", id, {
+    schoolId: "S1", status: "expected", name: id, day: dayAfter(n), expectedDate: dayAfter(n),
+    visitorType: "guest", purpose: "Tour", phone: "9123456780",
+  });
+  missed("missed-yesterday", -1); missed("missed-week", -7); missed("missed-long-ago", -8);
+  const board = async who => (await call(who, "GET", "/api/visitors/board")).body;
+  const b = await board("reception");
+  assert.equal(b.today, TODAY);
+  const ids = b.visits.map(v => v.id);
+  for (const id of [far.body.visit.id, "missed-yesterday", "missed-week", "stale"]) assert.ok(ids.includes(id), id);
+  assert.ok(!ids.includes("missed-long-ago"));
+  assert.ok(b.visits.every(v => ["expected", "on_site"].includes(v.status)));
+  assert.equal((await board("otherSchl")).visits.length, 0);
+  assert.equal((await call("teacher", "GET", "/api/visitors/board")).status, 403);
+
+  assert.equal((await call("reception", "PUT", "/api/visitors/missed-week", { notes: "x" })).body.code, "PAST_DATE");
+  const moved = await call("reception", "PUT", "/api/visitors/missed-week", { expectedDate: dayAfter(2), expectedTime: "" });
+  assert.equal(moved.body.visit.day, dayAfter(2));
+  const late = await call("reception", "POST", "/api/visitors/missed-yesterday/sign-in", {});
+  assert.equal(late.body.visit.status, "on_site");
+  assert.equal(late.body.visit.day, TODAY, "the day they really came");
+  await call("reception", "POST", "/api/visitors/missed-yesterday/sign-out");
+});
+
 // ── Remarks ──────────────────────────────────────────────────────────
 
 const visitFor = async over => {

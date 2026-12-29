@@ -14,12 +14,15 @@
  * Signing out never waits for anything, so "on site" stays true. Some visits
  * then need the host's remarks: they sit under Pending until written.
  *
+ * The list refreshes itself every minute and whenever the app is opened again,
+ * so two people at the desk see the same visitors.
+ *
  * This page owns the data, every action and the dialogs. DesktopVisitors.jsx
  * and, on a phone, staffMobile/screens/PhoneVisitors.jsx only draw them.
  * /visitors?new=1 opens the sign-in form straight away (Gate Register's
  * "Visitor Entry" button).
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useNow } from "../../hooks/useNow";
@@ -32,10 +35,23 @@ import RemarksDialog from "./RemarksDialog";
 import VisitorForm from "./VisitorForm";
 import VisitEnquiryPrompt from "../admissions/VisitEnquiryPrompt";
 import { usePermissions } from "../../platform/permissions/usePermissions";
-import { addDays, matches, sortVisits } from "./visitorMeta";
+import { addDays, isMissed, matches, sortVisits } from "./visitorMeta";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "../../i18n";
 import { typeName, dayName, whenText as phoneWhen } from "../../staffMobile/visitorWords";
+
+const REFRESH_MS = 60_000;
+
+/** Back, and the button that does it. */
+function Foot({ saving, onBack, label, onOk, ok = true, variant = "primary" }) {
+  const { t } = useTranslation("staff");
+  return (
+    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, width: "100%" }}>
+      <Button variant="outline" size="sm" onClick={onBack} disabled={saving}>{t("visitorForm.back")}</Button>
+      <Button variant={variant} size="sm" loading={saving} disabled={!ok} onClick={onOk}>{label}</Button>
+    </div>
+  );
+}
 
 export default function Visitors() {
   const isMobile = useIsMobile();
@@ -51,7 +67,7 @@ export default function Visitors() {
   const [params, setParams] = useSearchParams();
 
   const [today, setToday] = useState(schoolToday());
-  const [visits, setVisits]   = useState([]);     // today .. today+30, plus anyone still on site
+  const [visits, setVisits]   = useState([]);     // on site, booked, and recently missed
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState("");
   const [hosts, setHosts]     = useState([]);
@@ -75,15 +91,26 @@ export default function Visitors() {
   const [busyId, setBusyId]       = useState(null);
   const [saving, setSaving]       = useState(false);
 
+  // Counts changes made here: a list asked for before one is out of date, so ask again.
+  const changes = useRef(0);
+  const fetchBoard = useCallback(async () => {
+    let before, data;
+    do {
+      before = changes.current;
+      data = await visitorService.board();
+    } while (changes.current !== before);
+    setPending(data.pending); setVisits(data.visits); setToday(data.today); setError("");
+  }, []);
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    try {
-      const t = schoolToday();
-      const [data, waiting] = await Promise.all([visitorService.list({ from: t, to: addDays(t, 30) }), visitorService.pending()]);
-      setPending(waiting); setVisits(data.visits); setToday(data.today);
-    } catch (e) { setError(visitorError(e, i18n.t("staff:visitorForm.loadFailed"))); }
+    try { await fetchBoard(); }
+    catch (e) { setError(visitorError(e, i18n.t("staff:visitorForm.loadFailed"))); }
     finally { setLoading(false); }
-  }, []);
+  }, [fetchBoard]);
+  /** In the background: the list stays up, and a failure waits for the next try. */
+  const refresh = useCallback(() => {
+    if (document.visibilityState === "visible") fetchBoard().catch(() => {});
+  }, [fetchBoard]);
 
   const loadHistory = useCallback(async (range) => {
     setHistLoading(true); setHistError("");
@@ -94,6 +121,11 @@ export default function Visitors() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const timer = setInterval(refresh, REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [refresh]);
   useEffect(() => { visitorService.hosts().then(setHosts).catch(() => setHosts([])); }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
@@ -102,22 +134,33 @@ export default function Visitors() {
 
   // ── Derived lists ──────────────────────────────────────────────────────────
   const onSite   = useMemo(() => sortVisits(visits.filter(v => v.status === "on_site"), "on_site"), [visits]);
-  const expected = useMemo(() => sortVisits(visits.filter(v => v.status === "expected"), "expected"), [visits]);
+  const expected = useMemo(() => sortVisits(visits.filter(v => v.status === "expected" && !isMissed(v, today)), "expected"), [visits, today]);
+  const missed   = useMemo(() => sortVisits(visits.filter(v => isMissed(v, today)), "expected").reverse(), [visits, today]);
   const counts = {
     onSite: onSite.length,
     people: onSite.reduce((n, v) => n + (v.partySize || 1), 0),
     upcoming: expected.length,
     pending: pending.length,
   };
-  const shown = (view === "on_site" ? onSite : view === "expected" ? expected : view === "pending" ? pending : sortVisits(history, "history"))
+  const shown = (view === "on_site" ? onSite : view === "expected" ? [...expected, ...missed] : view === "pending" ? pending : sortVisits(history, "history"))
     .filter(v => matches(v, search));
 
   // ── Actions ────────────────────────────────────────────────────────────────
   const replace = updated => {
+    changes.current += 1;
     setVisits(list => (list.some(v => v.id === updated.id) ? list.map(v => (v.id === updated.id ? updated : v)) : [updated, ...list]));
     setHistory(list => list.map(v => (v.id === updated.id ? updated : v)));
     setPending(list => [...(updated.remarksState === "pending" ? [updated] : []), ...list.filter(v => v.id !== updated.id)]);
   };
+
+  /** Say why it failed. If someone else changed the visit first, show it as it is now. */
+  function failed(e, fallback) {
+    toast(visitorError(e, fallback), "error");
+    if (["BAD_STATE", "CLOSED", "NOT_FOUND"].includes(e?.response?.data?.code)) {
+      setForm(null); setArriving(null); setCancelling(null);
+      refresh();
+    }
+  }
 
   // Drop ?new=1 once read, so a reload does not open the form again.
   useEffect(() => {
@@ -127,6 +170,8 @@ export default function Visitors() {
     }
   }, [params, setParams]);
 
+  const bookedText = v => t("visitorForm.booked", { name: v.name, day: v.expectedDate === today ? t("ui.today").toLowerCase() : dayName(v.expectedDate) });
+
   async function saveForm(fields, mode) {
     setSaving(true);
     try {
@@ -134,12 +179,12 @@ export default function Visitors() {
       if (mode === "edit") {
         const saved = await visitorService.update(visit.id, fields);
         replace(saved);
-        toast(t("visitorForm.updated", { name: saved.name }), "success");
+        toast(isMissed(visit, today) ? bookedText(saved) : t("visitorForm.updated", { name: saved.name }), "success");
       } else {
         const { visit: saved, hostTold } = await visitorService.create({ ...fields, mode });
         replace(saved);
         if (mode === "book") {
-          toast(t("visitorForm.booked", { name: saved.name, day: saved.expectedDate === today ? t("ui.today").toLowerCase() : dayName(saved.expectedDate) }), "success");
+          toast(bookedText(saved), "success");
           setView("expected");
         } else {
           toast(t("visitorForm.signedIn", { name: saved.name, told: toldText(saved, hostTold) }), "success");
@@ -148,7 +193,7 @@ export default function Visitors() {
         }
       }
       setForm(null);
-    } catch (e) { toast(visitorError(e, t("visitorForm.saveFailed")), "error"); }
+    } catch (e) { failed(e, t("visitorForm.saveFailed")); }
     finally { setSaving(false); }
   }
 
@@ -165,7 +210,7 @@ export default function Visitors() {
       toast(t("visitorForm.signedIn", { name: saved.name, told: toldText(saved, hostTold) }), "success");
       setArriving(null);
       offerEnquiry(saved);
-    } catch (e) { toast(visitorError(e, t("visitorForm.signInFailed")), "error"); }
+    } catch (e) { failed(e, t("visitorForm.signInFailed")); }
     finally { setSaving(false); }
   }
 
@@ -177,7 +222,7 @@ export default function Visitors() {
       // Nobody is alerted about their own action, so a host at the desk is asked here.
       if (isHost && saved.remarksState === "pending") setRemarking(saved);
       toast(t("visitorForm.signedOut", { name: saved.name }) + (saved.badgeNumber ? t("visitorForm.collectBadge", { badge: saved.badgeNumber }) : ""), "success");
-    } catch (e) { toast(visitorError(e, t("visitorForm.signOutFailed")), "error"); }
+    } catch (e) { failed(e, t("visitorForm.signOutFailed")); }
     finally { setBusyId(null); }
   }
 
@@ -188,18 +233,11 @@ export default function Visitors() {
       replace(saved);
       toast(t("visitorForm.cancelledOk", { name: saved.name }), "success");
       setCancelling(null);
-    } catch (e) { toast(visitorError(e, t("visitorForm.cancelFailed")), "error"); }
+    } catch (e) { failed(e, t("visitorForm.cancelFailed")); }
     finally { setSaving(false); }
   }
 
   // ── Dialogs (shared by both layouts) ───────────────────────────────────────
-  const footer = (onCancel, label, onOk, ok = true, variant = "primary") => (
-    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, width: "100%" }}>
-      <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>{t("visitorForm.back")}</Button>
-      <Button variant={variant} size="sm" loading={saving} disabled={!ok} onClick={onOk}>{label}</Button>
-    </div>
-  );
-
   const dialogs = (
     <>
       {form && (
@@ -209,7 +247,7 @@ export default function Visitors() {
       <Modal
         isOpen={!!arriving} onClose={() => !saving && setArriving(null)}
         title={arriving ? t("visitorForm.signInName", { name: arriving.name }) : ""}
-        footer={footer(() => setArriving(null), t("visitorForm.signInBtn"), confirmArrival, !!arrival.phone.trim())}
+        footer={<Foot saving={saving} onBack={() => setArriving(null)} label={t("visitorForm.signInBtn")} onOk={confirmArrival} ok={!!arrival.phone.trim()} />}
       >
         {arriving && (
           <>
@@ -231,7 +269,7 @@ export default function Visitors() {
 
       <Modal
         isOpen={!!cancelling} onClose={() => !saving && setCancelling(null)} title={t("visitorForm.cancelTitle")}
-        footer={footer(() => setCancelling(null), t("visitorForm.cancelBtn"), confirmCancel, true, "danger")}
+        footer={<Foot saving={saving} onBack={() => setCancelling(null)} label={t("visitorForm.cancelBtn")} onOk={confirmCancel} variant="danger" />}
       >
         {cancelling && (
           <p style={{ ...lead, marginBottom: 0 }}>
@@ -242,7 +280,7 @@ export default function Visitors() {
       </Modal>
       <Modal
         isOpen={!!leaving} onClose={() => setLeaving(null)} title={leaving ? t("visitorForm.signOutTitle", { name: leaving.name }) : ""}
-        footer={footer(() => setLeaving(null), t("visitors.signOut"), () => { setLeaving(null); signOut(leaving); })}
+        footer={<Foot saving={saving} onBack={() => setLeaving(null)} label={t("visitors.signOut")} onOk={() => { setLeaving(null); signOut(leaving); }} />}
       >
         {leaving && (
           <p style={{ ...lead, marginBottom: 0 }}>
@@ -263,13 +301,13 @@ export default function Visitors() {
     loading: inLog ? histLoading : loading, error: inLog ? histError : error,
     onRetry: () => { load(); if (inLog) loadHistory(histRange); },
     counts: loading || error ? null : counts,
-    search, onSearch: setSearch,
+    search, onSearch: setSearch, range: histRange, onRange: setHistRange,
     onAdd: () => setForm({ visit: null }),
     onSignOut: setLeaving, onArrive: openArrival, onEdit: visit => setForm({ visit }), onCancel: setCancelling, onRemark: setRemarking,
   };
   return (
     <>
-      {isMobile ? <PhoneVisitors {...layout} /> : <DesktopVisitors {...layout} range={histRange} onRange={setHistRange} />}
+      {isMobile ? <PhoneVisitors {...layout} /> : <DesktopVisitors {...layout} />}
       {dialogs}
     </>
   );

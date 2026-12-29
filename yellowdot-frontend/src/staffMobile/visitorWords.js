@@ -2,7 +2,7 @@
  * visitorWords.js — visitorMeta's words and times in the reader's language,
  * for the staff phone's visitor screen and the visitor forms.
  */
-import { typeLabel, fmtTime as fmtHHMM } from "../pages/visitors/visitorMeta";
+import { typeLabel, isMissed, fmtTime as fmtHHMM } from "../pages/visitors/visitorMeta";
 import { SCHOOL_TIMEZONE } from "../utils/schoolDate";
 import { formatDay } from "./components/phoneFood";
 import { formatDuration } from "../i18n/values";
@@ -19,6 +19,7 @@ export function whenText(t, v, today) {
       ? t("visitors.inAtOn", { time: clock(v.signedInAt), day: dayName(v.day) })
       : t("visitors.inAt", { time: clock(v.signedInAt) });
   }
+  if (isMissed(v, today)) return t("visitors.missed", { day: dayName(v.expectedDate) });
   if (v.status === "expected") {
     const day = v.expectedDate === today ? t("ui.today") : dayName(v.expectedDate);
     return v.expectedTime ? t("visitors.dayTime", { day, time: fmtHHMM(v.expectedTime) }) : t("visitors.anyTime", { day });
