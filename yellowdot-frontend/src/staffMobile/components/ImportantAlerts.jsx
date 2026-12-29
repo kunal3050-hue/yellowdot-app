@@ -11,7 +11,7 @@ import { CheckCheck, X } from "lucide-react";
 import { useStaffNotifications } from "../../hooks/useStaffNotifications";
 import { alertAge, alertLook } from "../../components/staffNotifications/alertLook";
 import "../../components/staffNotifications/staffNotifications.css";
-import "./importantAlerts.css";
+import "./homeFeed.css";
 
 /** Always important, besides anything the server sent as high priority. */
 const IMPORTANT = new Set(["chat_message", "incident_reported", "leave_requested"]);
@@ -49,7 +49,7 @@ export default function ImportantAlerts() {
   const cards = cardsFrom(items);
   if (!cards.length) {
     return (
-      <p className="yd-ia-clear"><CheckCheck size={16} aria-hidden="true" /> {t("home.allSeen")}</p>
+      <p className="yd-home-clear"><CheckCheck size={16} aria-hidden="true" /> {t("home.allSeen")}</p>
     );
   }
 
@@ -58,7 +58,7 @@ export default function ImportantAlerts() {
 
   return (
     <section aria-labelledby="yd-ia-title">
-      <h2 id="yd-ia-title" className="yd-ia-title">{t("home.important")}</h2>
+      <h2 id="yd-ia-title" className="yd-home-title">{t("home.important")}</h2>
       <ul className="yd-ia-list">
         {cards.slice(0, SHOWN).map(card => {
           const n = card[0];

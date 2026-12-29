@@ -146,6 +146,15 @@
     "allSeen": "No new important messages",
     "more": "{{count}} more"
   },
+  "activity": {
+    "title": "Recent activity",
+    "empty": "Nothing recorded yet today",
+    "arrived": "{{name}} arrived",
+    "left": "{{name}} went home",
+    "care": "{{name}} — {{type}}",
+    "incident": "Incident — {{name}}",
+    "student": "student"
+  },
   "care": {
     "layout": "Module layout",
     "grid": "Grid view",
