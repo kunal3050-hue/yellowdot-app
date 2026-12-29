@@ -1189,7 +1189,11 @@
     "signOutTitle": "{{name}} को साइन आउट करें?",
     "signOutAsk": "देख लें कि वे जा चुके हैं। इसे वापस नहीं किया जा सकता।",
     "whenTitle": "{{name}} कब आएँगे?",
-    "scheduleBtn": "शेड्यूल करें"
+    "scheduleBtn": "शेड्यूल करें",
+    "useDetails": "विवरण भरें",
+    "lastHere": "पिछली बार {{day}} को आए",
+    "hereAlready": "पहले से साइन इन हैं",
+    "bookedBefore": "पहले बुकिंग की थी"
   },
   "studentForm": {
     "errName": "नाम आवश्यक।",

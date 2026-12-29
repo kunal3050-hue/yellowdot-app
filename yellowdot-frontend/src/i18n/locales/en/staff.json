@@ -1189,7 +1189,11 @@
     "signOutTitle": "Sign out {{name}}?",
     "signOutAsk": "Check they have left. This cannot be undone.",
     "whenTitle": "When is {{name}} coming?",
-    "scheduleBtn": "Schedule"
+    "scheduleBtn": "Schedule",
+    "useDetails": "Use details",
+    "lastHere": "Last here {{day}}",
+    "hereAlready": "Already signed in",
+    "bookedBefore": "Booked before"
   },
   "studentForm": {
     "errName": "Name required.",

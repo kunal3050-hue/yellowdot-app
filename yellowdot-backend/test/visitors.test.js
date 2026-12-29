@@ -289,6 +289,31 @@ test("the desk's list has far bookings and recent no-shows; a no-show can be mov
   await call("reception", "POST", "/api/visitors/missed-yesterday/sign-out");
 });
 
+test("a phone number finds the people who came with it, however it was written", async () => {
+  const seed = (id, over) => fake.seed("visitorLog", id, {
+    schoolId: "S1", status: "signed_out", name: "Kiran Joshi", phone: "9000000001", visitorType: "service",
+    day: dayAfter(-20), signedInAt: `${dayAfter(-20)}T05:00:00.000Z`, createdAt: `${dayAfter(-20)}T05:00:00.000Z`, ...over,
+  });
+  seed("k1", { company: "CoolAir", vehicleNumber: "MH43A1" });
+  seed("k2", { name: "KIRAN joshi", phone: "+919000000001", visitorType: "vendor", day: dayAfter(-3), createdAt: `${dayAfter(-3)}T05:00:00.000Z` });
+  seed("k3", { name: "Leela Joshi", phone: "09000000001", status: "on_site" });
+  seed("k4", { name: "Called Off", status: "cancelled", signedInAt: "" });
+  seed("k5", { name: "Other School", schoolId: "S2" });
+  const find = async (who, phone) => call(who, "POST", "/api/visitors/find", { phone });
+
+  const r = await find("reception", "+91 90000 00001");
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.people, [
+    { name: "KIRAN joshi", visitorType: "vendor", company: "CoolAir", vehicleNumber: "MH43A1", lastDay: dayAfter(-3), here: false },
+    { name: "Leela Joshi", visitorType: "service", company: "", vehicleNumber: "", lastDay: dayAfter(-20), here: true },
+  ]);
+  assert.deepEqual((await find("otherSchl", "9000000001")).body.people.map(p => p.name), ["Other School"]);
+  assert.deepEqual((await find("reception", "900000000")).body.people, [], "not a full number yet");
+  assert.deepEqual((await find("reception", undefined)).body.people, []);
+  assert.equal((await find("teacher", "9000000001")).status, 403);
+  assert.equal((await find("parent", "9000000001")).status, 403);
+});
+
 // ── Remarks ──────────────────────────────────────────────────────────
 
 const visitFor = async over => {
