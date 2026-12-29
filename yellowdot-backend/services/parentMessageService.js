@@ -24,8 +24,7 @@
 
 const { db } = require("../firebaseAdmin");
 const store = require("./schoolSettingsStore");
-const settingsSvc = require("./settingsService");
-const tenantSvc = require("./tenantService");
+const schoolNames = require("./schoolName");
 const { moduleOpen } = require("./planGate");
 const { schoolToday } = require("../utils/schoolDate");
 const msg91 = require("./msg91Client");
@@ -115,14 +114,7 @@ async function saveSettings(schoolId, data, actor) {
   return next;
 }
 
-async function schoolNameOf(schoolId) {
-  const [all, tenant] = await Promise.all([
-    settingsSvc.getAllSettings(schoolId).catch(() => ({})),
-    tenantSvc.getById(schoolId).catch(() => null),
-  ]);
-  return [all.school?.name, all.branding?.reportHeader, tenant?.schoolName]
-    .map(v => String(v || "").trim()).find(Boolean) || "your child's school";
-}
+const schoolNameOf = async schoolId => (await schoolNames.schoolNameOf(schoolId)) || "your child's school";
 
 // ── Counting and stops ───────────────────────────────────────────────────────
 

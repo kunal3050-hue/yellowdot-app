@@ -45,6 +45,12 @@ const REASONS = {
     body: "The free trial for your school has finished. Everything you added during the trial is still here.",
     action: "Choose a plan to pick up where you left off.",
   },
+  NO_TENANT_CONTEXT: {
+    icon: "🏫",
+    title: "Not linked to a school yet",
+    body: "You are signed in, but this account has not been linked to a school.",
+    action: "Ask your school to check the email address they hold for you.",
+  },
 };
 
 const FALLBACK = {

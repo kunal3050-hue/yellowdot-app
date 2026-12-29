@@ -57,7 +57,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Hello from {{1}}. The fee bill for {{2}} is {{3}}, due on {{4}}. Open the KUE BOXS Care app to see it.
 - SMS text:
   > Hello from ##var1##. The fee bill for ##var2## is ##var3##, due on ##var4##. Open the KUE BOXS Care app to see it.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Aarav, 3 = Rs 5,000, 4 = 31 Dec
+- Sample values: 1 = Little Stars Preschool, 2 = Aarav, 3 = Rs 5,000, 4 = 31 Dec
 
 ### fee_due
 
@@ -66,7 +66,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Reminder from {{1}}. The fee for {{2}} of {{3}} is due on {{4}}. Please ignore this if you have already paid.
 - SMS text:
   > Reminder from ##var1##. The fee for ##var2## of ##var3## is due on ##var4##. Please ignore this if you have already paid.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Aarav, 3 = Rs 5,000, 4 = 31 Dec
+- Sample values: 1 = Little Stars Preschool, 2 = Aarav, 3 = Rs 5,000, 4 = 31 Dec
 
 ### fee_overdue
 
@@ -75,7 +75,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Reminder from {{1}}. The fee for {{2}} of {{3}} was due on {{4}}. Please pay it or contact the school.
 - SMS text:
   > Reminder from ##var1##. The fee for ##var2## of ##var3## was due on ##var4##. Please pay it or contact the school.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Aarav, 3 = Rs 5,000, 4 = 31 Dec
+- Sample values: 1 = Little Stars Preschool, 2 = Aarav, 3 = Rs 5,000, 4 = 31 Dec
 
 ### fee_paid
 
@@ -84,7 +84,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Hello from {{1}}. The fee payment for {{2}} of {{3}} is received. Thank you. The receipt is in the KUE BOXS Care app.
 - SMS text:
   > Hello from ##var1##. The fee payment for ##var2## of ##var3## is received. Thank you. The receipt is in the KUE BOXS Care app.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Aarav, 3 = Rs 5,000
+- Sample values: 1 = Little Stars Preschool, 2 = Aarav, 3 = Rs 5,000
 
 ### holiday
 
@@ -93,7 +93,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Hello from {{1}}. The school is closed on {{2}} for {{3}}. See the KUE BOXS Care app for details.
 - SMS text:
   > Hello from ##var1##. The school is closed on ##var2## for ##var3##. See the KUE BOXS Care app for details.
-- Sample values: 1 = Yellow Dot Preschool, 2 = 26 Jan, 3 = Republic Day
+- Sample values: 1 = Little Stars Preschool, 2 = 26 Jan, 3 = Republic Day
 
 ### closure
 
@@ -102,7 +102,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Urgent message from {{1}}. The school will be closed on {{2}}. Reason: {{3}}. Please check the KUE BOXS Care app.
 - SMS text:
   > Urgent message from ##var1##. The school will be closed on ##var2##. Reason: ##var3##. Please check the KUE BOXS Care app.
-- Sample values: 1 = Yellow Dot Preschool, 2 = 29 Dec, 3 = Heavy rain
+- Sample values: 1 = Little Stars Preschool, 2 = 29 Dec, 3 = Heavy rain
 
 ### notice
 
@@ -111,7 +111,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Hello from {{1}}. There is a new notice for parents: {{2}}. Open the KUE BOXS Care app to read it.
 - SMS text:
   > Hello from ##var1##. There is a new notice for parents: ##var2##. Open the KUE BOXS Care app to read it.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Winter uniform from Monday
+- Sample values: 1 = Little Stars Preschool, 2 = Winter uniform from Monday
 
 ### incident
 
@@ -120,7 +120,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Important message from {{1}}. An incident involving {{2}} was recorded on {{3}}. Please open the KUE BOXS Care app or call the school now.
 - SMS text:
   > Important message from ##var1##. An incident involving ##var2## was recorded on ##var3##. Please open the KUE BOXS Care app or call the school now.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Aarav, 3 = 28 Dec
+- Sample values: 1 = Little Stars Preschool, 2 = Aarav, 3 = 28 Dec
 
 ### pickup
 
@@ -129,7 +129,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Important message from {{1}}. {{2}} is at the gate asking to pick up {{3}}. Please open the KUE BOXS Care app now to answer.
 - SMS text:
   > Important message from ##var1##. ##var2## is at the gate asking to pick up ##var3##. Please open the KUE BOXS Care app now to answer.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Ramesh Kumar, 3 = Aarav
+- Sample values: 1 = Little Stars Preschool, 2 = Ramesh Kumar, 3 = Aarav
 
 ### event
 
@@ -138,7 +138,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Reminder from {{1}}. The event {{2}} is on {{3}}. See the KUE BOXS Care app for details.
 - SMS text:
   > Reminder from ##var1##. The event ##var2## is on ##var3##. See the KUE BOXS Care app for details.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Annual Day, 3 = 29 Dec
+- Sample values: 1 = Little Stars Preschool, 2 = Annual Day, 3 = 29 Dec
 
 ### ptm
 
@@ -147,7 +147,7 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Reminder from {{1}}. Your parent-teacher meeting for {{2}} is on {{3}}. See the KUE BOXS Care app for details.
 - SMS text:
   > Reminder from ##var1##. Your parent-teacher meeting for ##var2## is on ##var3##. See the KUE BOXS Care app for details.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Aarav, 3 = 29 Dec at 10:30
+- Sample values: 1 = Little Stars Preschool, 2 = Aarav, 3 = 29 Dec at 10:30
 
 ### consent
 
@@ -156,4 +156,4 @@ A parent sees the wording exactly as registered. Changing it means changing `ser
   > Reminder from {{1}}. The school needs your answer for {{2}} on the form {{3}}. Open the KUE BOXS Care app to answer.
 - SMS text:
   > Reminder from ##var1##. The school needs your answer for ##var2## on the form ##var3##. Open the KUE BOXS Care app to answer.
-- Sample values: 1 = Yellow Dot Preschool, 2 = Aarav, 3 = Zoo trip
+- Sample values: 1 = Little Stars Preschool, 2 = Aarav, 3 = Zoo trip

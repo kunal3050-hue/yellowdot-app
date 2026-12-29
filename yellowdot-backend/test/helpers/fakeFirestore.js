@@ -73,7 +73,8 @@ function createFakeFirestore() {
 
   function matchesFilters(data, filters) {
     return filters.every(([field, op, value]) => {
-      const v = data[field];
+      // "a.b" reads a nested field, as Firestore does.
+      const v = field in data ? data[field] : field.split(".").reduce((o, k) => o?.[k], data);
       switch (op) {
         case "==": return v === value;
         // For the parent notification lookup (parents.studentIds) and the fee

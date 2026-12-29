@@ -110,7 +110,7 @@ test("a status-only update is untouched by the role guard", async () => {
 test("a new account cannot be created as super_admin", async () => {
   await expectRefused(
     () => settingsSvc.createUser(
-      { name: "Escalated", email: `${RUN}-new@example.test`, role: "super_admin" },
+      { name: "Escalated", schoolId: "s1", email: `${RUN}-new@example.test`, role: "super_admin" },
       { actorUserId: "tester" },
     ),
     "createUser passed role straight into the document",
@@ -122,7 +122,7 @@ test("a new account cannot be created as super_admin", async () => {
 
 test("a new account with an ordinary role is still created", async () => {
   const user = await settingsSvc.createUser(
-    { name: "Normal", email: `${RUN}-ok@example.test`, role: "center_admin" },
+    { name: "Normal", schoolId: "s1", email: `${RUN}-ok@example.test`, role: "center_admin" },
     { actorUserId: "tester" },
   );
   touched.push(user.userId);

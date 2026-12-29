@@ -3,8 +3,8 @@
  * targets (development | staging | production) and associated metadata.
  *
  * Set VITE_APP_ENV in the relevant .env file:
- *   .env             → development  (local dev / Yellow Dot local)
- *   .env.staging     → staging      (Yellow Dot cloud deploy — vite build --mode staging)
+ *   .env             → development  (local dev)
+ *   .env.staging     → staging      (cloud test deploy — vite build --mode staging)
  *   .env.production  → production   (KUE Boxs Care deploy   — vite build)
  *
  * PLATFORM_NAME vs APP_NAME:
@@ -13,14 +13,13 @@
  *   environment. It is NOT env-driven and must not be swapped per tenant.
  *   APP_NAME stays env-driven (VITE_APP_NAME) and is used only for internal
  *   deployment-tier labeling in the developer-only Release & Build /
- *   Staged Releases dashboards ("Yellow Dot (Development)" vs
- *   "KUE BOXS Care (Production)").
+ *   Staged Releases dashboards (Development vs Production).
  */
 
 export const PLATFORM_NAME = 'KUE BOXS Care';
 
 export const APP_ENV     = import.meta.env.VITE_APP_ENV     || 'development';
-export const APP_NAME    = import.meta.env.VITE_APP_NAME    || 'Yellow Dot';
+export const APP_NAME    = import.meta.env.VITE_APP_NAME    || PLATFORM_NAME;
 export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.2.0';
 
 export const isDevelopment = APP_ENV === 'development';

@@ -25,9 +25,10 @@
  * denies them, because req.user.student is what those endpoints read.
  *
  * schoolId resolution:
- *   1. User doc has schoolId field   → use it
- *   2. SCHOOL_ID env var             → use it
- *   3. Default "yd-main"
+ *   The school on the user or student record, and nothing else. An account
+ *   whose record names no school gets schoolId "" and enforceTenant refuses it.
+ *   It used to join the school this deployment was set up for, which put
+ *   another school's half-set-up account inside that school's data.
  *
  * Debug logs: every resolution step is logged with [AUTH-DEBUG] prefix.
  */
@@ -37,8 +38,6 @@ const { isBypassRole, ROLE_PERMISSIONS } = require("../config/permissionsBackend
 const roleSvc            = require("../services/roleService");
 
 const franchiseOrgs      = require("../services/franchiseOrgService");
-
-const DEFAULT_SCHOOL_ID  = process.env.SCHOOL_ID || "yd-main";
 
 // tenantMiddleware -> tenantService -> firebaseAdmin never reaches back here,
 // so this import introduces no cycle.
@@ -77,7 +76,7 @@ async function _buildUserFromDoc(uid, docData, decoded, accountId = "") {
   // silently become a staff account with school-wide read. Resolve to the
   // "unknown" sentinel instead — blockUnknown/staffOnly reject it, and
   // /api/auth returns the friendly ACCOUNT_NOT_REGISTERED response.
-  const _schoolId = docData.schoolId || DEFAULT_SCHOOL_ID;
+  const _schoolId = docData.schoolId || "";
 
   if (!docData.role) {
     console.warn(
@@ -332,9 +331,9 @@ async function _authenticateOnly(req, res, next) {
     // A platform operator is staff of the PLATFORM, not of any school, so they
     // get their own collection rather than a users/{uid} doc. Three concrete
     // reasons, all of which bite otherwise (docs/platform-access-model.md §3.2):
-    // schoolId falls back to DEFAULT_SCHOOL_ID here, so they would silently
-    // join whichever school that names; enforceTenant would then let that
-    // school's suspension lock them out of the console used to un-suspend it;
+    // a users doc must name a school, so they would have to join one;
+    // enforceTenant would then let that school's suspension lock them out of
+    // the console used to un-suspend it;
     // and firestore.rules keys on me().schoolId, so a users doc would grant
     // SDK-level read access to that school's documents.
     //
@@ -434,7 +433,7 @@ async function _authenticateOnly(req, res, next) {
           userId:    uid,
           email:     decoded.email || "",
           role:      "parent",
-          schoolId:  studentDoc.schoolId || DEFAULT_SCHOOL_ID,
+          schoolId:  studentDoc.schoolId || "",
           centerId:  resolvedCenter,
           center:    resolvedCenter,
           centers:   [resolvedCenter].filter(Boolean),
@@ -444,7 +443,7 @@ async function _authenticateOnly(req, res, next) {
             studentId:   studentDoc.studentId,
             studentName: studentDoc.studentName,
           },
-          permissions: await roleSvc.getPermissionsForRole("parent", studentDoc.schoolId || DEFAULT_SCHOOL_ID),
+          permissions: await roleSvc.getPermissionsForRole("parent", studentDoc.schoolId || ""),
         };
         return next();
       }
@@ -464,7 +463,7 @@ async function _authenticateOnly(req, res, next) {
       userId:       uid,
       email:        decoded.email || "",
       role:         "unknown",
-      schoolId:     DEFAULT_SCHOOL_ID,
+      schoolId:     "",
       centerId:     "",
       center:       "",
       centers:      [],

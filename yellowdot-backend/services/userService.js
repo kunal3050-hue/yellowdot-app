@@ -145,6 +145,7 @@ async function getOne(userId) {
 async function create(data, actorUserId = "system") {
   const uid = data.uid || data.userId;
   if (!uid) throw new Error("uid / userId is required to create a user");
+  if (!data.schoolId) throw new Error("schoolId is required to create a user");
 
   // Upsert by UID, so a re-save of the same profile must not collide with
   // itself — hence excludeUserId.
@@ -156,7 +157,7 @@ async function create(data, actorUserId = "system") {
     email:     (data.email || "").toLowerCase().trim(),
     name:      (data.name  || "").trim(),
     role:      _resolveAssignableRole(data.role),
-    schoolId:  data.schoolId || SCHOOL_ID,
+    schoolId:  data.schoolId,
     centerId,
     center:    centerId,                          // legacy alias kept in sync
     centers:   Array.isArray(data.centers)

@@ -125,12 +125,12 @@ export default function ReleaseBuild() {
         <div style={{ marginBottom: 8, fontSize: 12, color: "var(--yd-text-muted)" }}>
           Flags control which modules ship in each environment. Flip a flag in
           <code style={{ margin: "0 4px", fontSize: 11, background: "var(--yd-surface)", padding: "1px 5px", borderRadius: 4 }}>src/config/featureFlags.js</code>
-          to promote a module from Yellow Dot (Development) → KUE BOXS Care (Production).
+          to promote a module from Development → Production.
         </div>
 
         {[
-          { group: "KUE BOXS Care (Production)", items: enabledInAll, color: "#059669", bg: "#ECFDF5" },
-          { group: "Yellow Dot (Development) — pending promotion", items: stagingOnly,  color: "#D97706", bg: "#FFFBEB" },
+          { group: "Production", items: enabledInAll, color: "#059669", bg: "#ECFDF5" },
+          { group: "Development — pending promotion", items: stagingOnly,  color: "#D97706", bg: "#FFFBEB" },
           { group: "Coming soon — not yet built",          items: disabled,     color: "#9CA3AF", bg: "var(--yd-surface)" },
         ].map(({ group, items, color, bg }) => items.length > 0 && (
           <div key={group} style={{ marginBottom: 14 }}>

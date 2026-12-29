@@ -37,62 +37,62 @@ const person = v => (String(v || "").trim() && v !== "—" ? v : "Someone");
 const TEMPLATES = {
   fee_bill: {
     body: "Hello from {{1}}. The fee bill for {{2}} is {{3}}, due on {{4}}. Open the KUE BOXS Care app to see it.",
-    sample: ["Yellow Dot Preschool", "Aarav", "Rs 5,000", "31 Dec"],
+    sample: ["Little Stars Preschool", "Aarav", "Rs 5,000", "31 Dec"],
     vars: p => [p.school, p.child, p.amount, p.dueDate ? day(p.dueDate) : "the date on the bill"],
   },
   fee_due: {
     body: "Reminder from {{1}}. The fee for {{2}} of {{3}} is due on {{4}}. Please ignore this if you have already paid.",
-    sample: ["Yellow Dot Preschool", "Aarav", "Rs 5,000", "31 Dec"],
+    sample: ["Little Stars Preschool", "Aarav", "Rs 5,000", "31 Dec"],
     vars: p => [p.school, p.child, p.amount, day(p.dueDate || today())],
   },
   fee_overdue: {
     body: "Reminder from {{1}}. The fee for {{2}} of {{3}} was due on {{4}}. Please pay it or contact the school.",
-    sample: ["Yellow Dot Preschool", "Aarav", "Rs 5,000", "31 Dec"],
+    sample: ["Little Stars Preschool", "Aarav", "Rs 5,000", "31 Dec"],
     vars: p => [p.school, p.child, p.amount, day(p.dueDate)],
   },
   fee_paid: {
     body: "Hello from {{1}}. The fee payment for {{2}} of {{3}} is received. Thank you. The receipt is in the KUE BOXS Care app.",
-    sample: ["Yellow Dot Preschool", "Aarav", "Rs 5,000"],
+    sample: ["Little Stars Preschool", "Aarav", "Rs 5,000"],
     vars: p => [p.school, p.child, p.amount],
   },
   holiday: {
     body: "Hello from {{1}}. The school is closed on {{2}} for {{3}}. See the KUE BOXS Care app for details.",
-    sample: ["Yellow Dot Preschool", "26 Jan", "Republic Day"],
+    sample: ["Little Stars Preschool", "26 Jan", "Republic Day"],
     vars: p => [p.school, day(p.startDate), p.title || "a holiday"],
   },
   closure: {
     body: "Urgent message from {{1}}. The school will be closed on {{2}}. Reason: {{3}}. Please check the KUE BOXS Care app.",
-    sample: ["Yellow Dot Preschool", "29 Dec", "Heavy rain"],
+    sample: ["Little Stars Preschool", "29 Dec", "Heavy rain"],
     vars: p => [p.school, day(p.startDate), p.title || "emergency closure"],
   },
   notice: {
     body: "Hello from {{1}}. There is a new notice for parents: {{2}}. Open the KUE BOXS Care app to read it.",
-    sample: ["Yellow Dot Preschool", "Winter uniform from Monday"],
+    sample: ["Little Stars Preschool", "Winter uniform from Monday"],
     vars: p => [p.school, p.title || "please check the app"],
   },
   incident: {
     body: "Important message from {{1}}. An incident involving {{2}} was recorded on {{3}}. Please open the KUE BOXS Care app or call the school now.",
-    sample: ["Yellow Dot Preschool", "Aarav", "28 Dec"],
+    sample: ["Little Stars Preschool", "Aarav", "28 Dec"],
     vars: p => [p.school, p.child, day(p.date || today())],
   },
   pickup: {
     body: "Important message from {{1}}. {{2}} is at the gate asking to pick up {{3}}. Please open the KUE BOXS Care app now to answer.",
-    sample: ["Yellow Dot Preschool", "Ramesh Kumar", "Aarav"],
+    sample: ["Little Stars Preschool", "Ramesh Kumar", "Aarav"],
     vars: p => [p.school, person(p.person), p.child],
   },
   event: {
     body: "Reminder from {{1}}. The event {{2}} is on {{3}}. See the KUE BOXS Care app for details.",
-    sample: ["Yellow Dot Preschool", "Annual Day", "29 Dec"],
+    sample: ["Little Stars Preschool", "Annual Day", "29 Dec"],
     vars: p => [p.school, p.title || "at school", day(p.date)],
   },
   ptm: {
     body: "Reminder from {{1}}. Your parent-teacher meeting for {{2}} is on {{3}}. See the KUE BOXS Care app for details.",
-    sample: ["Yellow Dot Preschool", "Aarav", "29 Dec at 10:30"],
+    sample: ["Little Stars Preschool", "Aarav", "29 Dec at 10:30"],
     vars: p => [p.school, p.child, `${day(p.date)}${p.time ? ` at ${p.time}` : ""}`],
   },
   consent: {
     body: "Reminder from {{1}}. The school needs your answer for {{2}} on the form {{3}}. Open the KUE BOXS Care app to answer.",
-    sample: ["Yellow Dot Preschool", "Aarav", "Zoo trip"],
+    sample: ["Little Stars Preschool", "Aarav", "Zoo trip"],
     vars: p => [p.school, p.child, p.form || "in the app"],
   },
 };

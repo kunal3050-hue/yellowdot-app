@@ -184,7 +184,7 @@ function GroupForm({ group, tenants, nameOf, onCancel, onSaved }) {
 
       <div style={{ marginBottom: 16 }}>
         <label style={S.label} htmlFor="cg-name">Group name</label>
-        <input id="cg-name" style={S.input} value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="e.g. Yellow Dot Navi Mumbai" />
+        <input id="cg-name" style={S.input} value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="e.g. Little Stars Navi Mumbai" />
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)", gap: 20 }}>

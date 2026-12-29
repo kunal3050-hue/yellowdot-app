@@ -45,6 +45,7 @@ const TICK_MS    = 60 * 60 * 1000;          // hourly
 // settings/billingAutoRun: one document, one entry per schoolId. Each school
 // reads and merges only its own entry, so a run cannot mark another school done.
 const STATE_DOC  = "billingAutoRun";
+const FEE_RULES_PREFIX = "feeRules_";       // settings/feeRules_{schoolId}, see feeRulesStore
 
 let timer = null;
 
@@ -136,9 +137,10 @@ async function runIfDue({ schoolId = SCHOOL_ID, asOf = today(), force = false } 
 }
 
 /**
- * The schools to look at today: this deployment's own school, whose day may
- * still be in the old shared document, plus every school whose own settings
- * name today. runIfDue decides for each one.
+ * The schools to look at today: every school whose own settings name today,
+ * plus the one whose day may still be in the old shared document
+ * (schoolSettingsStore). That is only about where its setting is stored; it is
+ * otherwise treated like any other school. runIfDue decides for each one.
  */
 async function _schoolsToCheck(asOf) {
   const schools = new Set([SCHOOL_ID]);
@@ -167,7 +169,7 @@ async function tick({ asOf = today() } = {}) {
     try {
       // A suspended or expired school cannot open the app, so nobody there
       // could see or stop a run.
-      if (schoolId !== SCHOOL_ID && (await evaluateTenant({ schoolId })).block) continue;
+      if ((await evaluateTenant({ schoolId })).block) continue;
       if (!(await moduleOpen(schoolId, "BILLING"))) continue;
       const run = await runIfDue({ schoolId, asOf });
       if (run.ran) runs.push({ schoolId, ...run });
@@ -175,26 +177,37 @@ async function tick({ asOf = today() } = {}) {
       console.error(`[billing-scheduler] ${schoolId}: run failed:`, err.message);
     }
   }
-  await _lateFees();
+  await _lateFees(asOf);
   return runs;
 }
 
 /**
  * Late fees ride the same hourly timer. Off until the school turns them on
  * (settings/feeRules_{schoolId}.lateFee.enabled); idempotent, so the second
- * tick of a day charges nothing new. Only this deployment's own school: a
- * school that switched them on earlier must not start being charged by a deploy.
+ * tick of a day charges nothing new. Every school that switched them on, each
+ * on its own: one school's failure never stops another's.
  */
-async function _lateFees() {
-  if (!(await moduleOpen(SCHOOL_ID, "BILLING"))) return;
-  if (!(await moduleOpen(SCHOOL_ID, "FEE_ADJUSTMENTS"))) return;
+async function _lateFees(asOf) {
+  let schools = [];
   try {
-    const late = await billing.applyLateFees({ schoolId: SCHOOL_ID });
-    if (late.enabled && late.charged.length > 0) {
-      console.log(`[billing-scheduler] ${SCHOOL_ID}: late fee charged or raised on ${late.charged.length} invoice(s)`);
-    }
+    const snap = await db.collection("settings").where("lateFee.enabled", "==", true).get();
+    schools = snap.docs.map(d => d.id).filter(id => id.startsWith(FEE_RULES_PREFIX))
+      .map(id => id.slice(FEE_RULES_PREFIX.length)).filter(Boolean);
   } catch (err) {
-    console.error("[billing-scheduler] late fees failed:", err.message);
+    console.error("[billing-scheduler] could not list schools with late fees:", err.message);
+  }
+  for (const schoolId of schools) {
+    try {
+      if ((await evaluateTenant({ schoolId })).block) continue;
+      if (!(await moduleOpen(schoolId, "BILLING"))) continue;
+      if (!(await moduleOpen(schoolId, "FEE_ADJUSTMENTS"))) continue;
+      const late = await billing.applyLateFees({ schoolId, asOf });
+      if (late.enabled && late.charged.length > 0) {
+        console.log(`[billing-scheduler] ${schoolId}: late fee charged or raised on ${late.charged.length} invoice(s)`);
+      }
+    } catch (err) {
+      console.error(`[billing-scheduler] ${schoolId}: late fees failed:`, err.message);
+    }
   }
 }
 

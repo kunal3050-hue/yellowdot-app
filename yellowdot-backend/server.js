@@ -122,7 +122,7 @@ app.get("/api/version", (req, res) => {
   const buildTimestamp =
     process.env.APP_BUILD_TIME || _BUILD_INFO.builtAt || "unknown";
   res.json({
-    service:        "yellowdot-backend",
+    service:        "kueboxs-care-backend",
     version:        _PKG_VERSION,
     environment:    process.env.APP_ENV || process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV || "unknown",
     commit,
@@ -311,7 +311,7 @@ const { text } = require("./services/notificationText");
 app.get("/", (req, res) => {
   res.json({
     status:  "ok",
-    service: "Yellow Dot Backend",
+    service: "KUE BOXS Care",
     backend: "Firestore",
     uptime:  Math.floor(process.uptime()) + "s",
   });
@@ -696,7 +696,7 @@ function runStartupDiagnostics() {
   } else {
     console.log("    Firebase Admin credentials configured ✓");
   }
-  console.log(`    School ID: ${process.env.SCHOOL_ID || "yd-main (default)"}`);
+  console.log(`    School ID: ${process.env.SCHOOL_ID || "(not set)"}`);
 }
 
 // When run directly (`node server.js` or `npm start`) → start HTTP server.

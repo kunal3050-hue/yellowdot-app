@@ -126,7 +126,7 @@ function verifyOTP(mobile, code) {
  *   - Meta/WhatsApp: Cloud API template messages
  */
 async function sendOTP(mobile, code) {
-  const message = `Your Yellow Dot school login code is: ${code}. Valid for 5 minutes. Do not share this code.`;
+  const message = `Your KUE BOXS Care login code is: ${code}. Valid for 5 minutes. Do not share this code.`;
 
   if (process.env.NODE_ENV === "production") {
     // TODO: integrate real SMS provider here
