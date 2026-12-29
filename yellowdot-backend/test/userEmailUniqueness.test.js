@@ -138,7 +138,7 @@ test("POST /api/settings/users route cannot create a duplicate either", async ()
   await seed(`${RUN}-settings-first`, { email, role: "teacher", schoolId: "s1" });
 
   await expectDuplicate(
-    () => settingsSvc.createUser({ email, name: "Dupe", role: "teacher" }),
+    () => settingsSvc.createUser({ email, schoolId: "s1", name: "Dupe", role: "teacher" }),
     "settingsService.createUser writes users/ directly with an auto-id",
   );
 });
@@ -147,7 +147,7 @@ test("settingsService.createUser stores the address lowercased", async () => {
   // It previously stored the address as typed, which both evaded the duplicate
   // check and failed to match the lowercase address in a Firebase token.
   const email = addr("settings-case");
-  const user  = await settingsSvc.createUser({ email: email.toUpperCase(), name: "Mixed Case", role: "teacher" });
+  const user  = await settingsSvc.createUser({ email: email.toUpperCase(), schoolId: "s1", name: "Mixed Case", role: "teacher" });
   created.push(user.userId);
 
   assert.equal(user.email, email, "stored address should be lowercased");

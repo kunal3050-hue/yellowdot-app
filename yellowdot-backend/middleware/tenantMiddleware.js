@@ -67,9 +67,24 @@ async function evaluateTenant(user) {
   }
 
   if (!schoolId) {
+    // Signed in, but nobody has registered them. /api/auth/me answers this one
+    // itself (profileMissing), so it needs the same code the route guards use.
+    if (role === "unknown") {
+      return {
+        tenant: null,
+        block: {
+          code:  "ACCOUNT_NOT_REGISTERED",
+          error: "Your account is not registered in this system. Contact your administrator.",
+        },
+        trialDaysLeft: null,
+      };
+    }
     return {
       tenant: null,
-      block: { code: "NO_TENANT_CONTEXT", error: "No tenant context for this account." },
+      block: {
+        code:  "NO_TENANT_CONTEXT",
+        error: "This account is not linked to a school yet. Contact your school administrator.",
+      },
       trialDaysLeft: null,
     };
   }
@@ -149,7 +164,8 @@ async function attachTenantStatus(req, res, next) {
   try {
     const { tenant, block, trialDaysLeft } = await evaluateTenant(req.user);
     if (tenant) req.tenant = tenant;
-    req.tenantBlock = block;
+    // "Not registered" is not a state of any school; the client has its own page for it.
+    req.tenantBlock = block?.code === "ACCOUNT_NOT_REGISTERED" ? null : block;
     if (trialDaysLeft != null && trialDaysLeft >= 0) {
       res.setHeader("X-Trial-Days-Remaining", String(trialDaysLeft));
     }

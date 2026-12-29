@@ -181,3 +181,22 @@ test("a document WITH a role is unaffected", async () => {
   assert.notEqual(req.user.profileMissing, true);
   assert.equal(guardPasses(staffOnly, req).ok, true, "a real teacher still gets through");
 });
+
+// ── No school on the record ──────────────────────────────────────────────────
+// It used to be filled in with the school this server was set up for.
+
+test("a staff account with no school is refused, not given a default one", async () => {
+  const { schoolId: _omit, ...noSchool } = { ...rolelessUserDoc, role: "teacher" };
+  const { req, res, nextCalled } = await auth({ users: [noSchool] }, TOKEN);
+  assert.equal(nextCalled, false);
+  assert.equal(res._status, 403);
+  assert.equal(res.body.code, "NO_TENANT_CONTEXT");
+  assert.equal(req.user.schoolId, "");
+});
+
+test("a parent whose child's record has no school is refused the same way", async () => {
+  const { res, nextCalled } = await auth(
+    { students: [{ studentId: "S1", studentName: "Child", fatherEmail: TOKEN.email }] }, TOKEN);
+  assert.equal(nextCalled, false);
+  assert.equal(res.body.code, "NO_TENANT_CONTEXT");
+});

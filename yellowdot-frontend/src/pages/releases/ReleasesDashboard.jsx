@@ -283,7 +283,7 @@ function PromoteModal({ mod, onClose, onConfirm, loading }) {
             </h3>
           </div>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--yd-text-muted)' }}>
-            You are promoting <strong>{mod.name}</strong> from Yellow Dot (Development) to KUE BOXS Care (Production).
+            You are promoting <strong>{mod.name}</strong> from Development to Production.
           </p>
         </div>
 
@@ -548,7 +548,7 @@ function PipelineHeader() {
         Production
       </span>
       <span style={{ marginLeft: 'auto', fontWeight: 400 }}>
-        Yellow Dot (Development) → KUE BOXS Care (Production)
+        Development → Production
       </span>
     </div>
   );
@@ -706,7 +706,7 @@ export default function ReleasesDashboard() {
             defaultOpen={false}
           />
           <StageSection
-            title="Testing — Yellow Dot (Development)"
+            title="Testing — Development"
             status="testing"
             modules={byStatus.testing}
             onPromote={canChange ? setPromoteTarget : null}

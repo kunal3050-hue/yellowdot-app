@@ -206,7 +206,7 @@ async function processQRScan(req, res) {
     if (!studentId) {
       return res.status(400).json({
         success: false,
-        error: "Invalid QR code. Not a Yellow Dot attendance code.",
+        error: "Invalid QR code. This is not an attendance code.",
       });
     }
 

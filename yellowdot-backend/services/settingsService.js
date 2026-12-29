@@ -178,7 +178,8 @@ async function updateUser(userId, updates, { updatedBy = "system" } = {}) {
  * @param {{ actorUserId?: string }} opts
  */
 async function createUser(data, { actorUserId = "system" } = {}) {
-  const resolvedSchool  = data.schoolId || SCHOOL_ID;
+  if (!data.schoolId) throw new Error("schoolId is required to create a user");
+  const resolvedSchool  = data.schoolId;
   const resolvedCenter  = data.centerId || data.center || "";
 
   // Email is normalised here rather than stored as typed. Every other writer

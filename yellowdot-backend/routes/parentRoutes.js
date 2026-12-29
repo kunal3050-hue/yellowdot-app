@@ -483,9 +483,8 @@ router.post("/api/parent/ptm/:id/book", loadParent, async (req, res) => {
 
     const booking = await ptmSvc.bookSlot({ ptmId: ptm.id, slotId, studentId, parentId: parent.uid });
 
-    const SCHOOL_ID = process.env.SCHOOL_ID || "ydseawoods";
     notif.notifyAsync(() =>
-      notif.fireForStudent(studentId, SCHOOL_ID, {
+      notif.fireForStudent(studentId, parent.schoolId, {
         type:     notif.TYPES.PTM_BOOKED,
         ...text("ptmBooked", { title: ptm.title }),
         deepLink: "/parent-ptm",
@@ -508,9 +507,8 @@ router.patch("/api/parent/ptm/bookings/:bookingId/reschedule", loadParent, async
 
     const booking = await ptmSvc.rescheduleBooking(req.params.bookingId, newSlotId, { parentId: req.parent.uid });
 
-    const SCHOOL_ID = process.env.SCHOOL_ID || "ydseawoods";
     notif.notifyAsync(() =>
-      notif.fireForStudent(booking.studentId, SCHOOL_ID, {
+      notif.fireForStudent(booking.studentId, req.parent.schoolId, {
         type:     notif.TYPES.PTM_RESCHEDULED,
         ...text("ptmRescheduled"),
         deepLink: "/parent-ptm",
