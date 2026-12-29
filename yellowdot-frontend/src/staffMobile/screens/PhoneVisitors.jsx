@@ -6,9 +6,9 @@
  * layouts.
  */
 import { useState } from "react";
-import { CalendarPlus, ChevronRight, History, UserPlus } from "lucide-react";
+import { ChevronRight, History, UserPlus } from "lucide-react";
 import { MobileBarActions } from "../components/MobileBar";
-import { Avatar, BarButton, Empty, GhostList, Problem, Sheet, useSearch } from "../components/PhoneUI";
+import { Avatar, Empty, GhostList, Problem, Sheet, useSearch } from "../components/PhoneUI";
 import VisitDetail from "../../pages/visitors/VisitDetail";
 import { STATUS, isStale } from "../../pages/visitors/visitorMeta";
 import { typeName, whenText, stayed, dayName } from "../visitorWords";
@@ -47,7 +47,7 @@ function Row({ v, view, today, now, busy, onOpen, onSignOut, onArrive, onRemark 
 
 export default function PhoneVisitors({
   view, onView, loading, error, onRetry, visits, counts, today, now, busyId,
-  search, onSearch, onWalkIn, onBook, ...actions
+  search, onSearch, onAdd, ...actions
 }) {
   const { t } = useTranslation("staff");
   const searchBox = useSearch(search, onSearch, t("visitors.search"));
@@ -69,10 +69,7 @@ export default function PhoneVisitors({
 
   return (
     <div className="pu vz-phone">
-      <MobileBarActions>
-        {searchBox.button}
-        <BarButton icon={CalendarPlus} label={t("visitors.book")} onClick={onBook} />
-      </MobileBarActions>
+      <MobileBarActions>{searchBox.button}</MobileBarActions>
 
       <div className="pu-tools">
         {searchBox.field}
@@ -97,7 +94,7 @@ export default function PhoneVisitors({
         )}
 
       <div className="vz-foot">
-        <button className="vz-btn vz-btn--main" onClick={onWalkIn}><UserPlus size={18} aria-hidden="true" />{t("visitors.signIn")}</button>
+        <button className="vz-btn vz-btn--main" onClick={onAdd}><UserPlus size={18} aria-hidden="true" />{t("visitors.add")}</button>
       </div>
 
       {open && (

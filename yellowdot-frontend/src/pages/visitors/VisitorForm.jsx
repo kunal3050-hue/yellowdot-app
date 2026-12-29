@@ -1,5 +1,7 @@
 /**
- * VisitorForm.jsx — sign a visitor in, book a visit, or change either.
+ * VisitorForm.jsx — add a visitor, or change one. Adding asks first whether
+ * they are here now (signed in) or coming later (booked), so the desk has one
+ * button for both; switching keeps what is already typed.
  * The few fields the desk needs come first; the rest wait behind one button,
  * open from the start when any of them is already filled in.
  */
@@ -18,16 +20,17 @@ const BLANK = {
   partySize: 1, badgeNumber: "", vehicleNumber: "", notes: "", expectedDate: "", expectedTime: "",
 };
 
-/** `mode` is "walk_in", "book" or "edit"; `visit` is the one being edited. */
-export default function VisitorForm({ mode, visit, hosts, today, saving, onSave, onClose }) {
+/** `visit` is the one being edited, or null to add one. onSave(fields, "walk_in" | "book" | "edit"). */
+export default function VisitorForm({ visit, hosts, today, saving, onSave, onClose }) {
   const { t } = useTranslation("staff");
   const isMobile = useIsMobile();
-  const [fields, setFields] = useState(() => (visit ? { ...BLANK, ...visit } : { ...BLANK, expectedDate: mode === "book" ? schoolToday() : "" }));
+  const [fields, setFields] = useState(() => (visit ? { ...BLANK, ...visit } : { ...BLANK, expectedDate: schoolToday() }));
+  const [later, setLater] = useState(false);
   const [more, setMore] = useState(!!visit && !!(visit.company || visit.badgeNumber || visit.vehicleNumber || visit.notes || visit.partySize > 1));
   const [tried, setTried] = useState(false);
   const set = (k, v) => setFields(f => ({ ...f, [k]: v }));
 
-  const booking = mode === "book" || visit?.status === "expected";
+  const booking = visit ? visit.status === "expected" : later;
   const missing = {
     name: !fields.name.trim(),
     phone: !booking && !fields.phone.trim(),
@@ -38,14 +41,15 @@ export default function VisitorForm({ mode, visit, hosts, today, saving, onSave,
   const error = k => (tried && missing[k] ? t("visitorForm.fillIn") : undefined);
   function save() {
     setTried(true);
-    if (!Object.values(missing).some(Boolean)) onSave(fields);
+    if (Object.values(missing).some(Boolean)) return;
+    if (visit) onSave(fields, "edit");
+    // Leave out what was typed for the other choice before switching.
+    else if (later) onSave({ ...fields, badgeNumber: "" }, "book");
+    else onSave({ ...fields, expectedDate: "", expectedTime: "" }, "walk_in");
   }
 
-  const [title, action] = {
-    edit: [t("visitorForm.editTitle", { name: visit?.name }), t("visitorForm.saveChanges")],
-    book: [t("visitorForm.bookTitle"), t("visitorForm.bookBtn")],
-    walk_in: [t("visitorForm.walkInTitle"), t("visitorForm.signInBtn")],
-  }[mode];
+  const title = visit ? t("visitorForm.editTitle", { name: visit.name }) : t("visitors.add");
+  const action = visit ? t("visitorForm.saveChanges") : later ? t("visitorForm.bookBtn") : t("visitorForm.signInBtn");
 
   return (
     <Modal
@@ -56,6 +60,20 @@ export default function VisitorForm({ mode, visit, hosts, today, saving, onSave,
       </>}
     >
       <div className="vz-form">
+        {!visit && (
+          <div className="vz-when-pick vz-wide" role="group" aria-label={t("visitorForm.when")}>
+            <button type="button" aria-pressed={!later} onClick={() => setLater(false)}>{t("visitorForm.hereNow")}</button>
+            <button type="button" aria-pressed={later} onClick={() => setLater(true)}>{t("visitorForm.comingLater")}</button>
+          </div>
+        )}
+        {booking && (
+          <div className="vz-date vz-wide">
+            <Input label={t("visitorForm.expectedOn")} type="date" min={today} value={fields.expectedDate} error={error("expectedDate")}
+              onChange={e => set("expectedDate", e.target.value)} />
+            <Input label={t("visitorForm.expectedAt")} type="time" value={fields.expectedTime}
+              onChange={e => set("expectedTime", e.target.value)} hint={t("visitorForm.anyTimeHint")} />
+          </div>
+        )}
         <Input label={t("visitorForm.name")} value={fields.name} maxLength={80} autoFocus error={error("name")}
           onChange={e => set("name", e.target.value)} placeholder={t("visitorForm.namePh")} />
         <Input label={booking ? t("visitorForm.phone") : t("visitorForm.phoneReq")} value={fields.phone} maxLength={20} inputMode="tel" error={error("phone")}
@@ -88,14 +106,6 @@ export default function VisitorForm({ mode, visit, hosts, today, saving, onSave,
             onChange={e => set("hostUserId", e.target.value)}
             hint={fields.hostUserId ? t("visitorForm.hostHint") : undefined} />
         </div>
-        {booking && (
-          <>
-            <Input label={t("visitorForm.expectedOn")} type="date" min={today} value={fields.expectedDate} error={error("expectedDate")}
-              onChange={e => set("expectedDate", e.target.value)} />
-            <Input label={t("visitorForm.expectedAt")} type="time" value={fields.expectedTime}
-              onChange={e => set("expectedTime", e.target.value)} hint={t("visitorForm.anyTimeHint")} />
-          </>
-        )}
 
         <button type="button" className="vz-more vz-wide" aria-expanded={more} onClick={() => setMore(m => !m)}>
           <ChevronDown size={16} aria-hidden="true" />{booking ? t("visitorForm.moreBooking") : t("visitorForm.more")}
