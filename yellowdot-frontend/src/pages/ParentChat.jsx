@@ -170,7 +170,7 @@ export default function ParentChat() {
     <PageShell
       header={
         <PageHeader
-          title="Parent Chat"
+          title="Parents Chat"
           tag="Communications"
           subtitle="Messages between parents and the centre"
           onRefresh={loadInbox}

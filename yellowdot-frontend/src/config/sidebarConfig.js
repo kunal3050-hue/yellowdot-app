@@ -356,7 +356,7 @@ export const SIDEBAR_GROUPS = [
     items: [
       {
         id:       "parent-chat",
-        label:    "Parent Chat",
+        label:    "Parents Chat",
         path:     "/chat",
         routeKey: ROUTES.PARENT_CHAT,
         icon:     "MessageCircle",
