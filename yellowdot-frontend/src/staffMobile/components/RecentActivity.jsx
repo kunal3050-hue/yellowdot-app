@@ -1,15 +1,15 @@
 /**
  * RecentActivity.jsx — Home's short list of what was done today
  *
- * Arrivals and departures, meals, naps, medicines, care entries and incidents,
- * newest first. Five show, the rest a few at a time: the owner wants Home kept
+ * Arrivals and departures, meals, naps, medicines, care entries, incidents and
+ * visitors, newest first. Five show, the rest a few at a time: the owner wants Home kept
  * short. Meals are logged a class at a time, so each meal is one row per class.
  * Each source is the same read its own page uses, and is skipped for someone who
  * cannot open that page. A source that fails drops its rows, never the whole list.
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Heart, LogIn, LogOut, Moon, Pill, Sun, Utensils } from "lucide-react";
+import { AlertTriangle, Heart, IdCard, LogIn, LogOut, Moon, Pill, Sun, Utensils } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import attendanceService from "../../services/attendanceService";
 import { getCareHistory } from "../../services/careService";
@@ -17,6 +17,7 @@ import { getIncidents } from "../../services/incidentService";
 import foodConsumptionService from "../../services/foodConsumptionService";
 import napService from "../../services/napService";
 import medicationService from "../../services/medicationService";
+import visitorService from "../../services/visitorService";
 import { schoolToday } from "../../utils/schoolDate";
 import { formatTime } from "../../i18n/format";
 import { formatDuration, translateValue } from "../../i18n/values";
@@ -99,6 +100,20 @@ const SOURCES = [
         id: `inc-${i.id}`, Icon: AlertTriangle, tone: "bad", at: i.createdAt, note: i.incidentType,
         title: t => t("activity.incident", { name: i.studentName || t("activity.student") }),
       }));
+  }],
+  ["visitors", async day => {
+    const { visits = [] } = await visitorService.list({ from: day, to: day });
+    // Someone never signed out on an earlier day is still listed: only today's comings and goings.
+    const today = at => (at && schoolToday(new Date(at)) === day ? at : "");
+    return visits.flatMap(v => {
+      const note = t => [v.purpose, v.hostName && t("visitors.toSee", { name: v.hostName })].filter(Boolean).join(" · ");
+      return [
+        { id: `visit-in-${v.id}`, Icon: IdCard, tone: "info", at: today(v.signedInAt), note,
+          title: t => t("activity.visitorArrived", { name: v.name }) },
+        { id: `visit-out-${v.id}`, Icon: IdCard, tone: "plain", at: today(v.signedOutAt), note,
+          title: t => t("activity.visitorLeft", { name: v.name }) },
+      ];
+    });
   }],
 ];
 

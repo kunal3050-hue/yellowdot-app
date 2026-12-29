@@ -161,7 +161,9 @@
     "woke": "{{name}} — ઊંઘ પૂરી",
     "sleptFor": "ઊંઘ {{d}}",
     "medicineGiven": "{{name}} — દવા આપી",
-    "medicineNotGiven": "{{name}} — દવા આપી નથી"
+    "medicineNotGiven": "{{name}} — દવા આપી નથી",
+    "visitorArrived": "મુલાકાતી {{name}} — આગમન",
+    "visitorLeft": "મુલાકાતી {{name}} — રવાના"
   },
   "care": {
     "layout": "મોડ્યુલ ગોઠવણી",
