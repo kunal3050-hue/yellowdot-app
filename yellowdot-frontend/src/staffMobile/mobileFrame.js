@@ -2,7 +2,7 @@
  * mobileFrame.js — what the staff phone app's frame knows about a page.
  *
  * On a phone, MainLayout swaps the sidebar and web topbar for a slim title bar
- * and the Home / Care / Profile dock. These helpers give that bar its title and
+ * and the Home / Care / Parents Chat dock. These helpers give that bar its title and
  * let a page put its own buttons in it.
  */
 import { createContext, useContext } from "react";

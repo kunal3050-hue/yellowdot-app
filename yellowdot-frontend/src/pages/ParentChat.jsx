@@ -14,6 +14,7 @@ import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, Camera, MessageCircle, Plus, RefreshCw, Search, Send, X } from "lucide-react";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useMobileFrame } from "../staffMobile/mobileFrame";
+import { setChatThreads } from "../hooks/useStaffChat";
 import { PageShell, PageHeader, Button, Modal } from "../components/ui";
 import chatService from "../services/chatService";
 import { getStudents } from "../services/studentService";
@@ -78,6 +79,8 @@ export default function ParentChat() {
   const onRead = useCallback(studentId => {
     setThreads(list => list.map(t => (t.studentId === studentId ? { ...t, unread: false } : t)));
   }, []);
+  // The staff app's Chat button shows a dot from this same list.
+  useEffect(() => { if (threads.length) setChatThreads(threads); }, [threads]);
   const onSent = useCallback(() => loadInbox(), [loadInbox]);
 
   const inbox = (

@@ -4,11 +4,13 @@
     "profileOf": "{{name}}'s profile",
     "profile": "Profile",
     "mainNav": "Main",
-    "unread": "Unread notifications"
+    "unread": "Unread notifications",
+    "chatUnread": "New message from a parent"
   },
   "nav": {
     "home": "Home",
     "care": "Care",
+    "chat": "Parents Chat",
     "profile": "Profile"
   },
   "modules": {

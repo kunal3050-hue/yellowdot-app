@@ -1,5 +1,7 @@
 /**
- * StaffDock.jsx — Home / Care / Profile, the staff phone app's bottom bar.
+ * StaffDock.jsx — Home / Care / Parents Chat, the staff phone app's bottom bar.
+ * Profile is top right (ProfileButton). Someone who cannot open Parent Chat, by
+ * role or by the school's plan, gets Profile here instead of a dead button.
  *
  * Used by Staff Home and, through MainLayout, by every module, so it never
  * disappears when one is opened. The tab lives in the address
@@ -7,9 +9,10 @@
  * opened from instead of always landing on Home.
  */
 import { useNavigate } from "react-router-dom";
-import { Home, User } from "lucide-react";
+import { Home, MessageCircle, User } from "lucide-react";
 import MascotBox from "../../components/ui/MascotBox";
 import { useStaffUnread } from "../../hooks/useStaffUnread";
+import { useStaffChat } from "../../hooks/useStaffChat";
 import { colors, radius, shadows, typography, layout } from "../../theme/staffMobile";
 import { useTranslation } from "react-i18next";
 
@@ -19,14 +22,24 @@ import { useTranslation } from "react-i18next";
 const TABS = [
   { id: "home",    icon: Home },
   { id: "care",    center: true },
-  { id: "profile", icon: User },
 ];
+const CHAT_TAB    = { id: "chat",    icon: MessageCircle };
+const PROFILE_TAB = { id: "profile", icon: User };
 
 export default function StaffDock({ activeTab, replace = false }) {
   const navigate = useNavigate();
   const { t } = useTranslation("staff");
   const unread = useStaffUnread();   // the bell is on Home, so Home carries the dot
-  const open = (id) => navigate(id === "home" ? "/staff-mobile" : `/staff-mobile?tab=${id}`, { replace });
+  const { hasChat, unread: chatUnread } = useStaffChat();
+  const open = (id) => {
+    // Chat is a page of its own, so Back returns to the tab it was opened from.
+    if (id === "chat") navigate("/chat", { replace: activeTab === "chat" });
+    else navigate(id === "home" ? "/staff-mobile" : `/staff-mobile?tab=${id}`, { replace });
+  };
+  const dots = {
+    home: unread > 0 && t("shell.unread"),
+    chat: chatUnread > 0 && t("shell.chatUnread"),
+  };
 
   return (
     <nav aria-label={t("shell.mainNav")} style={{
@@ -42,7 +55,7 @@ export default function StaffDock({ activeTab, replace = false }) {
       borderTop: `1px solid ${colors.surface.border}`,
       display: "flex", alignItems: "stretch",
     }}>
-      {TABS.map(({ id, icon: Icon, center }) => {
+      {[...TABS, hasChat ? CHAT_TAB : PROFILE_TAB].map(({ id, icon: Icon, center }) => {
         const label = t(`nav.${id}`);
         const active = activeTab === id;
 
@@ -102,8 +115,8 @@ export default function StaffDock({ activeTab, replace = false }) {
               }} />
             )}
             <Icon size={20} strokeWidth={active ? 2.2 : 1.8} style={{ position: "relative" }} />
-            {id === "home" && !active && unread > 0 && (
-              <span role="img" aria-label={t("shell.unread")} style={{
+            {dots[id] && !active && (
+              <span role="img" aria-label={dots[id]} style={{
                 position: "absolute", top: 12, left: "calc(50% + 7px)", width: 9, height: 9, boxSizing: "border-box",
                 borderRadius: radius.pill, background: "#DC2626", border: `1.5px solid ${colors.surface.card}`,
               }} />
