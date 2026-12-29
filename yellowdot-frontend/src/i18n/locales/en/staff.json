@@ -141,9 +141,10 @@
     "holiday": "Holiday",
     "daysLeft_one": "{{count}} day remaining",
     "daysLeft_other": "{{count}} days remaining",
-    "loadFailed": "Couldn't load right now",
-    "emptyTitle": "Nothing to show here yet",
-    "emptyBody": "Your account doesn't have access to any dashboard insights."
+    "important": "Important",
+    "markSeen": "Mark as seen",
+    "allSeen": "No new important messages",
+    "more": "{{count}} more"
   },
   "care": {
     "layout": "Module layout",
@@ -168,16 +169,6 @@
     "ownRole": "My own role",
     "security": "Account & Security",
     "signOut": "Sign out"
-  },
-  "timeline": {
-    "recent": "RECENT ACTIVITY",
-    "today": "TODAY",
-    "yesterday": "YESTERDAY",
-    "earlier": "EARLIER THIS WEEK",
-    "marked": "{{name}} marked {{status}}",
-    "care": "{{name}} — {{type}}",
-    "incident": "Incident — {{name}}",
-    "student": "student"
   },
   "widgets": {
     "attendance-today": {

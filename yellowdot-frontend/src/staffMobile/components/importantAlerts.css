@@ -1,0 +1,16 @@
+/* Home's important messages. Icon, title, text and time come from staffNotifications.css. */
+.yd-ia-title { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--yd-text-soft); }
+.yd-ia-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.yd-ia-card { display: flex; align-items: flex-start; background: var(--yd-surface); border: 1px solid var(--yd-border-light); border-radius: 20px; }
+.yd-ia-open {
+  flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px; padding: 14px 0 14px 14px;
+  border: none; border-radius: 20px; background: none; font: inherit; text-align: left; color: var(--yd-text); cursor: pointer;
+}
+.yd-ia-seen {
+  flex-shrink: 0; width: 44px; height: 44px; margin: 2px 2px 0 0; padding: 0; display: flex; align-items: center; justify-content: center;
+  border: none; border-radius: 50%; background: none; color: var(--yd-text-muted); cursor: pointer;
+}
+.yd-ia-open:active, .yd-ia-seen:active { background: var(--yd-soft); }
+.yd-ia-open:focus-visible, .yd-ia-seen:focus-visible, .yd-ia-more:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: -2px; }
+.yd-ia-more { display: block; min-height: 44px; margin: 4px auto 0; padding: 0 16px; border: none; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--yd-text); cursor: pointer; }
+.yd-ia-clear { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 28px 0 0; font-size: 14px; color: var(--yd-text-soft); }

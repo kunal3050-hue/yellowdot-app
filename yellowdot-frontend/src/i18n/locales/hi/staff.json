@@ -141,9 +141,10 @@
     "holiday": "छुट्टी",
     "daysLeft_one": "{{count}} दिन बाकी",
     "daysLeft_other": "{{count}} दिन बाकी",
-    "loadFailed": "अभी लोड नहीं हो सका",
-    "emptyTitle": "यहाँ अभी दिखाने को कुछ नहीं है",
-    "emptyBody": "आपके खाते को किसी डैशबोर्ड इनसाइट की पहुँच नहीं है।"
+    "important": "ज़रूरी",
+    "markSeen": "देखा हुआ चिह्नित करें",
+    "allSeen": "कोई नया ज़रूरी संदेश नहीं",
+    "more": "{{count}} और"
   },
   "care": {
     "layout": "मॉड्यूल लेआउट",
@@ -168,16 +169,6 @@
     "ownRole": "मेरी अपनी भूमिका",
     "security": "खाता और सुरक्षा",
     "signOut": "साइन आउट"
-  },
-  "timeline": {
-    "recent": "हाल की गतिविधि",
-    "today": "आज",
-    "yesterday": "कल",
-    "earlier": "इस सप्ताह पहले",
-    "marked": "{{name}} — {{status}}",
-    "care": "{{name}} — {{type}}",
-    "incident": "घटना — {{name}}",
-    "student": "विद्यार्थी"
   },
   "widgets": {
     "attendance-today": {
