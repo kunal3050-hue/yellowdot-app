@@ -290,3 +290,28 @@ test("trail points are objects, never arrays inside arrays (Firestore refuses th
   }
   assert.ok(snap.docs.some(d => (d.data().trail || []).length), "some trip has a trail to check");
 });
+
+test("the school's location: set by admins, cleared when empty, shown to parents, school-scoped", async () => {
+  let r = await call("teacher", "PUT", "/api/transport/school", { lat: 19.01, lng: 73.02 });
+  assert.strictEqual(r.status, 403);
+  r = await call("admin", "PUT", "/api/transport/school", { lat: 95, lng: 73.02 });
+  assert.strictEqual(r.status, 400);
+  r = await call("admin", "PUT", "/api/transport/school", { lat: 19.0125, lng: 73.017 });
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(r.body.school, { lat: 19.0125, lng: 73.017 });
+
+  r = await call("teacher", "GET", "/api/transport/meta");
+  assert.deepStrictEqual(r.body.school, { lat: 19.0125, lng: 73.017 });
+  r = await call("otherSchl", "GET", "/api/transport/meta");
+  assert.strictEqual(r.body.school, null);
+
+  const made = await call("admin", "POST", "/api/transport/routes", { name: "Zoya's van", stops: [STOP_A], riders: [{ studentId: "YD009", stopId: "a" }] });
+  assert.strictEqual(made.status, 200, JSON.stringify(made.body));
+  r = await call("parent2", "GET", "/api/parent/transport?studentId=YD009");
+  assert.deepStrictEqual(r.body.school, { lat: 19.0125, lng: 73.017 });
+  await call("admin", "DELETE", `/api/transport/routes/${made.body.id}`);
+
+  r = await call("admin", "PUT", "/api/transport/school", { lat: "", lng: "" });
+  assert.strictEqual(r.body.school, null);
+  assert.strictEqual((await call("admin", "GET", "/api/transport/meta")).body.school, null);
+});

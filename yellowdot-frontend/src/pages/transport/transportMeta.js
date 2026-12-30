@@ -54,3 +54,77 @@ export const fmtLatLng = p => (p && Number.isFinite(p.lat) && Number.isFinite(p.
 
 /** A local "YYYY-MM-DD" at the school. */
 export const schoolToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+// ── The live board ───────────────────────────────────────────────────────────
+
+/** One colour per route, in the order routes are listed. */
+export const ROUTE_COLORS = ["#2563EB", "#DB2777", "#059669", "#D97706", "#7C3AED", "#0891B2", "#DC2626", "#4D7C0F"];
+export const routeColor = i => ROUTE_COLORS[((i % ROUTE_COLORS.length) + ROUTE_COLORS.length) % ROUTE_COLORS.length];
+
+const hasPoint = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
+
+/** Metres between two { lat, lng }, or null. */
+export function distanceMeters(a, b) {
+  if (!hasPoint(a) || !hasPoint(b)) return null;
+  const R = 6371000;
+  const rad = d => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/** "450 m", "1.2 km". */
+export const fmtDistance = m => (m == null ? "" : m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1)} km`);
+
+/** "7:40 am" from a route's "07:40". */
+export function fmtHM(hm) {
+  const m = String(hm || "").match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return "";
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "am" : "pm"}`;
+}
+
+/**
+ * A trip's stops in the order the van reaches them (the trip home runs them
+ * backwards), each with its children and where the van is:
+ *   past     every child there is dealt with (on the van, dropped, not travelling)
+ *   next     the first stop still to come while the trip runs
+ *   upcoming the rest
+ * Stops keep their route number, so they match the numbers on the map.
+ */
+export function tripProgress(trip) {
+  const home = trip.direction === "to_home";
+  const numbered = (trip.stops || []).map((s, i) => ({ stop: s, order: i + 1, riders: (trip.riders || []).filter(r => r.stopId === s.id) }));
+  const ordered = home ? [...numbered].reverse() : numbered;
+  const pending = r => (home ? r.status === "waiting" || r.status === "boarded" : r.status === "waiting");
+  const running = trip.status === "running";
+  // A stop with children is past once none of them is still to be dealt with;
+  // a stop with none is past once a later stop is.
+  let lastDone = -1;
+  ordered.forEach((g, i) => { if (g.riders.length && !g.riders.some(pending)) lastDone = i; });
+  let next = null;
+  const stops = ordered.map((g, i) => {
+    let state = !running || i <= lastDone || (g.riders.length && !g.riders.some(pending)) ? "past" : "upcoming";
+    if (state === "upcoming" && !next && running) { state = "next"; next = g; }
+    return { ...g, state };
+  });
+  const riders = trip.riders || [];
+  return {
+    stops,
+    next,
+    onVan: riders.filter(r => r.status === "boarded").length,
+    dropped: riders.filter(r => r.status === "dropped").length,
+    absent: riders.filter(r => r.status === "absent").length,
+    total: riders.length,
+  };
+}
+
+/** What a child's line says on the board: "On van 7:42", "Dropped 1:05". */
+export function riderLine(r) {
+  const at = r.at ? ` ${fmtClock(r.at)}` : "";
+  if (r.status === "boarded") return { text: `On van${at}`, tone: "on" };
+  if (r.status === "dropped") return { text: `Dropped${at}`, tone: "done" };
+  if (r.status === "absent") return { text: "Not travelling", tone: "off" };
+  return { text: "Waiting", tone: "wait" };
+}
