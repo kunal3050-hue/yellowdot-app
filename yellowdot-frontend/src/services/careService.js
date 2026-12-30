@@ -6,24 +6,18 @@
 
 import { api } from "./authService";
 
-function qs(params) {
-  const q = new URLSearchParams(
-    Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""))
-  ).toString();
-  return q ? `?${q}` : "";
-}
+const get = (url, params) => api.get(url, { params }).then(r => r.data);
 
-export async function logCare(payload) {
-  const res = await api({ method: "POST", url: "/api/care", data: payload });
-  return res.data;
-}
+/** Records newest first. Accepts { date, studentId, from, to, type, limit }. */
+export const getCareHistory = (params) => get("/api/care/history", params);
+export const getCareSummary = (params) => get("/api/care/summary", params);
+/** { studentIds } of the children in school now. */
+export const getCarePresent = () => get("/api/care/present");
 
-export async function getCareHistory(params = {}) {
-  const res = await api({ method: "GET", url: `/api/care/history${qs(params)}` });
-  return res.data;
-}
-
-export async function getCareSummary(params = {}) {
-  const res = await api({ method: "GET", url: `/api/care/summary${qs(params)}` });
-  return res.data;
-}
+/** { studentIds, type, notes, loggedAt? } → { entries } */
+export const logCare = (data) => api.post("/api/care", data).then(r => r.data);
+/** Possible for a few seconds; refused with 409 after that. */
+export const undoCare = (logIds) => api.post("/api/care/undo", { logIds }).then(r => r.data);
+/** Fields that are left out stay as they are: { type?, notes?, loggedAt? } */
+export const updateCare = (logId, data) => api.patch(`/api/care/${encodeURIComponent(logId)}`, data).then(r => r.data);
+export const removeCare = (logId) => api.delete(`/api/care/${encodeURIComponent(logId)}`).then(r => r.data);

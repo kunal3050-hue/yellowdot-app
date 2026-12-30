@@ -368,7 +368,8 @@ router.get("/api/parent/care", loadParent, async (req, res) => {
       date:     req.query.date,
       schoolId: req.parent.schoolId,
     });
-    res.json({ records });
+    // Which member of staff wrote it is the school's business.
+    res.json({ records: records.map(({ loggedBy, loggedByName, ...r }) => r) });
   } catch (e) {
     console.error("[GET /api/parent/care]", e.message);
     res.status(500).json({ error: "Failed to load care log." });
