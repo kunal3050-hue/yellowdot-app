@@ -112,6 +112,7 @@ export const DENY_REASONS = {
   "different-center":       "Camera is at another centre",
   "different-school":       "Camera is at another school",
   "camera-unavailable":     "Camera has been deleted",
+  "camera-off":             "Camera is switched off",
   "not-linked":             "No child linked to this parent",
   "child-missing":          "The child's record was not found",
   "not-parent":             "Not a parent account",

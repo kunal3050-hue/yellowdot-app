@@ -62,7 +62,7 @@ function friendlyError(err) {
   // they reached the retry branch and were never rendered.
   if (r === "not-child-classroom")                                return i18n.t("parent:live.err.notClassroom");
   if (r === "different-center" || r === "different-school")        return i18n.t("parent:live.err.differentSchool");
-  if (r === "camera-unavailable")                                 return i18n.t("parent:live.err.unavailable");
+  if (r === "camera-unavailable" || r === "camera-off")                       return i18n.t("parent:live.err.unavailable");
   if (r === "not-parent")                                         return i18n.t("parent:live.err.notParent");
   if (r === "engine-not-provisioned" || m.includes("ENGINE_NOT_PROVISIONED")) return i18n.t("parent:live.err.notProvisioned");
   // Never surface a raw server exception to a parent.

@@ -35,6 +35,10 @@ function resolveCtx(req) {
   };
 }
 
+// Working cameras first, so a child is never given one that is switched off
+// while another covers the same class.
+const onFirst = cameras => [...cameras].sort((a, b) => resolver.isSwitchedOff(a) - resolver.isSwitchedOff(b));
+
 function logErr(route, e) { console.error(`[${route}]`, e.message); }
 
 function pick(body, camel, snake) {
@@ -326,10 +330,12 @@ async function liveToken(req, res) {
     const cam = await svc.getOne(req.params.id);   // masked (no password)
     if (!cam || cam.deleted) return res.status(404).json({ success: false, message: "Camera not found." });
 
-    const decision = resolver.canViewCamera(
+    let decision = resolver.canViewCamera(
       { role: user.role, schoolId: user.schoolId, centerId: user.centerId, classrooms: user.classrooms || [] },
       cam
     );
+    // Not part of canViewCamera: a camera that is off must still be listed in set-up.
+    if (decision.allowed && resolver.isSwitchedOff(cam)) decision = { allowed: false, reason: "camera-off" };
     if (!decision.allowed) {
       await session.audit("LIVE_VIEW_DENIED", {
         userId: user.userId, userName: user.name || "", userEmail: user.email || "",
@@ -337,7 +343,7 @@ async function liveToken(req, res) {
         cameraId: cam.cameraId, cameraName: cam.cameraName || "",
         classroom: cam.classroom, schoolId: user.schoolId, centerId: cam.centerId, ip: req.ip,
       }, nowISO);
-      return res.status(403).json({ success: false, error: "Not authorized to view this camera.", reason: decision.reason });
+      return res.status(403).json({ success: false, error: decision.reason === "camera-off" ? "This camera is switched off." : "Not authorized to view this camera.", reason: decision.reason });
     }
 
     const engine = process.env.CCTV_STREAM_ENGINE_URL;
@@ -495,7 +501,7 @@ async function parentLiveToken(req, res) {
     } else {
       const all = await svc.getAll({ schoolId: child.schoolId, centerId: childCtx.centerId });
       const childRoom = (childCtx.classroom || "").toLowerCase();
-      cam = all.find(c => {
+      cam = onFirst(all).find(c => {
         if (c.deleted) return false;
         if (Array.isArray(c.timeline) && c.timeline.length) {
           const entry = getActiveTimelineEntry(c, now);
@@ -514,6 +520,7 @@ async function parentLiveToken(req, res) {
       });
       const msg = decision.reason === "child-not-present" ? "Your child has not checked in yet."
                 : decision.reason === "child-checked-out" ? "Your child has checked out for today."
+                : decision.reason === "camera-off"        ? "This camera is currently unavailable."
                 : decision.reason === "no-active-slot"    ? "No classroom session is scheduled for this camera right now."
                 : "Live view is not available for your child right now.";
       return res.status(403).json({ success: false, error: msg, reason: decision.reason });
@@ -568,7 +575,7 @@ async function parentCameras(req, res) {
 
     const classroom = child.class || child.Class || "";
     const all = await svc.getAll({ schoolId: child.schoolId, centerId: child.centerId || child.center || "" });
-    const cams = all
+    const cams = onFirst(all)
       .filter(c => !c.deleted && (c.classrooms || [c.classroom]).map(x => (x||"").toLowerCase()).includes(classroom.toLowerCase()))
       .map(c => ({ cameraId: c.cameraId, cameraName: c.cameraName, classroom: c.classroom, status: c.status }));
 

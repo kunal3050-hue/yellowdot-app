@@ -169,7 +169,7 @@ export default function CameraForm({ cam, entryId, like, onClose, onSaved }) {
           )}
         </div>
 
-        <div className="cv-switch"><span><b>Camera is on</b><small>When off, nobody can watch it from this page.</small></span>
+        <div className="cv-switch"><span><b>Camera is on</b><small>When off, staff and parents cannot watch it.</small></span>
           <Switch checked={f.status === "Active"} label="Camera is on" onChange={v => set({ status: v ? "Active" : "Inactive" })} /></div>
 
         {phase === "testing" && <p className="cv-say" role="status">Testing the camera, up to 15 seconds.</p>}
