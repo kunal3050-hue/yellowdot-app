@@ -34,6 +34,9 @@ const reportCenterService = {
   /** The gate register log as a PDF; params: { from, to, class, studentId } */
   downloadGatePdf: (params = {}) => saveFile(`${BASE}/gate/pdf`, params, "gate-register.pdf"),
 
+  /** The visitor register as a PDF; params: { from, to, type } */
+  downloadVisitorPdf: (params = {}) => saveFile(`${BASE}/visitors/pdf`, params, "visitor-register.pdf"),
+
   // ── Tally (owners/admins) ──
   /** which: "xml" (vouchers) | "masters" (ledgers); params: { from, to, kinds } */
   downloadTally: (which, params = {}) => saveFile(`${BASE}/tally/${which}`, params, `tally-${which}.xml`),

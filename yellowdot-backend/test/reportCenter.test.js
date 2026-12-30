@@ -26,7 +26,7 @@ function stub(rel, exports) {
   require.cache[file] = { id: file, filename: file, loaded: true, exports };
 }
 
-const ALL_PAGES = ["report-center", "attendance", "billing", "staff-attendance-manage", "staff-leave-approve", "admissions", "staff-checklists-manage", "expense-profit", "vaccination-growth"];
+const ALL_PAGES = ["report-center", "attendance", "billing", "staff-attendance-manage", "staff-leave-approve", "admissions", "staff-checklists-manage", "expense-profit", "vaccination-growth", "visitors"];
 const FULL = { report_center: { view: true, export: true } };
 const VIEW = { report_center: { view: true } };
 const pro = { tenantId: "S1", subscriptionPlan: "enterprise", planVersion: 1, status: "active" };
@@ -134,11 +134,11 @@ test("sections: what this person can open, and why not", async () => {
   const owner = await get("owner", "/api/report-center/sections");
   assert.equal(owner.status, 200);
   assert.deepEqual(owner.body.sections.map(s => [s.id, s.available]),
-    [["attendance", true], ["gate", true], ["fees", true], ["staff", true], ["admissions", true], ["checklists", true], ["vaccination", true], ["tally", true]]);
+    [["attendance", true], ["gate", true], ["visitors", true], ["fees", true], ["staff", true], ["admissions", true], ["checklists", true], ["vaccination", true], ["tally", true]]);
   assert.deepEqual(owner.body.can, { export: true });
 
   const noFees = await get("noFees", "/api/report-center/sections");
-  assert.deepEqual(noFees.body.sections.filter(s => !s.available).map(s => [s.id, s.reason]), [["fees", "role"], ["admissions", "role"], ["checklists", "role"], ["vaccination", "role"], ["tally", "role"]]);
+  assert.deepEqual(noFees.body.sections.filter(s => !s.available).map(s => [s.id, s.reason]), [["visitors", "role"], ["fees", "role"], ["admissions", "role"], ["checklists", "role"], ["vaccination", "role"], ["tally", "role"]]);
 
   // A starter school has bought none of the modules behind these.
   const st = await get("starter", "/api/report-center/sections");
@@ -355,4 +355,84 @@ test("gate register PDF cells: plain words, never 'Unknown', staff shortened", a
 
   assert.equal(await loadLogo("http://example.com/logo.png"), null, "only https logos are fetched");
   assert.equal(await loadLogo(""), null);
+});
+
+test("visitor register: who came and went, remarks, no-shows and cancellations kept; CSV and PDF", async () => {
+  const visit = (id, o) => fake.seed("visitorLog", id, {
+    schoolId: "S1", day: "2026-12-04", name: "Visitor", visitorType: "vendor", purpose: "Visit", hostName: "Gita Rao", partySize: 1, ...o,
+  });
+  // 10:05 to 10:52 in India, with the host's remarks.
+  visit("V1", { name: "Sneha", visitorType: "prospective_parent", purpose: "School tour", partySize: 3, badgeNumber: "V1", phone: "9930018842",
+    status: "signed_out", signedInAt: "2026-12-04T04:35:00.000Z", signedOutAt: "2026-12-04T05:22:00.000Z",
+    signedInByName: "Pratiksha Thale", signedOutByName: "Kunal Shah", remarksState: "closed", remarks: "Wants a trial week.", remarksByName: "Gita Rao" });
+  // Signed out, remarks still owed.
+  visit("V2", { name: "Farhan", company: "Toys Co", status: "signed_out", signedInAt: "2026-12-04T08:30:00.000Z", signedOutAt: "2026-12-04T09:15:00.000Z", remarksState: "pending" });
+  // Still on site from a day that is over: never signed out.
+  visit("V3", { name: "Suresh", visitorType: "service", status: "on_site", signedInAt: "2026-12-04T10:40:00.000Z", partySize: 2 });
+  // Booked and nobody came; booked and cancelled.
+  visit("V4", { name: "Rahul", visitorType: "prospective_parent", status: "expected", expectedTime: "15:30", createdByName: "Pratiksha Thale" });
+  visit("V5", { name: "Sanjay", status: "cancelled", cancelledByName: "Gita Rao" });
+  // Another school's visitor is never seen.
+  visit("V6", { schoolId: "S2", name: "Elsewhere", status: "signed_out", signedInAt: "2026-12-04T05:00:00.000Z" });
+
+  const r = await get("owner", "/api/report-center/visitors?from=2026-12-04&to=2026-12-04");
+  assert.equal(r.status, 200);
+  const { rows, totals } = r.body.report;
+  assert.deepEqual(rows.map(x => x.name), ["Sneha", "Farhan", "Suresh", "Rahul", "Sanjay"], "by time came, bookings at their booked time");
+  const s = rows[0];
+  assert.equal(s.inTime, "10:05");
+  assert.equal(s.outTime, "10:52");
+  assert.equal(s.type, "Prospective parent");
+  assert.equal(s.remarks, "Wants a trial week.");
+  assert.equal(rows[1].remarksPending, true);
+  assert.equal(rows[2].outcome, "Never signed out");
+  assert.equal(rows[3].outcome, "Did not come");
+  assert.equal(rows[4].outcome, "Cancelled");
+  assert.deepEqual(
+    { visits: totals.visits, people: totals.people, didNotCome: totals.didNotCome, cancelled: totals.cancelled, remarksPending: totals.remarksPending, neverSignedOut: totals.neverSignedOut },
+    { visits: 3, people: 6, didNotCome: 1, cancelled: 1, remarksPending: 1, neverSignedOut: 1 });
+
+  const vendors = await get("owner", "/api/report-center/visitors?from=2026-12-04&to=2026-12-04&type=vendor");
+  assert.deepEqual(vendors.body.report.rows.map(x => x.name), ["Farhan", "Sanjay"]);
+
+  const csv = await get("owner", "/api/report-center/visitors/export?table=rows&from=2026-12-04&to=2026-12-04");
+  assert.equal(csv.status, 200);
+  const lines = csv.body.replace(/^\uFEFF/, "").trim().split("\r\n");
+  assert.equal(lines.length, 6);
+  assert.ok(lines[3].endsWith("Never signed out"));
+
+  const pdf = await fetch(`${base}/api/report-center/visitors/pdf?from=2026-12-04&to=2026-12-04`, { headers: { "x-test-user": "owner" } });
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  assert.match(pdf.headers.get("content-disposition"), /visitor-register-2026-12-04\.pdf/);
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), "%PDF-");
+
+  assert.equal((await get("viewOnly", "/api/report-center/visitors/pdf")).status, 403, "the PDF needs report_center.export");
+  assert.equal((await get("noFees", "/api/report-center/visitors")).status, 403, "needs the Visitors page");
+  const other = await get("otherSchl", "/api/report-center/visitors?from=2026-12-04&to=2026-12-04");
+  assert.deepEqual(other.body.report.rows.map(x => x.name), ["Elsewhere"]);
+});
+
+test("visitor register PDF cells: greyed no-shows, struck cancellations, red never signed out", () => {
+  const { cellsOf, COLUMNS } = require("../services/visitorRegisterPdf");
+  const { CONTENT_WIDTH } = require("../services/registerPdfKit");
+  assert.ok(Math.abs(COLUMNS.reduce((t, c) => t + c[2], 0) - CONTENT_WIDTH) < 1, "columns fill the A4 portrait width");
+  const base = { name: "Rahul", company: "", type: "Vendor", purpose: "Samples", hostName: "Kunal Gudhka", partySize: 2, inBy: "Pratiksha Thale", outBy: "Kunal Shah" };
+
+  let c = cellsOf({ ...base, outcome: "Signed out", inTime: "10:05", outTime: "10:52", company: "AquaPure" });
+  assert.equal(c.visitor.suffix, "AquaPure");
+  assert.equal(c.host.text, "Kunal G.");
+  assert.equal(c.desk.text, "Pratiksha T. / Kunal S.");
+
+  c = cellsOf({ ...base, outcome: "Did not come", expectedTime: "15:30", bookedBy: "Pratiksha Thale", inBy: "", outBy: "" });
+  assert.equal(c.purpose.text, "Booked 15:30, did not come");
+  assert.equal(c.visitor.tone, "muted");
+  assert.equal(c.desk.text, "Booked by Pratiksha T.");
+
+  c = cellsOf({ ...base, outcome: "Cancelled", cancelledBy: "Kunal Gudhka", inBy: "", outBy: "" });
+  assert.equal(c.visitor.strike, true);
+  assert.equal(c.desk.text, "Cancelled by Kunal G.");
+
+  c = cellsOf({ ...base, outcome: "Never signed out", neverSignedOut: true, inTime: "16:10", outTime: "" });
+  assert.equal(c.out.tone, "danger");
 });

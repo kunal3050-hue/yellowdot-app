@@ -10,6 +10,8 @@
  *   GET /api/report-center/vaccination            — overdue vaccines, reports to verify, growth flags
  *   GET /api/report-center/gate                   — gate register log: in, out, who, cleared how (?from, to, class, studentId)
  *   GET /api/report-center/gate/pdf               — the same log as a PDF (needs report_center.export)
+ *   GET /api/report-center/visitors               — visitor register: every visit in the period (?from, to, type)
+ *   GET /api/report-center/visitors/pdf           — the same register as a PDF (needs report_center.export)
  *   GET /api/report-center/tally                  — accounting vouchers for Tally (?from, to, kinds)
  *   GET /api/report-center/tally/xml              — the same vouchers as a Tally import file
  *   GET /api/report-center/tally/masters          — the ledgers those vouchers name, as a Tally masters file
@@ -42,10 +44,12 @@ const tally = require("../services/tallyExportService");
 const gateReport = require("../services/gateRegisterReportService");
 const { gateRegisterPdf, loadLogo } = require("../services/gateRegisterPdf");
 const pickupAuth = require("../services/pickupAuthorizationService");
+const visitorReport = require("../services/visitorReportService");
+const { visitorRegisterPdf } = require("../services/visitorRegisterPdf");
 const billing = require("../services/billingService");
 
-// The Gate register's CSV sits beside the other sections' tables.
-const TABLES = { ...svc.TABLES, gate: { rows: gateReport.TABLE } };
+// The registers' CSVs sit beside the other sections' tables.
+const TABLES = { ...svc.TABLES, gate: { rows: gateReport.TABLE }, visitors: { rows: visitorReport.TABLE } };
 
 const BASE = "/api/report-center";
 router.use(BASE, authenticate, blockUnknown, staffOnly, authorizeRoute("report-center"));
@@ -58,6 +62,8 @@ const SECTIONS = [
   { id: "attendance", label: "Student attendance",    routeKeys: ["attendance"] },
   // The Gate Register page's own key: whoever runs the gate can read its log.
   { id: "gate",       label: "Gate register",         routeKeys: ["attendance"] },
+  // The Visitors page's own key: whoever keeps the front desk book can read it.
+  { id: "visitors",   label: "Visitors",              routeKeys: ["visitors"] },
   { id: "fees",       label: "Fees & billing",        routeKeys: ["billing"],    feature: "BILLING" },
   { id: "staff",      label: "Staff",                 routeKeys: ["staff-attendance-manage", "staff-leave-approve"], feature: "STAFF_TIME",
     parts: { attendance: "staff-attendance-manage", leave: "staff-leave-approve" } },
@@ -99,6 +105,7 @@ function runSection(req, id) {
   switch (id) {
     case "attendance": return svc.studentAttendance(schoolId, { from: str(q.from), to: str(q.to), class: str(q.class), centerId });
     case "gate":       return gateReport.gateRegister(schoolId, { from: str(q.from), to: str(q.to), class: str(q.class), studentId: str(q.studentId), centerId });
+    case "visitors":   return visitorReport.visitorRegister(schoolId, { from: str(q.from), to: str(q.to), type: str(q.type), centerId });
     case "fees":       return svc.fees(schoolId, { period: str(q.period) });
     case "staff": {
       const parts = Object.fromEntries(Object.entries(BY_ID.staff.parts).map(([part, key]) => [part, holds(req, key)]));
@@ -227,6 +234,31 @@ router.get(`${BASE}/gate/pdf`, async (req, res) => {
     const stamp = report.from === report.to ? report.from : `${report.from}_to_${report.to}`;
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="gate-register-${stamp}.pdf"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(pdf);
+  } catch (err) { sendError(res, err); }
+});
+
+// ── Visitor register PDF ────────────────────────────────────────────────────
+
+router.get(`${BASE}/visitors/pdf`, async (req, res) => {
+  if (!canExport(req)) {
+    return res.status(403).json({ success: false, error: "Your role cannot download reports.", code: "FORBIDDEN" });
+  }
+  req.params.section = "visitors";
+  if (!sectionFor(req, res)) return;
+  try {
+    const report = await runSection(req, "visitors");
+    const school = await billing.getLetterhead({ schoolId: ctx(req).schoolId });
+    const logo = await loadLogo(school?.logo);
+    const type = str(req.query.type);
+    const pdf = await visitorRegisterPdf(report, school, {
+      generatedBy: req.user.name || "", generatedAt: new Date().toISOString(),
+      typeLabel: type ? visitorReport.TYPE_LABELS[type] || "" : "", logo,
+    });
+    const stamp = report.from === report.to ? report.from : `${report.from}_to_${report.to}`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="visitor-register-${stamp}.pdf"`);
     res.setHeader("Cache-Control", "no-store");
     res.send(pdf);
   } catch (err) { sendError(res, err); }
