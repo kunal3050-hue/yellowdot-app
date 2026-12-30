@@ -142,7 +142,7 @@ export default function Transport() {
             <Card style={{ padding: spacing.sm }}>
               <VanMap
                 stops={stop && stop.lat != null ? [{ ...stop, mine: true, order: "★" }] : []}
-                van={trip.lastLocation} fitKey={`${trip.id}-${trip.lastLocation ? "v" : "n"}`} follow height={300}
+                van={trip.lastLocation} school={data.school} fitKey={`${trip.id}-${trip.lastLocation ? "v" : "n"}`} follow height={300}
                 ariaLabel={t("transport.mapLabel")}
               />
               <p style={{ ...typography.caption, color: trip.stale ? colors.warningStrong : colors.text.muted, margin: `${spacing.sm}px ${spacing.xs}px 0` }}>

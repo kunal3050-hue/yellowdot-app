@@ -9,8 +9,10 @@ const BASE = "/api/transport";
 const enc  = encodeURIComponent;
 
 const transportService = {
-  /** { can: { edit, delete, run }, children: [{ studentId, name, className }], nearStopMeters } */
+  /** { can: { edit, delete, run }, children: [{ studentId, name, className }], nearStopMeters, staleMs, school: { lat, lng } | null } */
   meta:        ()                    => api.get(`${BASE}/meta`).then(r => r.data),
+  /** Where the school is; { lat: "", lng: "" } clears it. → { lat, lng } | null */
+  setSchool:   (point)               => api.put(`${BASE}/school`, point).then(r => r.data.school),
   /** [route] with riders named */
   routes:      ()                    => api.get(`${BASE}/routes`).then(r => r.data.routes),
   createRoute: (data)                => api.post(`${BASE}/routes`, data).then(r => r.data),
