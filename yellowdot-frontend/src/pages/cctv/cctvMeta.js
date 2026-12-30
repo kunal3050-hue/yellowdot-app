@@ -3,8 +3,8 @@
  * Pure functions only.
  */
 
-export const CONFIGURE_ROLES = new Set(["super_admin", "developer", "admin"]);                              // add, edit, delete
-export const TEST_ROLES      = new Set([...CONFIGURE_ROLES, "center_admin", "center_owner"]);
+export const CONFIGURE_ROLES = new Set(["developer"]);   // add, edit, delete, parent viewing
+export const TEST_ROLES      = new Set(["super_admin", "developer", "admin", "center_admin", "center_owner"]);
 export const LOG_ROLES       = new Set(["super_admin", "developer"]);
 // Each mirrors cctvRoutes.js on the server.
 
