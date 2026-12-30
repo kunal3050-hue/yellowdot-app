@@ -1,0 +1,115 @@
+/* Nap Tracker. Faces, names and buttons are the Gate Register's
+   (desktopRegister.css) and, on a phone, PhoneUI's; this is what they lack. */
+
+.nt .yd-ph { align-items: center; }
+.nt .yd-ph-actions { align-items: center; }
+.gd .nt-tools { margin: 0; }
+.nt-tools .gd-search { width: 230px; }
+.nt-soft { margin: 0; color: var(--yd-text-soft); font-size: 13.5px; }
+.nt-link { padding: 6px 2px; border: none; background: none; color: var(--yd-charcoal); font: 700 13.5px var(--yd-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ── Awake and Sleeping, side by side ─────────────────────────────────── */
+.nt-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.nt-card { padding: 18px 20px; border: 1px solid var(--yd-border); border-radius: var(--yd-radius-card); background: var(--yd-surface); }
+.nt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-bottom: 12px; }
+.nt-head h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--yd-charcoal); }
+.nt-head h2 span { margin-left: 4px; color: var(--yd-text-soft); font-variant-numeric: tabular-nums; }
+.nt-card > .nt-head + .nt-soft { margin: -6px 0 12px; }
+.nt-none { margin: 0; padding: 44px 12px; text-align: center; color: var(--yd-text-soft); font-size: 14.5px; font-weight: 600; }
+
+.nt-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.nt-tile {
+  display: flex; align-items: center; gap: 11px; width: 100%; height: 100%; min-height: 64px; box-sizing: border-box; padding: 9px 12px;
+  border: 1px solid var(--yd-border); border-radius: 14px; background: var(--yd-surface); color: var(--yd-text); font: inherit; text-align: left; cursor: pointer;
+}
+.nt-tile .gd-name, .nt-tile .gd-meta { display: block; }
+.nt-tile:hover:enabled { background: var(--yd-soft); }
+.nt-tile:disabled { cursor: default; }
+.nt-tile[aria-pressed="true"], .nt-tile[aria-pressed="true"]:hover:enabled { border-color: var(--yd-yellow); background: var(--yd-yellow-light); }
+.nt-box { flex-shrink: 0; width: 22px; height: 22px; box-sizing: border-box; display: grid; place-items: center; border: 1.5px solid var(--yd-text-muted); border-radius: 7px; background: var(--yd-surface); }
+[aria-pressed="true"] > .nt-box { border-color: var(--yd-yellow); background: var(--yd-yellow); color: #0F172A; }
+
+/* The button stays in reach while a long class scrolls. */
+.nt-stick { position: sticky; bottom: 0; z-index: 2; margin: 14px -20px 0; padding: 14px 20px; border-top: 1px solid var(--yd-border-light); background: var(--yd-surface); }
+.nt-card > .nt-stick:last-child { margin-bottom: -18px; border-radius: 0 0 var(--yd-radius-card) var(--yd-radius-card); }
+.nt-start { display: flex; gap: 10px; }
+.nt-start .nt-btn { flex: 1; }
+.nt-start select {
+  max-width: 45%; min-height: 48px; padding: 0 12px; border: 1px solid var(--yd-border-warm); border-radius: 14px;
+  background: var(--yd-surface); color: var(--yd-text); font: 600 14px var(--yd-font); cursor: pointer;
+}
+.nt-btn { min-height: 48px; padding: 0 16px; border: 1px solid var(--yd-border-warm); border-radius: 14px; background: var(--yd-surface); color: var(--yd-charcoal); font: 700 15px var(--yd-font); cursor: pointer; }
+.nt-btn--main { border-color: var(--yd-yellow); background: var(--yd-yellow); color: #0F172A; }
+.nt-btn:disabled { border-color: var(--yd-border); background: var(--yd-soft); color: var(--yd-text-soft); cursor: default; }
+.nt-away { margin-top: 4px; }
+
+.nt-rows { margin: 0; padding: 0; list-style: none; }
+.nt-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 66px; margin: 0 -10px; padding: 8px 10px; }
+.nt-row + .nt-row { border-top: 1px solid var(--yd-border-light); }
+.nt-row--open { z-index: 5; border-radius: 12px; background: var(--yd-yellow-light); }
+.nt-len { flex-shrink: 0; text-align: right; font-size: 15px; font-weight: 700; color: var(--yd-charcoal); font-variant-numeric: tabular-nums; }
+.nt-len small { display: block; font-size: 12px; font-weight: 600; }
+.nt-len--long { color: #B45309; }
+.dark .nt-len--long { color: #FBBF24; }
+
+/* ── Waking up ────────────────────────────────────────────────────────── */
+.nt-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: 400px; box-sizing: border-box; padding: 18px; scroll-margin: 16px; border: 1px solid var(--yd-border); border-radius: 18px; background: var(--yd-surface); box-shadow: 0 18px 50px rgba(15, 23, 42, 0.2); }
+.nt-pop h3 { margin: 0 0 2px; font-size: 15.5px; font-weight: 700; color: var(--yd-charcoal); }
+.nt-wake { display: grid; gap: 14px; }
+.pu-sheet .nt-wake { padding: 0 20px 4px; }
+.nt-wake label, .nt-q { display: block; font-size: 13.5px; font-weight: 700; color: var(--yd-charcoal); }
+.nt-wake i { font-style: normal; font-weight: 500; color: var(--yd-text-soft); }
+.nt-wake input, .nt-log-head input {
+  width: 100%; height: 46px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--yd-border-warm); border-radius: 12px;
+  background: var(--yd-surface); color: var(--yd-text); font: 500 14.5px var(--yd-font);
+}
+.nt-wake label input { margin-top: 6px; }
+.nt-wake input::placeholder { color: var(--yd-text-soft); opacity: 1; }
+.nt-wake input:focus { outline: none; border-color: var(--yd-yellow); box-shadow: 0 0 0 3px var(--yd-yellow-glow); }
+.nt-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nt-problem { margin: 0; color: var(--yd-danger); font-size: 13.5px; font-weight: 600; }
+.nt-moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.nt-moods button { min-width: 0; min-height: 62px; padding: 6px 1px; border: 1px solid var(--yd-border); border-radius: 12px; background: var(--yd-surface); color: var(--yd-text); font: 500 11.5px/1.2 var(--yd-font); overflow-wrap: anywhere; cursor: pointer; }
+.nt-moods span { display: block; font-size: 22px; line-height: 1.3; }
+.nt-moods [aria-pressed="true"] { border-color: var(--yd-yellow); background: var(--yd-yellow-light); box-shadow: inset 0 0 0 1px var(--yd-yellow); }
+.nt-acts { display: flex; gap: 10px; }
+.nt-acts .nt-btn--main { flex: 1; }
+
+/* ── Undo ─────────────────────────────────────────────────────────────── */
+.nt-undo { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 5px 8px 5px 18px; border-radius: 14px; background: #0F172A; color: #fff; font-size: 14.5px; font-weight: 600; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25); }
+.dark .nt-undo { background: #334155; }
+.nt-undo span { min-width: 0; overflow-wrap: anywhere; }
+.nt-undo button { flex-shrink: 0; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: none; color: #FACC15; font: 700 14.5px var(--yd-font); cursor: pointer; }
+.nt-float { position: fixed; left: 50%; bottom: 28px; z-index: 30; transform: translateX(-50%); max-width: calc(100vw - 32px); }
+
+.nt :is(.nt-link, .nt-tile, .nt-btn, .gd-act, select):focus-visible, .nt-undo button:focus-visible, .nt-moods button:focus-visible, .nt-acts .nt-btn:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
+
+/* ── The day's log ────────────────────────────────────────────────────── */
+.pu-sheet .nt-log { padding: 0 20px 8px; }
+.nt-log-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; font-size: 14px; font-weight: 600; color: var(--yd-text); }
+.nt-log-head input { width: 170px; }
+.nt-log ul { margin: 0; padding: 0; list-style: none; }
+.nt-log li { display: flex; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--yd-border-light); font-size: 13.5px; color: var(--yd-text-soft); }
+.nt-log li div { min-width: 0; overflow-wrap: anywhere; }
+.nt-log li span { display: block; margin-top: 2px; }
+.nt-log b { font-size: 14.5px; color: var(--yd-charcoal); }
+.nt-log time { flex-shrink: 0; font-weight: 700; color: var(--yd-charcoal); }
+
+/* ── Phone ────────────────────────────────────────────────────────────── */
+.nt-phone { padding-bottom: 150px; /* the last child clears the button */ }
+.nt-phone .pu-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.nt-lead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 16px; border-bottom: 1px solid var(--yd-border-light); }
+.nt-lead .nt-link { min-height: 44px; }
+.nt-pick { width: 100%; border-width: 0 0 1px; padding-right: 16px; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.nt-pick .pu-name, .nt-pick .pu-meta { display: block; }
+.nt-pick[aria-pressed="true"] { background: var(--yd-yellow-light); }
+.nt-pick .nt-box { width: 24px; height: 24px; }
+.nt-foot { position: fixed; left: 12px; right: 12px; bottom: calc(var(--yd-dock-space, 0px) + 28px); z-index: 6; display: grid; gap: 10px; }
+.nt-foot .nt-start { padding: 8px; border: 1px solid var(--yd-border); border-radius: 18px; background: var(--yd-surface); box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18); }
+@media (max-width: 768px) { .nt-wake input, .nt-log-head input, .nt-start select { font-size: 16px; /* smaller makes iPhones zoom in */ } }
+@media (max-width: 1100px) { .nt-row .gd-ava { display: none; } }
+/* A message must cover neither the button nor the wake-up form. */
+:root:has(.nt-phone) .yd-toast-container { bottom: calc(var(--yd-dock-space, 0px) + 172px); }
+:root:has(.nt-wake) .yd-toast-container { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
+/* The pale yellow has no dark version, and light text vanishes on it. */
+.dark :is(.nt-tile[aria-pressed="true"], .nt-tile[aria-pressed="true"]:hover:enabled, .nt-pick[aria-pressed="true"], .nt-moods [aria-pressed="true"], .nt-row--open) { background: rgba(244, 196, 0, 0.16); }
