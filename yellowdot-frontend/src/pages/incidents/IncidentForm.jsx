@@ -1,14 +1,15 @@
 /**
  * IncidentForm.jsx — file an incident report, or change one. Written for a
- * teacher with a child to look after: what can be tapped is tapped, and the
- * date, time and reporter are filled in already, behind "Change".
+ * teacher with a child to look after: kind, seriousness and place are chosen
+ * from menus (the owner's choice, over buttons), and the date, time and
+ * reporter are filled in already, behind "Change".
  * A High or Critical report asks the parent to acknowledge it unless the
  * person filing says otherwise.
  */
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Camera, Users, X } from "lucide-react";
-import { Button, Input, Modal, Switch } from "../../components/ui";
+import { Button, Input, Modal, Select, Switch } from "../../components/ui";
 import { useAuth } from "../../contexts/AuthContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { translateValue } from "../../i18n/values";
@@ -52,24 +53,6 @@ function ChildPicker({ students, loadError, value, onChange, error }) {
             ))}
         </ul>
       )}
-    </div>
-  );
-}
-
-/** The usual answers as buttons; the rest wait behind "More". */
-function Choice({ id, label, options, first, category, value, onChange, error }) {
-  const { t } = useTranslation("staff");
-  const [more, setMore] = useState(() => options.indexOf(value) >= first);
-  return (
-    <div role="group" aria-labelledby={id}>
-      <span id={id} className="yd-label">{label}</span>
-      <div className="vz-chips">
-        {(more ? options : options.slice(0, first)).map(o => (
-          <button key={o} type="button" aria-pressed={value === o} onClick={() => onChange(o)}>{translateValue(category, o)}</button>
-        ))}
-        {!more && <button type="button" aria-expanded={false} onClick={() => setMore(true)}>{t("incidents.moreChoices")}</button>}
-      </div>
-      {error && <span className="yd-error-text">{error}</span>}
     </div>
   );
 }
@@ -190,36 +173,16 @@ export default function IncidentForm({ incident, students, studentsError, staff,
       <div className="ir-form" ref={body}>
         <div className="ir-col">
           <ChildPicker students={students} loadError={studentsError} value={fields.studentId} onChange={v => set("studentId", v)} error={err("studentId")} />
-          <Choice id="ir-type" label={t("incidents.kindQ")} options={TYPES} first={6} category="incidentType"
-            value={fields.incidentType} onChange={v => set("incidentType", v)} error={err("incidentType")} />
-          <div role="group" aria-labelledby="ir-severity">
-            <span id="ir-severity" className="yd-label">{t("incidents.severityQ")}</span>
-            <div className="ir-sevs">
-              {SEVERITIES.map(s => (
-                <button key={s} type="button" aria-pressed={fields.severity === s} onClick={() => pickSeverity(s)}>
-                  {severityName(t, s)}<small>{t(`incidents.severityHints.${s}`)}</small>
-                </button>
-              ))}
-            </div>
-            {err("severity") && <span className="yd-error-text">{err("severity")}</span>}
-          </div>
-          <Choice id="ir-place" label={t("incidents.whereQ")} options={LOCATIONS} first={4} category="location"
-            value={fields.location} onChange={v => set("location", v)} error={err("location")} />
+          <Select id="ir-type" label={t("incidents.kindQ")} placeholder={t("incidents.choose")} value={fields.incidentType} error={err("incidentType")}
+            options={TYPES.map(v => ({ value: v, label: translateValue("incidentType", v) }))} onChange={e => set("incidentType", e.target.value)} />
+          <Select id="ir-severity" label={t("incidents.severityQ")} placeholder={t("incidents.choose")} value={fields.severity} error={err("severity")}
+            options={SEVERITIES.map(v => ({ value: v, label: `${severityName(t, v)}: ${t(`incidents.severityHints.${v}`)}` }))} onChange={e => pickSeverity(e.target.value)} />
+          <Select id="ir-place" label={t("incidents.whereQ")} placeholder={t("incidents.choose")} value={fields.location} error={err("location")}
+            options={LOCATIONS.map(v => ({ value: v, label: translateValue("location", v) }))} onChange={e => set("location", e.target.value)} />
           {fields.location === "Other" && (
             <Input id="ir-other" label={t("incidents.otherLabel")} placeholder={t("incidents.otherPh")} value={fields.locationOther} error={err("locationOther")}
               onChange={e => set("locationOther", e.target.value)} />
           )}
-        </div>
-
-        <div className="ir-col">
-          <Area id="ir-what" label={t("incidents.whatQ")} rows={3} value={fields.description} error={err("description")}
-            onChange={e => set("description", e.target.value)} />
-          {/* Only on reports filed when this was asked separately. */}
-          {incident?.immediateResponse && (
-            <Area id="ir-response" label={t("incidents.response")} rows={2} value={fields.immediateResponse} onChange={e => set("immediateResponse", e.target.value)} />
-          )}
-          <Area id="ir-did" label={t("incidents.didQ")} rows={3} value={fields.actionTaken} error={err("actionTaken")} placeholder={t("incidents.didPh")}
-            onChange={e => set("actionTaken", e.target.value)} />
 
           {showDetails ? (
             <>
@@ -236,6 +199,17 @@ export default function IncidentForm({ incident, students, studentsError, staff,
               <button type="button" onClick={() => setDetails(true)}>{t("incidents.change")}</button>
             </div>
           )}
+        </div>
+
+        <div className="ir-col">
+          <Area id="ir-what" label={t("incidents.whatQ")} rows={3} value={fields.description} error={err("description")}
+            onChange={e => set("description", e.target.value)} />
+          {/* Only on reports filed when this was asked separately. */}
+          {incident?.immediateResponse && (
+            <Area id="ir-response" label={t("incidents.response")} rows={2} value={fields.immediateResponse} onChange={e => set("immediateResponse", e.target.value)} />
+          )}
+          <Area id="ir-did" label={t("incidents.didQ")} rows={3} value={fields.actionTaken} error={err("actionTaken")} placeholder={t("incidents.didPh")}
+            onChange={e => set("actionTaken", e.target.value)} />
 
           {shots.length > 0 && (
             <div className="ir-photos">
