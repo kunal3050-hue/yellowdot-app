@@ -162,9 +162,12 @@ function IncidentDetailModal({ incident, onAcknowledge, onClose }) {
             <p className="text-sm text-[#3a2a06] leading-relaxed">{incident.description}</p>
           </Section>
 
-          <Section title={t("incidents.immediateResponse")}>
-            <p className="text-sm text-[#3a2a06] leading-relaxed">{incident.immediateResponse}</p>
-          </Section>
+          {/* Only on reports filed when this was asked separately. */}
+          {incident.immediateResponse && (
+            <Section title={t("incidents.immediateResponse")}>
+              <p className="text-sm text-[#3a2a06] leading-relaxed">{incident.immediateResponse}</p>
+            </Section>
+          )}
 
           <Section title={t("incidents.actionTaken")}>
             <p className="text-sm text-[#3a2a06] leading-relaxed">{incident.actionTaken}</p>

@@ -47,6 +47,12 @@ stub("services/incidentService.js", {
     store[inc.id] = inc; return inc;
   },
   getIncident: async id => store[id] || null,
+  getIncidents: async () => Object.values(store),
+  getAcknowledgement: async () => ({ acknowledgedAt: "2026-12-14T10:00:00.000Z", acknowledgementNotes: "Thank you" }),
+  getAuditLog: async () => [
+    { id: "L1", action: "created",      changedBy: "u1", timestamp: "2026-12-14T09:00:00.000Z" },
+    { id: "L2", action: "acknowledged", changedBy: "u2", timestamp: "2026-12-14T10:00:00.000Z" },
+  ],
   updateIncident: async (id, data) => { store[id] = { ...store[id], ...data }; return store[id]; },
 });
 
@@ -102,4 +108,19 @@ test("update cannot re-assign to another school's child", async () => {
   const r = await call("PUT", "/api/incidents/INC-1", { studentId: "YD999" });
   assert.equal(r.status, 400);
   assert.equal(store["INC-1"].studentId, "YD002");
+});
+
+test("the list and a single report carry the parent's note", async () => {
+  const list = await call("GET", "/api/incidents");
+  assert.equal(list.status, 200);
+  assert.equal(list.body.incidents[0].acknowledged, true);
+  assert.equal(list.body.incidents[0].acknowledgementNotes, "Thank you");
+  const one = await call("GET", "/api/incidents/INC-1");
+  assert.equal(one.body.incident.acknowledgementNotes, "Thank you");
+});
+
+test("the history names staff, and never the parent", async () => {
+  const r = await call("GET", "/api/incidents/INC-1/audit");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.logs.map(l => l.changedByName), ["Priya Teacher", ""]);
 });
