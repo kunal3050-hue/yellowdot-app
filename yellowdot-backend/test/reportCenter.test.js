@@ -312,8 +312,47 @@ test("gate register: in, out, who, cleared how; no check-out flagged; CSV and PD
   const bytes = Buffer.from(await pdf.arrayBuffer());
   assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
 
+  // One child: a row per day, with that child's pickup list under the table.
+  fake.seed("pickupLogs", "PA1", { type: "authorization", schoolId: "S1", studentId: "A", pickupName: "Meera", relation: "Mother", status: "Active" });
+  const childPdf = await fetch(`${base}/api/report-center/gate/pdf?from=2026-12-03&to=2026-12-03&studentId=A`, { headers: { "x-test-user": "owner" } });
+  assert.equal(childPdf.status, 200);
+  assert.equal(Buffer.from(await childPdf.arrayBuffer()).subarray(0, 5).toString(), "%PDF-");
+
   // The PDF is a download: it needs report_center.export.
   assert.equal((await get("viewOnly", "/api/report-center/gate/pdf")).status, 403);
   const other = await get("otherSchl", "/api/report-center/gate?from=2026-12-03&to=2026-12-03");
   assert.deepEqual(other.body.report.rows.map(x => x.studentName), ["Elsewhere"], "each school sees only its own children");
+});
+
+test("gate register PDF cells: plain words, never 'Unknown', staff shortened", async () => {
+  const { cellsOf, shortName, loadLogo, MANY, ONE } = require("../services/gateRegisterPdf");
+  const page = 595.28 - 28 * 2;
+  for (const cols of [MANY, ONE]) assert.ok(Math.abs(cols.reduce((t, c) => t + c[2], 0) - page) < 1, "columns fill the A4 portrait width");
+
+  assert.equal(shortName("Kunal Gudhka"), "Kunal G.");
+  assert.equal(shortName("Pratiksha"), "Pratiksha");
+
+  const row = { date: "2026-12-20", status: "Present", inTime: "21:36", inMethod: "At the gate", broughtBy: "Kunal Gudhka", broughtRelation: "Staff",
+    inBy: "Kunal Gudhka", outTime: "21:43", collectedBy: "Unknown", collectedRelation: "Unknown", cleared: "Approved by parent", outBy: "Pratiksha Thale", minutes: 7 };
+  let c = cellsOf(row);
+  assert.equal(c.brought.text, "Staff check-in", "a staff member checking a child in is not who brought them");
+  assert.equal(c.collected.text, "Not recorded");
+  assert.equal(c.cleared.text, "Parent approved");
+  assert.equal(c.staff.text, "Kunal G. / Pratiksha T.");
+  assert.equal(c.hours.text, "0:07");
+  assert.equal(c.date.text, "Sun 20 Dec");
+
+  c = cellsOf({ ...row, inMethod: "Register", broughtBy: "", broughtRelation: "", outTime: "", noCheckout: true, minutes: null });
+  assert.equal(c.brought.text, "Register only");
+  assert.equal(c.collected.text, "No check-out");
+  assert.equal(c.collected.tone, "danger");
+
+  c = cellsOf({ ...row, broughtBy: "Neha", broughtRelation: "Mother", collectedBy: "Ravi", collectedRelation: "Father", minutes: 839 });
+  assert.equal(c.brought.text, "Neha (Mother)");
+  assert.equal(c.collected.text, "Ravi (Father)");
+  assert.equal(c.hours.text, "13:59");
+  assert.equal(c.hours.tone, "late", "a day over ten hours is marked");
+
+  assert.equal(await loadLogo("http://example.com/logo.png"), null, "only https logos are fetched");
+  assert.equal(await loadLogo(""), null);
 });

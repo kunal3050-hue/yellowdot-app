@@ -40,7 +40,8 @@ const { planLocks } = require("../platform/features/planAccess");
 const svc = require("../services/reportCenterService");
 const tally = require("../services/tallyExportService");
 const gateReport = require("../services/gateRegisterReportService");
-const { gateRegisterPdf } = require("../services/gateRegisterPdf");
+const { gateRegisterPdf, loadLogo } = require("../services/gateRegisterPdf");
+const pickupAuth = require("../services/pickupAuthorizationService");
 const billing = require("../services/billingService");
 
 // The Gate register's CSV sits beside the other sections' tables.
@@ -206,11 +207,22 @@ router.get(`${BASE}/gate/pdf`, async (req, res) => {
   if (!sectionFor(req, res)) return;
   try {
     const report = await runSection(req, "gate");
-    const school = await billing.getLetterhead({ schoolId: ctx(req).schoolId });
-    const childLabel = str(req.query.studentId) ? (report.rows[0]?.studentName || "") : "";
+    const { schoolId } = ctx(req);
+    const studentId = str(req.query.studentId);
+    const school = await billing.getLetterhead({ schoolId });
+    // One child: their active pickup list goes under the table. A failed
+    // lookup only drops that line, never the download.
+    const [logo, pickups] = await Promise.all([
+      loadLogo(school?.logo),
+      studentId ? pickupAuth.getAll(studentId, { schoolId }).catch(() => []) : [],
+    ]);
+    const pickupList = pickups
+      .filter(p => (p.status || "Active") === "Active" && p.pickupName)
+      .map(p => (p.relation ? `${p.pickupName} (${p.relation})` : p.pickupName));
+    const childLabel = studentId ? (report.rows[0]?.studentName || "") : "";
     const pdf = await gateRegisterPdf(report, school, {
       generatedBy: req.user.name || "", generatedAt: new Date().toISOString(),
-      classLabel: str(req.query.class) || "", childLabel,
+      classLabel: str(req.query.class) || "", childLabel, pickupList, logo,
     });
     const stamp = report.from === report.to ? report.from : `${report.from}_to_${report.to}`;
     res.setHeader("Content-Type", "application/pdf");
