@@ -1,8 +1,7 @@
 import { api } from "./authService";
 
 /**
- * cctvService.js — CCTV V2 Phase 1 API client (camera metadata).
- * No streaming endpoints — management + test-connection only.
+ * cctvService.js — CCTV API client: cameras, live viewing, parent viewing, log.
  */
 
 function qs(params = {}) {
@@ -49,8 +48,9 @@ const cctvService = {
 
   // POST /api/cctv/cameras/:id/live-token — Staff Live View.
   // Returns engine HLS/WebRTC URL + short-lived token (or 503 ENGINE_NOT_PROVISIONED).
-  getLiveToken: (id) =>
-    request(`/api/cctv/cameras/${encodeURIComponent(id)}/live-token`, { method: "POST", body: JSON.stringify({}) }),
+  // Pass the previous token to carry on the same viewing session past its two minutes.
+  getLiveToken: (id, renewToken) =>
+    request(`/api/cctv/cameras/${encodeURIComponent(id)}/live-token`, { method: "POST", body: JSON.stringify(renewToken ? { renewToken } : {}) }),
 
   // POST /api/cctv/cameras/:id/live-stop
   stopLive: (id, sessionId) =>

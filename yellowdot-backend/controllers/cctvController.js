@@ -335,7 +335,7 @@ async function liveToken(req, res) {
         userId: user.userId, userName: user.name || "", userEmail: user.email || "",
         role: user.role, kind: "staff", reason: decision.reason || "unspecified",
         cameraId: cam.cameraId, cameraName: cam.cameraName || "",
-        classroom: cam.classroom, centerId: cam.centerId, ip: req.ip,
+        classroom: cam.classroom, schoolId: user.schoolId, centerId: cam.centerId, ip: req.ip,
       }, nowISO);
       return res.status(403).json({ success: false, error: "Not authorized to view this camera.", reason: decision.reason });
     }
@@ -346,16 +346,26 @@ async function liveToken(req, res) {
         message: "Live stream engine is not configured yet." });
     }
 
+    // A renewal keeps the picture running past the token's two minutes. Access
+    // was checked again above; only the log entry is not repeated.
+    const renewToken = req.body?.renewToken;
+    const continued = typeof renewToken === "string"
+      ? session.renewableSession(renewToken, { subjectId: user.userId, cameraId: cam.cameraId }, nowMs)
+      : null;
+
     const t = session.issueToken({
       subjectId: user.userId, kind: "staff", cameraId: cam.cameraId,
       mediaMtxPath: cam.mediaMtxPath, centerId: cam.centerId, classroom: cam.classroom,
+      sessionId: continued,
     }, nowMs);
 
-    await session.audit("LIVE_VIEW_STARTED", {
-      userId: user.userId, userName: user.name || "", userEmail: user.email || "",
-      role: user.role, kind: "staff", cameraId: cam.cameraId, cameraName: cam.cameraName || "",
-      classroom: cam.classroom, centerId: cam.centerId, sessionId: t.sessionId, ip: req.ip,
-    }, nowISO);
+    if (!continued) {
+      await session.audit("LIVE_VIEW_STARTED", {
+        userId: user.userId, userName: user.name || "", userEmail: user.email || "",
+        role: user.role, kind: "staff", cameraId: cam.cameraId, cameraName: cam.cameraName || "",
+        classroom: cam.classroom, schoolId: user.schoolId, centerId: cam.centerId, sessionId: t.sessionId, ip: req.ip,
+      }, nowISO);
+    }
 
     const base = engine.replace(/\/+$/, "");
     res.json({
@@ -381,7 +391,7 @@ async function liveStop(req, res) {
     const user = req.user || {};
     await session.audit("LIVE_VIEW_STOPPED", {
       userId: user.userId, userName: user.name || "", userEmail: user.email || "",
-      role: user.role, cameraId: req.params.id,
+      role: user.role, cameraId: req.params.id, schoolId: user.schoolId,
       sessionId: req.body?.sessionId || "", ip: req.ip,
     }, nowISO);
     res.json({ success: true, stopped: true });
@@ -449,7 +459,7 @@ async function parentLiveToken(req, res) {
     // whoever reads it back to the database to work out who was refused and over
     // which camera.
     cameraName: ctx.cameraName || "", classroom: ctx.classroom || "", centerId: ctx.centerId || "",
-    childId: childId || "", ip: req.ip,
+    schoolId: user.schoolId, childId: childId || "", ip: req.ip,
   }, nowISO);
 
   try {
@@ -528,7 +538,7 @@ async function parentLiveToken(req, res) {
     await session.audit("LIVE_VIEW_STARTED", {
       userId: user.userId, userName: user.name || "", userEmail: user.email || "",
       role: "parent", kind: "parent", cameraId: cam.cameraId, cameraName: cam.cameraName || "",
-      classroom: cam.classroom, centerId: cam.centerId, childId: linkedId, sessionId: t.sessionId, ip: req.ip,
+      classroom: cam.classroom, schoolId: child.schoolId, centerId: cam.centerId, childId: linkedId, sessionId: t.sessionId, ip: req.ip,
     }, nowISO);
 
     const base = engine.replace(/\/+$/, "");
@@ -583,7 +593,9 @@ async function updateParentSettings(req, res) {
 }
 
 // ── GET /api/cctv/audit-logs ───────────────────────────────────────
-// Super Admin audit trail: who watched which camera and when.
+// Super Admin audit trail: who watched which camera and when, at the caller's
+// own school. Entries written before schoolId was recorded are matched by
+// their camera; an old entry with neither belongs to no school we can name.
 // Supports optional query params: date (YYYY-MM-DD), role, event.
 async function getAuditLogs(req, res) {
   try {
@@ -597,7 +609,12 @@ async function getAuditLogs(req, res) {
     }
 
     const snap = await q.limit(1000).get();
-    let logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const { schoolId } = resolveCtx(req);
+    const ownCameras = new Set(
+      (await svc.getAll({ schoolId, includeDeleted: true })).map(c => c.cameraId)
+    );
+    let logs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(l => (l.schoolId ? l.schoolId === schoolId : ownCameras.has(l.cameraId)));
 
     if (role)      logs = logs.filter(l => l.role  === role);
     if (evtFilter) logs = logs.filter(l => l.event === evtFilter);
