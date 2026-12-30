@@ -27,6 +27,7 @@ import reportCenterService, { reportError } from "../../services/reportCenterSer
 import { ErrorLine } from "./reportKit";
 import { muted, card } from "./reportUtils";
 import AttendanceReport from "./AttendanceReport";
+import GateReport from "./GateReport";
 import FeesReport from "./FeesReport";
 import StaffReport from "./StaffReport";
 import AdmissionsReport from "./AdmissionsReport";
@@ -34,7 +35,7 @@ import ChecklistsReport from "./ChecklistsReport";
 import VaccinationReport from "./VaccinationReport";
 import TallyReport from "./TallyReport";
 
-const VIEWS = { attendance: AttendanceReport, fees: FeesReport, staff: StaffReport, admissions: AdmissionsReport, checklists: ChecklistsReport, vaccination: VaccinationReport, tally: TallyReport };
+const VIEWS = { attendance: AttendanceReport, gate: GateReport, fees: FeesReport, staff: StaffReport, admissions: AdmissionsReport, checklists: ChecklistsReport, vaccination: VaccinationReport, tally: TallyReport };
 const LOCK_TEXT = {
   plan: "Not included in your school's plan.",
   role: "Your role cannot open this module.",
@@ -81,7 +82,7 @@ function ReportCenterDesktop() {
   const header = (
     <PageHeader
       title="Report Center"
-      subtitle="Attendance, fees, staff, admissions, checklists and vaccinations, with downloads for each table, and the Tally export"
+      subtitle="Attendance, the gate register, fees, staff, admissions, checklists and vaccinations, with downloads for each table (the gate register as a PDF too), and the Tally export"
       onRefresh={load}
     />
   );
