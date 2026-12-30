@@ -5,7 +5,7 @@
  * POST   /api/care/undo     — take back entries made a moment ago
  * PATCH  /api/care/:logId   — correct an entry
  * DELETE /api/care/:logId   — remove an entry
- * GET    /api/care/present  — ids of the students in school now
+ * GET    /api/care/present  — ids of the students in school now, and whether everyone may correct entries
  * GET    /api/care/history  — child-wise / classroom history
  * GET    /api/care/summary  — daily summary by type + student
  */
@@ -15,6 +15,7 @@ const notif = require("../services/notificationService");
 const { text } = require("../services/notificationText");
 const students   = require("../services/studentService");
 const attendance = require("../services/attendanceService");
+const { everyoneCanCorrectCare } = require("../services/schoolRulesService");
 const { schoolToday } = require("../utils/schoolDate");
 
 const MAX_CHILDREN = 100;
@@ -125,8 +126,11 @@ async function removeCare(req, res) {
 async function getPresent(req, res) {
   try {
     const { schoolId } = resolveCtx(req);
-    const inside = await attendance.getStudentsInside(schoolToday(), { schoolId });
-    res.json({ studentIds: inside.map(r => r.studentId) });
+    const [inside, everyoneCanCorrect] = await Promise.all([
+      attendance.getStudentsInside(schoolToday(), { schoolId }),
+      everyoneCanCorrectCare(schoolId),
+    ]);
+    res.json({ studentIds: inside.map(r => r.studentId), everyoneCanCorrect });
   } catch (e) {
     sendErr(res, "GET /api/care/present", e);
   }

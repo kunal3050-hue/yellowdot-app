@@ -56,7 +56,7 @@ function nowISO() { return new Date().toISOString(); }
  * have their own guarded routes and must never be reachable from here.
  */
 const SECTIONS = Object.freeze([
-  "school", "academic", "attendance", "branding", "notifications", "parent",
+  "school", "academic", "attendance", "branding", "notifications", "parent", "care",
 ]);
 
 /** What every signed-in user's topbar needs, and nothing more. */

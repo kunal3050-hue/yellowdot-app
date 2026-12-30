@@ -19,6 +19,9 @@ const roleMatrix = { care_hygiene: { view: true, mark: true, edit: true } };
 const CALLERS = {
   teacherA: { userId: "t1", name: "Priya", role: "teacher", schoolId: "A", roleMatrix },
   otherA:   { userId: "t2", name: "Sunita", role: "teacher", schoolId: "A", roleMatrix: { care_hygiene: { view: true, mark: true } } },
+  deskA:    { userId: "t4", role: "reception", schoolId: "A", roleMatrix: {} },
+  viewB:    { userId: "t5", role: "teacher", schoolId: "B", roleMatrix: { care_hygiene: { view: true } } },
+  adminA:   { userId: "a1", role: "admin", schoolId: "A", permissions: ["settings"], roleMatrix },
   teacherB: { userId: "t3", role: "teacher", schoolId: "B", roleMatrix },
 };
 const authMiddleware = require("../middleware/authMiddleware");
@@ -139,4 +142,28 @@ test("history and the summary hold one day of one school", async () => {
   assert.deepEqual(records.map(r => r.logId), ["B1"]);
   assert.equal((await call("teacherB", "GET", "/api/care/summary")).body.summary.total, 1);
   assert.deepEqual((await call("teacherA", "GET", `/api/care/history?date=${schoolDaysAgo(1)}`)).body.records.map(r => r.logId), ["OLD"]);
+});
+
+test("each school chooses whether everyone may correct entries, or only the roles with the edit tick", async () => {
+  const mine   = (await log({ studentIds: ["K1"], type: "Urine" })).body.entry.logId;
+  const theirs = (await log({ studentIds: ["KB"], type: "Urine" }, "teacherB")).body.entry.logId;
+  const fix    = (as, id = mine) => call(as, "PATCH", `/api/care/${id}`, { type: "Motion" });
+  const choose = (as, on) => call(as, "PUT", "/api/settings/care", { data: { everyoneCanCorrect: on } });
+  const told   = async as => (await call(as, "GET", "/api/care/present")).body.everyoneCanCorrect;
+
+  assert.equal((await fix("otherA")).status, 403);       // nothing chosen yet: the tick decides
+  assert.equal(await told("otherA"), false);
+  assert.equal((await choose("otherA", "true")).status, 403);
+
+  assert.equal((await choose("adminA", "true")).status, 200);
+  assert.equal((await fix("otherA")).body.entry.type, "Motion");
+  assert.equal(await told("otherA"), true);
+  assert.equal((await fix("deskA")).status, 403);        // cannot open the page at all
+  assert.equal((await fix("viewB", theirs)).status, 403); // another school's choice
+  assert.equal(await told("viewB"), false);
+
+  await choose("adminA", "false");
+  assert.equal((await call("otherA", "DELETE", `/api/care/${mine}`)).status, 403);
+  assert.equal((await call("teacherA", "DELETE", `/api/care/${mine}`)).status, 200);
+  await settle();
 });
