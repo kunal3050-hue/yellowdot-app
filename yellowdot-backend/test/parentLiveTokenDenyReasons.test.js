@@ -50,6 +50,7 @@ stub("../services/cctvAccessResolver", {
   canParentViewCamera: () => state.decision,
   canViewCamera:       () => state.staffDecision,
   getActiveTimelineEntry: () => null,
+  isSwitchedOff:       () => false,
 });
 
 const { parentLiveToken, liveToken } = require("../controllers/cctvController");

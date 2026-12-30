@@ -110,6 +110,11 @@ function getActiveTimelineEntry(camera, now = new Date(), timezone = SCHOOL_TIME
   return active[0];
 }
 
+/** Switched off in Set up cameras. Records from before the switch count as on. */
+function isSwitchedOff(camera) {
+  return !!camera.status && norm(camera.status) !== "active";
+}
+
 function sameCenter(user, camera) {
   // Bypass roles already handled by caller. Center match is exact; empty
   // camera center is treated as "unscoped" and only visible to bypass/center-wide
@@ -185,6 +190,7 @@ function canViewCamera(user, camera) {
 function canParentViewCamera(child, presence, camera, opts = {}) {
   if (!child || !child.studentId) return { allowed: false, reason: "no-linked-child" };
   if (!camera || camera.deleted)  return { allowed: false, reason: "camera-unavailable" };
+  if (isSwitchedOff(camera))      return { allowed: false, reason: "camera-off" };
   if (opts.schoolHoursOpen === false) return { allowed: false, reason: "outside-school-hours" };
   if (!presence || presence.status !== "PRESENT") {
     return { allowed: false, reason: presence && presence.status === "CHECKED_OUT" ? "child-checked-out" : "child-not-present" };
@@ -240,6 +246,7 @@ function describeScope(user) {
 module.exports = {
   canViewCamera,
   canParentViewCamera,
+  isSwitchedOff,
   filterViewableCameras,
   describeScope,
   getActiveTimelineEntry,

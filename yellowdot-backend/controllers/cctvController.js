@@ -35,6 +35,10 @@ function resolveCtx(req) {
   };
 }
 
+// Working cameras first, so a child is never given one that is switched off
+// while another covers the same class.
+const onFirst = cameras => [...cameras].sort((a, b) => resolver.isSwitchedOff(a) - resolver.isSwitchedOff(b));
+
 function logErr(route, e) { console.error(`[${route}]`, e.message); }
 
 function pick(body, camel, snake) {
@@ -326,18 +330,20 @@ async function liveToken(req, res) {
     const cam = await svc.getOne(req.params.id);   // masked (no password)
     if (!cam || cam.deleted) return res.status(404).json({ success: false, message: "Camera not found." });
 
-    const decision = resolver.canViewCamera(
+    let decision = resolver.canViewCamera(
       { role: user.role, schoolId: user.schoolId, centerId: user.centerId, classrooms: user.classrooms || [] },
       cam
     );
+    // Not part of canViewCamera: a camera that is off must still be listed in set-up.
+    if (decision.allowed && resolver.isSwitchedOff(cam)) decision = { allowed: false, reason: "camera-off" };
     if (!decision.allowed) {
       await session.audit("LIVE_VIEW_DENIED", {
         userId: user.userId, userName: user.name || "", userEmail: user.email || "",
         role: user.role, kind: "staff", reason: decision.reason || "unspecified",
         cameraId: cam.cameraId, cameraName: cam.cameraName || "",
-        classroom: cam.classroom, centerId: cam.centerId, ip: req.ip,
+        classroom: cam.classroom, schoolId: user.schoolId, centerId: cam.centerId, ip: req.ip,
       }, nowISO);
-      return res.status(403).json({ success: false, error: "Not authorized to view this camera.", reason: decision.reason });
+      return res.status(403).json({ success: false, error: decision.reason === "camera-off" ? "This camera is switched off." : "Not authorized to view this camera.", reason: decision.reason });
     }
 
     const engine = process.env.CCTV_STREAM_ENGINE_URL;
@@ -346,16 +352,26 @@ async function liveToken(req, res) {
         message: "Live stream engine is not configured yet." });
     }
 
+    // A renewal keeps the picture running past the token's two minutes. Access
+    // was checked again above; only the log entry is not repeated.
+    const renewToken = req.body?.renewToken;
+    const continued = typeof renewToken === "string"
+      ? session.renewableSession(renewToken, { subjectId: user.userId, cameraId: cam.cameraId }, nowMs)
+      : null;
+
     const t = session.issueToken({
       subjectId: user.userId, kind: "staff", cameraId: cam.cameraId,
       mediaMtxPath: cam.mediaMtxPath, centerId: cam.centerId, classroom: cam.classroom,
+      sessionId: continued,
     }, nowMs);
 
-    await session.audit("LIVE_VIEW_STARTED", {
-      userId: user.userId, userName: user.name || "", userEmail: user.email || "",
-      role: user.role, kind: "staff", cameraId: cam.cameraId, cameraName: cam.cameraName || "",
-      classroom: cam.classroom, centerId: cam.centerId, sessionId: t.sessionId, ip: req.ip,
-    }, nowISO);
+    if (!continued) {
+      await session.audit("LIVE_VIEW_STARTED", {
+        userId: user.userId, userName: user.name || "", userEmail: user.email || "",
+        role: user.role, kind: "staff", cameraId: cam.cameraId, cameraName: cam.cameraName || "",
+        classroom: cam.classroom, schoolId: user.schoolId, centerId: cam.centerId, sessionId: t.sessionId, ip: req.ip,
+      }, nowISO);
+    }
 
     const base = engine.replace(/\/+$/, "");
     res.json({
@@ -381,7 +397,7 @@ async function liveStop(req, res) {
     const user = req.user || {};
     await session.audit("LIVE_VIEW_STOPPED", {
       userId: user.userId, userName: user.name || "", userEmail: user.email || "",
-      role: user.role, cameraId: req.params.id,
+      role: user.role, cameraId: req.params.id, schoolId: user.schoolId,
       sessionId: req.body?.sessionId || "", ip: req.ip,
     }, nowISO);
     res.json({ success: true, stopped: true });
@@ -449,7 +465,7 @@ async function parentLiveToken(req, res) {
     // whoever reads it back to the database to work out who was refused and over
     // which camera.
     cameraName: ctx.cameraName || "", classroom: ctx.classroom || "", centerId: ctx.centerId || "",
-    childId: childId || "", ip: req.ip,
+    schoolId: user.schoolId, childId: childId || "", ip: req.ip,
   }, nowISO);
 
   try {
@@ -485,7 +501,7 @@ async function parentLiveToken(req, res) {
     } else {
       const all = await svc.getAll({ schoolId: child.schoolId, centerId: childCtx.centerId });
       const childRoom = (childCtx.classroom || "").toLowerCase();
-      cam = all.find(c => {
+      cam = onFirst(all).find(c => {
         if (c.deleted) return false;
         if (Array.isArray(c.timeline) && c.timeline.length) {
           const entry = getActiveTimelineEntry(c, now);
@@ -504,6 +520,7 @@ async function parentLiveToken(req, res) {
       });
       const msg = decision.reason === "child-not-present" ? "Your child has not checked in yet."
                 : decision.reason === "child-checked-out" ? "Your child has checked out for today."
+                : decision.reason === "camera-off"        ? "This camera is currently unavailable."
                 : decision.reason === "no-active-slot"    ? "No classroom session is scheduled for this camera right now."
                 : "Live view is not available for your child right now.";
       return res.status(403).json({ success: false, error: msg, reason: decision.reason });
@@ -528,7 +545,7 @@ async function parentLiveToken(req, res) {
     await session.audit("LIVE_VIEW_STARTED", {
       userId: user.userId, userName: user.name || "", userEmail: user.email || "",
       role: "parent", kind: "parent", cameraId: cam.cameraId, cameraName: cam.cameraName || "",
-      classroom: cam.classroom, centerId: cam.centerId, childId: linkedId, sessionId: t.sessionId, ip: req.ip,
+      classroom: cam.classroom, schoolId: child.schoolId, centerId: cam.centerId, childId: linkedId, sessionId: t.sessionId, ip: req.ip,
     }, nowISO);
 
     const base = engine.replace(/\/+$/, "");
@@ -558,7 +575,7 @@ async function parentCameras(req, res) {
 
     const classroom = child.class || child.Class || "";
     const all = await svc.getAll({ schoolId: child.schoolId, centerId: child.centerId || child.center || "" });
-    const cams = all
+    const cams = onFirst(all)
       .filter(c => !c.deleted && (c.classrooms || [c.classroom]).map(x => (x||"").toLowerCase()).includes(classroom.toLowerCase()))
       .map(c => ({ cameraId: c.cameraId, cameraName: c.cameraName, classroom: c.classroom, status: c.status }));
 
@@ -583,7 +600,9 @@ async function updateParentSettings(req, res) {
 }
 
 // ── GET /api/cctv/audit-logs ───────────────────────────────────────
-// Super Admin audit trail: who watched which camera and when.
+// Super Admin audit trail: who watched which camera and when, at the caller's
+// own school. Entries written before schoolId was recorded are matched by
+// their camera; an old entry with neither belongs to no school we can name.
 // Supports optional query params: date (YYYY-MM-DD), role, event.
 async function getAuditLogs(req, res) {
   try {
@@ -597,7 +616,12 @@ async function getAuditLogs(req, res) {
     }
 
     const snap = await q.limit(1000).get();
-    let logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const { schoolId } = resolveCtx(req);
+    const ownCameras = new Set(
+      (await svc.getAll({ schoolId, includeDeleted: true })).map(c => c.cameraId)
+    );
+    let logs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(l => (l.schoolId ? l.schoolId === schoolId : ownCameras.has(l.cameraId)));
 
     if (role)      logs = logs.filter(l => l.role  === role);
     if (evtFilter) logs = logs.filter(l => l.event === evtFilter);

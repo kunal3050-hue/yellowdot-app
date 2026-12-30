@@ -39,7 +39,7 @@ const Care                = lazy(() => import("./pages/Care"));
 const StaffHome           = lazy(() => import("./staffMobile/StaffHome"));
 const QuickNav            = lazy(() => import("./pages/QuickNav"));
 const QuickNavigation     = lazy(() => import("./pages/quickNavigation"));
-const CCTV                = lazy(() => import("./pages/CCTV"));
+const CCTV                = lazy(() => import("./pages/cctv/LiveClassrooms"));
 const Students            = lazy(() => import("./pages/Students"));
 const StudentWizard       = lazy(() => import("./pages/Students/StudentWizard"));
 const StudentProfile      = lazy(() => import("./pages/StudentProfile"));
@@ -600,7 +600,7 @@ function App() {
 
             {/* ── Finance Platform (new, additive; disabled feature flag server-side) ── */}
 
-            {/* ── CCTV (V2 Phase 1 — metadata management, no streaming) ─────── */}
+            {/* ── CCTV — live classrooms and camera set-up ─────── */}
             <Route
               path="/cctv"
               element={
