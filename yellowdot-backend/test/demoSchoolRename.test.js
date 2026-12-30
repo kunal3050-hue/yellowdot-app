@@ -7,7 +7,9 @@ const rename = renamer(["enq-001", "cf-photo", "stu-002", "demo-teacher", "cf-ph
 
 test("every id is renamed the same way wherever it appears", () => {
   assert.equal(rename("enq-001"), "ls-enq-001");
+  assert.equal(rename("asha.k@mail.example.com"), "asha.k@littlestars.demo");
   assert.equal(rename("cf-photo__stu-002"), "ls-cf-photo__star-002");
+  assert.equal(rename("chk__2026-12-30__demo-teacher"), "chk__2026-12-30__ls-teacher");
   assert.deepEqual(rename({ schoolId: "demo-school", by: "demo-teacher", links: ["enq-001"], marks: { "stu-002": true } }),
     { schoolId: "little-stars", by: "ls-teacher", links: ["ls-enq-001"], marks: { "star-002": true } });
 });

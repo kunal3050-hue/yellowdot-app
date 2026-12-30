@@ -70,13 +70,19 @@ async function assertEmailNotTaken(email, { excludeUserId = null } = {}) {
 
   const snap = await col().where("email", "==", value).limit(2).get();
   const hit  = snap.docs.find(d => d.id !== excludeUserId);
-  if (!hit) return;
+  if (hit) throw emailTaken(hit.id);
 
-  const err = new Error("Email is already in use by another login account.");
-  err.code       = "DUPLICATE";
-  err.field      = "email";
-  err.conflictId = hit.id;
-  throw err;
+  // KUE BOXS staff and franchise head offices sign in without a users record.
+  // Giving them one would move them into a school.
+  const [platform, franchise] = await Promise.all([
+    db.collection("platformUsers").where("email", "==", value).limit(1).get(),
+    db.collection("franchiseOrgs").where("memberEmails", "array-contains", value).limit(1).get(),
+  ]);
+  if (!platform.empty || !franchise.empty) throw emailTaken("");
+}
+
+function emailTaken(conflictId) {
+  return Object.assign(new Error("Email is already in use by another login account."), { code: "DUPLICATE", field: "email", conflictId });
 }
 
 // ── Document mapper ────────────────────────────────────────────────
@@ -150,6 +156,11 @@ async function create(data, actorUserId = "system") {
   // Upsert by UID, so a re-save of the same profile must not collide with
   // itself — hence excludeUserId.
   await assertEmailNotTaken(data.email, { excludeUserId: uid });
+
+  // Adding someone by email reuses the login that email already has. Without
+  // this, one school adding another's teacher moved their login over.
+  const held = (await col().doc(uid).get()).data();
+  if (held && ((held.schoolId && held.schoolId !== data.schoolId) || BYPASS_ROLES.has(held.role))) throw emailTaken(uid);
 
   const centerId = data.centerId || data.center || "";
   const doc = {

@@ -31,6 +31,8 @@ export const authModule = defineModule({
     { path: "/terms",              public: true },
     // A job opening's apply page (Staff Hiring): the link schools share.
     { path: "/jobs/:openingId",    public: true },
+    // Sign-in for the sample school shown to prospects (private password).
+    { path: "/demo",               public: true },
     { path: "/accept-terms",       public: true },
     { path: "/unauthorized",       public: true },
     { path: "/select-center",      public: true },

@@ -17,6 +17,7 @@ const express  = require("express");
 const crypto   = require("crypto");
 const router   = express.Router();
 const svc      = require("../services/userService");
+const { isDemoSchool, DEMO_REASON } = require("../services/demoSchool");
 const { auth } = require("../firebaseAdmin");
 const { authenticate, authorize, staffOnly } = require("../middleware/authMiddleware");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
@@ -203,7 +204,7 @@ router.post("/api/users", authorize(...MANAGE_ROLES), async (req, res) => {
   } catch (err) {
     console.error("[POST /api/users]", err.message);
     const msg = AUTH_ERR[err.code] || err.message || "Failed to create user.";
-    const status = err.code?.startsWith("auth/") ? 400 : 500;
+    const status = err.code === "DUPLICATE" ? 409 : err.code?.startsWith("auth/") ? 400 : 500;
     res.status(status).json({ success: false, error: msg });
   }
 });
@@ -285,6 +286,8 @@ router.post("/api/users/:userId/reset-password", authorize(...ADMIN_ROLES), asyn
   try {
     const user = await svc.getOne(req.params.userId);
     if (!user || !checkTenantAccess(req, user).allowed) return res.status(404).json({ success: false, error: "User not found." });
+
+    if (await isDemoSchool(user.schoolId)) return res.json({ success: true, sent: false, email: user.email, reason: DEMO_REASON, message: DEMO_REASON });
 
     const email = user.email;
     if (!email) return res.status(400).json({ success: false, error: "User has no email address on record." });

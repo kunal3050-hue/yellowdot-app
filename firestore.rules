@@ -549,23 +549,28 @@ service cloud.firestore {
         sameSchool(resource.data.schoolId);
 
       // ── Notes subcollection ──────────────────────────────────────
+      // The family above decides the school: notes and documents carry none.
+      function ownFamily() {
+        return sameSchool(get(/databases/$(database)/documents/families/$(familyId)).data.schoolId);
+      }
+
       match /notes/{noteId} {
-        allow read:   if isSignedIn() && isStaff();
-        allow create: if isSignedIn() && isTeacherOrAbove() && isActive();
-        allow delete: if isSignedIn() && isCenterAdmin() && isActive();
+        allow read:   if isSignedIn() && isStaff() && ownFamily();
+        allow create: if isSignedIn() && isTeacherOrAbove() && isActive() && ownFamily();
+        allow delete: if isSignedIn() && isCenterAdmin() && isActive() && ownFamily();
         allow update: if false;
       }
 
       // ── Documents subcollection ──────────────────────────────────
       match /documents/{docId} {
-        allow read:          if isSignedIn() && isStaff();
-        allow create, delete:if isSignedIn() && isCenterAdmin() && isActive();
+        allow read:          if isSignedIn() && isStaff() && ownFamily();
+        allow create, delete:if isSignedIn() && isCenterAdmin() && isActive() && ownFamily();
         allow update:        if false;
       }
 
       // ── Timeline subcollection (backend-only writes) ─────────────
       match /timeline/{eventId} {
-        allow read:  if isSignedIn() && isStaff();
+        allow read:  if isSignedIn() && isStaff() && ownFamily();
         allow write: if false;
       }
     }

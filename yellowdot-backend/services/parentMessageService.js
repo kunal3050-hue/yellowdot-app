@@ -29,6 +29,7 @@ const { moduleOpen } = require("./planGate");
 const { schoolToday } = require("../utils/schoolDate");
 const msg91 = require("./msg91Client");
 const T = require("./parentMessageTemplates");
+const { isDemoSchool, DEMO_REASON } = require("./demoSchool");
 
 const SECTION        = "parentMessages";
 const TICK_MS        = 60 * 1000;
@@ -301,6 +302,7 @@ async function sendOne(id) {
   // Claimed first, so a restart or a second pass never sends it twice.
   const m = await change(id, d => (d.status === "queued" ? { status: "sending", tries: (d.tries || 0) + 1 } : null));
   if (!m) return;
+  if (await isDemoSchool(m.schoolId)) { await change(id, () => ({ status: "not_sent", reason: DEMO_REASON })); return; }
   const r = await msg91.sendWhatsApp({
     to: m.phone, template: `${T.WA_PREFIX}${m.template}`, language: T.WA_LANGUAGE, values: m.values,
   });
@@ -322,6 +324,7 @@ async function sendSmsFor(id, why) {
   const m = await change(id, d => (d.smsAt || ["delivered", "read"].includes(d.status)
     ? null : { smsAt: nowISO(), waError: why, waiting: false }));
   if (!m) return;
+  if (await isDemoSchool(m.schoolId)) { await change(id, () => ({ status: "not_sent", reason: DEMO_REASON })); return; }
   const r = await msg91.sendSms({ to: m.phone, key: m.template, values: T.smsValues(m.values), ref: id });
   if (r.ok) {
     await change(id, d => ({ smsRequestId: r.requestId, ...(["delivered", "read"].includes(d.status) ? {} : { status: "sms_sent", reason: why }) }));

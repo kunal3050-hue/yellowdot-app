@@ -26,6 +26,7 @@ const { db } = require("../firebaseAdmin");
 const roleSvc = require("./roleService");
 const allocationSvc = require("./teacherAllocationService");
 const devicesSvc = require("./staffDeviceService");
+const { isDemoSchool } = require("./demoSchool");
 const { isBypassRole } = require("../config/permissionsBackend");
 const { text, localise } = require("./notificationText");
 const { languagesFor } = require("./notificationService");
@@ -134,7 +135,7 @@ async function send({ schoolId, to, actor, type, title, message, template, deepL
     ...(template ? { templateKey: template.key, templateParams: template.params || {} } : {}),
   };
   await Promise.all(recipients.map(id => items(schoolId, id).add(doc)));
-  if (recipients.length && shouldPush(type, priority)) {
+  if (recipients.length && shouldPush(type, priority) && !(await isDemoSchool(schoolId))) {
     // One push per language, each worded for the people who read it.
     const langs = await staffLanguages(recipients, schoolId);
     const byLang = new Map();
@@ -632,7 +633,7 @@ async function markAllRead({ schoolId, userId }) {
 }
 
 module.exports = {
-  TYPES,
+  TYPES, _send: send,
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
   medicationRequested, medicationStopped, medicationReminder,
   chatMessageReceived, visitorArrived, visitorRemarksNeeded, visitorRemarksReminder, enquiryFollowUps,

@@ -33,6 +33,8 @@
  * Debug logs: every resolution step is logged with [AUTH-DEBUG] prefix.
  */
 
+const { foreignRecordGuard } = require("./foreignRecordGuard");
+const { demoSchoolGuard }    = require("../services/demoSchool");
 const { auth, db }       = require("../firebaseAdmin");
 const { isBypassRole, ROLE_PERMISSIONS } = require("../config/permissionsBackend");
 const roleSvc            = require("../services/roleService");
@@ -658,7 +660,8 @@ async function authenticate(req, res, next) {
       return res.status(403).json({ error: "Head office accounts cannot open school pages.", code: "FRANCHISE_SCOPE" });
     }
     if (TENANT_GATE_EXEMPT.has(req.path)) return attachTenantStatus(req, res, next);
-    return enforceTenant(req, res, next);
+    return foreignRecordGuard(req, res, (e) => (e ? next(e)
+      : demoSchoolGuard(req, res, () => enforceTenant(req, res, next))));
   });
 }
 
