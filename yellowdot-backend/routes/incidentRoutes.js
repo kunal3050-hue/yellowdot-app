@@ -42,6 +42,14 @@ async function notifyParentForStudent(studentId, schoolId, type, { title, messag
   } catch { /* non-critical */ }
 }
 
+/** A report with what the parent answered, their note included. */
+const withAck = (incident, ack) => ({
+  ...incident,
+  acknowledged:         !!ack,
+  acknowledgedAt:       ack?.acknowledgedAt || null,
+  acknowledgementNotes: ack?.acknowledgementNotes || "",
+});
+
 const VALID_SEVERITIES = ["low", "medium", "high", "critical"];
 
 /**
@@ -94,7 +102,7 @@ router.get("/api/incidents", async (req, res) => {
     // Attach acknowledgement info
     const enriched = await Promise.all(incidents.map(async inc => {
       const ack = await incSvc.getAcknowledgement(inc.id);
-      return { ...inc, acknowledged: !!ack, acknowledgedAt: ack?.acknowledgedAt || null };
+      return withAck(inc, ack);
     }));
 
     res.json({ incidents: enriched });
@@ -148,7 +156,7 @@ router.get("/api/incidents/:id", async (req, res) => {
     if (!checkIncidentAccess(req, incident).allowed) return res.status(404).json({ error: "Incident not found" });
 
     const ack = await incSvc.getAcknowledgement(req.params.id);
-    res.json({ incident: { ...incident, acknowledged: !!ack, acknowledgedAt: ack?.acknowledgedAt || null } });
+    res.json({ incident: withAck(incident, ack) });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -231,8 +239,13 @@ router.get("/api/incidents/:id/audit", async (req, res) => {
     const existing = await incSvc.getIncident(req.params.id);
     if (!checkIncidentAccess(req, existing).allowed) return res.status(404).json({ error: "Incident not found" });
 
-    const logs = await incSvc.getAuditLog(req.params.id);
-    res.json({ logs });
+    // The log keeps user ids; the report's history shows staff by name.
+    const [logs, users] = await Promise.all([
+      incSvc.getAuditLog(req.params.id),
+      userSvc.getAll({ schoolId: req.user.schoolId }),
+    ]);
+    const names = new Map(users.filter(u => u.role !== "parent").map(u => [u.userId, u.name]));
+    res.json({ logs: logs.map(l => ({ ...l, changedByName: names.get(l.changedBy) || "" })) });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

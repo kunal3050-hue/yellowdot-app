@@ -99,7 +99,7 @@ const Notices             = lazy(() => import("./pages/Notices"));
 const Announcements       = lazy(() => import("./pages/Announcements"));
 const Events              = lazy(() => import("./pages/Events"));
 const PTM                 = lazy(() => import("./pages/PTM"));
-const Incidents           = lazy(() => import("./pages/Incidents"));
+const Incidents           = lazy(() => import("./pages/incidents/Incidents"));
 const Visitors            = lazy(() => import("./pages/visitors/Visitors"));
 const MyVisitors          = lazy(() => import("./pages/visitors/MyVisitors"));
 const ConsentForms        = lazy(() => import("./pages/consentForms/ConsentForms"));
