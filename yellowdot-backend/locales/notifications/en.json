@@ -171,9 +171,9 @@
       "message": "The school withdrew the \"not given\" record: {{reason}}"
     },
     "medCancelled": {
-      "title": "💊 {{medicine}} stopped by the school",
-      "message": "No more doses will be given from this request.",
-      "message_reason": "{{reason}}"
+      "title": "💊 {{medicine}} stopped for {{name|yourChild}}",
+      "message": "The school will give no more doses from this request.",
+      "message_reason": "The school will give no more doses from this request. Reason: {{reason}}"
     },
     "ptmCreated": {
       "title": "New PTM: {{title}}",
@@ -570,6 +570,7 @@
     }
   },
   "words": {
+    "yourChild": "your child",
     "aChild": "a child",
     "aParent": "a parent",
     "aStaffMember": "A staff member"
