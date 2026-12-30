@@ -45,6 +45,7 @@ export default function CareHygiene() {
   const [children, setChildren] = useState([]);
   const [records, setRecords]   = useState([]);      // today's, newest first
   const [present, setPresent]   = useState(null);    // ids in school now; null if that could not be read
+  const [everyoneCorrects, setEveryoneCorrects] = useState(false); // the school's choice in Settings
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState(false);
 
@@ -71,10 +72,11 @@ export default function CareHygiene() {
       before = changes.current;
       [list, inside] = await Promise.all([
         loadDay(schoolToday()),
-        careService.getCarePresent().then(r => new Set(r.studentIds), () => null),
+        careService.getCarePresent().catch(() => null),
       ]);
     } while (changes.current !== before);
-    setRecords(list); setPresent(inside);
+    setRecords(list); setPresent(inside && new Set(inside.studentIds));
+    if (inside) setEveryoneCorrects(inside.everyoneCanCorrect === true);
   }, []);
   const load = useCallback(async () => {
     setLoading(true); setError(false);
@@ -199,7 +201,7 @@ export default function CareHygiene() {
     } catch (e) {
       const code = e?.response?.data?.code;
       toast(t(code === "NOT_FOUND" ? "hygiene.gone" : code === "FUTURE_TIME" ? "naps.future" : "hygiene.changeFailed"), "error");
-      if (code === "NOT_FOUND") { setEditing(null); refresh().catch(() => {}); }
+      if (code === "NOT_FOUND" || code === "FORBIDDEN") { setEditing(null); refresh().catch(() => {}); }
     } finally { setChanging(false); }
   }
 
@@ -212,7 +214,7 @@ export default function CareHygiene() {
     <Layout
       loading={loading} error={error} onRetry={load}
       /* Whoever may open the page may log: older role documents hold only "view". */
-      canEdit={canDo("care_hygiene", "edit")}
+      canEdit={canDo("care_hygiene", "edit") || (everyoneCorrects && canDo("care_hygiene", "view"))}
       classes={classes} cls={cls} onClass={chooseClass} search={search} onSearch={setSearch}
       view={view} onView={chooseView} hereCount={here.length} noneCount={without.length} unmarked={unmarked && children.length > 0 && !loading}
       shown={shown} empty={empty} picked={picked} onPick={pick} allPicked={allPicked} onPickAll={pickAll}

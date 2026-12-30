@@ -11,7 +11,7 @@ const get = (url, params) => api.get(url, { params }).then(r => r.data);
 /** Records newest first. Accepts { date, studentId, from, to, type, limit }. */
 export const getCareHistory = (params) => get("/api/care/history", params);
 export const getCareSummary = (params) => get("/api/care/summary", params);
-/** { studentIds } of the children in school now. */
+/** { studentIds } of the children in school now, and { everyoneCanCorrect }, the school's choice in Settings. */
 export const getCarePresent = () => get("/api/care/present");
 
 /** { studentIds, type, notes, loggedAt? } → { entries } */

@@ -1,22 +1,27 @@
 /**
- * schoolRulesService.js — what the Attendance Rules and Parent App settings do
+ * schoolRulesService.js — what the Attendance Rules, Care & Hygiene and Parent App settings do
  * ─────────────────────────────────────────────────────────────────────────────
  * The Settings page saves these per school through settingsService; this is the
- * one place they are read. Every control on those two tabs has its effect here:
+ * one place they are read. Every control on those tabs has its effect here:
  *
  *   attendance.lateMarking + lateAfter   a gate or QR check-in after that time
  *                                        goes on the register as Late
  *   attendance.minAttendancePercent      which children the attendance reports
  *                                        count as below the minimum
+ *   care.everyoneCanCorrect              whoever can open Care & Hygiene may correct
+ *                                        and remove entries, not only the roles
+ *                                        with its "edit" tick
  *   parent.showAttendance / showFoodMenu / showNapLog
  *                                        whether parents are sent that record
  *
  * A setting the school has never saved keeps the behaviour from before it
- * existed: nobody is marked Late, the minimum is 75%, parents see everything.
+ * existed: nobody is marked Late, the minimum is 75%, parents see everything,
+ * and correcting care entries needs the "edit" tick.
  */
 
 const { db } = require("../firebaseAdmin");
 const settingsSvc = require("./settingsService");
+const settingsStore = require("./schoolSettingsStore");
 const { schoolHHMM } = require("./medicationReminders");
 
 const DEFAULT_MIN_ATTENDANCE = 75;
@@ -67,4 +72,10 @@ async function getParentViews(schoolId) {
   };
 }
 
-module.exports = { getAttendanceRules, arrivalStatus, getParentViews, DEFAULT_MIN_ATTENDANCE };
+/** Whether everyone who can open Care & Hygiene may correct and remove entries. */
+async function everyoneCanCorrectCare(schoolId) {
+  const care = await settingsStore.readSection(schoolId, "care");
+  return isOn(care?.everyoneCanCorrect);
+}
+
+module.exports = { getAttendanceRules, arrivalStatus, getParentViews, everyoneCanCorrectCare, DEFAULT_MIN_ATTENDANCE };

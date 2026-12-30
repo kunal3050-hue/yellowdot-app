@@ -1,12 +1,12 @@
 /**
  * Settings.jsx — Yellow Dot full settings module
  * ───────────────────────────────────────────────
- * Sections: School Profile · Branding · Attendance Rules ·
+ * Sections: School Profile · Branding · Attendance Rules · Care & Hygiene ·
  * User Management · Role Permissions · Gate Config · Parent App ·
  * Languages · About
  *
- * Every control here must change something. Attendance Rules and Parent App
- * are read by the backend's schoolRulesService; add the reader with the control.
+ * Every control here must change something. Attendance Rules, Care &
+ * Hygiene and Parent App are read by the backend's schoolRulesService; add the reader with the control.
  *
  * Staged Releases and Release & Build moved to the Platform Console
  * (/platform/releases, /platform/build): they describe the whole platform,
@@ -22,6 +22,7 @@ import { useToast, Switch, Button } from "../components/ui";
 import settingsService, { DEFAULT_SETTINGS } from "../services/settingsService";
 import { changedKeys, normaliseSection, validateSection } from "./settingsForm";
 import staffService from "../services/staffService";
+import roleService from "../services/roleService";
 import { Link, useSearchParams } from "react-router-dom";
 import QRManagement from "./QRManagement";
 import {
@@ -39,7 +40,7 @@ import languageService from "../services/languageService";
 import {
   Building, Calendar, CreditCard, Clock, Camera, Users, Shield, Palette,
   Bell, Smartphone, Wallet, Settings as SettingsIcon, Plus, Trash, Check,
-  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages,
+  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages, Heart,
 } from "lucide-react";
 import directImageUrl from "../utils/directImageUrl";
 
@@ -48,7 +49,7 @@ const IC = { w: 16, h: 16, sw: 1.75 };
 const LUCIDE_ICONS = {
   Building, Calendar, CreditCard, Clock, Camera, Users, Shield, Palette,
   Bell, Smartphone, Wallet, Settings: SettingsIcon, Plus, Trash, Check,
-  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages,
+  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages, Heart,
 };
 
 const Icons = Object.fromEntries(
@@ -65,6 +66,7 @@ const Icons = Object.fromEntries(
 const SECTIONS = [
   { id: "school",        label: "School Profile",   icon: "Building",   desc: "Basic info, contact details, logo" },
   { id: "attendance",    label: "Attendance Rules", icon: "Clock",      desc: "Late arrivals and minimum attendance" },
+  { id: "care",          label: "Care & Hygiene",   icon: "Heart",      desc: "Who can correct care entries" },
   { id: "users",         label: "User Management",  icon: "Users",      desc: "Staff accounts and roles" },
   { id: "permissions",   label: "Role Permissions", icon: "Shield",     desc: "Access control matrix" },
   { id: "branding",      label: "Branding",         icon: "Palette",    desc: "Logo and report header" },
@@ -75,7 +77,7 @@ const SECTIONS = [
 ];
 
 const SECTION_GROUPS = [
-  { label: "School",        ids: ["school", "branding", "attendance"] },
+  { label: "School",        ids: ["school", "branding", "attendance", "care"] },
   { label: "Access",        ids: ["users", "permissions", "gate_config"] },
   { label: "Communication", ids: ["parent", "languages"] },
   { label: "App",           ids: ["about"] },
@@ -342,6 +344,50 @@ function AttendanceSection({ d, setD, errors }) {
             <span className="yd-stg-range-val">{pct}%</span>
           </div>
         </Field>
+      </Card>
+    </>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════
+// SECTION — CARE & HYGIENE
+// ══════════════════════════════════════════════════════════════════
+//
+// Off, the "edit" tick on Roles & Permissions decides, so the roles are named
+// here but still chosen there.
+
+function CareSection({ d, setD }) {
+  const everyone = toBool(d.everyoneCanCorrect);
+  const [roles, setRoles] = useState(null);   // names, or null until known
+
+  useEffect(() => {
+    let live = true;
+    roleService.getAll().then(({ roles: all }) => {
+      if (live) setRoles(all.filter((r) => r.isActive !== false && r.permissions?.care_hygiene?.edit === true).map((r) => r.name));
+    }, () => {});
+    return () => { live = false; };
+  }, []);
+
+  return (
+    <>
+      <SectionHeader
+        title="Care & Hygiene"
+        desc="Who can correct or remove an entry after it is saved."
+      />
+
+      <Card title="Correcting entries" icon="Heart">
+        <ToggleRow
+          label="Everyone can correct entries"
+          sub="Anyone who can open Care & Hygiene can correct or remove any entry. Logging, and undoing it straight away, is always open to them."
+          checked={everyone}
+          onChange={(v) => setD((p) => ({ ...p, everyoneCanCorrect: String(v) }))}
+        />
+        {!everyone && (
+          <p className="yd-stg-hint" style={{ margin: "12px 0 0" }}>
+            {roles && (roles.length ? `Only these roles can: ${roles.join(", ")}. ` : "No role can right now. ")}
+            To choose roles, tick Edit for Care &amp; Hygiene on <Link to="/roles-permissions" style={{ textDecoration: "underline", fontWeight: 600 }}>Roles &amp; Permissions</Link>.
+          </p>
+        )}
       </Card>
     </>
   );
@@ -795,6 +841,7 @@ const SETTINGS_EDITORS = ["admin"];
 const FORM_SECTIONS = {
   school:        SchoolSection,
   attendance:    AttendanceSection,
+  care:          CareSection,
   branding:      BrandingSection,
   parent:        ParentSection,
 };
