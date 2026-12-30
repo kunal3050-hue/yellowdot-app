@@ -112,6 +112,7 @@ export default function LiveView() {
   const sessionRef   = useRef(null);
   const tokenRef     = useRef(null); // current stream token — read per HLS request
   const retryCount   = useRef(0);
+  const runRef       = useRef(0);    // goes up on every stop, so a token still on its way cannot start video
   const activeCamRef = useRef(null); // mirrors activeCam for use inside callbacks
 
   // Camera list
@@ -127,12 +128,16 @@ export default function LiveView() {
     : "";
   const childRef = childFirst || t("medication.yourChild");
 
-  // Player state: "loading" | "live" | "reconnecting" | "error"
-  const [status,  setStatus]  = useState("loading");
+  // Player state: "opening" (camera list) | "idle" (waiting for the play button)
+  //             | "loading" | "live" | "reconnecting" | "error"
+  // Nothing plays until the parent presses play: not on opening the page, and
+  // not on choosing another camera.
+  const [status,  setStatus]  = useState("opening");
   const [errInfo, setErrInfo] = useState(null);
 
   // ── Teardown ─────────────────────────────────────────────────────
   const destroyPlayer = useCallback(() => {
+    runRef.current += 1;
     clearTimeout(refreshTimer.current);
     clearTimeout(retryTimer.current);
     if (hlsRef.current) { try { hlsRef.current.destroy(); } catch {} hlsRef.current = null; }
@@ -225,9 +230,11 @@ export default function LiveView() {
 
   // ── Fetch token + start/refresh stream ───────────────────────────
   const startStream = useCallback(async (camId) => {
+    const run = runRef.current;
     setErrInfo(null);
     try {
       const r = await cctvService.parentLiveToken(camId || null);
+      if (run !== runRef.current) return;   // stopped, or another camera chosen, meanwhile
       sessionRef.current = r.sessionId;
       if (r.classroom && !classroom) setClassroom(r.classroom);
 
@@ -264,6 +271,7 @@ export default function LiveView() {
         REFRESH_INTERVAL_MS
       );
     } catch (e) {
+      if (run !== runRef.current) return;
       const info = e?.response?.data || { message: i18n.t("parent:live.streamFailed") };
 
       if (isRetryable(e) && retryCount.current < MAX_RETRIES) {
@@ -285,38 +293,45 @@ export default function LiveView() {
   useEffect(() => { startStreamRef.current = startStream; }, [startStream]);
 
   // ── Load camera list on mount ─────────────────────────────────────
+  const loadCameras = useCallback(() => {
+    const run = runRef.current;
+    const failed = info => { setStatus("error"); setErrInfo(info); };
+    return cctvService.parentCameras().then(r => {
+      if (run !== runRef.current) return;
+      const cams = r.cameras || [];
+      setCameras(cams);
+      if (r.classroom) setClassroom(r.classroom);
+      const first = cams[0] || null;
+      setActiveCam(first);
+      activeCamRef.current = first;
+      if (first) setStatus("idle");
+      else failed({ reason: "no-camera", message: i18n.t("parent:live.err.noCamera") });
+    }).catch(e => {
+      if (run === runRef.current) failed(e?.response?.data || { message: i18n.t("parent:live.camerasFailed") });
+    });
+  }, []);
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const r = await cctvService.parentCameras();
-        if (cancelled) return;
-        const cams = r.cameras || [];
-        setCameras(cams);
-        if (r.classroom) setClassroom(r.classroom);
-        const first = cams[0] || null;
-        setActiveCam(first);
-        activeCamRef.current = first;
-        if (first) startStream(first.cameraId);
-        else { setStatus("error"); setErrInfo({ reason: "no-camera", message: t("live.err.noCamera") }); }
-      } catch (e) {
-        if (!cancelled) { setStatus("error"); setErrInfo(e?.response?.data || { message: t("live.camerasFailed") }); }
-      }
-    })();
-    return () => { cancelled = true; destroyPlayer(); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    loadCameras();
+    return destroyPlayer;
+  }, [loadCameras, destroyPlayer]);
+
+  // ── Play / stop ───────────────────────────────────────────────────
+  const play = () => { retryCount.current = 0; setStatus("loading"); startStream(activeCam.cameraId); };
+  const stop = () => { destroyPlayer(); setErrInfo(null); setStatus("idle"); };
+  const checkAgain = () => {
+    if (activeCam) play();
+    else { setErrInfo(null); setStatus("opening"); loadCameras(); }
+  };
 
   // ── Switch camera ─────────────────────────────────────────────────
   const switchCam = useCallback((cam) => {
     if (cam.cameraId === activeCam?.cameraId) return;
     setActiveCam(cam);
     activeCamRef.current = cam;
-    retryCount.current = 0;
-    clearTimeout(retryTimer.current);
-    setStatus("loading");
     destroyPlayer();
-    startStream(cam.cameraId);
-  }, [activeCam, destroyPlayer, startStream]);
+    setErrInfo(null);
+    setStatus("idle");
+  }, [activeCam, destroyPlayer]);
 
   // ── Full screen ───────────────────────────────────────────────────
   const [fullscreen, setFullscreen] = useState(false);
@@ -402,6 +417,20 @@ export default function LiveView() {
           playsInline muted controls={false}
         />
 
+        {status === "opening" && <div style={overlayStyle}><Spinner /></div>}
+
+        {status === "idle" && (
+          <div style={overlayStyle}>
+            <button type="button" onClick={play} aria-label={t("live.pressPlay")} style={{
+              width: 68, height: 68, padding: 0, border: "none", borderRadius: "50%", cursor: "pointer",
+              background: colors.yellow500, color: "#0F172A", display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
+              <svg viewBox="0 0 24 24" width={28} height={28} fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+            </button>
+            <span aria-hidden="true" style={{ color: "#CBD5E1", fontSize: typography.size.sm, marginTop: spacing.sm }}>{t("live.pressPlay")}</span>
+          </div>
+        )}
+
         {(isLoading || isReconnecting) && (
           <div style={overlayStyle} role="status">
             <Spinner />
@@ -439,12 +468,23 @@ export default function LiveView() {
         )}
       </div>
 
+      {/* Below the picture, not on it: the recorder prints along its edges. */}
+      {(status === "live" || isLoading || isReconnecting) && (
+        <button type="button" onClick={stop} style={{
+          alignSelf: "center", minHeight: touchTarget.min, minWidth: 120, padding: `0 ${spacing.lg}px`, display: "flex", alignItems: "center", justifyContent: "center", gap: spacing.sm,
+          border: `1.5px solid ${colors.surface.border}`, borderRadius: radius.md, background: colors.surface.card, color: colors.text.primary,
+          fontSize: typography.size.sm, fontWeight: typography.weight.semibold, cursor: "pointer",
+        }}>
+          <span aria-hidden="true" style={{ width: 11, height: 11, borderRadius: 2, background: "currentColor" }} />{t("live.stop")}
+        </button>
+      )}
+
       {/* Manual retry — only for permanent errors, not transient ones */}
       {status === "error" && !["not-linked", "child-missing"].includes(reason) && (
         <div>
           {/* Nothing the parent can fix, so a quiet link, not a big button. */}
           <button
-            onClick={() => { retryCount.current = 0; setStatus("loading"); startStream(activeCam?.cameraId || null); }}
+            onClick={checkAgain}
             style={{ display: "block", margin: "0 auto", padding: `${spacing.sm}px ${spacing.md}px`, border: "none", background: "none", color: colors.text.secondary, fontSize: typography.size.sm, fontWeight: typography.weight.semibold, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}
           >
             {t("live.checkAgain")}
