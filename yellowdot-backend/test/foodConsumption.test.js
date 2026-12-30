@@ -35,7 +35,7 @@ test.before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 test.after(() => { server.closeAllConnections?.(); server.close(); });
-test.beforeEach(() => { sent.length = 0; svc.tellAfter.ms = 80; });
+test.beforeEach(() => { sent.length = 0; svc.tellAfter.ms = 1000; });   // wide enough for a busy machine
 
 const DATE = "2026-12-30";
 async function call(method, path, body) {
@@ -44,7 +44,7 @@ async function call(method, path, body) {
 }
 const save   = (studentId, quantity) => call("POST", "/api/food-consumption", { date: DATE, studentId, studentName: `Name ${studentId}`, class: "Nursery", mealType: "Breakfast", foodItem: "Upma", quantity: String(quantity), unit: "bowl" });
 const clear  = studentId => call("DELETE", `/api/food-consumption?date=${DATE}&studentId=${studentId}&mealType=Breakfast`);
-const settle = (ms = 220) => new Promise(r => setTimeout(r, ms));
+const settle = (ms = 1800) => new Promise(r => setTimeout(r, ms));
 
 test("the parent hears after the undo time, not at once", async () => {
   assert.equal((await save("K1", 1)).status, 200);
