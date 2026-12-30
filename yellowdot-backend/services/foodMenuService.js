@@ -42,12 +42,12 @@ async function getMenus({ date, branch, schoolId = SCHOOL_ID, centerId } = {}) {
   return menus;
 }
 
-async function createMenu(data, { schoolId = SCHOOL_ID, centerId = "", actorUserId = "system" } = {}) {
+function newMenuDoc(data, { schoolId = SCHOOL_ID, centerId = "", actorUserId = "system" } = {}) {
   // Include random suffix — Promise.all fires multiple calls in the same ms,
   // so Date.now() alone produces collisions causing overwrites (snacks bug).
   const menuId          = `MENU-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const resolvedCenter  = centerId || data.centerId || data.center || "";
-  const doc = {
+  return {
     id:        menuId,
     date:      data.date     || new Date().toISOString().slice(0, 10),
     mealType:  data.mealType || "",
@@ -62,8 +62,73 @@ async function createMenu(data, { schoolId = SCHOOL_ID, centerId = "", actorUser
     createdBy: actorUserId,
     updatedBy: actorUserId,
   };
-  await col().doc(menuId).set(doc);
+}
+
+async function createMenu(data, ctx) {
+  const doc = newMenuDoc(data, ctx);
+  await col().doc(doc.id).set(doc);
   return doc;
+}
+
+const dayQuery = (schoolId, date) => col().where("schoolId", "==", schoolId).where("date", "==", date);
+
+/** Replace a whole day in one step, so a failure cannot leave the day empty. */
+async function replaceDay(date, meals, ctx) {
+  const docs = meals.map(m => newMenuDoc({ ...m, date }, ctx));
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(dayQuery(ctx.schoolId, date));
+    snap.docs.forEach(d => tx.delete(d.ref));
+    docs.forEach(d => tx.set(col().doc(d.id), d));
+  });
+  return docs;
+}
+
+/**
+ * Set, change or (with an empty itemName) remove one meal of one day.
+ * `allow(action)` is asked "create" for an empty meal and "edit" for a filled
+ * one, from inside the transaction, where which of the two it is is certain.
+ * Returns { menu } with menu null once removed, or { denied: action }.
+ */
+async function setMeal({ date, mealType, itemName, unitType }, ctx, allow = () => true) {
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(dayQuery(ctx.schoolId, date));
+    const rows = snap.docs.filter(d => d.data().mealType === mealType);
+    if (!rows.length && !itemName) return { menu: null };
+    const action = rows.length ? "edit" : "create";
+    if (!allow(action)) return { denied: action };
+
+    // Older saves could leave a meal with several rows; they become one.
+    rows.slice(itemName ? 1 : 0).forEach(d => tx.delete(d.ref));
+    if (!itemName) return { menu: null };
+    if (rows.length) {
+      const changes = { itemName, unitType, updatedAt: nowISO(), updatedBy: ctx.actorUserId || "system" };
+      tx.update(rows[0].ref, changes);
+      return { menu: { ...docToMenu(rows[0]), ...changes } };
+    }
+    const doc = newMenuDoc({ date, mealType, itemName, unitType }, ctx);
+    tx.set(col().doc(doc.id), doc);
+    return { menu: doc };
+  });
+}
+
+/** Copy each { from, to } day, filling only the meals `to` does not have yet. */
+async function copyDays(pairs, ctx) {
+  return db.runTransaction(async tx => {
+    const days = {};
+    for (const date of new Set(pairs.flatMap(p => [p.from, p.to]))) {
+      const snap = await tx.get(dayQuery(ctx.schoolId, date));
+      days[date] = snap.docs.map(docToMenu).filter(m => m.itemName);
+    }
+    const created = [];
+    for (const { from, to } of pairs) {
+      const taken = new Set(days[to].map(m => m.mealType));
+      for (const m of days[from]) {
+        if (!taken.has(m.mealType)) created.push(newMenuDoc({ date: to, mealType: m.mealType, itemName: m.itemName, unitType: m.unitType }, ctx));
+      }
+    }
+    created.forEach(d => tx.set(col().doc(d.id), d));
+    return created;
+  });
 }
 
 async function updateMenuByDate(date, data, { schoolId = SCHOOL_ID } = {}) {
@@ -84,4 +149,4 @@ async function deleteMenuByDate(date, { schoolId = SCHOOL_ID } = {}) {
   return { deleted: snap.size };
 }
 
-module.exports = { getMenus, createMenu, updateMenuByDate, deleteMenuByDate };
+module.exports = { getMenus, createMenu, replaceDay, setMeal, copyDays, updateMenuByDate, deleteMenuByDate };

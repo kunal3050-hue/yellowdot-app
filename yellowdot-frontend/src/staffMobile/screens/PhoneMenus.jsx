@@ -1,30 +1,31 @@
 /**
  * PhoneMenus.jsx — Food Menu as a phone screen: a week to pick a day from, and
- * that day's dishes. A day without a menu says so. Display only;
- * pages/FoodMenu.jsx owns the data, the chosen day and the entry form.
+ * that day's six meals. Tapping one opens its dish. Display only;
+ * pages/FoodMenu.jsx owns the data.
  */
-import { UtensilsCrossed } from "lucide-react";
-import { GhostList, Problem } from "../components/PhoneUI";
-import { DayHead, DayPicker } from "../components/PhoneDay";
-import { MEAL_ICONS, formatDay } from "../components/phoneFood";
+import { useState } from "react";
+import { Pencil, Plus, UtensilsCrossed } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { translateValue } from "../../i18n/values";
+import DishForm from "../../pages/foodMenu/DishForm";
+import { MEALS, dayBefore } from "../../pages/foodMenu/menuPlan";
+import { DayHead, DayPicker } from "../components/PhoneDay";
+import { GhostList, Problem, Sheet } from "../components/PhoneUI";
+import { MEAL_ICONS, formatDay } from "../components/phoneFood";
 
-/**
- * days: { [date]: [{ type, item }] }, only days that have a menu.
- * onAdd(date, copyFrom?), onEdit(date) and onDelete(date) are null when not allowed.
- */
-export default function PhoneMenus({ loading, error, onRetry, days, today, day, maxDay, onDay, onAdd, onEdit, onDelete }) {
+export default function PhoneMenus({ loading, error, onRetry, plan, dishes, today, day, maxDay, onDay, can, copying, onSave, onCopy, onClear }) {
   const { t } = useTranslation("staff");
-  const meals = days[day];
-  const previous = Object.keys(days).filter(d => d < day).sort().pop();
-  const isToday = day === today;
+  const [editing, setEditing] = useState(null);   // a row of MEALS
+  const meals = plan[day];
+  const previous = !meals && can.create && dayBefore(plan, day);
+  const label = d => formatDay(d, { weekday: "short", day: "numeric", month: "short" });
+  const shown = MEALS.filter(m => meals?.[m.type] || can.create);
 
   return (
     <div className="pu">
       <DayPicker
         day={day} today={today} maxDay={maxDay} onDay={onDay}
-        marked={d => (loading || error ? null : !!days[d])} markLabels={[t("menus.marked"), t("menus.unmarked")]}
+        marked={d => (loading || error ? null : !!plan[d])} markLabels={[t("menus.marked"), t("menus.unmarked")]}
       />
 
       {loading ? <GhostList /> : error ? (
@@ -32,19 +33,34 @@ export default function PhoneMenus({ loading, error, onRetry, days, today, day, 
       ) : (
         <>
           <DayHead day={day} today={today} onDay={onDay}>
-            {meals && (onEdit
-              ? <button className="pu-act pu-act--plain" onClick={() => onEdit(day)}>{t("menus.edit")}</button>
-              : onDelete && <button className="pu-act pu-act--plain" onClick={() => onDelete(day)}>{t("menus.delete")}</button>)}
+            {meals && can.delete && <button className="pu-act pu-act--plain" onClick={() => onClear(day)}>{t("menus.clearDay")}</button>}
           </DayHead>
 
-          {meals ? (
+          {!meals && can.create && (
+            <div className="fm-start">
+              <p>{day === today ? t("menus.noneToday") : t("menus.noneDay")}</p>
+              {previous && <button className="pu-act pu-act--out" disabled={copying} onClick={() => onCopy([{ from: previous, to: day }])}>{t("menus.copyFrom", { date: label(previous) })}</button>}
+            </div>
+          )}
+
+          {shown.length > 0 ? (
             <ul className="fm-meals">
-              {meals.map(m => {
-                const Icon = MEAL_ICONS[m.type] || UtensilsCrossed;
+              {shown.map(m => {
+                const Icon = MEAL_ICONS[m.type];
+                const dish = meals?.[m.type];
+                const body = <>
+                  <span className="fm-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.75} /></span>
+                  <span className="fm-dish">
+                    <small>{translateValue("meal", m.type)}</small>
+                    {dish ? <b>{dish.itemName}</b> : <i>{t("menus.addDish")}</i>}
+                    {dish?.failed && <em>{t("menus.notSaved")}</em>}
+                  </span>
+                </>;
                 return (
                   <li key={m.type}>
-                    <span className="fm-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.75} /></span>
-                    <span><b>{m.item}</b><small>{translateValue("meal", m.type)}</small></span>
+                    {(dish ? can.edit : can.create)
+                      ? <button onClick={() => setEditing(m)}>{body}{dish ? <Pencil size={17} aria-hidden="true" /> : <Plus size={20} aria-hidden="true" />}</button>
+                      : body}
                   </li>
                 );
               })}
@@ -52,17 +68,20 @@ export default function PhoneMenus({ loading, error, onRetry, days, today, day, 
           ) : (
             <div className="fm-none">
               <span className="fm-icon" aria-hidden="true"><UtensilsCrossed size={28} strokeWidth={1.75} /></span>
-              <h3>{isToday ? t("menus.noneToday") : t("menus.noneDay")}</h3>
+              <h3>{day === today ? t("menus.noneToday") : t("menus.noneDay")}</h3>
               {day <= today && <p>{t("menus.addFirst")}</p>}
-              {onAdd && <button className="pu-act pu-act--out" onClick={() => onAdd(day)}>{isToday ? t("menus.addToday") : t("menus.add")}</button>}
-              {onAdd && previous && (
-                <button className="pu-act pu-act--plain" onClick={() => onAdd(day, previous)}>
-                  {t("menus.copyFrom", { date: formatDay(previous, { weekday: "short", day: "numeric", month: "short" }) })}
-                </button>
-              )}
             </div>
           )}
         </>
+      )}
+
+      {editing && (
+        <Sheet title={`${translateValue("meal", editing.type)} · ${label(day)}`} onClose={() => setEditing(null)}>
+          <DishForm
+            sheet meal={editing} dayLabel={label(day)} value={meals?.[editing.type]} dishes={dishes[editing.type] || []}
+            onSave={dish => { onSave(day, editing.type, dish); setEditing(null); }} onCancel={() => setEditing(null)}
+          />
+        </Sheet>
       )}
     </div>
   );
