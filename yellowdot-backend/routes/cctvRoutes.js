@@ -1,9 +1,9 @@
 /**
  * cctvRoutes.js — CCTV V2 Phase 1 (camera management API)
  *
- * Management operations (create/update/delete/test) require an admin-tier
- * role — this is the CCTV_MANAGE capability. Read is staff-gated at the
- * router level and admin-scoped in the controller (CCTV_VIEW).
+ * Setting cameras up (create/update/delete, and the parent viewing switch) is
+ * for the developer role only. Read is staff-gated at the router level and
+ * scoped in the controller (CCTV_VIEW).
  *
  * No streaming routes — Phase 1 is metadata only.
  */
@@ -29,8 +29,12 @@ const {
   getAuditLogs,
 } = require("../controllers/cctvController");
 
-// Full camera configuration (add / edit / delete) — Super Admin tier only.
-const CONFIGURE_ROLES = ["super_admin", "developer", "admin"];
+// Camera set-up — developer only (owner's decision, 2026-12-30). Not
+// authorize("developer"): that lets super_admin through as a bypass role.
+function developerOnly(req, res, next) {
+  if (req.user?.role === "developer") return next();
+  return res.status(403).json({ success: false, error: "Only the KUE BOXS developer can set up cameras." });
+}
 // Classroom assignment + stream verification — Center Head tier and above.
 const ASSIGN_ROLES    = ["super_admin", "developer", "admin", "center_admin", "center_owner"];
 
@@ -53,9 +57,9 @@ router.use("/api/cctv", authenticate, staffOnly);
 // Audit logs — super admin only.
 router.get("/api/cctv/audit-logs", authorize("super_admin", "developer"), getAuditLogs);
 
-// Parent CCTV settings — admin manages (read + write).
+// Parent CCTV settings — staff read, developer changes.
 router.get("/api/cctv/parent/settings", getParentSettings);
-router.put("/api/cctv/parent/settings", authorize(...CONFIGURE_ROLES), updateParentSettings);
+router.put("/api/cctv/parent/settings", developerOnly, updateParentSettings);
 
 // Read (CCTV_VIEW) — admin-scoped inside the controller.
 router.get("/api/cctv/cameras",     getCameras);
@@ -65,10 +69,10 @@ router.get("/api/cctv/cameras/:id", getCamera);
 router.post("/api/cctv/cameras/:id/live-token", liveToken);
 router.post("/api/cctv/cameras/:id/live-stop",  liveStop);
 
-// Configure (add / edit / delete) — Super Admin tier only.
-router.post  ("/api/cctv/cameras",        authorize(...CONFIGURE_ROLES), addCamera);
-router.put   ("/api/cctv/cameras/:id",    authorize(...CONFIGURE_ROLES), updateCamera);
-router.delete("/api/cctv/cameras/:id",    authorize(...CONFIGURE_ROLES), deleteCamera);
+// Configure (add / edit / delete) — developer only.
+router.post  ("/api/cctv/cameras",        developerOnly, addCamera);
+router.put   ("/api/cctv/cameras/:id",    developerOnly, updateCamera);
+router.delete("/api/cctv/cameras/:id",    developerOnly, deleteCamera);
 // Assign + verify — Center Head tier and above.
 router.post  ("/api/cctv/cameras/verify", authorize(...ASSIGN_ROLES), verifyCamera);
 router.post  ("/api/cctv/cameras/test",   authorize(...ASSIGN_ROLES), testConnection);
