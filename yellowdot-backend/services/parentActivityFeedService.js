@@ -326,15 +326,10 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId, views 
   }));
 
   // ── 🩲 Care & Hygiene (per event) ──────────────────────────────────
-  const CARE_EMOJI = {
-    Urine: "🟡", Motion: "🟤", Both: "🟢",
-    "Diaper Change": "🔵", "Toilet Visit": "🚽",
-    Accident: "⚠️", "Water Refilled": "💧",
-  };
   const careItems = (careLogs || []).map(c => ({
     id:        `care-${c.logId}`,
     kind:      "care",
-    emoji:     CARE_EMOJI[c.type] || "🩺",
+    emoji:     careService.CARE_EMOJI[c.type] || "🩺",
     title:     c.type,
     subtitle:  c.notes || "Logged at school",
     i18n:      { title: [v("care", c.type)], subtitle: c.notes ? [s(c.notes)] : [k("loggedAtSchool")] },

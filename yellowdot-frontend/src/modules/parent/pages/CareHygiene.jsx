@@ -12,8 +12,9 @@ import { colors, spacing, radius, shadows, typography } from "../theme";
 import { formatDate, formatTime } from "../../../i18n/format";
 import { useTranslation } from "react-i18next";
 import { translateValue } from "../../../i18n/values";
+import { schoolToday } from "../../../utils/schoolDate";
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => schoolToday();
 
 function fmtDate(iso) {
   if (!iso) return "";
@@ -31,13 +32,13 @@ function fmtTime(iso) {
 
 // Per-type accent colours using the design-system palette
 const TYPE_ACCENT = {
-  Urine:          { bg: "#FEF9C3", border: "#FDE047", text: "#713F12",  emoji: "🟡" },
-  Motion:         { bg: colors.infoSoft,    border: colors.infoBorder,    text: colors.info,    emoji: "🟤" },
-  Both:           { bg: colors.successSoft, border: colors.successBorder, text: colors.success, emoji: "🟢" },
-  "Diaper Change":{ bg: colors.warningSoft, border: colors.warningBorder, text: colors.warning,  emoji: "🔵" },
+  Urine:          { bg: "#FEF9C3", border: "#FDE047", text: "#713F12",  emoji: "💦" },
+  Motion:         { bg: colors.infoSoft,    border: colors.infoBorder,    text: colors.info,    emoji: "💩" },
+  Both:           { bg: colors.successSoft, border: colors.successBorder, text: colors.success, emoji: "💦💩" },
+  "Diaper Change":{ bg: colors.warningSoft, border: colors.warningBorder, text: colors.warning,  emoji: "🚼" },
   "Toilet Visit": { bg: "#F1F5F9", border: "#94A3B8", text: "#1E293B",  emoji: "🚽" },
   Accident:       { bg: "#FEE2E2", border: "#FCA5A5", text: "#7F1D1D",  emoji: "⚠️" },
-  "Water Refilled":{ bg: "#CFFAFE", border: "#67E8F9", text: "#164E63", emoji: "💧" },
+  "Water Refilled":{ bg: "#CFFAFE", border: "#67E8F9", text: "#164E63", emoji: "🥤" },
 };
 const defaultAccent = { bg: colors.yellow50, border: colors.yellow200, text: colors.yellow700, emoji: "🩺" };
 
