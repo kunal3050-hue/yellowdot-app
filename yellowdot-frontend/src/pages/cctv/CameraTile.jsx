@@ -11,7 +11,7 @@ import { cctvError, testWords, tileName } from "./cctvMeta";
 
 const WORDS = { live: "Live", connecting: "Connecting", down: "Not connected", off: "Not set up", paused: "Not playing", disabled: "Switched off" };
 
-export default function CameraTile({ cam, now, playing, onPlay, onStop, big, onPick, onState, canTest }) {
+export default function CameraTile({ cam, now, playing, onPlay, onStop, big, onPick, onState, canTest, canConfigure }) {
   const videoRef = useRef(null);
   const [finding, setFinding] = useState(false);
   const [found, setFound]     = useState("");
@@ -28,7 +28,7 @@ export default function CameraTile({ cam, now, playing, onPlay, onStop, big, onP
       const r = await cctvService.verifyCamera({ cameraId: cam.cameraId });
       setFound(r.ok
         ? "The recorder answers and the login works, but no picture is coming. Check that this camera's sub-stream is on and set to H.264."
-        : `${testWords(r)}${["config", "credentials", "channel"].includes(r.failedStage) ? " Correct it in Set up cameras." : ""}`);
+        : `${testWords(r)}${["config", "credentials", "channel"].includes(r.failedStage) ? (canConfigure ? " Correct it in Set up cameras." : " KUE BOXS can correct this for you.") : ""}`);
     } catch (e) {
       setFound(cctvError(e, "The camera could not be tested. Try again."));
     } finally { setFinding(false); }

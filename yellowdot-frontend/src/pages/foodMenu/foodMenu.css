@@ -1,0 +1,110 @@
+/* Food Menu: the week planner (DesktopMenus.jsx), the dish form it shares with
+   the phone (DishForm.jsx) and the printed week (PrintWeek.jsx). */
+
+.fw .yd-ph { align-items: center; }
+.fw .yd-ph-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.fw-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 42px; margin-bottom: 14px; }
+.fw-bar h2 { margin: 0 8px; font-size: 17px; font-weight: 700; color: var(--yd-charcoal); font-variant-numeric: tabular-nums; }
+.fw-step { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--yd-border-warm); border-radius: var(--yd-radius-button); background: var(--yd-surface); color: var(--yd-charcoal); cursor: pointer; }
+.fw-step:hover:enabled { background: var(--yd-soft); }
+.fw-step:disabled { opacity: 0.4; cursor: default; }
+.fw-alert { margin: 0 0 0 auto; color: var(--gd-wait); font-size: 14px; font-weight: 700; }
+
+/* ── The week ─────────────────────────────────────────────────────────── */
+.fw-scroll { border: 1px solid var(--yd-border); border-radius: var(--yd-radius-card); background: var(--yd-surface); }
+.fw-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.fw-grid thead td, .fw-grid tbody th { width: 156px; }
+.fw-grid :is(td, th) { padding: 0; font-weight: 400; text-align: left; }
+.fw-grid :is(td, th) + :is(td, th) { border-left: 1px solid var(--yd-border-light); }
+.fw-grid :is(tbody, tfoot) tr { border-top: 1px solid var(--yd-border-light); }
+.fw-grid thead th { padding: 12px 14px; }
+.fw-grid thead span { display: block; font-size: 13px; color: var(--yd-text-soft); }
+.fw-grid thead b { font-size: 17px; font-weight: 700; color: var(--yd-charcoal); }
+.fw-grid tbody th { padding: 10px 12px 10px 16px; font-size: 14px; font-weight: 600; color: var(--yd-charcoal); }
+.fw-grid tbody th svg { display: inline-block; margin-right: 9px; vertical-align: -3px; color: var(--yd-text-soft); }
+.fw-grid .fw-now { background: var(--yd-yellow-light); }
+.dark .fw-grid .fw-now { background: rgba(244, 196, 0, 0.12); }
+.fw-grid thead th.fw-now span { color: var(--yd-charcoal); font-weight: 700; }
+
+.fw-cell { position: relative; height: 62px; }
+.fw-cell > button, .fw-text {
+  display: block; width: 100%; min-height: 62px; box-sizing: border-box; padding: 10px 14px; border: none; background: none;
+  color: var(--yd-charcoal); font: 600 14px/1.4 var(--yd-font); text-align: left; overflow-wrap: anywhere;
+}
+.fw-cell > button { cursor: pointer; }
+.fw-cell > .fw-text { min-height: 0; }
+.fw-cell > button:hover { background: var(--yd-soft); }
+.fw-now.fw-cell > button:hover { background: rgba(244, 196, 0, 0.16); }
+.fw-cell > .fw-add { color: var(--yd-text-soft); }
+.fw-past > button, .fw-past > .fw-text { color: var(--yd-text-soft); }
+.fw-past > .fw-add svg { opacity: 0; }
+.fw-past > .fw-add:is(:hover, :focus-visible) svg { opacity: 1; }
+.fw-cell small { display: block; color: var(--yd-danger); font-size: 12px; font-weight: 700; }
+.fw-ghost { display: block; width: 60%; height: 12px; margin: 0 14px; border-radius: 6px; background: var(--yd-soft); }
+
+.fw-grid tfoot td { height: 46px; padding: 0 6px; vertical-align: middle; }
+.fw-grid tfoot button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 8px; border: none; border-radius: 9px; background: none; color: var(--yd-charcoal); font: 600 12.5px/1.25 var(--yd-font); text-align: left; cursor: pointer; }
+.fw-grid tfoot button svg { flex-shrink: 0; }
+.fw-grid tfoot button:hover { background: var(--yd-soft); }
+.fw-grid tfoot .fw-clear { color: var(--yd-text-soft); }
+.fw-grid tfoot .fw-clear:hover { color: var(--yd-danger); }
+.fw :is(.fw-step, .fw-cell > button, tfoot button):focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: -2px; }
+
+/* ── Typing a dish ────────────────────────────────────────────────────── */
+.fw-open { z-index: 10; }
+.fw-form input {
+  width: 100%; height: 44px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--yd-yellow); border-radius: 10px; outline: none;
+  background: var(--yd-surface); color: var(--yd-text); font: 600 14px var(--yd-font); box-shadow: 0 0 0 3px var(--yd-yellow-glow);
+}
+.fw-form input::placeholder { color: var(--yd-text-soft); font-weight: 500; opacity: 1; }
+.fw-cell .fw-form { padding: 0 4px; }
+.fw-cell .fw-pop {
+  position: absolute; top: calc(100% - 2px); left: 4px; z-index: 10; width: 240px; box-sizing: border-box; padding: 6px;
+  border: 1px solid var(--yd-border); border-radius: 14px; background: var(--yd-surface); box-shadow: 0 14px 40px rgba(15, 23, 42, 0.18);
+}
+.fw-end .fw-pop { left: auto; right: 4px; }
+.fw-pop ul { margin: 0; padding: 0; list-style: none; }
+.fw-pop li { padding: 9px 10px; border-radius: 9px; color: var(--yd-charcoal); font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; cursor: pointer; }
+.fw-pop li:is(:hover, [aria-selected="true"]) { background: var(--yd-soft); }
+.fw-unit { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 4px 4px 10px; font-size: 13px; color: var(--yd-text-soft); }
+.fw-pop ul:not(:empty) + .fw-unit { margin-top: 4px; border-top: 1px solid var(--yd-border-light); }
+.fw-unit select { min-height: 34px; padding: 0 8px; border: 1px solid var(--yd-border); border-radius: 9px; background: var(--yd-surface); color: var(--yd-text); font: 600 13px var(--yd-font); }
+
+/* Narrow: the days scroll sideways, so the list has to stay inside its cell. */
+@media (max-width: 1180px) {
+  .fw-scroll { overflow-x: auto; }
+  .fw-grid { min-width: 900px; }
+  .fw-grid thead td, .fw-grid tbody th { width: 118px; }
+  .fw-grid tbody th svg { display: none; }
+  /* The meal names stay while the days scroll. */
+  .fw-grid tr > :first-child { position: sticky; left: 0; z-index: 11; background: var(--yd-surface); box-shadow: 1px 0 0 var(--yd-border-light), inset 0 1px 0 var(--yd-border-light); }
+  .fw-cell .fw-form { padding: 8px 4px; }
+  .fw-cell .fw-pop { position: static; width: auto; margin-top: 6px; box-shadow: none; }
+  .fw-cell .fw-unit { flex-wrap: wrap; }
+}
+
+/* ── Phone ────────────────────────────────────────────────────────────── */
+.fw-form--sheet { padding: 6px 20px 4px; }
+.fw-form--sheet input { height: 50px; font-size: 16px; /* smaller makes iPhones zoom in */ }
+.fw-form--sheet .fw-unit { padding: 12px 0 8px; font-size: 14.5px; }
+.fw-form--sheet .fw-unit select { min-height: 44px; font-size: 16px; }
+.fw-form--sheet li { margin: 0 -10px; padding: 13px 10px; font-size: 15.5px; }
+.fw-acts { display: flex; gap: 10px; margin-top: 12px; }
+.fw-acts .pu-act { height: 48px; margin: 0; }
+.fw-acts .pu-act--out { flex: 1; }
+
+/* ── Print ────────────────────────────────────────────────────────────── */
+.fw-print { display: none; }
+@media print {
+  @page food-menu { size: A4 landscape; margin: 12mm; }
+  body:has(> .fw-print) { background: #fff !important; }
+  body:has(> .fw-print) > *:not(.fw-print) { display: none !important; }
+  .fw-print { display: block; page: food-menu; color: #000; font-family: var(--yd-font); }
+  .fw-print h1 { margin: 0; font-size: 24pt; font-weight: 700; color: #000; }
+  .fw-print p { margin: 2pt 0 12pt; font-size: 13pt; }
+  .fw-print table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .fw-print :is(td, th) { height: 19mm; padding: 6pt; border: 1px solid #777; font-size: 12pt; font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+  .fw-print thead :is(td, th) { height: auto; }
+  .fw-print th { font-weight: 700; }
+}

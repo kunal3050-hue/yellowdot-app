@@ -171,9 +171,9 @@
       "message": "शाळेने \"दिले नाही\" ही नोंद मागे घेतली: {{reason}}"
     },
     "medCancelled": {
-      "title": "💊 शाळेने {{medicine}} थांबवले",
-      "message": "या विनंतीनुसार आता कोणताही डोस दिला जाणार नाही.",
-      "message_reason": "{{reason}}"
+      "title": "💊 {{medicine}} थांबवले: {{name|yourChild}}",
+      "message": "शाळा या विनंतीनुसार आता कोणताही डोस देणार नाही.",
+      "message_reason": "शाळा या विनंतीनुसार आता कोणताही डोस देणार नाही. कारण: {{reason}}"
     },
     "ptmCreated": {
       "title": "नवीन PTM: {{title}}",
@@ -483,7 +483,7 @@
       "both": "दोन्ही",
       "diaper_change": "डायपर बदलला",
       "toilet_visit": "शौचालयात गेले",
-      "accident": "अपघात",
+      "accident": "कपड्यांत झाले",
       "water_refilled": "पाणी भरले"
     },
     "meal": {
@@ -570,6 +570,7 @@
     }
   },
   "words": {
+    "yourChild": "तुमचे मूल",
     "aChild": "मूल",
     "aParent": "एक पालक",
     "aStaffMember": "एक स्टाफ सदस्य"

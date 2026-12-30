@@ -171,9 +171,9 @@
       "message": "શાળાએ \"આપી નથી\" વાળી નોંધ પાછી ખેંચી: {{reason}}"
     },
     "medCancelled": {
-      "title": "💊 શાળાએ {{medicine}} બંધ કરી",
-      "message": "આ વિનંતી મુજબ હવે કોઈ ડોઝ અપાશે નહીં.",
-      "message_reason": "{{reason}}"
+      "title": "💊 {{name|yourChild}} માટે {{medicine}} બંધ કરાઈ",
+      "message": "શાળા આ વિનંતી મુજબ હવે કોઈ ડોઝ નહીં આપે.",
+      "message_reason": "શાળા આ વિનંતી મુજબ હવે કોઈ ડોઝ નહીં આપે. કારણ: {{reason}}"
     },
     "ptmCreated": {
       "title": "નવી PTM: {{title}}",
@@ -483,7 +483,7 @@
       "both": "બંને",
       "diaper_change": "ડાયપર બદલ્યું",
       "toilet_visit": "શૌચાલય ગયા",
-      "accident": "અકસ્માત",
+      "accident": "કપડાંમાં થઈ ગયું",
       "water_refilled": "પાણી ભર્યું"
     },
     "meal": {
@@ -570,6 +570,7 @@
     }
   },
   "words": {
+    "yourChild": "તમારા બાળક",
     "aChild": "બાળક",
     "aParent": "એક વાલી",
     "aStaffMember": "એક સ્ટાફ સભ્ય"
