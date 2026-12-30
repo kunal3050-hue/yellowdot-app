@@ -11,6 +11,7 @@ const WORDS = [
   [/(?<![A-Za-z0-9])stu-(\d+)/g, "star-$1"],
   [/(?<![A-Za-z0-9])cls-/g, "room-"],
   [/\bMH ?\d\d ?[A-Z]{1,2} ?(\d{4})\b/g, "VAN $1"],            // no real number plates
+  [/\bSeawoods\b/g, "Vashi"],                                // not an area a real customer is in
   [/KUE BOXS Demo Preschool/g, "Little Stars Preschool"],
   [/ on (her|his) own today/g, " without any help today"],
   // Staff and parents who sound like people, not test data.
