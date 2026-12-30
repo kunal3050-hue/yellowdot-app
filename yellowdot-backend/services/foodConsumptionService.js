@@ -105,4 +105,18 @@ async function clearConsumption({ date, studentId, mealType, schoolId = SCHOOL_I
   return rows.length;
 }
 
-module.exports = { getConsumption, upsertConsumption, clearConsumption };
+/** How long staff may correct or undo an entry before the parent hears. Tests shorten it. */
+const tellAfter = { ms: 15_000 };
+
+/** The entry as saved now, with what the parent was last told; null once cleared. */
+async function currentEntry(entryId) {
+  const snap = await col().doc(entryId).get();
+  return snap.exists ? { ...docToEntry(snap), told: snap.data().told || "" } : null;
+}
+
+/** Remembers what the parent was told, so the same amount is not sent twice. */
+async function markTold(entryId, told) {
+  await col().doc(entryId).update({ told });
+}
+
+module.exports = { getConsumption, upsertConsumption, clearConsumption, tellAfter, currentEntry, markTold };
