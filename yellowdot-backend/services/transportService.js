@@ -35,6 +35,7 @@ const { schoolToday, SCHOOL_TIMEZONE } = require("../utils/schoolDate");
 
 const ROUTES = "transportRoutes";
 const TRIPS  = "transportTrips";
+const SETTINGS = "transportSettings";   // {schoolId}: { school: { lat, lng } }
 
 const DIRECTIONS = ["to_school", "to_home"];
 const RIDER_STATUSES = ["waiting", "boarded", "dropped", "absent"];
@@ -84,6 +85,25 @@ function coord(v, limit, label) {
   const n = Number(v);
   if (!Number.isFinite(n) || Math.abs(n) > limit) throw new TransportError(`${label} is not a valid map position.`);
   return Math.round(n * 1e6) / 1e6;
+}
+
+// ── School location ──────────────────────────────────────────────────
+// Where the vans start and end: drawn on the staff board and the parent's map.
+
+async function getSchoolPoint(schoolId) {
+  const snap = await db.collection(SETTINGS).doc(schoolId).get();
+  const p = snap.exists ? snap.data().school : null;
+  return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? { lat: p.lat, lng: p.lng } : null;
+}
+
+async function setSchoolPoint(schoolId, body, actor) {
+  const lat = coord(body?.lat, 90, "The school's position");
+  const lng = coord(body?.lng, 180, "The school's position");
+  const school = lat === null || lng === null ? null : { lat, lng };
+  await db.collection(SETTINGS).doc(schoolId).set({
+    schoolId, school, updatedAt: nowISO(), updatedById: actor.id, updatedByName: actor.name,
+  }, { merge: true });
+  return school;
 }
 
 // ── Children ─────────────────────────────────────────────────────────
@@ -446,7 +466,7 @@ async function endTrip(schoolId, id, body, actor) {
 async function parentView(schoolId, studentId) {
   const routes = await listRoutes(schoolId);
   const route = routes.find(r => r.riders.some(x => x.studentId === studentId));
-  if (!route) return { studentId, route: null, trip: null, today: schoolToday() };
+  if (!route) return { studentId, route: null, trip: null, school: null, today: schoolToday() };
   const stopId = route.riders.find(x => x.studentId === studentId).stopId;
   const stop = route.stops.find(s => s.id === stopId) || null;
 
@@ -491,6 +511,7 @@ async function parentView(schoolId, studentId) {
       stop,
     },
     trip,
+    school: await getSchoolPoint(schoolId),
   };
 }
 
@@ -502,6 +523,8 @@ module.exports = {
   STALE_MS,
   distanceMeters,
   listChildren,
+  getSchoolPoint,
+  setSchoolPoint,
   listRoutes,
   routesWithNames,
   requireRoute,

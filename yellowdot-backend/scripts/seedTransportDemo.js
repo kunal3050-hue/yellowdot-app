@@ -53,6 +53,8 @@ async function seedTransport({ db, SCHOOL_ID, TODAY_ISO, students }) {
     const { id, ...data } = r;
     await db.collection("transportRoutes").doc(id).set({ ...data, schoolId: SCHOOL_ID, createdAt: at, updatedAt: at, ...BY });
   }
+  // The school, in Seawoods: drawn on the board and the parent's map.
+  await db.collection("transportSettings").doc(SCHOOL_ID).set({ schoolId: SCHOOL_ID, school: { lat: 19.0125, lng: 73.0170 }, updatedAt: at, updatedByName: "Seed" });
 
   // This morning's trip on the first route, done. Times are IST (UTC+05:30).
   const r = ROUTES[0];

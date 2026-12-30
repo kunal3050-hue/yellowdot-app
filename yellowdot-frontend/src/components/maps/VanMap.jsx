@@ -15,6 +15,7 @@
  *   picked   { lat, lng } | null — the position being placed
  *   fitKey   change it to fit the view to the stops and van again
  *   follow   keep the van in view as it moves
+ *   school   { lat, lng } | null — drawn as a "School" tag
  */
 import { useEffect, useRef } from "react";
 import L from "leaflet";
@@ -43,6 +44,13 @@ const vanIcon = L.divIcon({
   html: '<div style="width:38px;height:38px;border-radius:50%;background:#1f2937;border:3px solid #F5B800;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.35)">🚌</div>',
 });
 
+const schoolIcon = L.divIcon({
+  className: "",
+  iconSize: [92, 30],
+  iconAnchor: [46, 15],
+  html: '<div style="width:92px;height:30px;box-sizing:border-box;display:grid;place-items:center;background:#0F172A;color:#fff;border-radius:11px;font:700 12.5px system-ui;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3)">🏫 School</div>',
+});
+
 const pickIcon = L.divIcon({
   className: "",
   iconSize: [18, 18],
@@ -50,7 +58,7 @@ const pickIcon = L.divIcon({
   html: '<div style="width:18px;height:18px;border-radius:50%;background:#dc2626;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>',
 });
 
-export default function VanMap({ stops = [], van = null, trail = [], onPick, picked = null, fitKey = "", follow = false, height = 320, ariaLabel = "Map" }) {
+export default function VanMap({ stops = [], van = null, trail = [], onPick, picked = null, fitKey = "", follow = false, school = null, height = 320, ariaLabel = "Map" }) {
   const box = useRef(null);
   const map = useRef(null);
   const layer = useRef(null);
@@ -91,14 +99,15 @@ export default function VanMap({ stops = [], van = null, trail = [], onPick, pic
       }
       L.marker([van.lat, van.lng], { icon: vanIcon, zIndexOffset: 1000, keyboard: false }).addTo(g);
     }
+    if (hasPoint(school)) L.marker([school.lat, school.lng], { icon: schoolIcon, keyboard: false, interactive: false }).addTo(g);
     if (hasPoint(picked)) L.marker([picked.lat, picked.lng], { icon: pickIcon, zIndexOffset: 900 }).addTo(g);
-  }, [stops, van, trail, picked]);
+  }, [stops, van, trail, picked, school]);
 
   // Fit the view to what there is, when asked.
   useEffect(() => {
     const m = map.current;
     if (!m) return;
-    const pts = [...stops.filter(hasPoint).map(s => [s.lat, s.lng]), ...(hasPoint(van) ? [[van.lat, van.lng]] : []), ...(hasPoint(picked) ? [[picked.lat, picked.lng]] : [])];
+    const pts = [...stops.filter(hasPoint).map(s => [s.lat, s.lng]), ...(hasPoint(van) ? [[van.lat, van.lng]] : []), ...(hasPoint(picked) ? [[picked.lat, picked.lng]] : []), ...(hasPoint(school) ? [[school.lat, school.lng]] : [])];
     if (pts.length === 1) m.setView(pts[0], 15);
     else if (pts.length > 1) m.fitBounds(pts, { padding: [36, 36], maxZoom: 16 });
   }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
