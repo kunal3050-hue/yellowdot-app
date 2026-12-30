@@ -43,9 +43,10 @@ function rnd() {
 const pick = arr => arr[Math.floor(rnd() * arr.length)];
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
-const TODAY = new Date();
+const { schoolToday } = require("../utils/schoolDate");
+const TODAY = new Date(`${schoolToday()}T12:00:00Z`);
 const iso = d => d.toISOString().slice(0, 10);
-const TODAY_ISO = iso(TODAY);
+const TODAY_ISO = schoolToday();   // the school day, not the UTC one: they differ until 5:30 am in India
 function daysAgo(n) { const d = new Date(TODAY); d.setDate(d.getDate() - n); return d; }
 function atTime(h, m = 0) { const d = new Date(TODAY); d.setHours(h, m, 0, 0); return d.toISOString(); }
 /** dd/mm/yyyy — the format the app's DOB parser expects. */

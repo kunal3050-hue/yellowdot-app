@@ -305,6 +305,11 @@ function EmulatorSignIn({ onSubmit }) {
     ["hq@demo.local",          "Head office"],
     ["parent@demo.local",      "Parent"],   // seeded too; needed to check parent screens locally
   ];
+  // The sales demo school, there after `npm run demo:school`. It has no
+  // platform or head office account of its own.
+  const LITTLE_STARS = ROLES
+    .filter(([email]) => !/^(super|hq)@/.test(email))
+    .map(([email, label]) => [email.replace("@demo.local", "@littlestars.demo"), label]);
   const [busy, setBusy] = useState("");
   const [err,  setErr]  = useState("");
 
@@ -328,8 +333,10 @@ function EmulatorSignIn({ onSubmit }) {
                     textTransform: "uppercase", marginBottom: 8 }}>
         Local emulator — seeded accounts
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {ROLES.map(([email, label]) => (
+      {[["", ROLES], ["Little Stars Preschool", LITTLE_STARS]].map(([school, accounts]) => (
+      <div key={school} style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: school ? 12 : 0 }}>
+        {school && <div style={{ width: "100%", fontSize: 12, fontWeight: 700 }}>{school}</div>}
+        {accounts.map(([email, label]) => (
           <button
             key={email}
             type="button"
@@ -346,6 +353,7 @@ function EmulatorSignIn({ onSubmit }) {
           </button>
         ))}
       </div>
+      ))}
       {err && <div style={{ marginTop: 8, fontSize: 12, color: "var(--yd-danger)" }}>{err}</div>}
     </div>
   );

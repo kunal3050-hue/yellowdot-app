@@ -149,11 +149,13 @@ function docToRequest(snap) {
 
 // ── Helpers ───────────────────────────────────────────────────────
 
-async function _getStaff(staffId) {
+/** `schoolId`, when given, must be the employee's own: another school's is "not found". */
+async function _getStaff(staffId, schoolId) {
+  const mine = staff => (!schoolId || (staff.schoolId || SCHOOL_ID) === schoolId ? staff : null);
   const snap = await db.collection("staff").doc(staffId).get();
-  if (snap.exists) return { staffId: snap.id, ...snap.data() };
+  if (snap.exists) return mine({ staffId: snap.id, ...snap.data() });
   const q = await db.collection("staff").where("staffId", "==", staffId).limit(1).get();
-  return q.empty ? null : { staffId: q.docs[0].id, ...q.docs[0].data() };
+  return q.empty ? null : mine({ staffId: q.docs[0].id, ...q.docs[0].data() });
 }
 
 function _daysBetween(fromDate, toDate, halfStart, halfEnd) {
@@ -259,7 +261,7 @@ async function _balanceKey(staffId, leaveTypeId, year) {
 }
 
 async function ensureBalances({ staffId, year, schoolId = SCHOOL_ID, tenantId, actorUserId = "system" }) {
-  const staff      = await _getStaff(staffId);
+  const staff      = await _getStaff(staffId, schoolId);
   if (!staff) { const e = new Error("Staff not found."); e.code = "VALIDATION"; throw e; }
   const typesAll   = await listTypes({ schoolId, tenantId, active: true });
   const yr         = Number(year) || new Date().getFullYear();
@@ -365,7 +367,7 @@ async function createRequest(data, { schoolId = SCHOOL_ID, tenantId, actorUserId
   if (!data.fromDate || !data.toDate) { const e = new Error("fromDate and toDate are required."); e.code = "VALIDATION"; throw e; }
   if (data.fromDate > data.toDate)    { const e = new Error("fromDate must be on or before toDate."); e.code = "VALIDATION"; throw e; }
 
-  const staff = await _getStaff(data.staffId);
+  const staff = await _getStaff(data.staffId, schoolId);
   if (!staff) { const e = new Error("Staff not found."); e.code = "VALIDATION"; throw e; }
 
   const t = await getType(data.leaveTypeId);

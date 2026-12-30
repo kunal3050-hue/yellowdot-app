@@ -35,8 +35,8 @@ router.get("/api/roles", authorize(...ADMIN_ROLES), async (req, res) => {
     const { schoolId } = req.user;
     let roles = await svc.getAll(schoolId);
 
-    // Auto-seed if the school has no roles yet
-    if (roles.length === 0) {
+    // Auto-seed if the school has no built-in roles yet (it may have custom ones)
+    if (req.user.schoolId && !roles.some(r => r.isSystem)) {
       await svc.seedDefaultRoles(schoolId);
       roles = await svc.getAll(schoolId);
     }
@@ -68,7 +68,7 @@ router.post("/api/roles/seed", authorize(...MANAGE_ROLES), async (req, res) => {
 // ── GET /api/roles/:roleId ────────────────────────────────────────────────────
 router.get("/api/roles/:roleId", authorize(...ADMIN_ROLES), async (req, res) => {
   try {
-    const role = await svc.getOne(req.params.roleId);
+    const role = await svc.getOne(req.params.roleId, req.user.schoolId);
     if (!role || !checkTenantAccess(req, role).allowed) return res.status(404).json({ success: false, error: "Role not found." });
     res.json({ success: true, role });
   } catch (err) {
@@ -81,7 +81,7 @@ router.get("/api/roles/:roleId", authorize(...ADMIN_ROLES), async (req, res) => 
 // The employees holding this role, for the Roles & Permissions side panel.
 router.get("/api/roles/:roleId/members", authorize(...ADMIN_ROLES), async (req, res) => {
   try {
-    const role = await svc.getOne(req.params.roleId);
+    const role = await svc.getOne(req.params.roleId, req.user.schoolId);
     if (!role || !checkTenantAccess(req, role).allowed) return res.status(404).json({ success: false, error: "Role not found." });
     const holders = await svc.staffByRole(req.user.schoolId);
     res.json({ success: true, members: holders.get(req.params.roleId) || [] });
@@ -109,9 +109,9 @@ router.post("/api/roles", authorize(...MANAGE_ROLES), async (req, res) => {
 // ── PUT /api/roles/:roleId ────────────────────────────────────────────────────
 router.put("/api/roles/:roleId", authorize(...MANAGE_ROLES), async (req, res) => {
   try {
-    const existing = await svc.getOne(req.params.roleId);
+    const existing = await svc.getOne(req.params.roleId, req.user.schoolId);
     if (!existing || !checkTenantAccess(req, existing).allowed) return res.status(404).json({ success: false, error: "Role not found." });
-    const role = await svc.update(req.params.roleId, req.body || {}, req.user.userId);
+    const role = await svc.update(req.params.roleId, req.body || {}, req.user.userId, req.user.schoolId);
     if (!role) return res.status(404).json({ success: false, error: "Role not found." });
     res.json({ success: true, role });
   } catch (err) {
@@ -127,9 +127,9 @@ router.put("/api/roles/:roleId/permissions", authorize(...MANAGE_ROLES), async (
     if (!permissions || typeof permissions !== "object") {
       return res.status(400).json({ success: false, error: "permissions object is required." });
     }
-    const existing = await svc.getOne(req.params.roleId);
+    const existing = await svc.getOne(req.params.roleId, req.user.schoolId);
     if (!existing || !checkTenantAccess(req, existing).allowed) return res.status(404).json({ success: false, error: "Role not found." });
-    const role = await svc.updatePermissions(req.params.roleId, permissions, req.user.userId);
+    const role = await svc.updatePermissions(req.params.roleId, permissions, req.user.userId, req.user.schoolId);
     if (!role) return res.status(404).json({ success: false, error: "Role not found." });
     res.json({ success: true, role });
   } catch (err) {
@@ -141,9 +141,9 @@ router.put("/api/roles/:roleId/permissions", authorize(...MANAGE_ROLES), async (
 // ── DELETE /api/roles/:roleId ─────────────────────────────────────────────────
 router.delete("/api/roles/:roleId", authorize(...MANAGE_ROLES), async (req, res) => {
   try {
-    const existing = await svc.getOne(req.params.roleId);
+    const existing = await svc.getOne(req.params.roleId, req.user.schoolId);
     if (!existing || !checkTenantAccess(req, existing).allowed) return res.status(404).json({ success: false, error: "Role not found." });
-    await svc.remove(req.params.roleId, req.user.userId);
+    await svc.remove(req.params.roleId, req.user.userId, req.user.schoolId);
     res.json({ success: true, message: "Role deleted." });
   } catch (err) {
     console.error("[DELETE /api/roles/:roleId]", err.message);
@@ -155,7 +155,7 @@ router.delete("/api/roles/:roleId", authorize(...MANAGE_ROLES), async (req, res)
 // ── GET /api/roles/:roleId/audit ──────────────────────────────────────────────
 router.get("/api/roles/:roleId/audit", authorize(...ADMIN_ROLES), async (req, res) => {
   try {
-    const existing = await svc.getOne(req.params.roleId);
+    const existing = await svc.getOne(req.params.roleId, req.user.schoolId);
     if (!existing || !checkTenantAccess(req, existing).allowed) return res.status(404).json({ success: false, error: "Role not found." });
     const limit = Math.min(parseInt(req.query.limit) || 50, 200);
     const logs  = await svc.getAuditLogs(req.params.roleId, req.user.schoolId, limit);
@@ -172,7 +172,7 @@ router.get("/api/roles/:roleId/audit", authorize(...ADMIN_ROLES), async (req, re
 // Read-only on purpose — these are not settings, they are consequences.
 router.get("/api/roles/:roleId/capabilities", authorize(...ADMIN_ROLES), async (req, res) => {
   try {
-    const existing = await svc.getOne(req.params.roleId);
+    const existing = await svc.getOne(req.params.roleId, req.user.schoolId);
     if (!existing || !checkTenantAccess(req, existing).allowed) {
       return res.status(404).json({ success: false, error: "Role not found." });
     }
