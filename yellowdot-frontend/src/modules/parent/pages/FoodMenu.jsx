@@ -6,12 +6,13 @@
  * Theme tokens only.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useFoodMenu from "../hooks/useFoodMenu";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import { formatDate } from "../../../i18n/format";
 import { useTranslation } from "react-i18next";
 import { translateValue } from "../../../i18n/values";
+import { schoolToday } from "../../../utils/schoolDate";
 
 const MEAL_EMOJI = {
   "Breakfast": "🍳", "Mid-Morning": "🥤", "Roti Sabzi": "🫓",
@@ -24,7 +25,6 @@ function fmtDate(iso) {
   if (isNaN(d.getTime())) return iso;
   return formatDate(d, { weekday: "short", day: "numeric", month: "short" });
 }
-const todayISO = () => new Date().toISOString().slice(0, 10);
 
 export default function FoodMenu() {
   const { t } = useTranslation("parent");
@@ -34,7 +34,11 @@ export default function FoodMenu() {
   const meals = data?.meals || [];
   const availableDates = data?.availableDates || [];
   const shownDate = data?.date;
-  const isToday = shownDate === todayISO();
+  const isToday = shownDate === schoolToday();
+
+  // Days planned ahead come first in the row, so the day shown may be off its edge.
+  const shownPill = useRef(null);
+  useEffect(() => { shownPill.current?.scrollIntoView({ block: "nearest", inline: "center" }); }, [shownDate]);
 
   return (
     <div style={{ padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.lg }}>
@@ -52,7 +56,7 @@ export default function FoodMenu() {
           {availableDates.map(d => {
             const sel = d === shownDate;
             return (
-              <button key={d} onClick={() => setDate(d)} style={{
+              <button key={d} ref={sel ? shownPill : undefined} aria-pressed={sel} onClick={() => setDate(d)} style={{
                 ...typography.caption, flexShrink: 0,
                 padding: `${spacing.sm}px ${spacing.md}px`, borderRadius: radius.pill, cursor: "pointer",
                 fontWeight: typography.weight.bold,
@@ -61,7 +65,7 @@ export default function FoodMenu() {
                 border: `1px solid ${sel ? "transparent" : colors.surface.border}`,
                 boxShadow: sel ? shadows.primary : "none",
               }}>
-                {d === todayISO() ? t("common:time.today") : fmtDate(d)}
+                {d === schoolToday() ? t("common:time.today") : fmtDate(d)}
               </button>
             );
           })}

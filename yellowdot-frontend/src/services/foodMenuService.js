@@ -16,22 +16,22 @@ const request = (path, options = {}) => {
 };
 
 const foodMenuService = {
-  // POST /api/food-menu  { date, branch, meals[] }
-  saveMenu: (data) =>
-    request("/api/food-menu", {
-      method: "POST",
-      body:   JSON.stringify(data),
-    }),
-
   // GET /api/food-menu?date=&branch=
   getMenus: (params = {}) =>
     request(`/api/food-menu${qs(params)}`),
 
-  // PUT /api/food-menu/:date  { branch, meals[] }
-  updateMenu: (date, data) =>
-    request(`/api/food-menu/${encodeURIComponent(date)}`, {
+  // PUT /api/food-menu/:date/meal  { mealType, itemName, unitType }; no itemName removes it
+  setMeal: (date, meal) =>
+    request(`/api/food-menu/${encodeURIComponent(date)}/meal`, {
       method: "PUT",
-      body:   JSON.stringify(data),
+      body:   JSON.stringify(meal),
+    }),
+
+  // POST /api/food-menu/copy  { days: [{ from, to }] }; fills only empty meals
+  copyDays: (days) =>
+    request("/api/food-menu/copy", {
+      method: "POST",
+      body:   JSON.stringify({ days }),
     }),
 
   // DELETE /api/food-menu/:date
