@@ -11,11 +11,11 @@ import { schoolToday } from "../../utils/schoolDate";
 import { RANGE_PRESETS, rangeFor, muted, card, errorBox, th, td, dateInput } from "./reportUtils";
 
 /** Preset buttons, plus custom From/To dates. value: { preset, from, to }. */
-export function RangePicker({ value, onChange }) {
+export function RangePicker({ value, onChange, presets = RANGE_PRESETS }) {
   const set = patch => onChange({ ...value, ...patch });
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }} role="group" aria-label="Period">
-      {RANGE_PRESETS.map(p => (
+      {presets.map(p => (
         <Button key={p.id} size="sm" variant={value.preset === p.id ? "primary" : "outline"}
           onClick={() => set({ preset: p.id, ...rangeFor(p.id) })}>{p.label}</Button>
       ))}

@@ -134,7 +134,7 @@ test("sections: what this person can open, and why not", async () => {
   const owner = await get("owner", "/api/report-center/sections");
   assert.equal(owner.status, 200);
   assert.deepEqual(owner.body.sections.map(s => [s.id, s.available]),
-    [["attendance", true], ["fees", true], ["staff", true], ["admissions", true], ["checklists", true], ["vaccination", true], ["tally", true]]);
+    [["attendance", true], ["gate", true], ["fees", true], ["staff", true], ["admissions", true], ["checklists", true], ["vaccination", true], ["tally", true]]);
   assert.deepEqual(owner.body.can, { export: true });
 
   const noFees = await get("noFees", "/api/report-center/sections");
@@ -257,4 +257,63 @@ test("staff checklists: completion by checklist and person, CSV of every run", a
   assert.equal(lines[0], "Due date,Due by,Checklist,Kind,Assigned to,Class,Items done,Items,Status,Completed at");
   assert.equal(lines.length, 3);
   assert.ok(lines.some(l => l.includes("Missed")));
+});
+
+test("gate register: in, out, who, cleared how; no check-out flagged; CSV and PDF", async () => {
+  const ev = (id, o) => fake.seed("parentAttendance", id, { schoolId: "S1", date: "2026-12-03", studentId: "A", studentName: "Aarav", studentClass: "Nursery", ...o });
+  // 09:05 and 15:40 in India.
+  ev("G1", { action: "Check_In",  parentName: "Meera", relation: "Mother", createdAt: "2026-12-03T03:35:00.000Z", createdBy: "staff1" });
+  ev("G2", { action: "Check_Out", parentName: "Rohan", relation: "Uncle",  createdAt: "2026-12-03T10:10:00.000Z", createdBy: "staff1" });
+  // An undone check-in never counts.
+  ev("G3", { action: "Check_In", parentName: "Wrong", createdAt: "2026-12-03T03:30:00.000Z", undoneAt: "2026-12-03T03:31:00.000Z" });
+  // Kabir came in by badge and was never checked out.
+  ev("G4", { studentId: "B", studentName: "Kabir", action: "Check_In", parentName: "QR badge", relation: "Staff", attendanceMethod: "QR", createdAt: "2026-12-03T04:00:00.000Z" });
+  // Another school's child is never seen.
+  ev("G5", { schoolId: "S2", studentId: "X", studentName: "Elsewhere", action: "Check_In", parentName: "Z", createdAt: "2026-12-03T04:00:00.000Z" });
+  fake.seed("attendance", "ATT-2026-12-03-A", { date: "2026-12-03", studentId: "A", class: "Nursery", status: "Present", schoolId: "S1" });
+  fake.seed("attendance", "ATT-2026-12-03-B", { date: "2026-12-03", studentId: "B", class: "Nursery", status: "Late", schoolId: "S1" });
+  fake.seed("pickupLogs", "H1", { type: "history", schoolId: "S1", date: "2026-12-03", studentId: "A", pickupName: "Rohan", approvalStatus: "Parent_Approved", verifiedBy: "Gita", createdAt: "2026-12-03T10:10:00.000Z" });
+  fake.seed("users", "staff1", { name: "Gita" });
+
+  const r = await get("owner", "/api/report-center/gate?from=2026-12-03&to=2026-12-03");
+  assert.equal(r.status, 200);
+  const { rows, totals } = r.body.report;
+  assert.deepEqual(rows.map(x => x.studentName), ["Aarav", "Kabir"]);
+  const a = rows[0];
+  assert.equal(a.inTime, "09:05");
+  assert.equal(a.broughtBy, "Meera");
+  assert.equal(a.outTime, "15:40");
+  assert.equal(a.collectedBy, "Rohan");
+  assert.equal(a.collectedRelation, "Uncle");
+  assert.equal(a.cleared, "Approved by parent");
+  assert.equal(a.inBy, "Gita");
+  assert.equal(a.minutes, 395);
+  const k = rows[1];
+  assert.equal(k.status, "Late");
+  assert.equal(k.inMethod, "Badge scan");
+  assert.equal(k.broughtBy, "", "a badge scan names no adult");
+  assert.equal(k.noCheckout, true);
+  assert.equal(totals.noCheckout, 1);
+  assert.equal(totals.parentApproved, 1);
+
+  const one = await get("owner", "/api/report-center/gate?from=2026-12-03&to=2026-12-03&studentId=B");
+  assert.deepEqual(one.body.report.rows.map(x => x.studentId), ["B"]);
+
+  const csv = await get("owner", "/api/report-center/gate/export?table=rows&from=2026-12-03&to=2026-12-03");
+  assert.equal(csv.status, 200);
+  const lines = csv.body.replace(/^\uFEFF/, "").trim().split("\r\n");
+  assert.equal(lines.length, 3);
+  assert.ok(lines[2].endsWith("No check-out recorded"));
+
+  const pdf = await fetch(`${base}/api/report-center/gate/pdf?from=2026-12-03&to=2026-12-03`, { headers: { "x-test-user": "owner" } });
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  assert.match(pdf.headers.get("content-disposition"), /gate-register-2026-12-03\.pdf/);
+  const bytes = Buffer.from(await pdf.arrayBuffer());
+  assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+
+  // The PDF is a download: it needs report_center.export.
+  assert.equal((await get("viewOnly", "/api/report-center/gate/pdf")).status, 403);
+  const other = await get("otherSchl", "/api/report-center/gate?from=2026-12-03&to=2026-12-03");
+  assert.deepEqual(other.body.report.rows.map(x => x.studentName), ["Elsewhere"], "each school sees only its own children");
 });

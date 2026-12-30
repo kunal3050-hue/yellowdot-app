@@ -8,6 +8,8 @@
  *   GET /api/report-center/admissions             — enquiry funnel and enrolment (?from, to)
  *   GET /api/report-center/checklists             — staff checklist completion (?from, to)
  *   GET /api/report-center/vaccination            — overdue vaccines, reports to verify, growth flags
+ *   GET /api/report-center/gate                   — gate register log: in, out, who, cleared how (?from, to, class, studentId)
+ *   GET /api/report-center/gate/pdf               — the same log as a PDF (needs report_center.export)
  *   GET /api/report-center/tally                  — accounting vouchers for Tally (?from, to, kinds)
  *   GET /api/report-center/tally/xml              — the same vouchers as a Tally import file
  *   GET /api/report-center/tally/masters          — the ledgers those vouchers name, as a Tally masters file
@@ -37,6 +39,12 @@ const { isBypassRole } = require("../config/permissionsBackend");
 const { planLocks } = require("../platform/features/planAccess");
 const svc = require("../services/reportCenterService");
 const tally = require("../services/tallyExportService");
+const gateReport = require("../services/gateRegisterReportService");
+const { gateRegisterPdf } = require("../services/gateRegisterPdf");
+const billing = require("../services/billingService");
+
+// The Gate register's CSV sits beside the other sections' tables.
+const TABLES = { ...svc.TABLES, gate: { rows: gateReport.TABLE } };
 
 const BASE = "/api/report-center";
 router.use(BASE, authenticate, blockUnknown, staffOnly, authorizeRoute("report-center"));
@@ -47,6 +55,8 @@ router.use(BASE, authenticate, blockUnknown, staffOnly, authorizeRoute("report-c
  */
 const SECTIONS = [
   { id: "attendance", label: "Student attendance",    routeKeys: ["attendance"] },
+  // The Gate Register page's own key: whoever runs the gate can read its log.
+  { id: "gate",       label: "Gate register",         routeKeys: ["attendance"] },
   { id: "fees",       label: "Fees & billing",        routeKeys: ["billing"],    feature: "BILLING" },
   { id: "staff",      label: "Staff",                 routeKeys: ["staff-attendance-manage", "staff-leave-approve"], feature: "STAFF_TIME",
     parts: { attendance: "staff-attendance-manage", leave: "staff-leave-approve" } },
@@ -87,6 +97,7 @@ function runSection(req, id) {
   const q = req.query;
   switch (id) {
     case "attendance": return svc.studentAttendance(schoolId, { from: str(q.from), to: str(q.to), class: str(q.class), centerId });
+    case "gate":       return gateReport.gateRegister(schoolId, { from: str(q.from), to: str(q.to), class: str(q.class), studentId: str(q.studentId), centerId });
     case "fees":       return svc.fees(schoolId, { period: str(q.period) });
     case "staff": {
       const parts = Object.fromEntries(Object.entries(BY_ID.staff.parts).map(([part, key]) => [part, holds(req, key)]));
@@ -184,13 +195,38 @@ const tallyFile = which => async (req, res) => {
 router.get(`${BASE}/tally/xml`, tallyGuard, tallyFile("xml"));
 router.get(`${BASE}/tally/masters`, tallyGuard, tallyFile("masters"));
 
+// ── Gate register PDF ───────────────────────────────────────────────────────
+// A download like the CSV, so it needs report_center.export too.
+
+router.get(`${BASE}/gate/pdf`, async (req, res) => {
+  if (!canExport(req)) {
+    return res.status(403).json({ success: false, error: "Your role cannot download reports.", code: "FORBIDDEN" });
+  }
+  req.params.section = "gate";
+  if (!sectionFor(req, res)) return;
+  try {
+    const report = await runSection(req, "gate");
+    const school = await billing.getLetterhead({ schoolId: ctx(req).schoolId });
+    const childLabel = str(req.query.studentId) ? (report.rows[0]?.studentName || "") : "";
+    const pdf = await gateRegisterPdf(report, school, {
+      generatedBy: req.user.name || "", generatedAt: new Date().toISOString(),
+      classLabel: str(req.query.class) || "", childLabel,
+    });
+    const stamp = report.from === report.to ? report.from : `${report.from}_to_${report.to}`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="gate-register-${stamp}.pdf"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(pdf);
+  } catch (err) { sendError(res, err); }
+});
+
 router.get(`${BASE}/:section/export`, async (req, res) => {
   if (!canExport(req)) {
     return res.status(403).json({ success: false, error: "Your role cannot download reports.", code: "FORBIDDEN" });
   }
   const section = sectionFor(req, res);
   if (!section) return;
-  const table = svc.TABLES[section.id]?.[req.query.table];
+  const table = TABLES[section.id]?.[req.query.table];
   if (!table) return res.status(400).json({ success: false, error: "No such table in this report.", code: "BAD_TABLE" });
   try {
     const report = await runSection(req, section.id);

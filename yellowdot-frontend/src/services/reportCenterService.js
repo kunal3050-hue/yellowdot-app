@@ -23,13 +23,16 @@ async function saveFile(url, params, fallbackName) {
 const reportCenterService = {
   /** { sections: [{ id, label, available, reason }], can: { export }, maxDays } */
   sections: ()                => api.get(`${BASE}/sections`).then(r => r.data),
-  /** section: attendance | fees | staff | admissions | checklists | tally; params are its filters. */
+  /** section: attendance | gate | fees | staff | admissions | checklists | vaccination | tally; params are its filters. */
   report:   (section, params) => api.get(`${BASE}/${section}`, { params }).then(r => r.data.report),
 
   /** Download one table as CSV, named by the server. */
   download(section, table, params = {}) {
     return saveFile(`${BASE}/${section}/export`, { ...params, table }, `${section}-${table}.csv`);
   },
+
+  /** The gate register log as a PDF; params: { from, to, class, studentId } */
+  downloadGatePdf: (params = {}) => saveFile(`${BASE}/gate/pdf`, params, "gate-register.pdf"),
 
   // ── Tally (owners/admins) ──
   /** which: "xml" (vouchers) | "masters" (ledgers); params: { from, to, kinds } */
