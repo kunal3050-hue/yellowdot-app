@@ -28,7 +28,7 @@ const ROLES = new Set(["admin", "center_owner", "center_admin", "teacher", "acco
 
 (async () => {
   const snap = await db.collection("roles").get();
-  const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+  const docs = snap.docs.map(d => ({ ...d.data(), docId: d.id, id: roleSvc.roleIdOf(d.id, d.data()) }))
     .filter(r => r.isSystem && ROLES.has(r.id))
     .sort((a, b) => a.id.localeCompare(b.id));
   const map = roleSvc.MODULE_ROUTE_MAP;
@@ -55,7 +55,7 @@ const ROLES = new Set(["admin", "center_owner", "center_admin", "teacher", "acco
   let changed = 0;
   for (const { r, plan } of plans) {
     if (!plan.add.length) continue;
-    await roleSvc.updatePermissions(r.id, applyVisibleAccess(r.permissions || {}, plan.add), "script:makeAccessVisible");
+    await roleSvc.updatePermissions(r.docId, applyVisibleAccess(r.permissions || {}, plan.add), "script:makeAccessVisible");
     changed++;
   }
   console.log(`\nUpdated ${changed} role document(s).`);

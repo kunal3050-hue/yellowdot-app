@@ -295,15 +295,52 @@ function invalidateCache(roleId, schoolId) {
   _customMeta.delete(`${schoolId}:${roleId}`);
 }
 
+// ── Where a school's roles are stored ─────────────────────────────────────────
+//
+// Every school has its own copy of the built-in roles. A copy lives at
+// roles/{schoolId}__{roleId}. The first school's were written before there was
+// a second one, at roles/{roleId}; they stay there and belong to that school
+// alone. Until this split, those documents answered for EVERY school: one
+// school's edits changed another's access, and only the first could edit them.
+//
+// Outside this file a built-in role is always just "teacher" or "admin", the
+// value held on logins and employees. Custom roles use their own document id.
+
+const _systemRole = (roleId) => SYSTEM_ROLES.find(r => r.roleId === roleId) || null;
+const _ownId      = (roleId, schoolId) => `${schoolId}__${roleId}`;
+
+/** The role id a document stands for: "teacher" for roles/{schoolId}__teacher. */
+function roleIdOf(docId, data = {}) {
+  const prefix = `${data.schoolId}__`;
+  return data.schoolId && docId.startsWith(prefix) ? docId.slice(prefix.length) : docId;
+}
+
+/**
+ * The stored document for a role, or null. With a schoolId, a built-in role
+ * resolves to that school's own copy and never to another school's. Without
+ * one, roleId is a document id (scripts that walk the collection).
+ */
+async function _find(roleId, schoolId) {
+  if (schoolId && _systemRole(roleId)) {
+    const own = await col().doc(_ownId(roleId, schoolId)).get();
+    if (own.exists) return own;
+    const first = await col().doc(roleId).get();
+    return first.exists && first.data().schoolId === schoolId ? first : null;
+  }
+  const snap = await col().doc(roleId).get();
+  return snap.exists ? snap : null;
+}
+
 // ── Internal: fetch role data from Firestore and populate cache ───────────────
 async function _fetchAndCache(roleId, schoolId) {
   const key = _cacheKey(roleId, schoolId);
 
   try {
-    const snap = await col().doc(roleId).get();
-    if (snap.exists) {
-      const doc = snap.data();
-      if (doc.schoolId === schoolId || doc.isSystem) {
+    const snap = await _find(roleId, schoolId);
+    // A school whose copies have not been written yet works on the defaults.
+    const doc = snap ? snap.data() : schoolId && _systemRole(roleId) ? { ..._systemRole(roleId), schoolId } : null;
+    if (doc) {
+      if (doc.schoolId === schoolId) {
         const matrix  = doc.permissions || {};
         // The role document alone decides: what is ticked on Roles &
         // Permissions is exactly what the role gets. STATIC_ROLE_PERMS used to
@@ -398,6 +435,8 @@ const SYSTEM_ROLES = [
       food_menu:         { view: true, create: true, edit: true, delete: true },
       analytics:         { view: true, export: true },
       staff:             { view: true, create: true, edit: true, delete: true },
+      // Employees, departments and designations: a new school adds its staff here.
+      staff_management:  { view: true, create: true, edit: true, delete: true },
       roles_permissions: { view: true, manage: true },
       settings:          { view: true, edit: true },
       cctv:              { view: true, manage: true },
@@ -490,6 +529,8 @@ const SYSTEM_ROLES = [
       food_menu:         { view: true, create: true, edit: true, delete: true },
       analytics:         { view: true, export: true },
       staff:             { view: true, create: true, edit: true, delete: true },
+      // Employees, departments and designations: a new school adds its staff here.
+      staff_management:  { view: true, create: true, edit: true, delete: true },
       roles_permissions: { view: true, manage: true },
       settings:          { view: true, edit: true },
       cctv:              { view: true, manage: true },
@@ -749,14 +790,13 @@ for (const r of SYSTEM_ROLES) r.permissions = withVisibleAccess(r.roleId, r.perm
 
 // ── Seed default roles for a school ──────────────────────────────────────────
 async function seedDefaultRoles(schoolId) {
+  if (!schoolId) throw _validation("A school is required.");
   const batch = db.batch();
   const now   = nowISO();
 
   for (const r of SYSTEM_ROLES) {
-    const ref = col().doc(r.roleId);
-    const snap = await ref.get();
-    if (!snap.exists) {
-      batch.set(ref, {
+    if (!(await _find(r.roleId, schoolId))) {
+      batch.set(col().doc(_ownId(r.roleId, schoolId)), {
         ...r,
         schoolId,
         isActive:   true,
@@ -780,7 +820,7 @@ async function getAll(schoolId) {
     .where("schoolId", "==", schoolId)
     .get();
 
-  const roles = snap.docs.map(d => ({ ...d.data(), roleId: d.id }));
+  const roles = snap.docs.map(d => ({ ...d.data(), roleId: roleIdOf(d.id, d.data()) }));
   roles.sort((a, b) => {
     // System roles first, then alphabetical
     if (a.isSystem !== b.isSystem) return a.isSystem ? -1 : 1;
@@ -789,10 +829,10 @@ async function getAll(schoolId) {
   return roles;
 }
 
-async function getOne(roleId) {
-  const snap = await col().doc(roleId).get();
-  if (!snap.exists) return null;
-  return { ...snap.data(), roleId: snap.id };
+async function getOne(roleId, schoolId) {
+  const snap = await _find(roleId, schoolId);
+  if (!snap) return null;
+  return { ...snap.data(), roleId: roleIdOf(snap.id, snap.data()) };
 }
 
 async function create(data, actorId, schoolId) {
@@ -833,10 +873,10 @@ async function create(data, actorId, schoolId) {
   return doc;
 }
 
-async function update(roleId, data, actorId) {
-  const ref  = col().doc(roleId);
-  const snap = await ref.get();
-  if (!snap.exists) return null;
+async function update(id, data, actorId, forSchool) {
+  const snap = await _find(id, forSchool);
+  if (!snap) return null;
+  const ref = snap.ref, roleId = roleIdOf(snap.id, snap.data());
 
   const patch = { updatedAt: nowISO(), updatedBy: actorId };
 
@@ -872,10 +912,10 @@ async function update(roleId, data, actorId) {
   return { ...snap.data(), ...patch, roleId };
 }
 
-async function updatePermissions(roleId, permissions, actorId) {
-  const ref  = col().doc(roleId);
-  const snap = await ref.get();
-  if (!snap.exists) return null;
+async function updatePermissions(id, permissions, actorId, forSchool) {
+  const snap = await _find(id, forSchool);
+  if (!snap) return null;
+  const ref = snap.ref, roleId = roleIdOf(snap.id, snap.data());
 
   const now   = nowISO();
   const patch = { permissions, updatedAt: now, updatedBy: actorId };
@@ -894,10 +934,10 @@ async function updatePermissions(roleId, permissions, actorId) {
   return { ...snap.data(), ...patch, roleId };
 }
 
-async function remove(roleId, actorId) {
-  const ref  = col().doc(roleId);
-  const snap = await ref.get();
-  if (!snap.exists) return null;
+async function remove(roleId, actorId, forSchool) {
+  const snap = await _find(roleId, forSchool);
+  if (!snap) return null;
+  const ref = snap.ref;
 
   const doc = snap.data();
   if (doc.isSystem) throw new Error("System roles cannot be deleted.");
@@ -1037,6 +1077,7 @@ async function getAuditLogs(roleId, schoolId, limit = 50) {
 module.exports = {
   getAll,
   getOne,
+  roleIdOf,
   create,
   update,
   updatePermissions,
