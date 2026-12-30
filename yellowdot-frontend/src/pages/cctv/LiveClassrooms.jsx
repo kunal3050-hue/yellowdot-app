@@ -1,7 +1,7 @@
 /**
  * LiveClassrooms.jsx — CCTV (/cctv). One box per camera; a camera plays only
  * after its own play button is pressed, never by opening the page. Setting the
- * cameras up is a second screen for the roles that may change them.
+ * cameras up is a second screen for the developer only.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Settings } from "lucide-react";
@@ -82,7 +82,9 @@ export default function LiveClassrooms() {
       {cameras && !count && (
         <EmptyState
           icon="📷" title="No cameras to watch"
-          description={canConfigure ? "Add your first camera to see the classroom here." : "You will see a camera here once one covers your class."}
+          description={canConfigure ? "Add your first camera to see the classroom here." : TEST_ROLES.has(role)
+            ? "No camera is set up for this school yet. KUE BOXS sets cameras up for you."
+            : "Your login cannot watch any camera."}
           action={canConfigure ? { label: "Set up cameras", onClick: () => setSetup(true) } : undefined}
         />
       )}
@@ -94,15 +96,15 @@ export default function LiveClassrooms() {
               key={cam.cameraId} cam={cam} now={now}
               playing={playing.has(cam.cameraId)} onPlay={() => play(cam.cameraId)} onStop={() => stop(cam.cameraId)}
               big={bigId === cam.cameraId} onPick={() => setBigId(id => (id === cam.cameraId ? null : cam.cameraId))}
-              onState={onState} canTest={TEST_ROLES.has(role)}
+              onState={onState} canTest={TEST_ROLES.has(role)} canConfigure={canConfigure}
             />
           ))}
         </ul>
       )}
 
-      {count > 0 && canConfigure && (
+      {count > 0 && (canConfigure || LOG_ROLES.has(role)) && (
         <div className="cv-cards">
-          <ParentViewing />
+          {canConfigure && <ParentViewing />}
           {LOG_ROLES.has(role) && <LastViewed myId={currentUser?.userId || currentUser?.uid} />}
         </div>
       )}
