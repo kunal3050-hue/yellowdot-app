@@ -36,6 +36,7 @@
 
 const { db } = require("../firebaseAdmin");
 const mail   = require("./mailService");
+const { isDemoSchool, DEMO_REASON } = require("./demoSchool");
 const pdf    = require("./billingDocumentPdf");
 const { today } = require("./billingMoney");
 
@@ -253,6 +254,8 @@ async function sendFor(kind, id, { schoolId = SCHOOL_ID, asOf = today() } = {}) 
   // one of the two would see an empty object.
   const billing = require("./billingService");
 
+  if (await isDemoSchool(schoolId)) return { sent: false, skipped: true, reason: DEMO_REASON };
+
   try {
     const doc = kind === "invoice"
       ? await billing.getInvoiceDocument(id, { schoolId })
@@ -338,7 +341,7 @@ async function sendFor(kind, id, { schoolId = SCHOOL_ID, asOf = today() } = {}) 
  * answer that is already no.
  */
 async function isEnabled(kind, schoolId = SCHOOL_ID) {
-  if (mail.unavailableReason()) return false;
+  if (mail.unavailableReason() || await isDemoSchool(schoolId)) return false;
 
   const billing = require("./billingService");
   try {

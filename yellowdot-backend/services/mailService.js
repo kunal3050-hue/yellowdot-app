@@ -109,7 +109,7 @@ function reset() {
 async function sendMail({ to, subject, text, html, attachments = [] } = {}) {
   const recipients = (Array.isArray(to) ? to : [to])
     .map(a => String(a || "").trim())
-    .filter(Boolean);
+    .filter(a => a && !/\.demo$/i.test(a));     // made-up people in sample schools
 
   if (recipients.length === 0) {
     return { sent: false, skipped: true, reason: "No recipient address." };

@@ -540,6 +540,7 @@ async function bankTransferReport({ schoolId = SCHOOL_ID, runId }) {
 }
 
 module.exports = {
+  getStaff: _getStaff,
   // Components
   listComponents, getComponent, createComponent, updateComponent, removeComponent,
   // Structures

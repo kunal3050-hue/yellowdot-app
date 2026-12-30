@@ -152,6 +152,7 @@ const StaffChecklists     = lazy(() => import("./pages/staffChecklists/StaffChec
 const StaffHiring         = lazy(() => import("./pages/staffHiring/StaffHiring"));
 const StaffTraining       = lazy(() => import("./pages/staffTraining/StaffTraining"));
 const JobApply            = lazy(() => import("./pages/public/JobApply"));
+const DemoSchool          = lazy(() => import("./pages/public/DemoSchool"));
 // Phase 4 — Payroll
 const PayrollDashboard    = lazy(() => import("./pages/staff/payroll/PayrollDashboard"));
 const SalaryComponents    = lazy(() => import("./pages/staff/payroll/SalaryComponents"));
@@ -225,6 +226,8 @@ function App() {
             <Route path="/terms"   element={<TermsPage />} />
             {/* A job opening's apply page: the link schools share, no sign-in. */}
             <Route path="/jobs/:openingId" element={<JobApply />} />
+            {/* The sample school shown to prospects; needs its private password. */}
+            <Route path="/demo" element={<DemoSchool />} />
             {/* One-time agreement step; ProtectedRoute sends people here */}
             <Route path="/accept-terms" element={<ProtectedRoute><AcceptTerms /></ProtectedRoute>} />
 

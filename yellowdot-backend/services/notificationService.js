@@ -31,6 +31,7 @@
 const { db } = require("../firebaseAdmin");
 const { getMessaging } = require("firebase-admin/messaging");
 const { webPushMessage, newPushId, isDeadToken, DEAD_TOKEN } = require("./pushMessage");
+const { isDemoSchool } = require("./demoSchool");
 const { FieldValue } = require("firebase-admin/firestore");
 const { render, localise, text } = require("./notificationText");
 const languageSvc = require("./languageService");
@@ -286,7 +287,7 @@ async function forgetToken(parentId, token) {
 // ── Send an FCM push to every device the parent has ──────────────
 async function sendPush(parent, payload, lang = "en") {
   const tokens = tokensOf(parent);
-  if (!tokens.length) return;
+  if (!tokens.length || await isDemoSchool(parent.schoolId)) return;
   const { type, deepLink } = payload;
   const { title, message } = payload.template && lang !== "en"
     ? render(lang, payload.template.key, payload.template.params, payload)

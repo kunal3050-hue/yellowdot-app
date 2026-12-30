@@ -10,6 +10,7 @@
     "dev:local:noseed": "node scripts/dev-local.mjs --no-seed",
     "demo:school": "node scripts/demo-school.mjs",
     "demo:check": "node scripts/demo-school.mjs check",
+    "demo:live": "node scripts/demo-live.mjs",
     "verify:all": "npm --prefix yellowdot-frontend run verify:all"
   }
 }

@@ -2,7 +2,7 @@
  * demo-school.mjs — adds Little Stars Preschool to the running local emulator
  * Usage, while npm run dev:local is running:
  *   npm run demo:school    add (or refresh) the school
- *   npm run demo:check     check that neither demo school can read the other's records
+ *   npm run demo:check     check that neither demo school can read or change the other's records
  * Real credentials are blanked, as in dev-local.mjs, so it cannot reach production.
  */
 import { spawnSync } from "child_process";
@@ -10,7 +10,8 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { status } = spawnSync(process.execPath, [process.argv[2] === "check" ? "scripts/checkSchoolSeparation.js" : "scripts/seedDemoSchool.js"], {
+const CHECK = ["scripts/checkSchoolSeparation.js", "scripts/checkSchoolWrites.js"];
+const run = ([script, ...args]) => spawnSync(process.execPath, [script, ...args], {
   cwd: join(ROOT, "yellowdot-backend"), stdio: "inherit",
   env: {
     ...process.env,
@@ -19,4 +20,8 @@ const { status } = spawnSync(process.execPath, [process.argv[2] === "check" ? "s
     GOOGLE_APPLICATION_CREDENTIALS: "", FIREBASE_SERVICE_ACCOUNT: "",
   },
 });
-process.exit(status ?? 1);
+const [what, file] = process.argv.slice(2);
+const SEED = ["scripts/seedDemoSchool.js"];
+// demo:live uses "export": today's school, written to a file.
+const steps = what === "check" ? CHECK.map(s => [s]) : what === "export" ? [SEED, ["scripts/exportDemoSchool.js", file]] : [SEED];
+for (const step of steps) { const code = run(step).status ?? 1; if (code) process.exit(code); }

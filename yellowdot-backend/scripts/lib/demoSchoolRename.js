@@ -6,8 +6,8 @@ const CENTER_ID = "little-stars-main";
 const WORDS = [
   [/demo-school/g, SCHOOL_ID],
   [/demo-centre-north/g, CENTER_ID],
-  [/@demo\.local/g, "@littlestars.demo"],
-  [/\bdemo-/g, "ls-"],
+  [/@(?!littlestars\.demo)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/g, "@littlestars.demo"],   // no address a real person could have
+  [/(?<![A-Za-z0-9])demo-/g, "ls-"],
   [/(?<![A-Za-z0-9])stu-(\d+)/g, "star-$1"],
   [/(?<![A-Za-z0-9])cls-/g, "room-"],
   [/\bMH ?\d\d ?[A-Z]{1,2} ?(\d{4})\b/g, "VAN $1"],            // no real number plates

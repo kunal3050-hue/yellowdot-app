@@ -152,6 +152,9 @@ async function upsertStaffSalary(req, res) {
       return res.status(404).json({ success: false, error: "Staff salary not found." });
     }
     const { schoolId, tenantId, actorUserId } = _ctx(req);
+    if (!existing && !checkTenantAccess(req, await svc.getStaff(req.params.staffId)).allowed) {
+      return res.status(404).json({ success: false, error: "Staff member not found." });
+    }
     const s = await svc.upsertStaffSalary(req.params.staffId, req.body, { schoolId, tenantId, actorUserId });
     res.json({ success: true, staffSalary: s });
   } catch (err) { _err(res, "PUT /api/staff-salary/:staffId", err); }
