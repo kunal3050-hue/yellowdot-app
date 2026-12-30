@@ -171,9 +171,9 @@
       "message": "स्कूल ने \"नहीं दी गई\" वाली एंट्री वापस ली: {{reason}}"
     },
     "medCancelled": {
-      "title": "💊 स्कूल ने {{medicine}} बंद की",
-      "message": "इस अनुरोध से अब कोई खुराक नहीं दी जाएगी।",
-      "message_reason": "{{reason}}"
+      "title": "💊 {{name|yourChild}} के लिए {{medicine}} बंद की गई",
+      "message": "स्कूल इस अनुरोध से अब कोई खुराक नहीं देगा।",
+      "message_reason": "स्कूल इस अनुरोध से अब कोई खुराक नहीं देगा। कारण: {{reason}}"
     },
     "ptmCreated": {
       "title": "नई PTM: {{title}}",
@@ -570,6 +570,7 @@
     }
   },
   "words": {
+    "yourChild": "आपके बच्चे",
     "aChild": "बच्चा",
     "aParent": "एक अभिभावक",
     "aStaffMember": "एक स्टाफ़ सदस्य"
