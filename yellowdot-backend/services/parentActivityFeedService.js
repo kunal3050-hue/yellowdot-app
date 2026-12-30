@@ -26,6 +26,7 @@ const parentAttendanceSvc  = require("./parentAttendanceService");
 const napService           = require("./napService");
 const fc                   = require("./foodConsumptionService");
 const foodMenuService      = require("./foodMenuService");
+const { schoolToday }      = require("../utils/schoolDate");
 const memoriesService      = require("./memoriesService");
 const journeyService       = require("./journeyService");
 const comms                = require("./communicationService");
@@ -182,9 +183,10 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId, views 
   }
 
   // ── 🍽️ Food Menu (per day, school-scoped) ─────────────────────────
+  const todayHere = schoolToday();
   const menuByDate = {};
   for (const m of menus) {
-    if (!m.date || !m.itemName) continue;
+    if (!m.date || !m.itemName || m.date > todayHere) continue;   // planned ahead: shown on its day
     const o = menuByDate[m.date] || (menuByDate[m.date] = { items: [], meals: new Set(), ts: "" });
     o.items.push(m); o.meals.add(m.mealType);
     const t = pickTs(m.updatedAt, m.createdAt);
@@ -197,7 +199,8 @@ async function getActivityFeed({ schoolId = DEFAULT_SCHOOL_ID, studentId, views 
       title: "Food Menu Updated",
       subtitle: `${o.items.length} item${o.items.length === 1 ? "" : "s"} · ${o.meals.size} meal${o.meals.size === 1 ? "" : "s"}`,
       i18n: { title: [k("menuUpdated")], subtitle: [k("menuItems", { count: o.items.length }), s(" · "), k("menuMeals", { count: o.meals.size })] },
-      date, timestamp: o.ts || noon(date),
+      // A menu written days ahead becomes news on the morning it is for.
+      date, timestamp: [o.ts, new Date(`${date}T00:00:00+05:30`).toISOString()].sort().pop(),
     }));
 
   // ── 😴 Naps (per nap) ─────────────────────────────────────────────
