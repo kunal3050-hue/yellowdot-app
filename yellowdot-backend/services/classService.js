@@ -10,7 +10,9 @@
  * holidays and events match on `students.classId`. So a class keeps both in
  * step: creating or renaming one sets `class` and `classId` on its children,
  * and a rename carries the new name to batches, teacher and room
- * allocations, timetables and their day changes, and consent forms.
+ * allocations, timetables and their day changes, consent forms, cameras, and
+ * the class lists on login and staff records. CCTV access matches on these
+ * names, so a camera left on the old one is closed to the class's parents.
  *
  * Collection
  *   classes/{id}
@@ -169,6 +171,33 @@ async function linkChildren(schoolId, cls, alsoKey = "") {
   return updates.length;
 }
 
+/**
+ * The fields of a record that hold class names as plain text, with the old
+ * name replaced: `lists` are arrays of names, `singles` one name each.
+ * Null when the record does not name the class.
+ */
+function renamedNames(x, cls, oldKey, { lists = [], singles = [] }) {
+  const swap = n => (n && classKey(n) === oldKey ? cls.name : n);
+  const patch = {};
+  for (const f of lists) {
+    if (!Array.isArray(x[f])) continue;
+    const next = x[f].map(swap);
+    if (next.some((n, i) => n !== x[f][i])) patch[f] = next;
+  }
+  for (const f of singles) if (swap(x[f]) !== x[f]) patch[f] = cls.name;
+  return Object.keys(patch).length ? patch : null;
+}
+
+/** A camera names its classes in each time slot as well as in its class list. */
+function renamedCamera(x, cls, oldKey) {
+  const patch = renamedNames(x, cls, oldKey, { lists: ["classrooms"], singles: ["classroom"] }) || {};
+  if (Array.isArray(x.timeline) && x.timeline.some(e => e.classroom && classKey(e.classroom) === oldKey)) {
+    patch.timeline = x.timeline.map(e =>
+      (e.classroom && classKey(e.classroom) === oldKey ? { ...e, classroom: cls.name } : e));
+  }
+  return Object.keys(patch).length ? patch : null;
+}
+
 /** Carry a rename to every record that names the class. */
 async function cascadeRename(schoolId, cls, oldKey) {
   const updates = [];
@@ -190,6 +219,19 @@ async function cascadeRename(schoolId, cls, oldKey) {
     const classNames = [...x.classNames];
     classNames[i] = cls.name;
     updates.push([d.ref, { classNames }]);
+  }
+  // Cameras and the logins that may watch them move in the same commit, so a
+  // teacher is not shut out of a camera that already carries the new name.
+  const named = [
+    ["cameras", renamedCamera],
+    ["users", (x, c, k) => renamedNames(x, c, k, { lists: ["classrooms"] })],
+    ["staff", (x, c, k) => renamedNames(x, c, k, { lists: ["assignedClassrooms"], singles: ["assignedClassroom"] })],
+  ];
+  for (const [c, patchFor] of named) {
+    for (const d of await docsOf(c, schoolId)) {
+      const patch = patchFor(d.data(), cls, oldKey);
+      if (patch) updates.push([d.ref, patch]);
+    }
   }
   await commitUpdates(updates);
   return updates.length;
