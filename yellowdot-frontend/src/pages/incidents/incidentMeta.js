@@ -8,7 +8,7 @@ import { formatTime } from "../../i18n/format";
 import { clock, dayName } from "../../staffMobile/visitorWords";
 import { SCHOOL_TIMEZONE, schoolDaysAgo, schoolToday } from "../../utils/schoolDate";
 
-/** Most common first: the form shows the first few and keeps the rest behind "More". */
+/** Most common first, as the form lists them. */
 export const TYPES = [
   "Minor Fall", "Bump", "Scratch", "Bite Incident", "Injury", "Allergy Reaction",
   "Conflict Between Children", "Medical Incident", "Lost Child Protocol", "Other",

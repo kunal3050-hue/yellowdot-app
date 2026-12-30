@@ -58,12 +58,6 @@
 .ir-options button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; align-items: center; padding: 0 12px; border: none; border-radius: 9px; background: none; color: var(--yd-text); font: 600 14px var(--yd-font); text-align: left; cursor: pointer; }
 .ir-options button:hover, .ir-options button:focus-visible { background: var(--yd-soft); }
 .ir-options p { margin: 0; padding: 12px; color: var(--yd-text-soft); font-size: 14px; }
-.ir-sevs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px; }
-.ir-sevs button { padding: 10px 12px; border: 1px solid var(--yd-border-warm); border-radius: 12px; background: var(--yd-surface); color: var(--yd-charcoal); font: 700 14px var(--yd-font); text-align: left; cursor: pointer; }
-.ir-sevs small { display: block; margin-top: 2px; color: var(--yd-text-soft); font-size: 12px; font-weight: 500; line-height: 1.35; }
-.ir-sevs button[aria-pressed="true"] { border-color: var(--yd-yellow); background: var(--yd-yellow-light); color: #0F172A; box-shadow: inset 0 0 0 1px var(--yd-yellow); }
-.ir-sevs button[aria-pressed="true"] small { color: #475569; }
-.ir-sevs button:focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
 .ir-filled { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 12px; background: var(--yd-bg-sunken); color: var(--yd-text); font-size: 14px; }
 .ir-filled span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ir-filled button { min-height: 44px; padding: 0 10px; border: none; background: none; color: var(--yd-charcoal); font: 700 14px var(--yd-font); text-decoration: underline; cursor: pointer; }
