@@ -1,12 +1,12 @@
 /**
- * LiveClassrooms.jsx — CCTV (/cctv). Opens on the live pictures; setting the
+ * LiveClassrooms.jsx — CCTV (/cctv). One box per camera; a camera plays only
+ * after its own play button is pressed, never by opening the page. Setting the
  * cameras up is a second screen for the roles that may change them.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Settings } from "lucide-react";
 import { Button, EmptyState, PageHeader } from "../../components/ui";
 import { useAuth } from "../../contexts/AuthContext";
-import useIsMobile from "../../hooks/useIsMobile";
 import useNow from "../../hooks/useNow";
 import cctvService from "../../services/cctvService";
 import CameraTile from "./CameraTile";
@@ -18,28 +18,23 @@ import "./cctv.css";
 
 const AWAY_MS = 60_000;
 
-/** True once this tab has been in the background for a minute, so video stops using the school's upload. */
-function useAway() {
-  const [away, setAway] = useState(false);
+/** Runs `onAway` once this tab has been in the background for a minute. */
+function useAway(onAway) {
   useEffect(() => {
     let timer;
     const onChange = () => {
       clearTimeout(timer);
-      if (document.hidden) timer = setTimeout(() => setAway(true), AWAY_MS);
-      else setAway(false);
+      if (document.hidden) timer = setTimeout(onAway, AWAY_MS);
     };
     document.addEventListener("visibilitychange", onChange);
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", onChange); };
-  }, []);
-  return away;
+  }, [onAway]);
 }
 
 export default function LiveClassrooms() {
   const { currentUser } = useAuth();
   const role = currentUser?.role || "";
   const canConfigure = CONFIGURE_ROLES.has(role);
-  const isMobile = useIsMobile();
-  const away = useAway();
   const now = schoolNow(useNow(30_000));
 
   const [cameras, setCameras] = useState(null);
@@ -47,6 +42,7 @@ export default function LiveClassrooms() {
   const [setup, setSetup]     = useState(false);
   const [bigId, setBigId]     = useState(null);
   const [states, setStates]   = useState({});
+  const [playing, setPlaying] = useState(() => new Set());   // cameras whose play button was pressed
 
   const load = useCallback(() => cctvService.getCameras()
     .then(list => { setCameras(Array.isArray(list) ? list : []); setError(""); })
@@ -55,13 +51,17 @@ export default function LiveClassrooms() {
 
   const onState = useCallback((id, s) => setStates(all => (all[id] === s ? all : { ...all, [id]: s })), []);
 
-  // Four pictures start by themselves, one on a phone. The rest wait to be asked.
-  const autoIds = useMemo(() => new Set(
-    (cameras || []).filter(c => c.status === "Active").slice(0, isMobile ? 1 : 4).map(c => c.cameraId)
-  ), [cameras, isMobile]);
+  const play = id => setPlaying(ids => new Set(ids).add(id));
+  const stop = id => {
+    setPlaying(ids => new Set([...ids].filter(x => x !== id)));
+    setBigId(big => (big === id ? null : big));
+  };
+  // Leaving the pictures stops them; coming back never starts them again.
+  const stopAll = useCallback(() => { setPlaying(new Set()); setBigId(null); }, []);
+  useAway(stopAll);
 
   if (setup && canConfigure) {
-    return <SetupCameras cameras={cameras || []} today={now.day} onChanged={load} onBack={() => { setBigId(null); setSetup(false); }} />;
+    return <SetupCameras cameras={cameras || []} today={now.day} onChanged={load} onBack={() => setSetup(false)} />;
   }
 
   const live = (cameras || []).filter(c => states[c.cameraId] === "live").length;
@@ -71,9 +71,9 @@ export default function LiveClassrooms() {
     <div className="cv">
       <PageHeader
         title="Live classrooms"
-        subtitle={count ? `${live} of ${count} ${count === 1 ? "camera" : "cameras"} live` : ""}
+        subtitle={!count ? "" : playing.size ? `${live} of ${count} ${count === 1 ? "camera" : "cameras"} live` : "Press play to watch a camera"}
         actions={canConfigure && count > 0 && (
-          <Button variant="outline" size="sm" leftIcon={<Settings size={14} />} onClick={() => setSetup(true)}>Set up cameras</Button>
+          <Button variant="outline" size="sm" leftIcon={<Settings size={14} />} onClick={() => { stopAll(); setSetup(true); }}>Set up cameras</Button>
         )}
       />
 
@@ -91,7 +91,8 @@ export default function LiveClassrooms() {
         <ul className={`cv-wall${bigId ? " cv-wall--big" : ""}${count === 1 ? " cv-wall--one" : ""}`}>
           {cameras.map(cam => (
             <CameraTile
-              key={cam.cameraId} cam={cam} now={now} away={away} auto={autoIds.has(cam.cameraId)}
+              key={cam.cameraId} cam={cam} now={now}
+              playing={playing.has(cam.cameraId)} onPlay={() => play(cam.cameraId)} onStop={() => stop(cam.cameraId)}
               big={bigId === cam.cameraId} onPick={() => setBigId(id => (id === cam.cameraId ? null : cam.cameraId))}
               onState={onState} canTest={TEST_ROLES.has(role)}
             />
