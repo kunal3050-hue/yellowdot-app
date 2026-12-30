@@ -44,6 +44,7 @@ const rules   = require("../services/schoolRulesService");
 const gate    = require("../services/parentAttendanceService");
 const reports = require("../services/reportCenterService");
 const attendance = require("../services/attendanceService");
+require("../services/napService").undoWindow.ms = 0; // the parent is told once undo has passed
 const { schoolToday } = require("../utils/schoolDate");
 
 const today = schoolToday();
@@ -211,7 +212,7 @@ test("nap alerts follow the nap switch; check-in alerts are always sent", async 
 
   await save("adminA", "parent", { showNapLog: "true", showAttendance: "true" });
   sent.length = 0;
-  const told = await nap();
+  const told = await nap(); await settle();
   await endNap(told.body.napId); await settle();
   assert.deepEqual(sent, [notif.TYPES.NAP_STARTED, notif.TYPES.NAP_ENDED]);
 });
