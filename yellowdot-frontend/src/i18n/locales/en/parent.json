@@ -138,7 +138,7 @@
       "both": "Both",
       "diaper_change": "Diaper Change",
       "toilet_visit": "Toilet Visit",
-      "accident": "Accident",
+      "accident": "Toilet Accident",
       "water_refilled": "Water Refilled"
     },
     "incidentType": {
@@ -708,7 +708,9 @@
     "opensHours": "Live view opens when school starts and closes after dismissal.",
     "opensCheckIn": "Live view opens once {{name}} is checked in at school.",
     "opensNext": "Live view opens again when {{name}} is next checked in.",
-    "autoConnect": "The camera will connect automatically when the next session begins."
+    "autoConnect": "Check again when the next session begins.",
+    "pressPlay": "Press play to watch",
+    "stop": "Stop"
   },
   "notifications": {
     "title": "Notifications",

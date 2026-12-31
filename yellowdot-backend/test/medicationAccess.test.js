@@ -229,6 +229,8 @@ test("only the admin tier stops a request from the staff side", async () => {
   assert.equal(r.body.request.status, "cancelled");
   assert.equal(r.body.request.cancelledBySide, "school");
   assert.equal(sent.at(-1).type, "medication_cancelled");
+  assert.equal(sent.at(-1).title, "💊 Paracetamol stopped for Aarav");
+  assert.equal(sent.at(-1).message, "The school will give no more doses from this request. Reason: Doctor advised");
 });
 
 test("a parent stops their own request and staff are told", async () => {

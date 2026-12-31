@@ -664,11 +664,11 @@ async function seedVisitors() {
 /** Daily Care: hygiene logs, meals and naps for today. */
 async function seedDailyCare(students) {
   const batch = db.batch();
-  const careTypes = ["Diaper Change", "Water Refilled", "Handwash", "Nappy Change"];
+  const careTypes = ["Diaper Change", "Water Refilled", "Toilet Visit", "Urine"];
   students.slice(0, 10).forEach((s, i) => {
     batch.set(db.collection("careLogs").doc(`care-${s.id}-1`), {
       id: `care-${s.id}-1`, studentId: s.id, studentName: s.name,
-      type: pick(careTypes), notes: "", date: TODAY_ISO,
+      class: s.class || "", type: pick(careTypes), notes: "", date: TODAY_ISO, loggedAt: atTime(10, i),
       schoolId: SCHOOL_ID, centerId: CENTER_ID, createdAt: atTime(10, i),
     });
     batch.set(db.collection("foodConsumption").doc(`food-${s.id}-lunch`), {
@@ -699,7 +699,7 @@ async function main() {
   await wipe([
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "enquiryActivity", "enquiryReminders", "roles", "users",
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
-    "lessonPlans", "curriculumActivities", "homeActivities", "homeActivityResponses", "homeActivityPhotos", "homeActivityReminders", "timetables", "timetableChanges", "transportRoutes", "transportTrips", "vaccineSchedules", "vaccineRecords", "vaccineCardPhotos", "growthMeasurements", "vaccineReminderClaims",
+    "lessonPlans", "curriculumActivities", "homeActivities", "homeActivityResponses", "homeActivityPhotos", "homeActivityReminders", "timetables", "timetableChanges", "transportRoutes", "transportTrips", "transportSettings", "vaccineSchedules", "vaccineRecords", "vaccineCardPhotos", "growthMeasurements", "vaccineReminderClaims",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
     "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
     "franchiseOrgs", "franchises", "royaltyStatements", "franchiseCounters", "franchiseAuditLog",

@@ -1,0 +1,82 @@
+/* Consumption Log. The Undo bar, the "Log all" button and the bar that holds
+   them on a phone are the Nap Tracker's (naps.css); this is what they lack. */
+
+.ml { color: var(--yd-text); }
+.ml:not(.ml--phone) { max-width: 1400px; margin: 0 auto; padding-bottom: 90px; /* clears the Undo bar */ }
+.ml .yd-ph { align-items: center; margin-bottom: 8px; }
+.ml .yd-ph-actions { display: flex; align-items: center; gap: 10px; }
+
+/* ── Day and class ────────────────────────────────────────────────────── */
+.ml-day { position: relative; display: flex; align-items: center; border: 1px solid var(--yd-border-warm); border-radius: 12px; background: var(--yd-surface); }
+.ml-day button { display: grid; place-items: center; min-width: 42px; height: 42px; padding: 0; border: none; border-radius: 12px; background: none; color: var(--yd-charcoal); font: 700 14px var(--yd-font); cursor: pointer; }
+.ml-day button:hover:enabled { background: var(--yd-soft); }
+.ml-day button:disabled { opacity: 0.35; cursor: default; }
+.ml-day .ml-date { flex: 1; min-width: 118px; padding: 0 4px; }
+.ml:not(.ml--phone) .pu-chip--class { height: 44px; max-width: 220px; border-color: var(--yd-border-warm); border-radius: 12px; font-size: 14px; font-weight: 700; }
+
+/* ── Meals ────────────────────────────────────────────────────────────── */
+.ml-tabs { display: flex; gap: 32px; border-bottom: 1px solid var(--yd-border); }
+.ml-tabs button { min-height: 46px; margin-bottom: -1px; padding: 8px 0; border: none; border-bottom: 3px solid transparent; background: none; color: var(--yd-text-soft); font: 600 15px var(--yd-font); white-space: nowrap; cursor: pointer; }
+.ml-tabs button:hover { color: var(--yd-charcoal); }
+.ml-tabs button[aria-pressed="true"] { border-bottom-color: var(--yd-yellow); color: var(--yd-charcoal); font-weight: 700; }
+.ml-tabs span { margin-left: 3px; font-variant-numeric: tabular-nums; }
+.ml-tabs .ml-done { display: inline-flex; align-items: center; gap: 3px; color: #047857; }
+.dark .ml-tabs .ml-done { color: #6EE7B7; }
+
+.ml-dish { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 48px; padding: 14px 0 12px; }
+.ml-dish h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--yd-charcoal); overflow-wrap: anywhere; }
+.ml-left { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--yd-charcoal); }
+.ml-all .nt-btn { min-height: 44px; font-size: 14.5px; white-space: nowrap; }
+.ml-all select { max-width: none; min-height: 44px; }
+
+.ml-note { padding: 12px 0; }
+.ml-warn { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--yd-danger-border); border-radius: 12px; background: var(--yd-danger-soft); color: var(--yd-danger); font-size: 14px; font-weight: 600; }
+.ml-warn svg { flex-shrink: 0; }
+.ml-warn span { flex: 1; }
+.ml-warn button, .ml-failed button { min-height: 32px; padding: 0 4px; border: none; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ── Children, down the first column and then the second ──────────────── */
+.ml-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--yd-border-light); }
+@media (min-width: 1100px) {
+  .ml-list { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; }
+}
+.ml-row { display: flex; align-items: center; gap: 12px; min-height: 66px; box-sizing: border-box; padding: 9px 0; border-bottom: 1px solid var(--yd-border-light); }
+.ml-info { flex: 1; min-width: 0; }
+.ml-name { display: block; font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--yd-charcoal); overflow-wrap: anywhere; }
+.ml-allergy { display: flex; align-items: flex-start; gap: 5px; margin-top: 2px; font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--yd-danger); overflow-wrap: anywhere; }
+.ml-allergy svg { flex-shrink: 0; margin-top: 2px; }
+.ml-failed { display: block; font-size: 13px; font-weight: 600; color: var(--yd-danger); }
+
+.ml-amount {
+  flex-shrink: 0; width: 150px; height: 44px; padding: 0 10px; border: 1px solid var(--yd-border-warm); border-radius: 12px;
+  background-color: var(--yd-surface); color: var(--yd-charcoal); font: 700 14.5px var(--yd-font); cursor: pointer;
+}
+.ml-amount--ate { border-color: var(--yd-yellow); background-color: var(--yd-yellow-light); }
+.ml-amount--nil { border-color: #F87171; background-color: #FEF2F2; color: #B91C1C; }
+.ml-amount:disabled { opacity: 0.5; cursor: default; }
+.ml-amount option { background: var(--yd-surface); color: var(--yd-text); font-weight: 500; }
+/* The pale fills have no dark version, and light text vanishes on them. */
+.dark .ml-amount--ate { background-color: rgba(244, 196, 0, 0.16); }
+.dark .ml-amount--nil { background-color: rgba(248, 113, 113, 0.16); color: #FCA5A5; }
+
+.ml :is(button, select, a):focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
+
+/* ── Phone ────────────────────────────────────────────────────────────── */
+.ml--phone { padding-bottom: 170px; /* the last child clears "Log all" and Undo */ }
+.ml-tools { display: flex; gap: 8px; padding: 10px 16px 4px; }
+.ml-tools .ml-day { flex: 1 0 auto; }
+.ml-tools .ml-date { min-width: 92px; }
+.ml-tools .pu-chip { flex: 0 1 auto; min-width: 0; height: 44px; border-radius: 12px; border-color: var(--yd-border-warm); }
+/* Stays put while the children scroll; the offset is the scroll area's padding. */
+.ml--phone .ml-tabs { position: sticky; top: -16px; z-index: 5; gap: 0; justify-content: space-between; padding: 0 8px; overflow-x: auto; scrollbar-width: none; background: var(--yd-surface); }
+@media (min-width: 481px) { .ml--phone .ml-tabs { top: -20px; } }
+.ml--phone .ml-tabs::-webkit-scrollbar { display: none; }
+.ml--phone .ml-tabs button { flex: 1 0 auto; margin-bottom: 0; padding: 8px 6px; font-size: 13px; line-height: 1.35; }
+.ml--phone .ml-tabs span { display: flex; justify-content: center; margin-left: 0; }
+.ml--phone .ml-dish { padding: 10px 16px 6px; min-height: 0; }
+.ml--phone .ml-dish h2 { font-size: 16px; }
+.ml--phone .ml-note { padding: 8px 16px; }
+.ml--phone .ml-warn { margin: 4px 16px 8px; }
+.ml--phone .ml-list { padding: 0 16px; }
+.ml--phone .ml-amount { width: 134px; height: 46px; }
+:root:has(.ml--phone) .yd-toast-container { bottom: calc(var(--yd-dock-space, 0px) + 172px); }

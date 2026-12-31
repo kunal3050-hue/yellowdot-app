@@ -45,7 +45,6 @@ const StudentWizard       = lazy(() => import("./pages/Students/StudentWizard"))
 const StudentProfile      = lazy(() => import("./pages/StudentProfile"));
 
 const StaffNotifications  = lazy(() => import("./pages/StaffNotifications"));
-const MobileCareHygiene   = lazy(() => import("./staffMobile/screens/MobileCareHygiene"));
 const ChildPresence       = lazy(() => import("./pages/ChildPresence"));
 const NapTracker          = lazy(() => import("./pages/NapTracker"));
 const FoodMenu            = lazy(() => import("./pages/FoodMenu"));
@@ -577,7 +576,7 @@ function App() {
               path="/care-hygiene"
               element={
                 <ProtectedRoute routeKey="care-hygiene">
-                  <CareHygieneRoute />
+                  <MainLayout><CareHygiene /></MainLayout>
                 </ProtectedRoute>
               }
             />
@@ -1284,16 +1283,3 @@ function ParentCheckInRoute() {
   return role === "parent" ? <Navigate to="/parent-home" replace /> : <ParentCheckIn />;
 }
 
-// ── Viewport-aware Attendance / Care & Hygiene routes ──────────────────────
-// Staff Home Phase 2 (2026-08-05): first mobile-native destination screens.
-// At mobile widths, render the Staff-mobile-owned screen; otherwise render
-// the existing desktop page (MainLayout + all its current views) completely
-// unchanged. Same useIsMobile() hook the Phase 1 mobile-only RootRedirect
-// gate used before the universal-landing decision removed that use.
-function CareHygieneRoute() {
-  const isMobile = useIsMobile();
-  // Desktop goes through MainLayout like every other screen. It used to render
-  // CareHygiene bare, which is why that page shipped its own <Sidebar> and had
-  // no topbar at all. On a phone MainLayout supplies the app frame instead.
-  return <MainLayout>{isMobile ? <MobileCareHygiene /> : <CareHygiene />}</MainLayout>;
-}

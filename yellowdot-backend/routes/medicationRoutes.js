@@ -154,7 +154,7 @@ router.post("/api/medication/requests/:id/cancel", authorize(...CANCEL_ROLES), a
     notif.notifyAsync(() => notif.fireForStudent(request.studentId, req.user.schoolId, {
       type:     notif.TYPES.MEDICATION_CANCELLED,
       childId:  request.studentId,
-      ...text("medCancelled", { medicine: request.medicineName, reason: request.cancelReason, _variant: request.cancelReason ? "reason" : undefined }),
+      ...text("medCancelled", { medicine: request.medicineName, name: request.studentName, reason: request.cancelReason, _variant: request.cancelReason ? "reason" : undefined }),
       deepLink: "/parent-medication",
     }));
     res.json({ request });

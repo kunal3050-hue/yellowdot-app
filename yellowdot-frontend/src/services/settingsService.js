@@ -55,6 +55,9 @@ export const DEFAULT_SETTINGS = {
     lateAfter:            "09:30",
     minAttendancePercent: "75",
   },
+  care: {
+    everyoneCanCorrect: "false",
+  },
   branding: {
     logoUrl:      "",
     reportHeader: "",

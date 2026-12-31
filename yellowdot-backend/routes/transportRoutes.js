@@ -2,6 +2,7 @@
  * transportRoutes.js — Transport tracking · staff API
  * ──────────────────────────────────────────────────────────────────
  *   GET    /api/transport/meta                      — abilities, children (to assign), today
+ *   PUT    /api/transport/school                    — where the school is { lat, lng } (empty clears it)
  *   GET    /api/transport/routes                    — routes with stops and riders
  *   POST   /api/transport/routes                    — add a route
  *   PUT    /api/transport/routes/:id                — change a route (not while a trip runs)
@@ -54,7 +55,14 @@ router.get("/api/transport/meta", handle("GET transport/meta", async req => ({
   // Only those who assign children need the whole list.
   children: canSetUp(req) ? await svc.listChildren(req.user.schoolId) : [],
   nearStopMeters: svc.NEAR_STOP_METERS,
+  staleMs: svc.STALE_MS,
+  school: await svc.getSchoolPoint(req.user.schoolId),
 })));
+
+router.put("/api/transport/school", handle("PUT transport/school", async req => {
+  need(req, canSetUp(req), "set where the school is");
+  return { school: await svc.setSchoolPoint(req.user.schoolId, req.body || {}, actorOf(req)) };
+}));
 
 router.get("/api/transport/routes", handle("GET transport/routes", async req => ({
   routes: await svc.routesWithNames(req.user.schoolId),
