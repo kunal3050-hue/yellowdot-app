@@ -482,6 +482,15 @@ export const SIDEBAR_GROUPS = [
         desktopOnly: true,
       },
       {
+        // Desktop only, like Discounts & GST.
+        id:          "extra_hours",
+        label:       "Extra Hours",
+        path:        "/extra-hours",
+        routeKey:    ROUTES.EXTRA_HOURS,
+        icon:        "Timer",
+        desktopOnly: true,
+      },
+      {
         // Desktop only, like Expense & Profit. Parents order from the store
         // in their own app (Daily Care → School Store).
         id:          "inventory",

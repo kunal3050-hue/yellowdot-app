@@ -114,6 +114,8 @@ const TYPES = {
   // Home activities
   HOME_ACTIVITIES_SENT:   "home_activities_sent",
   HOME_ACTIVITY_REMINDER: "home_activity_reminder",
+  // Daycare extra hours
+  DAYCARE_EXTRA_HOURS: "daycare_extra_hours",
 };
 
 // ── Priority levels ───────────────────────────────────────────────
@@ -180,6 +182,7 @@ const TYPE_META = {
   [TYPES.VACCINE_CARD_REQUEST]:    { priority: PRIORITY.MEDIUM },
   [TYPES.HOME_ACTIVITIES_SENT]:   { priority: PRIORITY.MEDIUM },
   [TYPES.HOME_ACTIVITY_REMINDER]: { priority: PRIORITY.LOW },
+  [TYPES.DAYCARE_EXTRA_HOURS]: { priority: PRIORITY.MEDIUM },
 };
 
 // Anti-spam: within this window, batch notifications with the same batchKey

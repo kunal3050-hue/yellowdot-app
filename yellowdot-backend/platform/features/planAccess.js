@@ -129,6 +129,11 @@ const ACCESS = {
     routeKeys: ["fee-adjustments"],
     modules: ["fee_adjustments"],
   },
+  EXTRA_HOURS: {
+    paths: ["/api/extra-hours", "/api/parent/extra-hours"],
+    routeKeys: ["extra-hours"],
+    modules: ["extra_hours"],
+  },
   REPORT_CENTER: {
     paths: ["/api/report-center"],
     routeKeys: ["report-center"],

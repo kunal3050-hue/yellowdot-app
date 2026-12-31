@@ -74,6 +74,7 @@ const FEATURES = [
   { key: "STAFF_DEVELOPMENT",  label: "Staff Hiring & Training", stage: "ga", defaultByEnv: ALL,  minPlan: "enterprise" },
   { key: "EXPENSE_PROFIT",     label: "Expense & Profit",    stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
   { key: "FEE_ADJUSTMENTS",    label: "Discounts, Late Fees, Refunds & GST", stage: "ga", defaultByEnv: ALL, minPlan: "enterprise" },
+  { key: "EXTRA_HOURS",        label: "Daycare Extra Hours", stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
   { key: "REPORT_CENTER",      label: "Report Center",       stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
   { key: "HOME_ACTIVITIES",    label: "Home Activities",     stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },
   { key: "INVENTORY",          label: "Inventory & Store",   stage: "ga", defaultByEnv: ALL,      minPlan: "enterprise" },

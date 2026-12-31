@@ -199,6 +199,8 @@ async function seedRoles() {
         reels:          { view: true, create: true, edit: true, delete: true },
         whatsapp_sms:   { view: true, edit: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
+        // Daycare extra hours: the rule, review/waive, billed on the next invoice.
+        extra_hours:       { view: true, edit: true, approve: true, export: true },
       },
     },
     center_owner: {
@@ -231,6 +233,8 @@ async function seedRoles() {
         reels:          { view: true, create: true, edit: true, delete: true },
         whatsapp_sms:   { view: true, edit: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
+        // Daycare extra hours: the rule, review/waive, billed on the next invoice.
+        extra_hours:       { view: true, edit: true, approve: true, export: true },
       },
     },
     center_admin: {
@@ -259,6 +263,8 @@ async function seedRoles() {
         reels:          { view: true, create: true, edit: true, delete: false },
         whatsapp_sms:   { view: true, edit: false },
         fee_adjustments: { view: true, create: true, edit: true, approve: false, export: true },
+        // Daycare extra hours: the rule, review/waive, billed on the next invoice.
+        extra_hours:       { view: true, edit: true, approve: true, export: true },
         documents: { view: true, create: true, delete: false },
       },
     },
@@ -705,6 +711,7 @@ async function main() {
     "franchiseOrgs", "franchises", "royaltyStatements", "franchiseCounters", "franchiseAuditLog",
     "franchiseAuditTemplates", "franchiseAudits", "franchiseFixes", "franchiseCurriculum",
     "jobOpenings", "jobApplicants", "jobApplicantActivity", "trainings", "trainingRecords", "trainingSessions", "staffDevelopmentReminders",
+    "extraHoursCharges", "daycareHours",
   ]);
 
   const students = buildStudents();

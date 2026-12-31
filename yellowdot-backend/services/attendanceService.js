@@ -226,7 +226,11 @@ async function checkOut(entryId) {
   const t   = timeStr();
   const iso = nowISO();
   await ref.update({ checkOut: t, checkOutAt: iso, updatedAt: iso });
-  return { ...docToRecord(snap), checkOut: t, checkOutAt: iso };
+  const out = { ...docToRecord(snap), checkOut: t, checkOutAt: iso };
+  // Daycare extra hours: price this child's day now that it is over.
+  // Fire-and-forget; it never throws into the check-out.
+  require("./extraHoursService").onCheckOut(out);
+  return out;
 }
 
 module.exports = {

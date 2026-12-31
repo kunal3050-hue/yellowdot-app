@@ -173,6 +173,7 @@ const hiringRoutes           = require("./routes/hiringRoutes");
 const trainingRoutes         = require("./routes/trainingRoutes");
 const vaccinationRoutes      = require("./routes/vaccinationRoutes");
 const homeActivityRoutes     = require("./routes/homeActivityRoutes");
+const extraHoursRoutes       = require("./routes/extraHoursRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
@@ -203,6 +204,7 @@ const milestoneScheduler     = require("./services/milestoneScheduler");
 const staffChecklistScheduler = require("./services/staffChecklistScheduler");
 const reelIdeaReminders       = require("./services/reelIdeaReminders");
 const staffDevelopmentReminders = require("./services/staffDevelopmentReminders");
+const extraHoursScheduler    = require("./services/extraHoursScheduler");
 const billingNotifications   = require("./services/billingNotifications");
 const vaccineReminders       = require("./services/vaccineReminders");
 const homeActivityReminders  = require("./services/homeActivityReminders");
@@ -278,6 +280,7 @@ app.use(hiringRoutes);         // /api/hiring/*, /api/public/jobs/* (Staff Hirin
 app.use(trainingRoutes);       // /api/training/*      (Staff Training — my training, managers run it)
 app.use(transportRoutes);      // /api/transport/*     (Transport — routes, trips, live van location)
 app.use(vaccinationRoutes);    // /api/vaccination/*   (Vaccination & growth — schedule, doses, height/weight)
+app.use(extraHoursRoutes);     // /api/extra-hours/*   (Daycare extra hours — rule, review, billing)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)
 app.use(staffRoutes);          // /api/staff/*       (Staff Management — Phase 1)
 app.use(departmentRoutes);     // /api/departments/* (Staff Management — Departments)
@@ -741,6 +744,7 @@ if (require.main === module) {
     reelIdeaReminders.start();
     // Same guard: tests must never send training or interview reminders.
     staffDevelopmentReminders.start();
+    extraHoursScheduler.start();
     billingNotifications.start();
     // Same guard: tests must never push vaccine reminders to parents.
     vaccineReminders.start();

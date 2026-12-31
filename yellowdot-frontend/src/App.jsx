@@ -128,6 +128,7 @@ const Inventory           = lazy(() => import("./pages/inventory/Inventory"));
 const FeeAdjustments      = lazy(() => import("./pages/feeAdjustments/FeeAdjustments"));
 const Families            = lazy(() => import("./pages/families/Families"));
 const FamilyProfile       = lazy(() => import("./pages/families/FamilyProfile"));
+const ExtraHours          = lazy(() => import("./pages/extraHours/ExtraHours"));
 
 // ── Staff Management pages ──────────────────────────────────────────────────
 const StaffDashboard      = lazy(() => import("./pages/staff/StaffDashboard"));
@@ -955,6 +956,15 @@ function App() {
               element={
                 <ProtectedRoute routeKey="families">
                   <MainLayout><FamilyProfile /></MainLayout>
+                </ProtectedRoute>
+              }
+            />
+            {/* Daycare Extra Hours — desktop only. */}
+            <Route
+              path="/extra-hours"
+              element={
+                <ProtectedRoute routeKey="extra-hours">
+                  <MainLayout><ExtraHours /></MainLayout>
                 </ProtectedRoute>
               }
             />

@@ -672,7 +672,7 @@ async function _loadStudent(studentId, schoolId) {
  * A per-fee date can only pull the date EARLIER, never later: a plan cannot
  * push a fee past the school's own due day by setting a later one.
  */
-async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, notes, generatedBy, gstin = "", gstRates = {} }, ctx) {
+async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, notes, generatedBy, gstin = "", gstRates = {}, extraHoursChargeIds = [] }, ctx) {
   const { schoolId, centerId, actorUserId } = ctx;
   const ym     = period.replace("-", "");
   const ref    = invCol().doc();
@@ -682,6 +682,10 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
 
   const doc = await db.runTransaction(async (tx) => {
     const seq = await _nextSeq(tx, seqKey, 4);
+    if (extraHoursChargeIds.length > 0) {
+      const xhLine = lines.find(l => l.source === "extra_hours");
+      await require("./extraHoursService").assertUnbilledInTx(tx, extraHoursChargeIds, xhLine?.amount);
+    }
 
     const computed = _recompute({
       lines, adjustments: [], paidAmount: 0, dueDate: effectiveDue, voided: false, gstRates,
@@ -717,6 +721,11 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
 
     tx.set(seq.ref, { seq: seq.next, schoolId, period: ym, updatedAt: nowISO() }, { merge: true });
     tx.set(ref, invoice);
+    // Daycare extra hours carried on this bill are marked billed in the same
+    // transaction, so a charge can never land on two invoices.
+    if (extraHoursChargeIds.length > 0) {
+      require("./extraHoursService").markBilledInTx(tx, extraHoursChargeIds, invoice);
+    }
     audit.logInTransaction(tx, {
       schoolId, centerId: invoice.centerId, actorUserId,
       action: generatedBy === "plan" ? audit.ACTIONS.INVOICE_GENERATE : audit.ACTIONS.INVOICE_CREATE,
@@ -734,6 +743,29 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
   });
 
   return toInvoice(doc);
+}
+
+/**
+ * _buildInvoice, for a bill that may carry a daycare extra-hours line. If an
+ * admin reviews one of those charges while the run is going, the line is
+ * worked out again; if it keeps changing, the bill goes out without it and the
+ * charges wait for the next one. Null when nothing is left to bill.
+ */
+async function _buildWithExtraHours(args, ctx) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await _buildInvoice(args, ctx); }
+    catch (err) {
+      if (err.code !== "CHARGES_CHANGED") throw err;
+      const id = args.student.studentId;
+      const xh = attempt < 2
+        ? (await require("./extraHoursService").unbilledLines(ctx.schoolId, { before: today(), studentIds: new Set([id]) })).get(id)
+        : null;
+      const lines = args.lines.filter(l => l.source !== "extra_hours");
+      if (xh) lines.push({ ...xh.line });
+      if (lines.length === 0) return null;
+      args = { ...args, lines, extraHoursChargeIds: xh ? xh.chargeIds : [] };
+    }
+  }
 }
 
 /**
@@ -941,6 +973,16 @@ async function generateForPeriod({
 
   const pctx = await _pricingContext(schoolId, { studentDocs: stuSnap.docs });
 
+  // Approved daycare extra hours not yet billed, per child. Added AFTER
+  // pricing so sibling discounts and concessions never reduce them; GST still
+  // applies at the daycare rate.
+  let extraHours = new Map();
+  try {
+    extraHours = await require("./extraHoursService").unbilledLines(schoolId, { before: today() });
+  } catch (err) {
+    console.warn(`[billing] extra hours unavailable for ${period}: ${err.message}`);
+  }
+
   // A void invoice does not count as already billed — voiding one is how a
   // staff member asks for that child's invoice to be raised again.
   const alreadyBilled = new Set(existing.filter(i => !i.voided).map(i => i.studentId));
@@ -982,7 +1024,8 @@ async function generateForPeriod({
     const matching = duePlans
       .map(d => d.plan)
       .filter(p => planApplies(p, cls, studentId));
-    if (matching.length === 0) {
+    const xh = extraHours.get(studentId) || null;
+    if (matching.length === 0 && !xh) {
       unmatched.push({ studentId, studentName: name, class: cls });
       continue;
     }
@@ -995,6 +1038,7 @@ async function generateForPeriod({
       dueDate: p.dueDayOfMonth ? dueDateInPeriod(period, p.dueDayOfMonth) : "",
     }));
     const priced = _priceLines(feeLines, { studentId, period }, pctx);
+    if (xh) priced.lines.push({ ...xh.line });
 
     planned.push({
       student: {
@@ -1005,6 +1049,7 @@ async function generateForPeriod({
       gstin: priced.gstin,
       gstRates: priced.gstRates,
       preview: _previewTotals(priced.lines, priced.gstRates),
+      extraHoursChargeIds: xh ? xh.chargeIds : [],
     });
   }
 
@@ -1058,11 +1103,13 @@ async function generateForPeriod({
 
   const created = [];
   for (const item of planned) {
-    const invoice = await _buildInvoice({
+    const invoice = await _buildWithExtraHours({
       lines: item.lines, student: item.student, period,
       invoiceDate: today(), dueDate: due, notes: "", generatedBy: "plan",
       gstin: item.gstin, gstRates: item.gstRates,
+      extraHoursChargeIds: item.extraHoursChargeIds,
     }, { schoolId, centerId, actorUserId });
+    if (!invoice) continue;
     billingNotif.invoiceRaised(invoice, { schoolId });
 
     created.push({
@@ -1132,8 +1179,14 @@ async function voidInvoice(invoiceId, reason, ctx = {}) {
     updatedAt:  nowISO(),
   };
 
+  // Daycare extra hours on this bill go back to "approved" for the next one.
+  let xhRefs = [];
+  try { xhRefs = await require("./extraHoursService").billedRefsFor(schoolId, snap.id); }
+  catch (err) { console.warn(`[billing] could not read extra hours for ${snap.id}: ${err.message}`); }
+
   await db.runTransaction(async (tx) => {
     tx.update(invCol().doc(snap.id), updates);
+    if (xhRefs.length > 0) require("./extraHoursService").releaseInTx(tx, xhRefs);
     audit.logInTransaction(tx, {
       schoolId, centerId: before.centerId || centerId, actorUserId,
       action: audit.ACTIONS.INVOICE_VOID,

@@ -478,6 +478,10 @@
       "title": "Parent-teacher meeting tomorrow",
       "message": "Your meeting for {{name}} is on {{date}}.",
       "message_time": "Your meeting for {{name}} is on {{date}} at {{time}}."
+    },
+    "extraHours": {
+      "title": "⏰ Extra daycare time",
+      "message": "{{name}} stayed {{minutes}} min outside daycare hours on {{day}}. ₹{{amount}} is waiting for the school's review."
     }
   },
   "values": {

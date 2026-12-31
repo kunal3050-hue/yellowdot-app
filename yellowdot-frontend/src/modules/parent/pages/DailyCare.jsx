@@ -43,6 +43,7 @@ const MODULES = [
   { emoji: "🏡", labelKey: "modules.homeActivities", to: "/parent-home-activities", active: true, feature: "HOME_ACTIVITIES" },
   { emoji: "📊", labelKey: "modules.progress", to: "/parent-reports",     active: true, feature: "ASSESSMENTS" },
   { emoji: "💳", labelKey: "modules.fees", to: "/parent-fees",        active: true, feature: "BILLING" },
+  { emoji: "⏰", labelKey: "modules.extraHours", to: "/parent-extra-hours", active: true, feature: "EXTRA_HOURS" },
   { emoji: "🛍️", labelKey: "modules.store", to: "/parent-store",       active: true, feature: "INVENTORY" },
   { emoji: "💉", labelKey: "modules.health", to: "/parent-health",      active: true, feature: "VACCINATION" },
 ];
