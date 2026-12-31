@@ -4,16 +4,29 @@
  * No sign-in. Shows the trial that was agreed and takes the school's details.
  * The same link then says where things stand, and how to sign in once approved.
  * Opened mostly from WhatsApp on a phone, so one column and large fields.
+ *
+ * The page carries its own look (join.css): it is the first thing a new
+ * school ever sees, so it reads as a welcome, not as an admin form. The three
+ * steps at the top are the whole journey — fill in, we check, sign in — and
+ * the same link moves through them, so a school always knows where it stands.
+ *
+ * The price and the package are deliberately NOT shown here. They are agreed
+ * before the link is sent and are kept on the sign-up record; this page only
+ * repeats the trial dates that the school is ticking the box against.
  */
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button, Input } from "../../components/ui";
 import signups, { signupError } from "../../services/schoolSignupService";
 import { readLogo } from "../../utils/readLogo";
-import { trialDates, trialPrice } from "../../config/trialOffer";
+import { trialDates } from "../../config/trialOffer";
 import { PLATFORM_NAME } from "../../config/environment";
+import "../../styles/join.css";
 
 const BLANK = { schoolName: "", email: "", phone: "", address: "" };
+
+/** The three steps, and which one the school is standing on right now. */
+const STEPS = ["Your details", "We check them", "Sign in"];
+const stepNow = status => (status === "approved" ? 2 : status === "submitted" ? 1 : 0);
 
 export default function JoinSchool() {
   const { token } = useParams();
@@ -36,10 +49,7 @@ export default function JoinSchool() {
     }).catch(e => setFailed(signupError(e, "Could not open this page. Check your internet and try again.")));
   }, [token]);
 
-  const field = (key, label, props = {}) => (
-    <Input label={label} id={`js-${key}`} value={f[key]} style={{ fontSize: 16 }}
-      onChange={e => { const { value } = e.target; setF(x => ({ ...x, [key]: value })); }} {...props} />
-  );
+  const set = key => e => { const { value } = e.target; setF(x => ({ ...x, [key]: value })); };
 
   async function pickLogo(e) {
     const file = e.target.files?.[0];
@@ -60,92 +70,182 @@ export default function JoinSchool() {
     finally { setSending(false); }
   }
 
-  const filling = info?.status === "open" || info?.status === "changes";
+  const status = info?.status;
+  const filling = status === "open" || status === "changes";
+  const stopped = !!failed || status === "closed";
+
   return (
-    <main style={{ minHeight: "100vh", background: "var(--yd-bg)", padding: "28px 16px 56px", fontFamily: "var(--yd-font)", color: "var(--yd-charcoal)" }}>
-      <div style={{ maxWidth: 620, margin: "0 auto" }}>
-        <p style={{ ...muted, fontWeight: 700, margin: "0 0 12px" }}>{PLATFORM_NAME}</p>
+    <main className="jn-page">
+      <div className="jn-wrap">
+        <header className="jn-brand">
+          <img src="/icons/pwa-512x512.png" alt="" draggable={false} />
+          <span>{PLATFORM_NAME}</span>
+        </header>
 
-        {failed ? <Card><h1 style={title}>{failed}</h1></Card>
-          : !info ? <p style={muted}>Loading…</p>
-          : info.status === "closed" ? <Card><h1 style={title}>This link is closed.</h1><p style={text}>Please ask the person who sent it for a new one.</p></Card>
-          : info.status === "submitted" ? (
-            <Card>
-              <h1 style={title}>Thank you. We have your details.</h1>
-              <p style={text}>We will check them and open {info.schoolName}. Come back to this same link to see when it is ready.</p>
-            </Card>
-          ) : info.status === "approved" ? (
-            <Card>
-              <h1 style={title}>{info.schoolName} is ready.</h1>
-              <p style={text}>Sign in with Google, using <strong style={{ wordBreak: "break-all" }}>{info.ownerEmail}</strong>. Any other email will not open your school.</p>
-              <Link to="/login" className="yd-btn yd-btn-primary" style={{ marginTop: 16, textDecoration: "none" }}>Sign in</Link>
-            </Card>
-          ) : null}
+        {!info && !failed && <p className="jn-lead" style={{ textAlign: "center" }}>Loading…</p>}
 
-        {info?.offer && info.status !== "closed" && (
-          <Card>
-            {filling && <h1 style={title}>Set up {info.schoolName}</h1>}
-            <h2 style={{ ...h2, marginTop: 0 }}>Your trial</h2>
-            <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "8px 18px", fontSize: 14.5, lineHeight: 1.5 }}>
-              <Row name="Dates">{trialDates(info.offer)}</Row>
-              <Row name="Price">{trialPrice(info.offer)}</Row>
-              <Row name="Package">{info.offer.packageName}, {info.offer.studentsIncluded} children included</Row>
-              {info.offer.payNote && <Row name="Payment">{info.offer.payNote}</Row>}
-            </dl>
-          </Card>
-        )}
+        {/* ── where this school stands ──────────────────────────────── */}
+        {(info || failed) && (
+          <div className="jn-hero">
+            {failed ? (
+              <>
+                <div className="jn-mark jn-mark--off" aria-hidden="true">!</div>
+                <h1 className="jn-h1">{failed}</h1>
+              </>
+            ) : status === "closed" ? (
+              <>
+                <div className="jn-mark jn-mark--off" aria-hidden="true">×</div>
+                <h1 className="jn-h1">This link is closed</h1>
+                <p className="jn-lead">Please ask the person who sent it for a new one.</p>
+              </>
+            ) : status === "submitted" ? (
+              <>
+                <div className="jn-mark jn-mark--wait" aria-hidden="true">✓</div>
+                <h1 className="jn-h1">Thank you — we have your details</h1>
+                <p className="jn-lead">
+                  We will check them and open <strong>{info.schoolName}</strong>. Come back to this
+                  same link to see when it is ready.
+                </p>
+              </>
+            ) : status === "approved" ? (
+              <>
+                <div className="jn-mark jn-mark--ok" aria-hidden="true">✓</div>
+                <h1 className="jn-h1">{info.schoolName} is ready</h1>
+                <p className="jn-lead">
+                  Sign in with Google, using <strong>{info.ownerEmail}</strong>. Any other email
+                  will not open your school.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="jn-eyebrow">Welcome</p>
+                <h1 className="jn-h1">Set up {info.schoolName}</h1>
+                <p className="jn-lead">
+                  Four details and your logo, and we will open your preschool.
+                  It takes about two minutes.
+                </p>
+              </>
+            )}
 
-        {info?.status === "changes" && (
-          <div role="status" style={{ background: "var(--yd-yellow-light)", border: "1px solid var(--yd-yellow)", borderRadius: 14, padding: "14px 18px", marginBottom: 16, fontSize: 14.5, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
-            <strong>Please change this and send again:</strong>{"\n"}{info.note}
+            {/* The trial that was agreed — the dates the box below is ticked against. */}
+            {!stopped && info?.offer && (
+              <>
+                <p className="jn-chip">
+                  <i aria-hidden="true" />
+                  <span>Your trial&nbsp;&nbsp;<b>{trialDates(info.offer)}</b></span>
+                </p>
+                {info.offer.payNote && <p className="jn-paynote">{info.offer.payNote}</p>}
+              </>
+            )}
+
+            {status === "approved" && <Link to="/login" className="jn-go jn-go--hero">Sign in</Link>}
           </div>
         )}
 
+        {!stopped && info && (
+          <ol className="jn-steps">
+            {STEPS.map((label, i) => (
+              <li key={label} aria-current={i === stepNow(status) ? "step" : undefined}
+                className={`jn-step ${i < stepNow(status) ? "jn-step--done" : i === stepNow(status) ? "jn-step--now" : ""}`}>
+                <b aria-hidden="true">{i < stepNow(status) ? "✓" : i + 1}</b>
+                <span>{label}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {status === "changes" && (
+          <p role="status" className="jn-note jn-note--ask">
+            <b>Please change this and send again</b>{info.note}
+          </p>
+        )}
+
+        {/* ── the form ──────────────────────────────────────────────── */}
         {filling && (
           <form onSubmit={send}>
-            <Card>
-              <h2 style={{ ...h2, marginTop: 0 }}>Your preschool</h2>
-              <div style={grid}>
-                {field("schoolName", "Preschool name", { required: true, maxLength: 100, autoComplete: "organization" })}
-                {field("email", "Email (Gmail)", { required: true, type: "email", maxLength: 120, autoComplete: "email", hint: "You will sign in with this Google account, so please check the spelling." })}
-                {field("phone", "Contact number", { required: true, type: "tel", maxLength: 20, autoComplete: "tel" })}
-                {field("address", "Address", { required: true, maxLength: 400, autoComplete: "street-address" })}
-                <div>
-                  <span id="js-logo-label" className="yd-label" style={{ display: "block", marginBottom: 8 }}>Logo (optional)</span>
-                  <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-                    {logo.show && <img src={logo.show} alt="Your logo" style={{ width: 72, height: 72, objectFit: "contain", background: "#fff", border: "1px solid var(--yd-border)", borderRadius: 12, padding: 6 }} />}
+            <section className="jn-card">
+              <h2>Your preschool</h2>
+              <p>This is what parents and staff will see once you are open.</p>
+
+              <div className="jn-fields">
+                <div className="yd-field">
+                  <label className="yd-label" htmlFor="js-schoolName">Preschool name</label>
+                  <input className="yd-input" id="js-schoolName" value={f.schoolName} onChange={set("schoolName")}
+                    required maxLength={100} autoComplete="organization" />
+                </div>
+
+                <div className="yd-field">
+                  <label className="yd-label" htmlFor="js-email">Email (Gmail)</label>
+                  <input className="yd-input" id="js-email" type="email" value={f.email} onChange={set("email")}
+                    required maxLength={120} autoComplete="email" aria-describedby="js-email-hint" />
+                  <span id="js-email-hint" className="yd-hint-text">
+                    You will sign in with this Google account, so please check the spelling.
+                  </span>
+                </div>
+
+                <div className="yd-field">
+                  <label className="yd-label" htmlFor="js-phone">Contact number</label>
+                  <input className="yd-input" id="js-phone" type="tel" value={f.phone} onChange={set("phone")}
+                    required maxLength={20} autoComplete="tel" />
+                </div>
+
+                <div className="yd-field">
+                  <label className="yd-label" htmlFor="js-address">Address</label>
+                  <textarea className="jn-textarea" id="js-address" rows={2} value={f.address} onChange={set("address")}
+                    required maxLength={400} autoComplete="street-address" />
+                </div>
+
+                <div className="yd-field">
+                  <span id="js-logo-label" className="yd-label">Logo</span>
+                  <div className="jn-logo">
+                    {logo.show
+                      ? <img className="jn-logo-img" src={logo.show} alt="Your logo" />
+                      : (
+                        <button type="button" className="jn-logo-add" aria-describedby="js-logo-label"
+                          onClick={() => logoInput.current.click()}>
+                          <em aria-hidden="true">+</em>
+                          Add logo
+                        </button>
+                      )}
                     <input ref={logoInput} type="file" accept="image/*" hidden onChange={pickLogo} />
-                    <Button type="button" variant="outline" aria-describedby="js-logo-label" onClick={() => logoInput.current.click()}>{logo.show ? "Change logo" : "Add logo"}</Button>
-                    {logo.show && <Button type="button" variant="ghost" onClick={() => setLogo({ show: "", data: "", problem: "" })}>Remove</Button>}
+                    <div className="jn-logo-side">
+                      {logo.show ? (
+                        <>
+                          <button type="button" className="jn-link" onClick={() => logoInput.current.click()}>Change</button>
+                          <button type="button" className="jn-link" onClick={() => setLogo({ show: "", data: "", problem: "" })}>Remove</button>
+                        </>
+                      ) : (
+                        <p className="jn-logo-note">Optional. A PNG or JPG, square if you have one.</p>
+                      )}
+                    </div>
                   </div>
-                  {logo.problem && <p role="alert" style={{ fontSize: 13, color: "var(--yd-danger, #B91C1C)", margin: "8px 0 0" }}>{logo.problem}</p>}
+                  {logo.problem && <p role="alert" className="jn-logo-note" style={{ color: "var(--yd-danger)", marginTop: 10 }}>{logo.problem}</p>}
                 </div>
               </div>
-            </Card>
-            <Card>
-              <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, lineHeight: 1.5, marginBottom: 14 }}>
-                <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18, flex: "none" }} />
-                <span>I agree to the trial dates and price above, and to the <Link to="/terms" target="_blank">Terms</Link> and <Link to="/privacy" target="_blank">Privacy Policy</Link>.</span>
+
+              <div className="jn-rule" />
+
+              <label className="jn-agree">
+                <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />
+                <span>
+                  I agree to the trial dates above, and to the{" "}
+                  <Link to="/terms" target="_blank">Terms</Link> and{" "}
+                  <Link to="/privacy" target="_blank">Privacy Policy</Link>.
+                </span>
               </label>
-              {error && <div role="alert" style={{ background: "var(--yd-danger-bg, #FEF2F2)", color: "var(--yd-danger, #B91C1C)", borderRadius: 10, padding: "10px 14px", fontSize: 14, marginBottom: 14 }}>{error}</div>}
-              <Button type="submit" variant="primary" loading={sending} disabled={!agree}>Send my details</Button>
-            </Card>
+
+              {error && <p role="alert" className="jn-note jn-note--bad">{error}</p>}
+
+              <button type="submit" className="jn-go" disabled={!agree || sending}>
+                {sending && <span className="jn-spin" aria-hidden="true" />}
+                {sending ? "Sending…" : "Send my details"}
+              </button>
+            </section>
           </form>
         )}
+
+        <p className="jn-foot">{PLATFORM_NAME}</p>
       </div>
     </main>
   );
 }
-
-function Card({ children }) {
-  return <section style={{ background: "var(--yd-surface)", border: "1px solid var(--yd-border)", borderRadius: 14, padding: "20px 18px", marginBottom: 16 }}>{children}</section>;
-}
-function Row({ name, children }) {
-  return <><dt style={{ color: "var(--yd-text-muted)" }}>{name}</dt><dd style={{ margin: 0, fontWeight: 600, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{children}</dd></>;
-}
-
-const title = { fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", margin: "0 0 10px" };
-const h2    = { fontSize: 15, fontWeight: 700, margin: "18px 0 12px" };
-const text  = { fontSize: 14.5, lineHeight: 1.65, margin: 0, color: "var(--yd-text-soft)" };
-const muted = { fontSize: 13.5, color: "var(--yd-text-muted)" };
-const grid  = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 };
