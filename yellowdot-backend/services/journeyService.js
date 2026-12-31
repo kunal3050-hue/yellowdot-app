@@ -298,6 +298,37 @@ async function updateEntry(id, data, { schoolId = SCHOOL_ID, actorUserId = "syst
   return { id, ...snap.data(), ...update };
 }
 
+// ── Group upload: edit caption / delete part of it ────────────────────────────
+// A photo/video upload tagged to several children is one entry per child per
+// file, sharing mediaBatchId. The staff page shows it as one card, so its
+// caption and its deletes act on every matching entry at once.
+async function batchEntries(batchId, schoolId) {
+  if (!batchId) throw new Error("batchId is required.");
+  const snap = await col().where("schoolId", "==", schoolId).where("mediaBatchId", "==", batchId).get();
+  if (snap.empty) throw new Error("Upload not found.");
+  return snap.docs;
+}
+
+async function updateMediaBatch(batchId, { caption } = {}, { schoolId = SCHOOL_ID } = {}) {
+  if (typeof caption !== "string") throw new Error("caption is required.");
+  const docs = await batchEntries(batchId, schoolId);
+  const update = { caption: caption.slice(0, 500), updatedAt: nowISO() };
+  await Promise.all(docs.map(d => col().doc(d.id).update(update)));
+  return { updated: docs.length };
+}
+
+/** Delete the whole upload, one file of it (mediaUrl), or one child from it
+ *  (studentId). Both filters together delete that child's copy of that file. */
+async function deleteMediaBatch(batchId, { mediaUrl, studentId } = {}, { schoolId = SCHOOL_ID } = {}) {
+  const docs = (await batchEntries(batchId, schoolId)).filter(d => {
+    const e = d.data();
+    return (!mediaUrl || e.mediaUrl === mediaUrl) && (!studentId || e.studentId === studentId);
+  });
+  if (!docs.length) throw new Error("Upload not found.");
+  await Promise.all(docs.map(d => col().doc(d.id).delete()));
+  return { deleted: docs.length };
+}
+
 // ── Delete ────────────────────────────────────────────────────────────────────
 async function deleteEntry(id, { schoolId = SCHOOL_ID } = {}) {
   const ref  = col().doc(id);
@@ -308,4 +339,4 @@ async function deleteEntry(id, { schoolId = SCHOOL_ID } = {}) {
   return true;
 }
 
-module.exports = { createEntry, createMediaBatch, isJourneyMediaUrl, MEDIA_MAX_FILES, VIDEO_MAX_SECONDS, getForStudent, getForStaff, updateEntry, deleteEntry, VALID_DOMAINS, VALID_ARTWORK_CATEGORIES, VALID_SOURCE_MODULES };
+module.exports = { createEntry, createMediaBatch, updateMediaBatch, deleteMediaBatch, isJourneyMediaUrl, MEDIA_MAX_FILES, VIDEO_MAX_SECONDS, getForStudent, getForStaff, updateEntry, deleteEntry, VALID_DOMAINS, VALID_ARTWORK_CATEGORIES, VALID_SOURCE_MODULES };

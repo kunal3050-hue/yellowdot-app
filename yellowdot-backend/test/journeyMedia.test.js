@@ -133,3 +133,60 @@ test("parents cannot post media", async () => {
   );
   assert.equal(res._status, 403);
 });
+
+// ── Group upload edits (staff page shows one card per upload) ───────────────
+async function call(path, method, params, body, user = { role: "teacher", schoolId: "S1", userId: "T1" }) {
+  const layer = journeyRoutes.stack.find(l => l.route && l.route.path === path && l.route.methods[method]);
+  assert.ok(layer, `${method} ${path} must be registered`);
+  const handles = layer.route.stack.map(l => l.handle).slice(1);
+  const req = { user, body, params, query: {} };
+  const res = mockRes();
+  for (const h of handles) { let next = false; await h(req, res, () => { next = true; }); if (!next) break; }
+  return res;
+}
+async function makeBatch() {
+  const res = await post({
+    students: [{ studentId: "G1" }, { studentId: "G2" }, { studentId: "G3" }],
+    items: [{ kind: "photo", mediaUrl: url("g1.jpg") }, { kind: "photo", mediaUrl: url("g2.jpg") }],
+    caption: "Old",
+  });
+  return res.body.batchId;
+}
+const inBatch = async (batchId) => (await journeySvc.getForStaff({ schoolId: "S1", limit: 5000 })).filter(e => e.mediaBatchId === batchId);
+
+test("caption edit reaches every child's copy of the upload", async () => {
+  const b = await makeBatch();
+  const res = await call("/api/journey/batch/:batchId", "put", { batchId: b }, { caption: "New caption" });
+  assert.equal(res._status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.updated, 6);
+  assert.ok((await inBatch(b)).every(e => e.caption === "New caption"));
+});
+
+test("delete one file, then one child, then the rest", async () => {
+  const b = await makeBatch();
+  const d = (body) => call("/api/journey/batch/:batchId/delete", "post", { batchId: b }, body);
+
+  let res = await d({ mediaUrl: url("g1.jpg") });
+  assert.equal(res.body.deleted, 3);
+  assert.deepEqual([...new Set((await inBatch(b)).map(e => e.mediaUrl))], [url("g2.jpg")]);
+
+  res = await d({ studentId: "G2" });
+  assert.equal(res.body.deleted, 1);
+  assert.deepEqual((await inBatch(b)).map(e => e.studentId).sort(), ["G1", "G3"]);
+
+  res = await d({});
+  assert.equal(res.body.deleted, 2);
+  assert.equal((await inBatch(b)).length, 0);
+
+  res = await d({});
+  assert.equal(res._status, 404);
+});
+
+test("another school cannot touch the upload; parents are refused", async () => {
+  const b = await makeBatch();
+  let res = await call("/api/journey/batch/:batchId/delete", "post", { batchId: b }, {}, { role: "teacher", schoolId: "OTHER", userId: "X" });
+  assert.equal(res._status, 404);
+  res = await call("/api/journey/batch/:batchId", "put", { batchId: b }, { caption: "x" }, { role: "parent", schoolId: "S1", student: { studentId: "G1" } });
+  assert.equal(res._status, 403);
+  assert.equal((await inBatch(b)).length, 6);
+});
