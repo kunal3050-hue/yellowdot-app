@@ -54,6 +54,11 @@ const familyService = {
     return api.delete(fam(familyId, `/students/${enc(studentId)}`)).then(r => r.data);
   },
 
+  /** { [familyId]: { outstanding, overdue } } — 403 NO_FEES_ACCESS for roles that cannot see fees. */
+  dues() {
+    return api.get("/api/families/dues").then(r => r.data.dues || {});
+  },
+
   // ── Suggestions ────────────────────────────────────────────────────
   suggestions() {
     return api.get("/api/families/suggestions").then(r => r.data.suggestions || []);

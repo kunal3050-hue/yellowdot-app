@@ -237,4 +237,35 @@ async function fees(family) {
   };
 }
 
-module.exports = { suggestions, applySuggestion, dismiss, fees, _contactKeys: contactKeys, _phoneKey: phoneKey };
+/**
+ * Money owed per family, for the list: one read of the school's bills, summed
+ * by the family each child belongs to now. Families with nothing open are left
+ * out, so an empty object means nobody owes anything.
+ */
+async function dues(schoolId) {
+  const [invoices, famSnap] = await Promise.all([
+    billing.listInvoices({ schoolId, includeVoid: false }),
+    db.collection("families").where("schoolId", "==", schoolId).get(),
+  ]);
+  const familyOf = new Map();
+  for (const f of famSnap.docs) {
+    for (const id of f.data().studentIds || []) familyOf.set(id, f.data().familyId || f.id);
+  }
+  const today = M.today();
+  const acc = {};
+  for (const i of invoices) {
+    if (!(i.balance > 0)) continue;
+    const fid = familyOf.get(i.studentId);
+    if (!fid) continue;
+    const a = acc[fid] || (acc[fid] = { outstanding: [], overdue: [] });
+    a.outstanding.push(i.balance);
+    if (i.dueDate && i.dueDate < today) a.overdue.push(i.balance);
+  }
+  const out = {};
+  for (const [fid, a] of Object.entries(acc)) {
+    out[fid] = { outstanding: M.sumMoney(a.outstanding), overdue: M.sumMoney(a.overdue) };
+  }
+  return out;
+}
+
+module.exports = { suggestions, applySuggestion, dismiss, fees, dues, _contactKeys: contactKeys, _phoneKey: phoneKey };

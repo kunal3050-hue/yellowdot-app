@@ -125,6 +125,17 @@ router.get("/api/families/search", ...canView, async (req, res) => {
   }
 });
 
+// ── Dues per family, for the list (before /:familyId) ─────────────
+
+router.get("/api/families/dues", ...canView, async (req, res) => {
+  if (!canSeeFees(req.user)) {
+    return res.status(403).json({ success: false, error: "Your role cannot see fees.", code: "NO_FEES_ACCESS" });
+  }
+  try {
+    res.json({ success: true, dues: await insights.dues(req.user.schoolId) });
+  } catch (err) { fail(res, err, "GET /api/families/dues", "Failed to load family dues."); }
+});
+
 // ── Suggestions (before /:familyId, which would match "suggestions") ─
 
 router.get("/api/families/suggestions", ...canView, async (req, res) => {
