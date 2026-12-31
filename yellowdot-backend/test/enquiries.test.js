@@ -219,7 +219,15 @@ test("follow-ups and the funnel numbers", async () => {
   const mineOnly = await call("editor", "GET", "/api/enquiries/follow-ups?mine=1");
   assert.ok([...mineOnly.body.overdue, ...mineOnly.body.dueToday].every(e => e.assignedTo?.id === "e1"));
 
-  const s = await call("viewer", "GET", `/api/enquiries/summary?from=${shift(-60)}`);   // the default, this month, is empty on the 1st
+  // The window is named rather than left to default, because the default is
+  // "this month so far" measured in SCHOOL time (Asia/Kolkata) while createdAt
+  // is stamped in UTC. India is UTC+05:30, so any run between 18:30 and 24:00
+  // UTC has the two naming different days - and across a month boundary,
+  // different months, which is when the default window counts none of the rows
+  // this file just wrote. CI runs in UTC, so it is an evening-run failure, not
+  // only a 1st-of-the-month one. Whether the funnel should read createdAt in
+  // school time is the service's question; this test is about the arithmetic.
+  const s = await call("viewer", "GET", `/api/enquiries/summary?from=${shift(-60)}`);
   assert.equal(s.status, 200);
   assert.equal(s.body.to, TODAY);
   assert.equal(s.body.received, s.body.admitted + s.body.lost + s.body.open);
