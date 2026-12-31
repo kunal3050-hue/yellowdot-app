@@ -36,7 +36,7 @@ const EXTRA_TITLES = [
   ["/pickup-migration", "Pickup Migration", "pickup_migration"],
   ["/qr-management", "QR Badges", "qr_badges"],
   ["/staff-checkout", "Staff Checkout", "staff_checkout"],
-  ["/staff/employees/new", "Add Employee", "add_employee"],
+  ["/staff/employees/new", "Add Staff", "add_employee"],
   ["/staff/leave/apply", "Apply for Leave", "apply_leave"],
   ["/profile", "My Profile", "my_profile"],
   ["/notifications", "Notifications", "notifications"],

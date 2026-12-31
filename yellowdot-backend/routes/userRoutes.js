@@ -20,6 +20,7 @@ const svc      = require("../services/userService");
 const { isDemoSchool, DEMO_REASON } = require("../services/demoSchool");
 const { auth } = require("../firebaseAdmin");
 const { authenticate, authorize, staffOnly } = require("../middleware/authMiddleware");
+const { guardOwnerLogin } = require("../controllers/staffController");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 const accountMail = require("../services/accountMailService");
 
@@ -102,7 +103,7 @@ router.get("/api/users/:userId", authorize(...ADMIN_ROLES), async (req, res) => 
 //   4. Generate password-setup link (non-blocking; logged for now)
 //   5. Return the created user record
 
-router.post("/api/users", authorize(...MANAGE_ROLES), async (req, res) => {
+router.post("/api/users", authorize(...MANAGE_ROLES), guardOwnerLogin, async (req, res) => {
   try {
     const body = req.body || {};
     const {
@@ -211,7 +212,7 @@ router.post("/api/users", authorize(...MANAGE_ROLES), async (req, res) => {
 
 // ── PUT /api/users/:userId ─────────────────────────────────────────
 
-router.put("/api/users/:userId", authorize(...ADMIN_ROLES), async (req, res) => {
+router.put("/api/users/:userId", authorize(...ADMIN_ROLES), guardOwnerLogin, async (req, res) => {
   try {
     const existing = await svc.getOne(req.params.userId);
     if (!existing || !checkTenantAccess(req, existing).allowed) return res.status(404).json({ success: false, error: "User not found." });
@@ -231,7 +232,7 @@ router.put("/api/users/:userId", authorize(...ADMIN_ROLES), async (req, res) => 
 
 // ── DELETE /api/users/:userId  (soft delete) ──────────────────────
 
-router.delete("/api/users/:userId", authorize(...MANAGE_ROLES), async (req, res) => {
+router.delete("/api/users/:userId", authorize(...MANAGE_ROLES), guardOwnerLogin, async (req, res) => {
   try {
     if (req.params.userId === req.user.userId) {
       return res.status(400).json({ success: false, error: "You cannot deactivate your own account." });
@@ -249,7 +250,7 @@ router.delete("/api/users/:userId", authorize(...MANAGE_ROLES), async (req, res)
 
 // ── POST /api/users/:userId/reactivate ────────────────────────────
 
-router.post("/api/users/:userId/reactivate", authorize(...MANAGE_ROLES), async (req, res) => {
+router.post("/api/users/:userId/reactivate", authorize(...MANAGE_ROLES), guardOwnerLogin, async (req, res) => {
   try {
     const existing = await svc.getOne(req.params.userId);
     if (!existing || !checkTenantAccess(req, existing).allowed) return res.status(404).json({ success: false, error: "User not found." });
@@ -282,7 +283,7 @@ router.post("/api/users/:userId/reactivate", authorize(...MANAGE_ROLES), async (
 // error), or the send failed (502). A single "success: true" for all three is
 // how an admin ends up waiting for mail that was never going to arrive.
 
-router.post("/api/users/:userId/reset-password", authorize(...ADMIN_ROLES), async (req, res) => {
+router.post("/api/users/:userId/reset-password", authorize(...ADMIN_ROLES), guardOwnerLogin, async (req, res) => {
   try {
     const user = await svc.getOne(req.params.userId);
     if (!user || !checkTenantAccess(req, user).allowed) return res.status(404).json({ success: false, error: "User not found." });

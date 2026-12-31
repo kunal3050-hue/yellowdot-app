@@ -96,7 +96,7 @@
     "receipt": "Receipt",
     "pickup_migration": "Pickup Migration",
     "qr_badges": "QR Badges",
-    "add_employee": "Add Employee",
+    "add_employee": "Add Staff",
     "apply_leave": "Apply for Leave",
     "my_profile": "My Profile",
     "notifications": "Notifications",
@@ -169,6 +169,8 @@
     "visitorLeft": "Visitor {{name}} left"
   },
   "care": {
+    "addStudent": "Add student",
+    "addStaff": "Add staff",
     "layout": "Module layout",
     "grid": "Grid view",
     "list": "List view",

@@ -22,11 +22,15 @@
  * Grid or list (2026-12-21): a switch beside MODULES shows the same modules as
  * tiles or as compact rows with their area. The choice is kept on this device.
  * A search box filters by name or area.
+ *
+ * Add student / Add staff (2027-01-01): one tap to either form, for whoever may
+ * create that record (centre owner, centre admin). Nobody else sees them.
  */
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, LayoutGrid, List, Search, X } from "lucide-react";
+import { ChevronRight, LayoutGrid, List, Plus, Search, X } from "lucide-react";
 import { colors, spacing, radius, shadows, typography } from "../theme/staffMobile";
+import { useAuth } from "../contexts/AuthContext";
 import { useCareModules } from "../platform/tasks";
 import { CATEGORIES_BY_ID } from "../platform/registry";
 import { NAV_ICONS } from "../config/navIcons";
@@ -71,6 +75,35 @@ function ViewSwitch({ view, onChange }) {
     }}>
       {btn("grid", LayoutGrid, t("care.grid"))}
       {btn("list", List, t("care.list"))}
+    </div>
+  );
+}
+
+const ADD = [
+  { path: "/students/new",        capability: "students.create",         label: "care.addStudent" },
+  { path: "/staff/employees/new", capability: "staff_management.create", label: "care.addStaff" },
+];
+
+/** The add buttons this person may use, side by side; nothing if none. */
+function AddButtons({ onOpen }) {
+  const { t } = useTranslation("staff");
+  const { can } = useAuth();
+  const mine = ADD.filter(a => can(a.capability));
+  if (!mine.length) return null;
+  return (
+    <div style={{ display: "flex", gap: spacing.sm, marginBottom: spacing.md }}>
+      {mine.map(a => (
+        <button key={a.path} type="button" onClick={() => onOpen(a.path)} style={{
+          flex: 1, minWidth: 0, minHeight: 48, padding: `${spacing.sm}px ${spacing.md}px`,
+          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+          borderRadius: radius.md + 4, border: `1px solid ${colors.yellow200}`, background: colors.yellow100,
+          ...typography.body, fontWeight: typography.weight.semibold, color: colors.text.primary,
+          cursor: "pointer", WebkitTapHighlightColor: "transparent",
+        }}>
+          <Plus size={18} strokeWidth={2.2} color={colors.yellow700} style={{ flexShrink: 0 }} />
+          {t(a.label)}
+        </button>
+      ))}
     </div>
   );
 }
@@ -185,6 +218,8 @@ export default function CareFeed() {
       <div style={{ ...typography.h1, color: colors.text.primary, marginBottom: spacing.lg }}>
         {t("nav.care")}
       </div>
+
+      <AddButtons onOpen={navigate} />
 
       {modules.length === 0 ? (
         <div style={{

@@ -240,6 +240,7 @@ async function seedRoles() {
     center_admin: {
       name: "Centre Admin",
       permissions: {
+        staff_management: { view: true, create: true, edit: true, delete: false },
         ...full("students", "attendance", "analytics",
                 "incidents", "care_hygiene", "medication", "parent_chat", "observations", "pickup_auth", "food_menu",
                 "certificates", "billing"),

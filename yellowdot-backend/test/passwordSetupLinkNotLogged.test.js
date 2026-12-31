@@ -101,7 +101,7 @@ test("the reset-password route is still admin-guarded", async () => {
   // anonymous closure — there is no name to check for.
   const layer = findLayer("post", "/api/users/:userId/reset-password");
   assert.ok(layer, "no route layer for the reset-password endpoint");
-  assert.equal(layer.route.stack.length, 2, "expected one guard plus the handler");
+  assert.equal(layer.route.stack.length, 3, "expected the admin guard, the owner-login guard and the handler");
 
   const guard = layer.route.stack[0].handle;
 

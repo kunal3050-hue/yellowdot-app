@@ -182,6 +182,7 @@ export function Field({ label, error, hint, required, children }) {
 export function FormGrid({ cols = 2, children, style = {} }) {
   return (
     <div
+      className="yd-fg"
       style={{
         display:             "grid",
         gridTemplateColumns: `repeat(${cols}, 1fr)`,

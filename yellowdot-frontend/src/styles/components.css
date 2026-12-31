@@ -1670,6 +1670,11 @@
   .yd-stats-grid-4  { grid-template-columns: repeat(2, 1fr); }
   .yd-stats-grid-3  { grid-template-columns: repeat(2, 1fr); }
   .yd-form-grid     { grid-template-columns: 1fr; }
+  /* The staff form on a phone: one field per line, on the page's own background. */
+  .sp-form.yd-shell { background: none; }
+  .sp-form .yd-shell-top:empty { display: none; }
+  .sp-form .yd-shell-content { padding: 0; }
+  .sp-form .yd-fg   { grid-template-columns: minmax(0, 1fr) !important; }
   .yd-form-grid-3   { grid-template-columns: 1fr; }
   .yd-field-full    { grid-column: auto; }
 }
