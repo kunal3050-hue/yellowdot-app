@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Award, Printer, Search } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import useSchoolBranding from "../../hooks/useSchoolBranding";
 import certificateService from "../../services/certificateService";
 import studentService from "../../services/studentService";
 import academicsService from "../../services/academicsService";
@@ -45,6 +46,7 @@ function academicYearStart(dateISO) {
 export default function IssueCertificates() {
   const navigate = useNavigate();
   const { canDo, user } = useAuth();
+  const branding = useSchoolBranding();
   const canIssue = canDo("certificates", "create");
 
   // ── What kind ──
@@ -542,14 +544,22 @@ export default function IssueCertificates() {
         />
         <div style={{ marginTop: 12 }}>
           <div className="yd-cert-stage">
-            <CertificateDocument certificate={previewCertificate} />
+            <CertificateDocument
+              certificate={previewCertificate}
+              schoolName={branding.name}
+              schoolLogoUrl={branding.logoUrl}
+            />
           </div>
         </div>
       </Card>
 
       {/* Issued certificates stay in the print portal so "Print all" prints
           the whole batch as one job, one page per child. */}
-      <CertificatePrintPortal certificates={issued} />
+      <CertificatePrintPortal
+        certificates={issued}
+        schoolName={branding.name}
+        schoolLogoUrl={branding.logoUrl}
+      />
     </PageShell>
   );
 }

@@ -19,6 +19,10 @@
  *     mail server being down must not fail it.
  *   - the PDF renders as a real PDF, and prints amounts as "Rs." rather than
  *     the rupee sign, which pdfkit's built-in Helvetica cannot encode.
+ *   - the mail is FROM the platform but REPLIES reach the school, and the
+ *     school is copied once per document rather than once per parent. A Cc
+ *     inside the per-parent loop would copy a school 1,000 times on a
+ *     500-invoice run, and would be invisible in every other test here.
  */
 
 const test   = require("node:test");
@@ -491,5 +495,191 @@ test("the mail body never carries the other parent's address or a payment link",
     assert.ok(!toDad.html.includes("mum@example.com"));
     assert.ok(!toDad.text.includes("mum@example.com"));
     // Nothing in this product collects card or bank details, and the mail says so.
-    assert.match(toDad.text, /do not reply to this message with card or bank details/i);
+    assert.match(toDad.text, /do not send card or bank details by email/i);
   })));
+
+// ── From the platform, replies to the school ─────────────────────────────────
+
+/**
+ * Give the school a contact address. `getLetterhead` reads it from
+ * `settings/school`, the same place the Settings screen writes it, so this
+ * seeds what a real school would have filled in.
+ */
+function seedSchoolContact(fake, over = {}) {
+  fake.seed("settings", "school", {
+    name: "Yellow Dot", email: "office@yellowdot.example", ...over,
+  });
+}
+
+test("every copy a parent gets replies to the school, not to the platform",
+  () => withFakeDb(async (fake) => withCapturedMail(async (sent) => {
+    seedSchoolContact(fake);
+    const invoice = await seedMailable(fake);
+
+    await billingMail.sendFor("invoice", invoice.invoiceId, { schoolId: CTX.schoolId });
+
+    assert.strictEqual(sent.length, 2);
+    for (const msg of sent) {
+      assert.strictEqual(msg.replyTo, "office@yellowdot.example");
+    }
+  })));
+
+test("the school is copied once per document, not once per parent",
+  () => withFakeDb(async (fake) => withCapturedMail(async (sent) => {
+    seedSchoolContact(fake);
+    const invoice = await seedMailable(fake);
+
+    await billingMail.sendFor("invoice", invoice.invoiceId, { schoolId: CTX.schoolId });
+
+    const copied = sent.filter(m => m.cc);
+    assert.strictEqual(copied.length, 1, "two parents must not mean two copies to the school");
+    assert.strictEqual(copied[0].cc, "office@yellowdot.example");
+  })));
+
+test("the receipt is routed the same way as the invoice",
+  () => withFakeDb(async (fake) => withCapturedMail(async (sent) => {
+    seedSchoolContact(fake);
+    const invoice = await seedMailable(fake);
+    const { payment } = await billing.recordPayment({
+      invoiceId: invoice.invoiceId, amount: 3000, paymentMode: "cash",
+    }, CTX);
+    sent.length = 0;
+
+    await billingMail.sendFor("receipt", payment.paymentId, { schoolId: CTX.schoolId });
+
+    assert.strictEqual(sent.length, 2);
+    assert.ok(sent.every(m => m.replyTo === "office@yellowdot.example"));
+    assert.strictEqual(sent.filter(m => m.cc).length, 1);
+  })));
+
+test("a school with no address on file still gets its mail out, uncopied",
+  () => withFakeDb(async (fake) => withCapturedMail(async (sent) => {
+    // No settings/school document at all — a tenant that never filled it in.
+    const invoice = await seedMailable(fake);
+
+    const result = await billingMail.sendFor("invoice", invoice.invoiceId, {
+      schoolId: CTX.schoolId,
+    });
+
+    assert.strictEqual(result.sent, true, "a missing school address must not stop the bill");
+    assert.strictEqual(sent.length, 2);
+    assert.ok(sent.every(m => !m.cc));
+    assert.ok(sent.every(m => m.replyTo === undefined));
+  })));
+
+test("a school whose address is a parent's own address is not copied twice",
+  () => withFakeDb(async (fake) => withCapturedMail(async (sent) => {
+    seedSchoolContact(fake, { email: "dad@example.com" });
+    const invoice = await seedMailable(fake);
+
+    await billingMail.sendFor("invoice", invoice.invoiceId, { schoolId: CTX.schoolId });
+
+    assert.strictEqual(sent.filter(m => m.cc).length, 0, "already a To: on one of the copies");
+    assert.ok(sent.every(m => m.replyTo === "dad@example.com"));
+  })));
+
+test("a malformed school address is ignored rather than put in a header",
+  () => withFakeDb(async (fake) => withCapturedMail(async (sent) => {
+    seedSchoolContact(fake, { email: "front office" });
+    const invoice = await seedMailable(fake);
+
+    await billingMail.sendFor("invoice", invoice.invoiceId, { schoolId: CTX.schoolId });
+
+    assert.ok(sent.every(m => !m.cc && m.replyTo === undefined));
+  })));
+
+test("the body tells the family a reply reaches the school",
+  () => withFakeDb(async (fake) => withCapturedMail(async (sent) => {
+    seedSchoolContact(fake);
+    const invoice = await seedMailable(fake);
+
+    await billingMail.sendFor("invoice", invoice.invoiceId, { schoolId: CTX.schoolId });
+
+    assert.match(sent[0].text, /A reply to this message goes straight to Yellow Dot\./);
+  })));
+
+// ── The transport's own headers ──────────────────────────────────────────────
+
+/**
+ * Run `fn` with nodemailer replaced, so the message object mailService hands
+ * to SMTP can be inspected. The capture harness above stubs `sendMail` itself,
+ * which is the right seam for the billing tests but skips the header building
+ * entirely — and the header building is where the From/Reply-To split lives.
+ */
+async function withFakeTransport(env, fn) {
+  const nodemailer = require("nodemailer");
+  const savedCreate = nodemailer.createTransport;
+  const savedEnv = {};
+  const vars = {
+    SMTP_HOST: "smtp.test", SMTP_USER: "u", SMTP_PASS: "p",
+    MAIL_FROM: "KUE BOXS Billing <billing@kueboxs.example>",
+    MAIL_REPLY_TO: undefined, FIRESTORE_EMULATOR_HOST: undefined, ...env,
+  };
+  for (const [k, v] of Object.entries(vars)) {
+    savedEnv[k] = process.env[k];
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+
+  let seen = null;
+  nodemailer.createTransport = () => ({
+    sendMail: async (msg) => { seen = msg; return { messageId: "mid" }; },
+  });
+  mailSvc.reset();
+
+  try {
+    await fn(() => seen);
+  } finally {
+    nodemailer.createTransport = savedCreate;
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    mailSvc.reset();
+  }
+}
+
+test("From is the platform's address while Reply-To is the school's", () =>
+  withFakeTransport({}, async (seen) => {
+    const out = await mailSvc.sendMail({
+      to: "dad@example.com",
+      cc: "office@yellowdot.example",
+      replyTo: "office@yellowdot.example",
+      subject: "Fees", text: "body",
+    });
+
+    assert.strictEqual(out.sent, true);
+    assert.strictEqual(seen().from, "KUE BOXS Billing <billing@kueboxs.example>");
+    assert.strictEqual(seen().replyTo, "office@yellowdot.example");
+    assert.strictEqual(seen().cc, "office@yellowdot.example");
+  }));
+
+test("a per-message Reply-To beats the global MAIL_REPLY_TO", () =>
+  withFakeTransport({ MAIL_REPLY_TO: "support@kueboxs.example" }, async (seen) => {
+    await mailSvc.sendMail({
+      to: "dad@example.com", replyTo: "office@yellowdot.example",
+      subject: "Fees", text: "body",
+    });
+    assert.strictEqual(seen().replyTo, "office@yellowdot.example");
+  }));
+
+test("MAIL_REPLY_TO is the fallback when the school has no address", () =>
+  withFakeTransport({ MAIL_REPLY_TO: "support@kueboxs.example" }, async (seen) => {
+    await mailSvc.sendMail({ to: "dad@example.com", subject: "Fees", text: "body" });
+    assert.strictEqual(seen().replyTo, "support@kueboxs.example");
+  }));
+
+test("no Cc header at all when nobody is copied", () =>
+  withFakeTransport({}, async (seen) => {
+    await mailSvc.sendMail({ to: "dad@example.com", subject: "Fees", text: "body" });
+    assert.ok(!("cc" in seen()), "an empty Cc must be absent, not blank");
+  }));
+
+test("several copied addresses share one Cc header", () =>
+  withFakeTransport({}, async (seen) => {
+    await mailSvc.sendMail({
+      to: "dad@example.com", cc: ["office@a.example", "", "  accounts@a.example "],
+      subject: "Fees", text: "body",
+    });
+    assert.strictEqual(seen().cc, "office@a.example, accounts@a.example");
+  }));

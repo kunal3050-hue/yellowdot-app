@@ -65,7 +65,21 @@ export const TEMPLATES = [
     label: "Playful",
     blurb: "Rounded frame and a brighter header. Suits the younger classes.",
   },
+  {
+    value: "sports",
+    label: "Sports Day",
+    blurb: "The school's own sports artwork, with every word still editable.",
+    // Artwork-backed: the decoration is a single A4-landscape image and the
+    // text is drawn live on top, so the wording stays editable. Swapping the
+    // file at this path changes the design without touching any code.
+    artwork: "/certificates/sports-day.png",
+  },
 ];
+
+/** Templates whose decoration is a background image rather than CSS. */
+export const ARTWORK_BY_TEMPLATE = Object.fromEntries(
+  TEMPLATES.filter(t => t.artwork).map(t => [t.value, t.artwork]),
+);
 
 export const TEMPLATE_OPTIONS = TEMPLATES.map(t => ({ value: t.value, label: t.label }));
 
