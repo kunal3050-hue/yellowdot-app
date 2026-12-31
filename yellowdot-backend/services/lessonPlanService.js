@@ -415,6 +415,16 @@ async function ownActivity(id, schoolId, actor, canManage) {
   return doc;
 }
 
+/** Write an activity under a known id unless it is there already. Returns the id. */
+async function addOnce(id, input, { schoolId, actor }) {
+  if ((await activities().doc(id).get()).exists) return id;
+  const existing = await activities().where("schoolId", "==", schoolId).get();
+  if (existing.size >= MAX_ACTIVITIES) throw new LessonPlanError("The activity library is full.", 400, "LIBRARY_FULL");
+  const now = nowISO();
+  await activities().doc(id).set({ ...cleanActivity(input), schoolId, createdAt: now, createdBy: actor.id, createdByName: actor.name, updatedAt: now, updatedBy: actor.id, updatedByName: actor.name });
+  return id;
+}
+
 async function updateActivity(id, input, { schoolId, actor, canManage }) {
   const doc = await ownActivity(id, schoolId, actor, canManage);
   const data = { ...cleanActivity(input || {}), updatedAt: nowISO(), updatedBy: actor.id, updatedByName: actor.name };
@@ -545,9 +555,10 @@ function cleanDays(input, existingDays = {}) {
 
 /**
  * Create or replace the plan for (level, class, period). Year plans need the
- * admin tier; week plans need a class.
+ * admin tier; week plans need a class. A caller that is not a school passes
+ * its own `classes` (a franchise head office plans by age group).
  */
-async function savePlan(input, { schoolId, centerId, actor, canManage }) {
+async function savePlan(input, { schoolId, centerId, actor, canManage, classes }) {
   const level = input?.level;
   if (!LEVELS.includes(level)) throw new LessonPlanError("Choose year, month or week.", 400, "BAD_LEVEL");
   if (level === "year" && !canManage) throw new LessonPlanError("Only the principal or centre admin can change the year plan.", 403, "MANAGE_ONLY");
@@ -556,7 +567,7 @@ async function savePlan(input, { schoolId, centerId, actor, canManage }) {
   if (level === "week" && !classId) throw new LessonPlanError("A week plan is for one class.", 400, "NEEDS_CLASS");
   let cls = null;
   if (classId) {
-    cls = await classById(classId, schoolId);
+    cls = classes ? classes.find(c => c.id === classId) : await classById(classId, schoolId);
     if (!cls) throw new LessonPlanError("Class not found.", 404, "BAD_CLASS");
   }
 
@@ -707,7 +718,8 @@ module.exports = {
   LEVELS, DAYS, DAY_LABELS, LEARNING_AREAS, AGE_GROUPS, STARTER_ACTIVITIES, MAX_ITEMS_PER_DAY,
   weekStart, academicYearOf, monthsOfYear, currentPeriods, cleanPeriod, planId, dayKeyOf, addDays,
   listClasses, childById, childrenOfClass,
-  listActivities, findActivity, createActivity, updateActivity, removeActivity,
+  isBuiltIn: id => !!STARTER_BY_ID[id],
+  listActivities, findActivity, createActivity, addOnce, updateActivity, removeActivity,
   listPlans, getPlan, framingFor, savePlan, removePlan, markDone, setShared, copyWeek,
   forParent,
 };

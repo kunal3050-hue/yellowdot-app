@@ -2,12 +2,18 @@
  * foodConsumptionController.js — Firestore-backed
  *
  * GET  /api/food-consumption?date=&class=  — read entries with filters
+ * GET  /api/food-consumption/allergies     — { studentId: allergy text } for the serving list
+ * GET  /api/food-consumption/present?date= — ids of the children who came that day
  * POST /api/food-consumption               — upsert a consumption entry
  * PUT  /api/food-consumption               — alias for POST (same upsert)
  * DELETE /api/food-consumption?date=&studentId=&mealType= — clear one entry
  */
 
 const svc   = require("../services/foodConsumptionService");
+const studentSvc = require("../services/studentService");
+const medicalSvc = require("../services/studentMedicalService");
+const attendance = require("../services/attendanceService");
+const { schoolToday } = require("../utils/schoolDate");
 const notif = require("../services/notificationService");
 const { text } = require("../services/notificationText");
 
@@ -45,6 +51,59 @@ async function getConsumption(req, res) {
     logErr("GET /api/food-consumption", e);
     res.status(500).json({ error: "Failed to fetch consumption data.", details: e.message });
   }
+}
+
+// ── GET /api/food-consumption/allergies ───────────────────────────
+
+async function getAllergies(req, res) {
+  try {
+    const { schoolId } = resolveCtx(req);
+    const students = await studentSvc.getAll({ schoolId, centerId: centreScope(req) });
+    const allergies = await medicalSvc.allergiesFor(students.map(s => s.studentId));
+    res.json({ success: true, allergies });
+  } catch (e) {
+    logErr("GET /api/food-consumption/allergies", e);
+    res.status(500).json({ success: false, error: "Could not load allergies." });
+  }
+}
+
+// ── GET /api/food-consumption/present?date= ───────────────────────
+// Everyone who came, not only those still here: breakfast is often written up
+// after a child has gone home, and past days can be corrected.
+
+async function getPresent(req, res) {
+  try {
+    const { schoolId } = resolveCtx(req);
+    const { entries } = await attendance.getAttendance({ date: String(req.query.date || schoolToday()), schoolId });
+    const came = entries.filter(r => ["Present", "Late"].includes(r.status));
+    res.json({ studentIds: came.map(r => r.studentId) });
+  } catch (e) {
+    logErr("GET /api/food-consumption/present", e);
+    res.status(500).json({ success: false, error: "Could not load who came to school." });
+  }
+}
+
+// The parent hears once staff have had time to undo, and only what is still
+// recorded then. A later save of the same entry has its own timer.
+function tellParentLater(saved) {
+  setTimeout(() => notif.notifyAsync(async () => {
+    const entry = await svc.currentEntry(saved.entryId);
+    if (!entry || entry.updatedAt !== saved.updatedAt) return;
+    const amount = Number(entry.quantity) > 0 ? `${entry.quantity}${entry.unit ? " " + entry.unit : ""}` : "";
+    const told   = `${entry.status} ${amount}`.trim();
+    if (told === entry.told) return;   // changed and changed back
+    const name = entry.studentName || entry.studentId;
+    const meal = entry.mealType || "Meal";
+    await notif.fireForStudent(entry.studentId, entry.schoolId, {
+      type:     notif.TYPES.FOOD_CONSUMPTION,
+      childId:  entry.studentId,
+      ...(entry.status === "Ate" && amount
+        ? text("mealAmount", { name, meal, amount })
+        : text("mealStatus", { name, meal, status: entry.status })),
+      deepLink: "/parent-daily-care",
+    });
+    await svc.markTold(entry.entryId, told);
+  }), svc.tellAfter.ms).unref();
 }
 
 // ── POST /api/food-consumption ────────────────────────────────────
@@ -91,18 +150,7 @@ async function saveConsumption(req, res) {
       { schoolId, centerId, actorUserId }
     );
 
-    const pct    = Number(entry.quantity) > 0 ? `${entry.quantity}${entry.unit ? " " + entry.unit : ""}` : "";
-    const name   = entry.studentName || entry.studentId;
-    const meal   = entry.mealType || "Meal";
-
-    notif.notifyAsync(() => notif.fireForStudent(entry.studentId, entry.schoolId || schoolId, {
-      type:     notif.TYPES.FOOD_CONSUMPTION,
-      childId:  entry.studentId,
-      ...(entry.status === "Ate" && pct
-        ? text("mealAmount", { name, meal, amount: pct })
-        : text("mealStatus", { name, meal, status: entry.status })),
-      deepLink: "/parent-daily-care",
-    }));
+    tellParentLater(entry);
 
     res.json({ success: true, message: "Consumption saved.", entryId: entry.entryId, entry });
   } catch (e) {
@@ -132,4 +180,4 @@ async function clearConsumption(req, res) {
   }
 }
 
-module.exports = { getConsumption, saveConsumption, updateConsumption, clearConsumption };
+module.exports = { getConsumption, getAllergies, getPresent, saveConsumption, updateConsumption, clearConsumption };

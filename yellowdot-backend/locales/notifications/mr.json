@@ -171,9 +171,9 @@
       "message": "शाळेने \"दिले नाही\" ही नोंद मागे घेतली: {{reason}}"
     },
     "medCancelled": {
-      "title": "💊 शाळेने {{medicine}} थांबवले",
-      "message": "या विनंतीनुसार आता कोणताही डोस दिला जाणार नाही.",
-      "message_reason": "{{reason}}"
+      "title": "💊 {{medicine}} थांबवले: {{name|yourChild}}",
+      "message": "शाळा या विनंतीनुसार आता कोणताही डोस देणार नाही.",
+      "message_reason": "शाळा या विनंतीनुसार आता कोणताही डोस देणार नाही. कारण: {{reason}}"
     },
     "ptmCreated": {
       "title": "नवीन PTM: {{title}}",
@@ -251,6 +251,15 @@
       "message_one": "{{who}} आणखी {{count}} व्यक्तीसोबत रिसेप्शनवर आहेत: {{purpose}}",
       "message_other": "{{who}} आणखी {{count}} लोकांसोबत रिसेप्शनवर आहेत: {{purpose}}"
     },
+    "staffVisitorRemarks": {
+      "title": "भेट कशी झाली?",
+      "message": "{{who}} गेले आहेत ({{purpose}}). भेट बंद करण्यासाठी तुमचा अभिप्राय जोडा."
+    },
+    "staffVisitorRemarksReminder": {
+      "title_one": "1 भेटीवर तुमचा अभिप्राय बाकी आहे",
+      "title_other": "{{count}} भेटींवर तुमचा अभिप्राय बाकी आहे",
+      "message": "बंद करण्यासाठी अभिप्राय जोडा: {{names}}"
+    },
     "staffEnquiryFollowUps": {
       "title_one": "आज 1 चौकशीचा पाठपुरावा करायचा आहे",
       "title_other": "आज {{count}} चौकशींचा पाठपुरावा करायचा आहे",
@@ -324,6 +333,59 @@
       "title_other": "{{count}} चेकलिस्ट पूर्ण झाल्या नाहीत",
       "message": "{{lists}}."
     },
+    "staffJobApplication": {
+      "title": "नवीन अर्ज: {{job}}",
+      "message": "{{name}} यांनी अर्ज केला आहे."
+    },
+    "staffInterviewSet": {
+      "title": "{{date}} रोजी {{time}} वाजता मुलाखत",
+      "message": "तुम्हाला {{job}} साठी {{name}} यांची मुलाखत घ्यायची आहे.",
+      "message_place": "तुम्हाला {{job}} साठी {{name}} यांची मुलाखत घ्यायची आहे. ठिकाण: {{place}}."
+    },
+    "staffInterviewToday": {
+      "title": "आज {{time}} वाजता मुलाखत",
+      "message": "{{name}}, {{job}} साठी.",
+      "message_place": "{{name}}, {{job}} साठी. ठिकाण: {{place}}."
+    },
+    "staffTrainingSentIn": {
+      "title": "प्रशिक्षण तपासा: {{name}}",
+      "message": "{{name}} यांनी {{training}} पाठवले आहे. तपासल्यावरच ते धरले जाईल."
+    },
+    "staffTrainingConfirmed": {
+      "title": "प्रशिक्षण मान्य झाले",
+      "message": "{{training}} तुमच्या नोंदीत जोडले आहे."
+    },
+    "staffTrainingSentBack": {
+      "title": "कृपया पाहा: {{training}}",
+      "message": "ऑफिसने हे परत पाठवले: {{reason}}"
+    },
+    "staffTrainingExpiring": {
+      "title": "लवकर नूतनीकरण करा: {{training}}",
+      "message": "याची मुदत {{date}} रोजी संपेल."
+    },
+    "staffTrainingExpired": {
+      "title": "मुदत संपली: {{training}}",
+      "message": "याची मुदत {{date}} रोजी संपली. कृपया पुन्हा करा."
+    },
+    "staffTrainingInvited": {
+      "title": "प्रशिक्षण: {{training}}",
+      "message": "{{date}} रोजी {{time}} वाजता.",
+      "message_place": "{{date}} रोजी {{time}} वाजता. ठिकाण: {{place}}."
+    },
+    "staffTrainingTomorrow": {
+      "title": "उद्या प्रशिक्षण: {{training}}",
+      "message": "{{date}}, {{time}} वाजता.",
+      "message_place": "{{date}}, {{time}} वाजता. ठिकाण: {{place}}."
+    },
+    "staffTrainingCancelled": {
+      "title": "प्रशिक्षण रद्द: {{training}}",
+      "message": "{{date}} रोजी {{time}} वाजताचे प्रशिक्षण होणार नाही.",
+      "message_place": "{{date}} रोजी {{time}} वाजताचे प्रशिक्षण ({{place}}) होणार नाही."
+    },
+    "staffTrainingWeekly": {
+      "title": "या आठवड्यातील कर्मचारी प्रशिक्षण",
+      "message": "बाकी किंवा मुदत संपलेले: {{lacking}}. लवकर मुदत संपणारे: {{expiring}}."
+    },
     "transportBoarded": {
       "title": "🚌 {{name}} व्हॅनमध्ये बसले",
       "message": "{{name}} {{time}} वाजता {{stop}} येथे व्हॅनमध्ये बसले."
@@ -349,6 +411,74 @@
       "message_one": "{{parent|aParent}} यांनी 1 वस्तू ऑर्डर केली ({{items}}), {{total}}. पैसे ऑफिसमध्ये भरले जातील.",
       "message_other": "{{parent|aParent}} यांनी {{count}} वस्तू ऑर्डर केल्या ({{items}}), {{total}}. पैसे ऑफिसमध्ये भरले जातील."
     },
+    "vaccineSoon": {
+      "title_one": "💉 {{name}} ची {{vaccines}} लस लवकरच",
+      "title_other": "💉 {{name}} च्या {{count}} लसी लवकरच",
+      "message": "{{dueDate}} रोजी: {{vaccines}}. लस दिल्यानंतर ती नोंदवा."
+    },
+    "vaccineDue": {
+      "title_one": "💉 {{name}} ची {{vaccines}} लस आता द्यायची आहे",
+      "title_other": "💉 {{name}} च्या {{count}} लसी आता द्यायच्या आहेत",
+      "message": "{{vaccines}}. लस दिल्यावर ती नोंदवा आणि कार्डचा फोटो जोडा."
+    },
+    "vaccineOverdue": {
+      "title_one": "💉 {{name}} ची {{vaccines}} लस राहिली आहे",
+      "title_other": "💉 {{name}} च्या {{count}} लसी राहिल्या आहेत",
+      "message": "{{vaccines}}. आधीच दिली असल्यास नोंदवा, म्हणजे शाळा नोंद अद्ययावत करेल."
+    },
+    "vaccineReturned": {
+      "title": "💉 कृपया {{name}} ची {{vaccine}} तपासा",
+      "message": "शाळा याची खात्री करू शकली नाही: {{reason}}"
+    },
+    "vaccineCardAsk": {
+      "title": "💉 कृपया {{name}} चे लसीकरण कार्ड भरा",
+      "message": "लसी आणि वाढ उघडा आणि कार्डवरील लसींवर खूण करा. साधारण एक मिनिट लागतो."
+    },
+    "staffFranchiseAudit": {
+      "title": "मुख्य कार्यालयाकडून नवीन ऑडिट",
+      "message_one": "तुमचा स्कोअर {{score}}% आहे. 1 गोष्ट दुरुस्त करायची आहे. पाहण्यासाठी My Franchise उघडा.",
+      "message_other": "तुमचा स्कोअर {{score}}% आहे. {{count}} गोष्टी दुरुस्त करायच्या आहेत. पाहण्यासाठी My Franchise उघडा.",
+      "message_clear": "तुमचा स्कोअर {{score}}% आहे. काहीही दुरुस्त करायची गरज नाही."
+    },
+    "staffFranchiseFixReturned": {
+      "title": "मुख्य कार्यालयाने एक दुरुस्ती परत पाठवली",
+      "message": "“{{title}}” यावर अजून काम बाकी आहे. कृपया {{dueDate}} पर्यंत दुरुस्त करा."
+    },
+    "staffFranchisePlanSent": {
+      "title": "मुख्य कार्यालयाकडून नवीन",
+      "message": "“{{title}}” आले आहे. वापरण्यासाठी संगणकावर Lesson Plans उघडा.",
+      "message_untitled": "एक नवीन योजना आली आहे. वापरण्यासाठी संगणकावर Lesson Plans उघडा."
+    },
+    "staffReelIdeaEvent": {
+      "title": "{{title}} ची रील बनवा",
+      "message_one": "चाइल्ड जर्नीमध्ये पालकांच्या संमतीचा 1 फोटो तयार आहे. एका मिनिटात रील बनवण्यासाठी टॅप करा.",
+      "message_other": "चाइल्ड जर्नीमध्ये पालकांच्या संमतीचे {{count}} फोटो तयार आहेत. एका मिनिटात रील बनवण्यासाठी टॅप करा."
+    },
+    "staffReelIdeaWeek": {
+      "title": "या आठवड्याची एक सुंदर रील बनवा",
+      "message_one": "या आठवड्याचा 1 फोटो पालकांच्या संमतीसह तयार आहे. रील बनवण्यासाठी टॅप करा.",
+      "message_other": "या आठवड्याचे {{count}} फोटो आणि व्हिडिओ पालकांच्या संमतीसह तयार आहेत. रील बनवण्यासाठी टॅप करा."
+    },
+    "homeActivitiesSent": {
+      "title_one": "🏡 {{name}} साठी घरची एक नवीन कृती",
+      "title_other": "🏡 {{name}} साठी घरच्या {{count}} कृती",
+      "message": "या आठवड्यात घरी एकत्र करण्यासारख्या सोप्या गोष्टी. पाहण्यासाठी टॅप करा."
+    },
+    "homeActivityReminder": {
+      "title": "🏡 या शनिवार-रविवारी {{name}} सोबत काहीतरी करून पाहा",
+      "message_one": "शाळेकडून आलेली 1 कृती बाकी आहे. एकत्र घालवलेली दहा मिनिटेही पुरेशी आहेत.",
+      "message_other": "शाळेकडून आलेल्या {{count}} कृती बाकी आहेत. कोणतीही एक निवडा; एकत्र घालवलेली दहा मिनिटेही पुरेशी आहेत."
+    },
+    "eventReminder": {
+      "title": "उद्या: {{title}}",
+      "message": "{{title}} {{date}} रोजी आहे.",
+      "message_time": "{{title}} {{date}} रोजी {{time}} वाजता आहे."
+    },
+    "ptmReminder": {
+      "title": "उद्या पालक-शिक्षक सभा आहे",
+      "message": "{{name}} साठी तुमची भेट {{date}} रोजी आहे.",
+      "message_time": "{{name}} साठी तुमची भेट {{date}} रोजी {{time}} वाजता आहे."
+    },
     "extraHours": {
       "title": "⏰ डेकेअरमध्ये जादा वेळ",
       "message": "{{name}} {{day}} रोजी डेकेअरच्या वेळेपेक्षा {{minutes}} मिनिटे जास्त थांबले. ₹{{amount}} शाळेच्या पुनरावलोकनासाठी प्रलंबित आहे."
@@ -361,7 +491,7 @@
       "both": "दोन्ही",
       "diaper_change": "डायपर बदलला",
       "toilet_visit": "शौचालयात गेले",
-      "accident": "अपघात",
+      "accident": "कपड्यांत झाले",
       "water_refilled": "पाणी भरले"
     },
     "meal": {
@@ -448,6 +578,7 @@
     }
   },
   "words": {
+    "yourChild": "तुमचे मूल",
     "aChild": "मूल",
     "aParent": "एक पालक",
     "aStaffMember": "एक स्टाफ सदस्य"

@@ -71,6 +71,35 @@ export function pushPermission() {
 }
 
 /**
+ * Makes the next getToken() start from nothing: no push subscription, no cached
+ * token, a new Firebase installation. Each step is best-effort. The subscription
+ * is dropped first and on its own, because deleteToken() gives up before that
+ * step when FCM no longer knows the token.
+ */
+async function forgetRegistration(messaging, swRegistration) {
+  try { await (await swRegistration.pushManager.getSubscription())?.unsubscribe(); } catch (e) { console.warn("[FCM] unsubscribe cleanup:", e?.message); }
+  try { await deleteToken(messaging); } catch (e) { console.warn("[FCM] deleteToken cleanup:", e?.message); }
+  try { await deleteInstallations(getInstallations(app)); } catch (e) { console.warn("[FCM] deleteInstallations cleanup:", e?.message); }
+}
+
+/**
+ * Stores a device from obtainPushToken() with the backend: `save(token)` posts
+ * it and resolves to the reply. FCM can cancel a token while the SDK still has
+ * it cached, and the SDK then returns that dead token for up to a week. The
+ * backend checks, and answers { expired: true }; the device is then registered
+ * from scratch and saved once more. Resolves to the device stored, or null.
+ */
+export async function saveDevice(device, save) {
+  if (!(await save(device.token))?.expired) return device;
+  console.warn("[pushDevice] This device's registration had expired; making a new one.");
+  const swRegistration = await navigator.serviceWorker.ready;
+  await forgetRegistration(device.messaging, swRegistration);
+  const token = await getToken(device.messaging, { serviceWorkerRegistration: swRegistration });
+  if (!token || (await save(token))?.expired) return null;
+  return { ...device, token };
+}
+
+/**
  * Resolves to { token, messaging }, or null when this browser cannot get pushes.
  * With prompt: true it may ask for permission, so call it straight from a tap:
  * nothing is awaited before the question, or Safari would no longer count it
@@ -132,8 +161,7 @@ export async function obtainPushToken({ prompt = false } = {}) {
         return null;
       }
       console.warn("[FCM] getToken() 401 — clearing stale Firebase Installation cache and retrying once.");
-      try { await deleteToken(messaging); } catch (e) { console.warn("[FCM] deleteToken cleanup:", e?.message); }
-      try { await deleteInstallations(getInstallations(app)); } catch (e) { console.warn("[FCM] deleteInstallations cleanup:", e?.message); }
+      await forgetRegistration(messaging, swRegistration);
       try {
         token = await getToken(messaging, { serviceWorkerRegistration: swRegistration });
         console.log("[FCM] Recovered after cache clear ✅");

@@ -198,7 +198,7 @@ function ClassDrawer({ cls, existingCodes, onSave, onClose }) {
               {renaming && (
                 <div style={{ fontSize: 12, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "8px 10px", lineHeight: 1.5 }}>
                   Renaming also renames this class for its {cls.students} {cls.students === 1 ? "child" : "children"} and
-                  on its batches, teacher and room allocations and timetable.
+                  on its batches, teacher and room allocations, timetable and cameras.
                 </div>
               )}
 

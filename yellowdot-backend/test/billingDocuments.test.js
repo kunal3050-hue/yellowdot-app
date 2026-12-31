@@ -93,6 +93,6 @@ test("invoice and receipt build their letterhead from the same helper", () => {
     "the logo is no longer normalised, so a Drive share link will print nothing");
   assert.match(src, /name:\s*pick\(settings\?\.schoolName,/,
     "billing settings' schoolName is no longer first in the name chain");
-  assert.match(src, /settingsSvc\.getAllSettings\(\)/,
+  assert.match(src, /settingsSvc\.getAllSettings\(schoolId\)/,
     "the letterhead no longer reads the school's own settings at all");
 });

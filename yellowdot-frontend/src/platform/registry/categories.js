@@ -15,40 +15,43 @@
  * actions and focus rings still use the one KUE BOXS yellow brand accent.
  *
  * `sidebar` mirrors the current sidebarConfig.js group metadata exactly
- * (collapsible / defaultOpen / order / visibility), so navigation can later be
- * derived from this file without any behavioural change.
+ * (label / order / collapsible / defaultOpen / visibility), so navigation can
+ * later be derived from this file without any behavioural change. Its label and
+ * order apply to the desktop sidebar only: the top-level ones are what Care
+ * shows. Child Journey and Surveillance are Care areas with no sidebar group —
+ * their pages sit under Children and Safety & Security there.
  */
 
 export const CATEGORIES = [
   {
     id: "overview", label: "Overview", order: 10,
     accent: { bg: "#EFF6FF", icon: "#2563EB", border: "#BFDBFE" },
-    sidebar: { collapsible: false, defaultOpen: true },
+    sidebar: { order: 10, collapsible: false, defaultOpen: true },
   },
   {
     id: "people", label: "People", order: 20,
     accent: { bg: "#FFFBEB", icon: "#D97706", border: "#FDE68A" },
-    sidebar: { collapsible: true, defaultOpen: true },
+    sidebar: { label: "Children", order: 40, collapsible: true, defaultOpen: false },
   },
   {
     id: "staff_management", label: "Staff", order: 30,
     accent: { bg: "#F0F9FF", icon: "#0284C7", border: "#BAE6FD" },
-    sidebar: { collapsible: true, defaultOpen: true },
+    sidebar: { order: 70, collapsible: true, defaultOpen: false },
   },
   {
     id: "academics", label: "Academics", order: 80,
     accent: { bg: "#EEF2FF", icon: "#4F46E5", border: "#C7D2FE" },
-    sidebar: { collapsible: true, defaultOpen: true },
+    sidebar: { order: 50, collapsible: true, defaultOpen: false },
   },
   {
     id: "daily_ops", label: "Daily Ops", order: 100,
     accent: { bg: "#FFF7ED", icon: "#EA580C", border: "#FED7AA" },
-    sidebar: { collapsible: true, defaultOpen: true },
+    sidebar: { order: 30, collapsible: true, defaultOpen: true },
   },
   {
     id: "communications", label: "Communications", order: 110,
     accent: { bg: "#FDF2F8", icon: "#DB2777", border: "#FBCFE8" },
-    sidebar: { collapsible: true, defaultOpen: true },
+    sidebar: { order: 60, collapsible: true, defaultOpen: false },
   },
   {
     id: "child_journey", label: "Child Journey", order: 120,
@@ -58,7 +61,7 @@ export const CATEGORIES = [
   {
     id: "billing", label: "Billing & Payments", order: 125,
     accent: { bg: "#ECFDF5", icon: "#059669", border: "#A7F3D0" },
-    sidebar: { collapsible: true, defaultOpen: true },
+    sidebar: { label: "Finance & Store", order: 80, collapsible: true, defaultOpen: false },
   },
   {
     // Permanently expanded — child-safety-critical. A collapsed state here
@@ -66,7 +69,7 @@ export const CATEGORIES = [
     // see the Gate Register visibility investigation (2026-07-14).
     id: "presence_safety", label: "Safety & Compliance", order: 130,
     accent: { bg: "#FEF2F2", icon: "#DC2626", border: "#FECACA" },
-    sidebar: { collapsible: false, defaultOpen: true },
+    sidebar: { label: "Safety & Security", order: 20, collapsible: false, defaultOpen: true },
   },
   {
     id: "surveillance", label: "Surveillance", order: 140,
@@ -76,17 +79,17 @@ export const CATEGORIES = [
   {
     id: "system", label: "System", order: 150,
     accent: { bg: "#F8FAFC", icon: "#475569", border: "#E2E8F0" },
-    sidebar: { collapsible: true, defaultOpen: true },
+    sidebar: { order: 90, collapsible: true, defaultOpen: false },
   },
   {
     id: "super_admin", label: "Super Admin", order: 160,
     accent: { bg: "#ECFEFF", icon: "#0891B2", border: "#A5F3FC" },
-    sidebar: { collapsible: true, defaultOpen: true, superAdminOnly: true },
+    sidebar: { order: 160, collapsible: true, defaultOpen: true, superAdminOnly: true },
   },
   {
     id: "developer", label: "Developer", order: 170,
     accent: { bg: "#F8FAFC", icon: "#475569", border: "#E2E8F0" },
-    sidebar: { collapsible: true, defaultOpen: true, devOnly: true },
+    sidebar: { order: 170, collapsible: true, defaultOpen: true, devOnly: true },
   },
 ];
 

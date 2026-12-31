@@ -41,10 +41,12 @@ stub("middleware/authMiddleware.js", {
 });
 
 const told = [];
+const asked = [];   // visits whose host was asked for remarks
 const realNotif = require("../services/staffNotificationService");
 stub("services/staffNotificationService.js", {
   ...realNotif,
   visitorArrived: async (visit, opts) => { told.push({ visit, opts }); return []; },
+  visitorRemarksNeeded: async (visit) => { asked.push(visit.id); return []; },
 });
 
 fake.seed("users", "a1", { schoolId: "S1", name: "Asha Admin", role: "center_admin", status: "active" });
@@ -259,4 +261,145 @@ test("another school's visit answers 404 to every action, and never appears in i
   assert.equal(list.body.visits.length, 0);
   const hosts = await call("otherSchl", "GET", "/api/visitors/hosts");
   assert.deepEqual(hosts.body.hosts.map(h => h.userId), ["x1"]);
+});
+
+test("the desk's list has far bookings and recent no-shows; a no-show can be moved or signed in", async () => {
+  const far = await call("reception", "POST", "/api/visitors", { ...booking, name: "Far Ahead", expectedDate: dayAfter(45) });
+  const missed = (id, n) => fake.seed("visitorLog", id, {
+    schoolId: "S1", status: "expected", name: id, day: dayAfter(n), expectedDate: dayAfter(n),
+    visitorType: "guest", purpose: "Tour", phone: "9123456780",
+  });
+  missed("missed-yesterday", -1); missed("missed-week", -7); missed("missed-long-ago", -8);
+  const board = async who => (await call(who, "GET", "/api/visitors/board")).body;
+  const b = await board("reception");
+  assert.equal(b.today, TODAY);
+  const ids = b.visits.map(v => v.id);
+  for (const id of [far.body.visit.id, "missed-yesterday", "missed-week", "stale"]) assert.ok(ids.includes(id), id);
+  assert.ok(!ids.includes("missed-long-ago"));
+  assert.ok(b.visits.every(v => ["expected", "on_site"].includes(v.status)));
+  assert.equal((await board("otherSchl")).visits.length, 0);
+  assert.equal((await call("teacher", "GET", "/api/visitors/board")).status, 403);
+
+  assert.equal((await call("reception", "PUT", "/api/visitors/missed-week", { notes: "x" })).body.code, "PAST_DATE");
+  const moved = await call("reception", "PUT", "/api/visitors/missed-week", { expectedDate: dayAfter(2), expectedTime: "" });
+  assert.equal(moved.body.visit.day, dayAfter(2));
+  const late = await call("reception", "POST", "/api/visitors/missed-yesterday/sign-in", {});
+  assert.equal(late.body.visit.status, "on_site");
+  assert.equal(late.body.visit.day, TODAY, "the day they really came");
+  await call("reception", "POST", "/api/visitors/missed-yesterday/sign-out");
+});
+
+test("a phone number finds the people who came with it, however it was written", async () => {
+  const seed = (id, over) => fake.seed("visitorLog", id, {
+    schoolId: "S1", status: "signed_out", name: "Kiran Joshi", phone: "9000000001", visitorType: "service",
+    day: dayAfter(-20), signedInAt: `${dayAfter(-20)}T05:00:00.000Z`, createdAt: `${dayAfter(-20)}T05:00:00.000Z`, ...over,
+  });
+  seed("k1", { company: "CoolAir", vehicleNumber: "MH43A1" });
+  seed("k2", { name: "KIRAN joshi", phone: "+919000000001", visitorType: "vendor", day: dayAfter(-3), createdAt: `${dayAfter(-3)}T05:00:00.000Z` });
+  seed("k3", { name: "Leela Joshi", phone: "09000000001", status: "on_site" });
+  seed("k4", { name: "Called Off", status: "cancelled", signedInAt: "" });
+  seed("k5", { name: "Other School", schoolId: "S2" });
+  const find = async (who, phone) => call(who, "POST", "/api/visitors/find", { phone });
+
+  const r = await find("reception", "+91 90000 00001");
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.people, [
+    { name: "KIRAN joshi", visitorType: "vendor", company: "CoolAir", vehicleNumber: "MH43A1", lastDay: dayAfter(-3), here: false },
+    { name: "Leela Joshi", visitorType: "service", company: "", vehicleNumber: "", lastDay: dayAfter(-20), here: true },
+  ]);
+  assert.deepEqual((await find("otherSchl", "9000000001")).body.people.map(p => p.name), ["Other School"]);
+  assert.deepEqual((await find("reception", "900000000")).body.people, [], "not a full number yet");
+  assert.deepEqual((await find("reception", undefined)).body.people, []);
+  assert.equal((await find("teacher", "9000000001")).status, 403);
+  assert.equal((await find("parent", "9000000001")).status, 403);
+});
+
+// ── Remarks ──────────────────────────────────────────────────────────
+
+const visitFor = async over => {
+  const r = await call("reception", "POST", "/api/visitors", { ...walkIn, badgeNumber: "", visitorType: "prospective_parent", ...over });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  return r.body.visit.id;
+};
+const signOut = id => call("reception", "POST", `/api/visitors/${id}/sign-out`);
+const remark = (who, id, remarks) => call(who, "POST", `/api/my-visitors/${id}/remarks`, { remarks });
+const pendingIds = async who => (await call(who, "GET", "/api/visitors/pending")).body.visits.map(v => v.id);
+
+test("signing out frees the desk at once and leaves the visit waiting for the host's remarks", async () => {
+  asked.length = 0;
+  const id = await visitFor({ name: "Tour Family" });
+  const out = await signOut(id);
+  assert.equal(out.body.visit.status, "signed_out", "never held on site by missing remarks");
+  assert.equal(out.body.visit.remarksState, "pending");
+  assert.equal(out.body.visit.canRemark, false, "the desk does not write them");
+  assert.equal(out.body.isHost, false);
+  assert.deepEqual(asked, [id]);
+  assert.ok((await pendingIds("reception")).includes(id));
+
+  const mine = await call("teacher", "GET", "/api/my-visitors");
+  assert.equal(mine.status, 200, "a host needs no Visitors page");
+  assert.equal(mine.body.visits.find(v => v.id === id).canRemark, true);
+
+  assert.equal((await remark("reception", id, "Fine")).body.code, "NOT_HOST");
+  assert.equal((await remark("parent", id, "Fine")).status, 403);
+  assert.equal((await remark("otherSchl", id, "Fine")).status, 404);
+  assert.equal((await remark("teacher", id, "   ")).body.code, "NO_REMARKS");
+  assert.equal((await remark("teacher", id, "x".repeat(501))).body.code, "REMARKS_TOO_LONG");
+  const done = await remark("teacher", id, " Wants a January start. ");
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  assert.equal(done.body.visit.remarks, "Wants a January start.");
+  assert.equal(done.body.visit.remarksState, "closed");
+  assert.equal(done.body.visit.remarksByName, "Tara");
+  assert.ok(!(await pendingIds("reception")).includes(id));
+  assert.equal((await remark("teacher", id, "Changed my mind")).body.code, "HAS_REMARKS");
+  assert.equal((await remark("admin", id, "Over the top")).body.code, "HAS_REMARKS");
+});
+
+test("a leader can close a pending visit for the host, but not before the visitor leaves", async () => {
+  const id = await visitFor({ name: "Host Away", visitorType: "inspector" });
+  assert.equal((await remark("admin", id, "Too soon")).body.code, "NOT_HOST");
+  await signOut(id);
+  const r = await remark("admin", id, "Tara is on leave; report due Friday.");
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.visit.remarksByName, "Asha");
+});
+
+test("deliveries, and visits with no host, close at sign-out and ask nobody", async () => {
+  asked.length = 0;
+  for (const over of [{ name: "Courier", visitorType: "delivery" }, { name: "Nobody's", hostUserId: "" }]) {
+    const out = await signOut(await visitFor(over));
+    assert.equal(out.body.visit.remarksState, "", over.name);
+  }
+  assert.equal(asked.length, 0);
+});
+
+test("remarks written while the visitor is still here are kept, and sign-out asks for nothing", async () => {
+  asked.length = 0;
+  const id = await visitFor({ name: "Early Remarks" });
+  assert.equal((await remark("teacher", id, "Agreed a trial day.")).body.visit.status, "on_site");
+  const out = await signOut(id);
+  assert.equal(out.body.visit.remarksState, "closed");
+  assert.equal(out.body.visit.remarks, "Agreed a trial day.");
+  assert.equal(asked.length, 0);
+});
+
+test("one reminder on a later day, one alert per host, never on a Sunday or twice", async () => {
+  const { runOnce } = require("../services/visitorRemarksReminders");
+  const ids = [await visitFor({ name: "Owed One" }), await visitFor({ name: "Owed Two" })];
+  for (const id of ids) await signOut(id);
+  const at = (n, hhmm) => new Date(`${dayAfter(n)}T${hhmm}:00+05:30`);
+  const first = new Date(`${dayAfter(1)}T00:00:00Z`).getUTCDay() === 0 ? 2 : 1;
+  const sent = [];
+  const notify = async g => { sent.push(g); };
+  assert.deepEqual(await runOnce({ now: new Date(`${TODAY}T18:00:00+05:30`), notify }), [], "not on the same day");
+  assert.deepEqual(await runOnce({ now: at(first, "07:00"), notify }), [], "not before nine");
+  let sunday = 1;
+  while (new Date(`${dayAfter(sunday)}T00:00:00Z`).getUTCDay() !== 0) sunday++;
+  assert.deepEqual(await runOnce({ now: at(sunday, "10:00"), notify }), [], "not on a Sunday");
+  await runOnce({ now: at(first, "10:00"), notify });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].hostUserId, "t1");
+  assert.ok(ids.every(id => sent[0].visits.some(v => v.id === id)), "all they owe, in one alert");
+  await runOnce({ now: at(first, "11:00"), notify });
+  assert.equal(sent.length, 1, "asked once only");
 });

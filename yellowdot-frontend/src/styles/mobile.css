@@ -984,50 +984,6 @@ html, body {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   FOOD CONSUMPTION — MEAL TAB OPTIMIZATIONS
-   ═══════════════════════════════════════════════════════════════════════ */
-
-/* Hide scrollbar for the tab strip on all browsers */
-.fc-tab-bar::-webkit-scrollbar { display: none; }
-.fc-tab-bar { scrollbar-width: none; }
-
-@media (max-width: 768px) {
-  /* Tab row: side padding matches smaller mobile gutters */
-  .fc-tab-row {
-    padding-left: 16px !important;
-    padding-right: 16px !important;
-  }
-
-  /* Tab bar: full width, scrollable, never shrinks below content */
-  .fc-tab-bar {
-    flex: 1;
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x mandatory;
-    /* slightly smaller padding so more tabs are visible */
-    padding: 3px;
-    gap: 2px;
-  }
-
-  /* Each tab pill: tighter on mobile */
-  .fc-tab-btn {
-    padding: 7px 12px !important;
-    font-size: 11px !important;
-    scroll-snap-align: start;
-    min-height: 34px;
-  }
-
-  /* "X/Y recorded" badge — hide below 400px to save space */
-  @media (max-width: 400px) {
-    .fc-tab-count {
-      display: none;
-    }
-  }
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
    PWA INSTALL PROMPT
    Fixed bottom banner, slides up from below the fold.
    ═══════════════════════════════════════════════════════════════════════ */
@@ -1372,6 +1328,11 @@ html, body {
 .yd-mbar-btn:active { background: var(--yd-soft); }
 .yd-mbar-btn[aria-pressed="true"] { background: var(--yd-yellow-light); }
 .yd-mbar-btn:focus-visible { outline: 2px solid var(--yd-yellow); outline-offset: -2px; }
+
+/* The dock. A phone can leave the focus ring on a tapped tab, a box cut off by
+   the screen edge; a keyboard's ring stays, drawn inside the button. */
+.yd-dock-btn:focus-visible { outline-offset: -4px; border-radius: 16px; }
+@media (hover: none) and (pointer: coarse) { .yd-dock-btn:focus-visible { outline: none; } }
 
 /* 24px is the Care button standing proud of the dock. */
 .yd-app-frame .yd-scroll-area {

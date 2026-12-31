@@ -13,6 +13,7 @@ const { db } = require("../firebaseAdmin");
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const attendanceService = require("./attendanceService");
 const milestones        = require("./milestoneService");
+const schoolRules       = require("./schoolRulesService");
 const { schoolToday }   = require("../utils/schoolDate");
 
 const col = () => db.collection("parentAttendance");
@@ -144,11 +145,16 @@ async function syncRegister(doc, { schoolId, actorUserId }) {
     let undo = {};
     if (isIn) {
       const before = await attendanceService.readRaw(doc.date, doc.studentId);
+      // Someone already marked as attending today keeps that mark: a child who
+      // comes back after a doctor's visit did not arrive late.
+      const status = ["Present", "Late"].includes(before?.status)
+        ? before.status
+        : await schoolRules.arrivalStatus({ schoolId, studentId: doc.studentId, at: new Date(doc.createdAt) });
       const marked = await attendanceService.markAttendance({
         studentId:   doc.studentId,
         studentName: doc.studentName,
         class:       doc.studentClass,
-        status:      "Present",
+        status,
         date:        doc.date,
         centerId:    doc.centerId,
         center:      doc.center,
@@ -158,7 +164,7 @@ async function syncRegister(doc, { schoolId, actorUserId }) {
       });
       undo = { registerUndo: { before, stamp: marked.updatedAt } };
       // A gate check-in counts toward First Day / 30 / 100 Days like a teacher's mark.
-      milestones.onAttendanceMarked({ studentId: doc.studentId, schoolId, status: "Present", date: marked.date });
+      milestones.onAttendanceMarked({ studentId: doc.studentId, schoolId, status, date: marked.date });
     } else {
       await attendanceService.checkOut(
         attendanceService.buildEntryId(doc.date, doc.studentId),

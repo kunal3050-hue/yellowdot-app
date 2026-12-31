@@ -56,8 +56,23 @@ export function addDays(ymd, n) {
   return new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 }
 
-export const who = v => (v.company ? `${v.name} · ${v.company}` : v.name);
-export const partyText = v => (v.partySize > 1 ? `${v.partySize} people` : "");
+/** Signed in on an earlier day and never signed out. */
+export const isStale = (v, today) => v.status === "on_site" && !!v.day && v.day < today;
+
+/** Booked for a day that has passed, and never came. */
+export const isMissed = (v, today) => v.status === "expected" && !!v.expectedDate && v.expectedDate < today;
+
+const LOG_DAYS = 31;   // MAX_RANGE_DAYS in visitorService.js on the server
+
+/** The log's days after changing one end: the other end follows, so they stay in order and in reach. */
+export function fitRange(range, key, day) {
+  if (key === "from") {
+    const last = addDays(day, LOG_DAYS - 1);
+    return { from: day, to: range.to < day ? day : range.to > last ? last : range.to };
+  }
+  const first = addDays(day, 1 - LOG_DAYS);
+  return { from: range.from > day ? day : range.from < first ? first : range.from, to: day };
+}
 
 /** The one line that says where a visit stands. */
 export function whenText(v, today) {
@@ -65,6 +80,7 @@ export function whenText(v, today) {
     const earlier = v.day && v.day < today ? ` on ${fmtDay(v.day)}` : "";
     return `In at ${fmtClock(v.signedInAt)}${earlier}`;
   }
+  if (isMissed(v, today)) return `Booked for ${fmtDay(v.expectedDate)}, did not come`;
   if (v.status === "expected") {
     const day = v.expectedDate === today ? "Today" : fmtDay(v.expectedDate);
     return v.expectedTime ? `${day}, ${fmtTime(v.expectedTime)}` : `${day}, any time`;
@@ -77,7 +93,7 @@ export function whenText(v, today) {
 export function matches(v, q) {
   if (!q) return true;
   const s = q.trim().toLowerCase();
-  return [v.name, v.company, v.phone, v.purpose, v.hostName, v.badgeNumber, v.vehicleNumber, typeLabel(v.visitorType)]
+  return [v.name, v.company, v.phone, v.purpose, v.hostName, v.badgeNumber, v.vehicleNumber, v.remarks, typeLabel(v.visitorType)]
     .some(f => (f || "").toLowerCase().includes(s));
 }
 

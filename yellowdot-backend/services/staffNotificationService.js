@@ -26,6 +26,7 @@ const { db } = require("../firebaseAdmin");
 const roleSvc = require("./roleService");
 const allocationSvc = require("./teacherAllocationService");
 const devicesSvc = require("./staffDeviceService");
+const { isDemoSchool } = require("./demoSchool");
 const { isBypassRole } = require("../config/permissionsBackend");
 const { text, localise } = require("./notificationText");
 const { languagesFor } = require("./notificationService");
@@ -46,10 +47,16 @@ const TYPES = {
   MEDICATION_OVERDUE:    "medication_overdue",
   CHAT_MESSAGE:          "chat_message",
   VISITOR_ARRIVED:       "visitor_arrived",
+  VISITOR_REMARKS:       "visitor_remarks",
   ENQUIRY_FOLLOW_UPS:    "enquiry_follow_ups",
   CHECKLIST_OVERDUE:     "checklist_overdue",
   CHECKLIST_ESCALATED:   "checklist_escalated",
   STORE_ORDER_PLACED:    "store_order_placed",
+  REEL_IDEAS:            "reel_ideas",
+  JOB_APPLICATION:       "job_application",
+  INTERVIEW:             "interview",
+  TRAINING:              "training",
+  FRANCHISE:             "franchise",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -108,8 +115,10 @@ async function loginOfStaff(staffId, schoolId) {
 // now. The two reminder types come from medicationReminders.js.
 const PUSHED_TYPES = new Set([
   TYPES.MEDICATION_REQUESTED, TYPES.MEDICATION_STOPPED, TYPES.MEDICATION_DUE, TYPES.MEDICATION_OVERDUE,
-  TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED,
+  TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED, TYPES.VISITOR_REMARKS,
   TYPES.CHECKLIST_OVERDUE, TYPES.CHECKLIST_ESCALATED, TYPES.STORE_ORDER_PLACED,
+  TYPES.REEL_IDEAS, TYPES.JOB_APPLICATION, TYPES.INTERVIEW, TYPES.TRAINING,
+  TYPES.FRANCHISE,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
 
@@ -126,7 +135,7 @@ async function send({ schoolId, to, actor, type, title, message, template, deepL
     ...(template ? { templateKey: template.key, templateParams: template.params || {} } : {}),
   };
   await Promise.all(recipients.map(id => items(schoolId, id).add(doc)));
-  if (recipients.length && shouldPush(type, priority)) {
+  if (recipients.length && shouldPush(type, priority) && !(await isDemoSchool(schoolId))) {
     // One push per language, each worded for the people who read it.
     const langs = await staffLanguages(recipients, schoolId);
     const byLang = new Map();
@@ -195,7 +204,7 @@ const incidentReported = quietly(async (incident, { centerId, actor } = {}) => {
 /**
  * A visitor was signed in at the desk: tell the person they came to see, so
  * nobody is left waiting in reception. The host may not hold Visitor
- * Management at all (a teacher, say), so the alert opens nothing.
+ * Management at all (a teacher, say), so it opens their own visitors.
  */
 const visitorArrived = quietly(async (visit, { schoolId, actor } = {}) => {
   const who = visit.company ? `${visit.name} (${visit.company})` : visit.name;
@@ -205,10 +214,28 @@ const visitorArrived = quietly(async (visit, { schoolId, actor } = {}) => {
     to:       await resolveStaff(visit.hostUserId, schoolId),
     type:     TYPES.VISITOR_ARRIVED,
     ...text("staffVisitorArrived", { who, purpose: visit.purpose, ...party }),
-    deepLink: "",
+    deepLink: "/my-visitors",
     priority: "high",
   });
 });
+
+/** Their visitor has left and the visit waits for what came of it: the host. */
+const visitorRemarksNeeded = quietly(async (visit, { schoolId, actor } = {}) => send({
+  schoolId, actor,
+  to:       await resolveStaff(visit.hostUserId, schoolId),
+  type:     TYPES.VISITOR_REMARKS,
+  ...text("staffVisitorRemarks", { who: visit.name, purpose: visit.purpose }),
+  deepLink: `/my-visitors?open=${encodeURIComponent(visit.id)}`,
+}));
+
+/** The next morning, once (visitorRemarksReminders.js): one alert for all a host owes. */
+const visitorRemarksReminder = quietly(async ({ schoolId, hostUserId, visits }) => send({
+  schoolId,
+  to:       await resolveStaff(hostUserId, schoolId),
+  type:     TYPES.VISITOR_REMARKS,
+  ...text("staffVisitorRemarksReminder", { count: visits.length, names: visits.map(v => v.name).join(", ") }),
+  deepLink: visits.length === 1 ? `/my-visitors?open=${encodeURIComponent(visits[0].id)}` : "/my-visitors",
+}));
 
 /** A parent sent a paper for their child's file. */
 const documentReceived = quietly(async (document, { student }) => {
@@ -440,6 +467,137 @@ const checklistEscalated = quietly(async ({ schoolId, runs }) => {
   });
 });
 
+// ── Reel Maker ───────────────────────────────────────────────────────
+
+/**
+ * A reel is ready to make from this week's consented photos: everyone who
+ * can open Reel Maker. Sent on Mondays by reelIdeaReminders.js.
+ */
+const reelIdeas = quietly(async ({ schoolId, idea }) => {
+  const count = idea.items.length;
+  const isOccasion = idea.kind === "event" || idea.kind === "festival";
+  return send({
+    schoolId,
+    to:       await staffWith({ schoolId, routeKey: "reel-maker" }),
+    type:     TYPES.REEL_IDEAS,
+    ...(isOccasion
+      ? text("staffReelIdeaEvent", { title: idea.kind === "festival" ? idea.title.replace(/ celebrations$/, "") : idea.title, count })
+      : text("staffReelIdeaWeek", { count })),
+    deepLink: "/reel-maker",
+    priority: "medium",
+  });
+});
+
+// ── Franchise head office ────────────────────────────────────────────
+
+const franchiseAlert = async ({ schoolId, routeKey, match, deepLink }, words) => send({
+  schoolId, to: await staffWith({ schoolId, routeKey, match }), type: TYPES.FRANCHISE, ...words, deepLink, priority: "medium",
+});
+
+/** Head office published a brand audit: whoever can open My Franchise. */
+const franchiseAudit = quietly(({ schoolId, score, count }) => franchiseAlert(
+  { schoolId, routeKey: "my-franchise", deepLink: "/my-franchise" },
+  text("staffFranchiseAudit", { score, count, ...(count ? {} : { _variant: "clear" }) })));
+
+/** Head office was not satisfied with the proof for a fix. */
+const franchiseFixReturned = quietly(({ schoolId, title, dueDate }) => franchiseAlert(
+  { schoolId, routeKey: "my-franchise", deepLink: "/my-franchise" },
+  text("staffFranchiseFixReturned", { title, dueDate })));
+
+/** Head office sent a plan or activity: the leaders, who pass it on or use it. */
+const franchisePlanSent = quietly(({ schoolId, title }) => franchiseAlert(
+  { schoolId, routeKey: "lesson-plans", match: u => LEADERS.has(u.role), deepLink: "/lesson-plans?tab=office" },
+  text("staffFranchisePlanSent", { title, ...(title ? {} : { _variant: "untitled" }) })));
+
+// ── Staff Hiring & Training ───────────────────────────────────────────
+
+/** Someone applied through the public link: everyone who runs hiring. */
+const jobApplicationReceived = quietly(async ({ schoolId, applicant }) => send({
+  schoolId,
+  to:       await staffWith({ schoolId, routeKey: "staff-hiring" }),
+  type:     TYPES.JOB_APPLICATION,
+  ...text("staffJobApplication", { name: applicant.name, job: applicant.openingTitle }),
+  deepLink: `/staff/hiring?applicant=${encodeURIComponent(applicant.id)}`,
+}));
+
+/**
+ * An interview was set or moved: the person holding it. They may not hold
+ * the Hiring page at all (a teacher watching a demo class), so the alert
+ * says everything they need and opens nothing.
+ */
+const interviewAssigned = quietly(async ({ schoolId, applicant, interview }, { actor } = {}) => send({
+  schoolId, actor,
+  to:       await resolveStaff(interview.interviewerId, schoolId),
+  type:     TYPES.INTERVIEW,
+  ...text("staffInterviewSet", {
+    name: applicant.name, job: applicant.openingTitle, date: interview.date, time: fmt12(interview.time),
+    place: interview.place, ...(interview.place ? { _variant: "place" } : {}),
+  }),
+  deepLink: "",
+}));
+
+/** The morning of an interview. */
+const interviewToday = quietly(async ({ schoolId, interview }) => send({
+  schoolId,
+  to:       await resolveStaff(interview.interviewerId, schoolId),
+  type:     TYPES.INTERVIEW,
+  ...text("staffInterviewToday", {
+    name: interview.applicantName, job: interview.openingTitle, time: fmt12(interview.time),
+    place: interview.place, ...(interview.place ? { _variant: "place" } : {}),
+  }),
+  deepLink: "",
+}));
+
+/** An employee sent in a training to be confirmed: the training managers. */
+const trainingSentIn = quietly(async ({ schoolId, record }, { actor } = {}) => send({
+  schoolId, actor,
+  to:       await staffWith({ schoolId, routeKey: "staff-training-manage" }),
+  type:     TYPES.TRAINING,
+  ...text("staffTrainingSentIn", { name: record.staffName, training: record.trainingName }),
+  deepLink: "/staff/training?tab=records",
+}));
+
+/** Confirmed, or sent back with a reason: the employee. */
+const trainingChecked = quietly(async ({ schoolId, record }, { actor } = {}) => send({
+  schoolId, actor,
+  to:       await loginOfStaff(record.staffId, schoolId),
+  type:     TYPES.TRAINING,
+  ...text(record.status === "verified" ? "staffTrainingConfirmed" : "staffTrainingSentBack", { training: record.trainingName, reason: record.rejectReason }),
+  deepLink: "/staff/training",
+}));
+
+/** stage: "30" | "7" | "expired" (staffDevelopmentReminders.js). */
+const trainingExpiry = quietly(async ({ schoolId, row, stage }) => send({
+  schoolId,
+  to:       await loginOfStaff(row.staffId, schoolId),
+  type:     TYPES.TRAINING,
+  ...text(stage === "expired" ? "staffTrainingExpired" : "staffTrainingExpiring", { training: row.trainingName, date: row.expiresOn }),
+  deepLink: "/staff/training",
+}));
+
+const SESSION_TEXT = { invited: "staffTrainingInvited", tomorrow: "staffTrainingTomorrow", cancelled: "staffTrainingCancelled" };
+
+/** what: "invited" (new or moved) | "tomorrow" | "cancelled". */
+const trainingSession = quietly(async (what, { schoolId, session, staffIds }, { actor } = {}) => send({
+  schoolId, actor,
+  to:       (await Promise.all(staffIds.map(id => loginOfStaff(id, schoolId)))).flat(),
+  type:     TYPES.TRAINING,
+  ...text(SESSION_TEXT[what], {
+    training: session.trainingName, date: session.date, time: fmt12(session.startTime),
+    place: session.place, ...(session.place ? { _variant: "place" } : {}),
+  }),
+  deepLink: "/staff/training",
+}));
+
+/** Monday's count of required training not in order: the training managers. */
+const trainingWeekly = quietly(async ({ schoolId, lacking, expiring }) => send({
+  schoolId,
+  to:       await staffWith({ schoolId, routeKey: "staff-training-manage" }),
+  type:     TYPES.TRAINING,
+  ...text("staffTrainingWeekly", { lacking, expiring }),
+  deepLink: "/staff/training/manage",
+}));
+
 // ── One person's list ────────────────────────────────────────────────
 
 /** Newest first, re-worded in the reader's language as it is now. */
@@ -475,12 +633,16 @@ async function markAllRead({ schoolId, userId }) {
 }
 
 module.exports = {
-  TYPES,
+  TYPES, _send: send,
   pickupDecided, incidentReported, documentReceived, incidentAcknowledged, leaveRequested, leaveDecided,
   medicationRequested, medicationStopped, medicationReminder,
-  chatMessageReceived, visitorArrived, enquiryFollowUps,
+  chatMessageReceived, visitorArrived, visitorRemarksNeeded, visitorRemarksReminder, enquiryFollowUps,
   checklistOverdue, checklistEscalated,
   storeOrderPlaced,
+  reelIdeas,
+  franchiseAudit, franchiseFixReturned, franchisePlanSent,
+  jobApplicationReceived, interviewAssigned, interviewToday,
+  trainingSentIn, trainingChecked, trainingExpiry, trainingSession, trainingWeekly,
   staffWith,
   list, unreadCount, markRead, markAllRead,
   shouldPush,

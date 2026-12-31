@@ -6,7 +6,7 @@
  * the live (unsaved) permission state so the preview moves as you edit.
  */
 import { countGrantedPermissions, deriveRouteKeysFromPermissions } from "../../config/rbacConfig";
-import { SIDEBAR_GROUPS } from "../../config/sidebarConfig";
+import { SIDEBAR_GROUPS, accessibleItem } from "../../config/sidebarConfig";
 import { Card, Button } from "../../components/ui";
 
 export default function RoleInspector({ role, permissions, onPreview }) {
@@ -24,7 +24,7 @@ export default function RoleInspector({ role, permissions, onPreview }) {
         .filter(item => item.path)
         .map(item => ({
           label:   item.label,
-          visible: !item.routeKey || allowed.has("*") || allowed.has(item.routeKey),
+          visible: !!accessibleItem(item, key => allowed.has("*") || allowed.has(key)),
         })),
     }))
     .filter(g => g.items.length);

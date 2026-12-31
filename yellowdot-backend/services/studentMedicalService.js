@@ -8,6 +8,10 @@
 
 const { db } = require("../firebaseAdmin");
 
+// "None" typed in the allergy box is an answer, not an allergy.
+const NO_ALLERGY = /^(-+|n\/?a|nil|no|none|not? (any |known )*allerg(y|ies)|none known|not applicable)[.!]?$/i;
+const saysNoAllergy = (text) => NO_ALLERGY.test(String(text || "").trim());
+
 function nowISO() { return new Date().toISOString(); }
 
 function medRef(studentId) {
@@ -20,6 +24,7 @@ function docToMedical(snap, studentId) {
     studentId:      studentId        || "",
     bloodGroup:     d.bloodGroup     || "",
     allergies:      d.allergies      || "",
+    noAllergies:    saysNoAllergy(d.allergies),
     medications:    d.medications    || "",
     doctorName:     d.doctorName     || "",
     doctorPhone:    d.doctorPhone    || "",
@@ -56,4 +61,24 @@ async function upsert({ studentId, bloodGroup, allergies, medications, doctorNam
   return docToMedical({ data: () => doc }, studentId);
 }
 
-module.exports = { get, upsert };
+/**
+ * What each child's record says about allergies, for children whose record
+ * answers it: { studentId: "Peanuts, egg" }, or "" for "none". A child left out
+ * has no answer yet.
+ */
+async function allergyAnswers(studentIds) {
+  const records = await Promise.all(studentIds.map(id => get(id)));
+  const out = {};
+  records.forEach((r, i) => {
+    const text = String(r?.allergies || "").trim();
+    if (text) out[studentIds[i]] = saysNoAllergy(text) ? "" : text;
+  });
+  return out;
+}
+
+/** { studentId: "peanuts, egg" } for the children who have an allergy recorded. */
+async function allergiesFor(studentIds) {
+  return Object.fromEntries(Object.entries(await allergyAnswers(studentIds)).filter(([, text]) => text));
+}
+
+module.exports = { get, upsert, allergiesFor, allergyAnswers };

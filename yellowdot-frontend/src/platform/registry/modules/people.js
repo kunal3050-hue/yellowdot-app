@@ -73,7 +73,7 @@ export const rolesPermissionsModule = defineModule({
   routes: [
     {
       path: "/roles-permissions", routeKey: "roles-permissions", label: "Roles & Permissions", icon: "Shield",
-      nav: [{ category: "people", order: 30 }],
+      nav: [{ category: "system", order: 20 }],
       grid: { section: "staff", label: "Roles & Permissions", icon: "Shield",
               description: "Control what each role can see and do." },
     },
@@ -103,4 +103,31 @@ export const admissionsModule = defineModule({
   ],
 });
 
-export default [studentsModule, admissionsModule, rolesPermissionsModule];
+/**
+ * Families — brothers and sisters linked to one set of parents. Billing gives
+ * the sibling discount only to linked children (students.familyId +
+ * siblingOrder), so this page is what makes that discount apply. Desktop only:
+ * no `surfaces.care`, and the pages ask for a computer on a phone. Granted by
+ * STATIC_ROLE_PERMS to admin, center_admin and center_owner.
+ */
+export const familiesModule = defineModule({
+  id: "family_management",
+  label: "Families",
+  icon: "HeartHandshake",
+  category: "people",
+  capability: "family_management.view",
+  actions: ["view", "create", "edit", "delete"],
+  desktopOnly: true,
+  keywords: ["families", "family", "siblings", "sibling", "brother", "sister", "parents", "guardians", "sibling discount", "household"],
+  routes: [
+    {
+      path: "/families", routeKey: "families", label: "Families", icon: "HeartHandshake",
+      nav: [{ category: "people", order: 14, matchPaths: ["/families/"] }],
+      grid: { section: "students", label: "Families", icon: "HeartHandshake",
+              description: "Link brothers and sisters to their parents, with fees and documents for the family." },
+    },
+    { path: "/families/:familyId", routeKey: "families" },
+  ],
+});
+
+export default [studentsModule, admissionsModule, familiesModule, rolesPermissionsModule];

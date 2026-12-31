@@ -21,6 +21,7 @@ const router  = express.Router();
 const { authenticate, blockUnknown } = require("../middleware/authMiddleware");
 const { isBypassRole }               = require("../config/permissionsBackend");
 const parentSvc                      = require("../services/parentProfileService");
+const schoolRules                    = require("../services/schoolRulesService");
 const parentFeedSvc                  = require("../services/parentFeedService");
 const parentAttendanceViewSvc        = require("../services/parentAttendanceViewService");
 const memoriesSvc                    = require("../services/memoriesService");
@@ -44,13 +45,17 @@ const medicationSvc                  = require("../services/medicationService");
 const chatSvc                        = require("../services/chatService");
 const consentSvc                     = require("../services/consentFormService");
 const lessonSvc                      = require("../services/lessonPlanService");
+const homeActivitySvc                = require("../services/homeActivityService");
 const timetableSvc                   = require("../services/timetableService");
 const transportSvc                   = require("../services/transportService");
 const inventorySvc                   = require("../services/inventoryService");
+const vaccinationSvc                 = require("../services/vaccinationService");
 const assessSvc                      = require("../services/assessmentService");
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const studentSvc                     = require("../services/studentService");
 const { text } = require("../services/notificationText");
+
+const { sendFile } = require("../utils/sendFile");
 
 // ── Parent-only guard ──────────────────────────────────────────────
 function parentOnly(req, res, next) {
@@ -86,6 +91,18 @@ function makeLoadParent({ sync = false } = {}) {
 const loadParent       = makeLoadParent();              // fast path (cached)
 const loadParentSynced = makeLoadParent({ sync: true }); // refresh links
 
+// Refuses a record the school has switched off under Settings > Parent App.
+const requireView = view => async (req, res, next) => {
+  try {
+    const views = await schoolRules.getParentViews(req.parent.schoolId);
+    if (views[view]) return next();
+    res.status(403).json({ error: "Your school does not share this in the app.", code: "VIEW_OFF" });
+  } catch (e) {
+    console.error("[parentRoutes requireView]", e.message);
+    res.status(500).json({ error: "Failed to load. Please try again." });
+  }
+};
+
 // Path-scoped to /api/parent so this guard runs ONLY for this router's own
 // routes — not for every request (the router is mounted at app root via
 // app.use(), where a path-less guard would also affect other routers).
@@ -96,11 +113,15 @@ router.use("/api/parent", authenticate, blockUnknown, parentOnly);
 // so it self-heals the parent↔child links here.
 router.get("/api/parent/me", loadParentSynced, async (req, res) => {
   try {
-    const children = await parentSvc.getChildren(req.parent);
+    const [children, views] = await Promise.all([
+      parentSvc.getChildren(req.parent),
+      schoolRules.getParentViews(req.parent.schoolId),
+    ]);
     const { uid, schoolId, email, name, phone, relation, status, studentIds } = req.parent;
     res.json({
       parent: { uid, schoolId, email, name, phone, relation, status, studentIds },
       children,
+      views,   // what the school shares: { attendance, foodMenu, naps }
     });
   } catch (e) {
     console.error("[GET /api/parent/me]", e.message);
@@ -174,8 +195,9 @@ router.get("/api/parent/activity", loadParent, async (req, res) => {
     if (studentId && !req.parent.studentIds?.includes(studentId)) {
       return res.status(404).json({ error: "Child not found or not linked to this account.", code: "CHILD_NOT_FOUND" });
     }
+    const views = await schoolRules.getParentViews(req.parent.schoolId);
     const [data, highlights] = await Promise.all([
-      parentActivitySvc.getActivityFeed({ schoolId: req.parent.schoolId, studentId }),
+      parentActivitySvc.getActivityFeed({ schoolId: req.parent.schoolId, studentId, views }),
       parentHighlightsSvc.getHighlights({ schoolId: req.parent.schoolId, studentId }),
     ]);
     res.json({ ...data, highlights });
@@ -188,7 +210,7 @@ router.get("/api/parent/activity", loadParent, async (req, res) => {
 // ── GET /api/parent/food-menu ──────────────────────────────────────
 // Daily Care · Food Menu (read-only). Query: ?date=YYYY-MM-DD (optional).
 // School-scoped (the menu is the same for everyone that day).
-router.get("/api/parent/food-menu", loadParent, async (req, res) => {
+router.get("/api/parent/food-menu", loadParent, requireView("foodMenu"), async (req, res) => {
   try {
     const data = await parentFoodMenuSvc.getFoodMenuView({
       schoolId: req.parent.schoolId,
@@ -223,7 +245,7 @@ router.get("/api/parent/consumption", loadParent, async (req, res) => {
 // ── GET /api/parent/naps ───────────────────────────────────────────
 // Daily Care · Nap Tracker (read-only) for ONE linked child.
 // Query: ?studentId=YD001 (defaults to first child) &date=YYYY-MM-DD.
-router.get("/api/parent/naps", loadParent, async (req, res) => {
+router.get("/api/parent/naps", loadParent, requireView("naps"), async (req, res) => {
   try {
     const studentId = req.query.studentId || req.parent.studentIds?.[0];
     if (studentId && !req.parent.studentIds?.includes(studentId)) {
@@ -310,7 +332,7 @@ router.get("/api/parent/child/:studentId", loadParent, async (req, res) => {
 // ── GET /api/parent/child/:studentId/attendance ────────────────────
 // Phase 3 — read-only attendance view for ONE linked child + month.
 // Query: ?month=YYYY-MM (defaults to current month).
-router.get("/api/parent/child/:studentId/attendance", loadParent, async (req, res) => {
+router.get("/api/parent/child/:studentId/attendance", loadParent, requireView("attendance"), async (req, res) => {
   try {
     const { studentId } = req.params;
     // Ownership: child must be linked to this parent.
@@ -346,7 +368,8 @@ router.get("/api/parent/care", loadParent, async (req, res) => {
       date:     req.query.date,
       schoolId: req.parent.schoolId,
     });
-    res.json({ records });
+    // Which member of staff wrote it is the school's business.
+    res.json({ records: records.map(({ loggedBy, loggedByName, ...r }) => r) });
   } catch (e) {
     console.error("[GET /api/parent/care]", e.message);
     res.status(500).json({ error: "Failed to load care log." });
@@ -461,9 +484,8 @@ router.post("/api/parent/ptm/:id/book", loadParent, async (req, res) => {
 
     const booking = await ptmSvc.bookSlot({ ptmId: ptm.id, slotId, studentId, parentId: parent.uid });
 
-    const SCHOOL_ID = process.env.SCHOOL_ID || "ydseawoods";
     notif.notifyAsync(() =>
-      notif.fireForStudent(studentId, SCHOOL_ID, {
+      notif.fireForStudent(studentId, parent.schoolId, {
         type:     notif.TYPES.PTM_BOOKED,
         ...text("ptmBooked", { title: ptm.title }),
         deepLink: "/parent-ptm",
@@ -486,9 +508,8 @@ router.patch("/api/parent/ptm/bookings/:bookingId/reschedule", loadParent, async
 
     const booking = await ptmSvc.rescheduleBooking(req.params.bookingId, newSlotId, { parentId: req.parent.uid });
 
-    const SCHOOL_ID = process.env.SCHOOL_ID || "ydseawoods";
     notif.notifyAsync(() =>
-      notif.fireForStudent(booking.studentId, SCHOOL_ID, {
+      notif.fireForStudent(booking.studentId, req.parent.schoolId, {
         type:     notif.TYPES.PTM_RESCHEDULED,
         ...text("ptmRescheduled"),
         deepLink: "/parent-ptm",
@@ -851,7 +872,7 @@ router.get("/api/parent/extra-hours", loadParent, async (req, res) => {
     if (!studentId || !req.parent.studentIds?.includes(studentId)) return res.status(404).json(CHILD_NOT_FOUND);
     const child = await lessonSvc.childById(studentId, req.parent.schoolId);
     if (!child) return res.status(404).json(CHILD_NOT_FOUND);
-    res.json(await require("../services/extraHoursService").parentView(req.parent.schoolId, child.studentId));
+    res.json(await require("../services/extraHoursService").parentView(req.parent.schoolId, child.studentId, { className: child.className }));
   } catch (e) {
     console.error("[GET /api/parent/extra-hours]", e?.message);
     res.status(500).json({ error: "Could not load extra hours." });
@@ -924,6 +945,133 @@ router.post("/api/parent/store/orders/:id/cancel", loadParent, async (req, res) 
   try { res.json({ order: await inventorySvc.parentCancel(req.parent.schoolId, req.parent.uid, req.params.id) }); }
   catch (e) { sendStoreError(res, e, "POST /api/parent/store/orders/:id/cancel"); }
 });
+
+// ── Vaccination & growth ───────────────────────────────────────────
+// A linked child's vaccines (due dates from the school's schedule) and
+// height/weight chart against the WHO lines. A parent marks a dose given,
+// with an optional card photo, and the school verifies it; optional doses
+// may be skipped. The staff-only growth flag and percentiles are never sent.
+
+function sendHealthError(res, e, where) {
+  if (e && e.name === "VaccinationError") return res.status(e.status).json({ error: e.message, code: e.code });
+  console.error(`[${where}]`, e?.message);
+  res.status(500).json({ error: "Could not load vaccination and growth. Please try again." });
+}
+
+async function healthChild(req, studentId) {
+  if (!studentId || !req.parent.studentIds?.includes(studentId)) return null;
+  return vaccinationSvc.getStudent(studentId, req.parent.schoolId);
+}
+
+const parentActor = req => ({ userId: req.parent.uid || req.user.userId, name: req.parent.name || req.user.name || "" });
+
+// GET /api/parent/health?studentId=
+router.get("/api/parent/health", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.query.studentId || req.parent.studentIds?.[0] || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    res.json(await vaccinationSvc.childHealth(child, req.parent.schoolId, { staff: false }));
+  } catch (e) { sendHealthError(res, e, "GET /api/parent/health"); }
+});
+
+// POST /api/parent/health/doses { studentId, code, givenOn, note, photo }
+router.post("/api/parent/health/doses", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.body?.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const { code, givenOn, note, photo } = req.body || {};
+    const record = await vaccinationSvc.reportDose(
+      { student: child, code: String(code || ""), givenOn: String(givenOn || ""), note, photo },
+      { schoolId: req.parent.schoolId, parent: parentActor(req) },
+    );
+    res.status(201).json({ record });
+  } catch (e) { sendHealthError(res, e, "POST /api/parent/health/doses"); }
+});
+
+// POST /api/parent/health/card { studentId, doses: [{ code, givenOn }] } — a whole card, for the school to check.
+router.post("/api/parent/health/card", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.body?.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const out = await vaccinationSvc.saveCard(
+      { student: child, doses: req.body?.doses, skipped: req.body?.skipped },
+      { schoolId: req.parent.schoolId, parent: parentActor(req) },
+    );
+    res.status(201).json(out);
+  } catch (e) { sendHealthError(res, e, "POST /api/parent/health/card"); }
+});
+
+// POST /api/parent/health/doses/:code/skip { studentId, reason } — optional doses only.
+router.post("/api/parent/health/doses/:code/skip", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.body?.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const record = await vaccinationSvc.declineDose(
+      { student: child, code: req.params.code, reason: req.body?.reason },
+      { schoolId: req.parent.schoolId, parent: parentActor(req) },
+    );
+    res.json({ record });
+  } catch (e) { sendHealthError(res, e, "POST /api/parent/health/doses/:code/skip"); }
+});
+
+// DELETE /api/parent/health/doses/:code?studentId= — take back their own report or skip.
+router.delete("/api/parent/health/doses/:code", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.query.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    res.json(await vaccinationSvc.withdrawByParent({ student: child, code: req.params.code }, { schoolId: req.parent.schoolId }));
+  } catch (e) { sendHealthError(res, e, "DELETE /api/parent/health/doses/:code"); }
+});
+
+// GET /api/parent/health/doses/:code/photo?studentId= — the card photo they sent.
+router.get("/api/parent/health/doses/:code/photo", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.query.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const record = await vaccinationSvc.getRecord(`${child.studentId}__${req.params.code}`, req.parent.schoolId);
+    if (!record) return res.status(404).json({ error: "Nothing recorded for this dose." });
+    res.json({ photo: record.hasPhoto ? await vaccinationSvc.getPhoto(record.id) : "" });
+  } catch (e) { sendHealthError(res, e, "GET /api/parent/health/doses/:code/photo"); }
+});
+
+// ── Home activities ────────────────────────────────────────────────
+// What the class's teacher sent for the week. The family marks one done with
+// an optional photo and note, and sees the teacher's heart or reply. Only a
+// linked child, and only activities sent to that child's class.
+
+const homeActivity = (where, fn, status = 200) => async (req, res) => {
+  try {
+    const studentId = String(req.body?.studentId || req.query.studentId || req.parent.studentIds?.[0] || "");
+    const child = req.parent.studentIds?.includes(studentId) ? await lessonSvc.childById(studentId, req.parent.schoolId) : null;
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const out = await fn(req, child, req.parent.schoolId, res);
+    if (!res.headersSent) res.status(status).json(out);
+  } catch (e) {
+    if (e && e.name === "HomeActivityError") return res.status(e.status).json({ error: e.message, code: e.code });
+    console.error(`[${where}]`, e?.message);
+    res.status(500).json({ error: "Could not load home activities. Please try again." });
+  }
+};
+
+// GET ?studentId=&week=YYYY-MM-DD
+router.get("/api/parent/home-activities", loadParent, homeActivity("GET parent home-activities", (req, child, schoolId) =>
+  homeActivitySvc.forParent(child, schoolId, req.query.week)));
+
+// POST /:id/done { studentId, note, photo } — photo left out keeps the one there, "" removes it.
+router.post("/api/parent/home-activities/:id/done", loadParent, homeActivity("POST parent home-activities done", async (req, child, schoolId) => ({
+  response: await homeActivitySvc.respond(req.params.id, child, req.body || {}, { schoolId, parent: parentActor(req) }),
+})));
+
+router.delete("/api/parent/home-activities/:id/done", loadParent, homeActivity("DELETE parent home-activities done", (req, child, schoolId) =>
+  homeActivitySvc.undo(req.params.id, child, { schoolId })));
+
+router.get("/api/parent/home-activities/:id/photo", loadParent, homeActivity("GET parent home-activities photo", async (req, child, schoolId) => ({
+  photo: await homeActivitySvc.parentPhoto(req.params.id, child, schoolId),
+})));
+
+router.get("/api/parent/home-activities/:id/files/:fileId", loadParent, homeActivity("GET parent home-activities file", async (req, child, schoolId, res) => {
+  sendFile(res, await homeActivitySvc.parentFile(req.params.id, req.params.fileId, child, schoolId));
+}));
 
 router.parentOnly = parentOnly;
 

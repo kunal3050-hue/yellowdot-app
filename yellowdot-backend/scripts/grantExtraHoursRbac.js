@@ -1,27 +1,28 @@
 /**
  * grantExtraHoursRbac.js — one-off: grant Daycare Extra Hours on existing role docs
  * ─────────────────────────────────────────────────────────────────────────────
- * The module adds `extra_hours` to roleService.SYSTEM_ROLES, but
  * `seedDefaultRoles()` is CREATE-ONLY: it never adds a new module to a role
- * document that already exists. Until this runs, every non-bypass account at a
- * school seeded earlier cannot open /extra-hours, whatever the code says.
+ * document that already exists. Until this runs, every non-bypass account at an
+ * existing school cannot open /extra-hours, whatever the code says.
  *
- * A copy of grantFeeAdjustmentsRbac.js with MODULE = "extra_hours"; the grants are
- * read from SYSTEM_ROLES, so at the time of writing:
- *   admin / center_owner / center_admin            view+edit+approve+export
- *   teacher / reception / accountant / parent      nothing
+ * Covers EVERY school. Each has its own copy of the built-in roles
+ * (roles/{schoolId}__{roleId}; the first school keeps roles/{roleId}), so roles
+ * are matched with roleService.roleIdOf, never on the raw document id.
+ *
+ * Grants come from SYSTEM_ROLES: admin / center_owner / center_admin get
+ * view+edit+approve+export; everyone else gets nothing.
  *
  * Dry run by default; `--confirm` applies. Additive only: a role that already
- * has an `extra_hours` key is left alone. Field-level writes, before-images in
- * backups/, an audit row per change, custom roles never touched.
+ * has an `extra_hours` key is left alone, and custom roles are never touched.
+ * Before-images go to backups/ and each change gets an audit row.
  *
  * Backups land in /app/backups inside the container and die on redeploy:
  * `docker cp` them out to /opt/yd/backups after a confirmed run.
  *
  * ── Usage (from yellowdot-backend/) ───────────────────────────────────────────
- *   node scripts/grantExtraHoursRbac.js                     # dry run
- *   node scripts/grantExtraHoursRbac.js --confirm           # apply
- *   SCHOOL_ID=other-school node scripts/grantExtraHoursRbac.js --confirm
+ *   node scripts/grantExtraHoursRbac.js                          # dry run, every school
+ *   node scripts/grantExtraHoursRbac.js --confirm                # apply
+ *   node scripts/grantExtraHoursRbac.js --school=abc --confirm   # one school
  */
 
 require("dotenv").config();
@@ -30,162 +31,55 @@ const path = require("path");
 const { db }  = require("../firebaseAdmin");
 const roleSvc = require("../services/roleService");
 
-const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
-const CONFIRM   = process.argv.includes("--confirm");
-const MODULE    = "extra_hours";
-const ACTOR     = "extra-hours-rbac-grant";
+const CONFIRM = process.argv.includes("--confirm");
+const ONLY    = (process.argv.find(a => a.startsWith("--school=")) || "").slice("--school=".length);
+const MODULE  = "extra_hours";
+const ACTOR   = "extra-hours-rbac-grant";
 
-/**
- * roleId → the extra_hours permission that role should hold, taken from the same
- * SYSTEM_ROLES the seeder uses. Roles whose SYSTEM_ROLES entry has no extra_hours
- * key (teacher, reception, accountant, and anything else added later) are deliberately absent here,
- * so they are never granted.
- */
-function desiredGrants() {
-  const out = {};
-  for (const role of roleSvc.SYSTEM_ROLES) {
-    const want = role.permissions && role.permissions[MODULE];
-    if (want) out[role.roleId] = want;
-  }
-  return out;
-}
+const TARGET = Object.fromEntries(roleSvc.SYSTEM_ROLES
+  .filter(r => r.permissions && r.permissions[MODULE])
+  .map(r => [r.roleId, r.permissions[MODULE]]));
 
-function fmt(v) {
-  if (v == null) return "(none)";
-  return Object.entries(v)
-    .filter(([, on]) => on)
-    .map(([k]) => k)
-    .join("+") || "(no actions)";
-}
+const fmt = v => Object.entries(v || {}).filter(([, on]) => on).map(([k]) => k).join("+") || "(none)";
 
 async function run() {
-  const TARGET = desiredGrants();
+  console.log(`Daycare Extra Hours grant | ${ONLY || "every school"} | ${CONFIRM ? "APPLY" : "DRY RUN"}`);
+  if (Object.keys(TARGET).length === 0) throw new Error(`No role in SYSTEM_ROLES grants ${MODULE}: this build predates the module.`);
 
-  console.log("═══════════════════════════════════════════════════════");
-  console.log("  Daycare Extra Hours — grant on existing role documents");
-  console.log("  School:", SCHOOL_ID, "| Mode:", CONFIRM ? "APPLY" : "DRY RUN");
-  console.log("═══════════════════════════════════════════════════════\n");
-
-  if (Object.keys(TARGET).length === 0) {
-    console.log("✗ No role in SYSTEM_ROLES grants `" + MODULE + "`. Nothing this script can do.");
-    console.log("  That almost certainly means this script is running against a build");
-    console.log("  from before Daycare Extra Hours landed.");
-    process.exit(1);
-  }
-
-  console.log("Grants defined in roleService.SYSTEM_ROLES:");
-  for (const [roleId, want] of Object.entries(TARGET)) {
-    console.log(`  ${roleId.padEnd(14)} ${fmt(want)}`);
-  }
-  console.log("");
-
-  const snap = await db.collection("roles").where("schoolId", "==", SCHOOL_ID).get();
-  if (snap.empty) {
-    console.log("No role documents found for this school. Nothing to do.");
-    console.log("(A school with no role docs is served by seedDefaultRoles, not by this script.)");
-    process.exit(0);
-  }
-
+  const snap = await db.collection("roles").get();
   const plan = [];
-  const skipped = [];
-  const untouched = [];
-
   for (const doc of snap.docs) {
-    const roleId = doc.id;
-    const perms  = (doc.data() || {}).permissions || {};
-
-    if (!(roleId in TARGET)) {
-      untouched.push(roleId);          // custom role, or one with no extra_hours tier
-      continue;
-    }
-
-    if (MODULE in perms) {
-      skipped.push({ roleId, cur: perms[MODULE] });   // already configured — leave it
-      continue;
-    }
-
-    plan.push({ roleId, want: TARGET[roleId] });
+    const data = doc.data() || {};
+    if (ONLY && data.schoolId !== ONLY) continue;
+    const roleId = roleSvc.roleIdOf(doc.id, data);
+    if (!(roleId in TARGET)) continue;                       // custom role, or no access by design
+    const name = `${data.schoolId || "-"} / ${roleId}`;
+    if (MODULE in (data.permissions || {})) { console.log(`  SKIP   ${name}: already ${fmt(data.permissions[MODULE])}`); continue; }
+    console.log(`  GRANT  ${name}: ${fmt(TARGET[roleId])}`);
+    plan.push({ docId: doc.id, roleId, schoolId: data.schoolId, before: data });
   }
 
-  if (skipped.length) {
-    console.log("Already configured — left exactly as they are:");
-    skipped.forEach(s => console.log(`  SKIP   ${s.roleId.padEnd(14)} extra_hours: ${fmt(s.cur)}`));
-    console.log("");
-  }
-
-  if (untouched.length) {
-    console.log(`Not granted (no extra_hours tier, or a custom role): ${untouched.join(", ")}\n`);
-  }
-
-  if (plan.length === 0) {
-    console.log("✓ Every role that should hold extra_hours already has it. No changes needed.");
-    process.exit(0);
-  }
-
-  console.log("Planned changes:");
-  plan.forEach(p => console.log(`  GRANT  ${p.roleId.padEnd(14)} extra_hours: (none) -> ${fmt(p.want)}`));
-  console.log("");
-
-  if (!CONFIRM) {
-    console.log("DRY RUN — nothing written. Re-run with --confirm to apply.");
-    process.exit(0);
-  }
-
-  // ── Backup before the first write ───────────────────────────────────────────
-  const stamp     = new Date().toISOString().replace(/[:.]/g, "-");
-  const backupDir = path.join(__dirname, "..", "backups");
-  fs.mkdirSync(backupDir, { recursive: true });
-  const backupFile = path.join(backupDir, `roles-backup-extra-hours-${SCHOOL_ID}-${stamp}.json`);
-
-  const beforeMap = {};
-  plan.forEach(p => {
-    const d = snap.docs.find(x => x.id === p.roleId);
-    beforeMap[p.roleId] = d ? d.data() : null;
-  });
-  fs.writeFileSync(backupFile, JSON.stringify({
-    schoolId: SCHOOL_ID, module: MODULE,
-    takenAt: new Date().toISOString(), roles: beforeMap,
-  }, null, 2));
-  console.log("Backup written:", backupFile, "\n");
+  if (!plan.length) { console.log("Nothing to change."); return; }
+  if (!CONFIRM) { console.log(`DRY RUN: ${plan.length} role(s) would change. Re-run with --confirm.`); return; }
 
   const now = new Date().toISOString();
+  const dir = path.join(__dirname, "..", "backups");
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `roles-backup-extra-hours-${now.replace(/[:.]/g, "-")}.json`);
+  fs.writeFileSync(file, JSON.stringify({ module: MODULE, takenAt: now, roles: Object.fromEntries(plan.map(p => [p.docId, p.before])) }, null, 2));
+  console.log("Backup written:", file);
+
   for (const p of plan) {
-    const ref = db.collection("roles").doc(p.roleId);
-    await ref.update({
-      [`permissions.${MODULE}`]: p.want,
-      updatedAt: now,
-      updatedBy: ACTOR,
+    await db.collection("roles").doc(p.docId).update({
+      [`permissions.${MODULE}`]: TARGET[p.roleId], updatedAt: now, updatedBy: ACTOR,
     });
-
-    // Re-read, so what is reported is what the database actually holds.
-    const after = (await ref.get()).data() || {};
-    console.log(`  ✓ GRANT ${p.roleId.padEnd(14)} extra_hours: ${fmt((after.permissions || {})[MODULE])}`);
-
-    // The Roles UI reads its Activity tab from permissionAuditLogs. A script
-    // that writes a role doc without this leaves a change that is invisible
-    // there forever, which is exactly how the billing grant of 24 Nov 2026
-    // ended up unrecorded.
     const audit = await roleSvc.writeAuditLog({
-      roleId:    p.roleId,
-      schoolId:  SCHOOL_ID,
-      action:    "PERMISSIONS_UPDATED",
-      changes:   [MODULE],
-      actorId:   ACTOR,
-      timestamp: now,
+      roleId: p.roleId, schoolId: p.schoolId, action: "PERMISSIONS_UPDATED",
+      changes: [MODULE], actorId: ACTOR, timestamp: now,
     });
-    if (!audit.ok) console.log(`    ⚠ audit entry NOT written for ${p.roleId}: ${audit.error}`);
+    console.log(`  ✓ ${p.schoolId} / ${p.roleId}${audit.ok ? "" : ` (audit entry NOT written: ${audit.error})`}`);
   }
-
-  console.log("\n✅ Done. Granted extra_hours on", plan.length, "role(s).");
-
-  // roleService caches each role's matrix for 60s, in the BACKEND's process.
-  // This script runs in its own process, so calling invalidateCache() here
-  // would clear a cache nobody reads — the grant simply becomes visible once
-  // the server's own entry expires. Worth saying plainly rather than leaving
-  // someone to wonder why the sidebar has not changed yet.
-  console.log("   The backend caches each role matrix for 60s, so allow a minute");
-  console.log("   before checking; signed-in staff also need a token refresh.");
-  process.exit(0);
+  console.log(`Done: ${plan.length} role(s). The server caches roles for 60 s; signed-in staff may need to reload.`);
 }
 
-run().catch(e => { console.error("✗ Failed:", e.message); process.exit(1); });
+run().then(() => process.exit(0)).catch(e => { console.error("✗ Failed:", e.message); process.exit(1); });

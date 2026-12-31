@@ -6,7 +6,7 @@
  */
 import { useState, useMemo } from "react";
 import roleService from "../../services/roleService";
-import { SIDEBAR_GROUPS } from "../../config/sidebarConfig";
+import { SIDEBAR_GROUPS, accessibleItem } from "../../config/sidebarConfig";
 import { deriveRouteKeysFromPermissions } from "../../config/rbacConfig";
 import { Modal, Button, Input, Select, Badge } from "../../components/ui";
 import { BASE_ROLES, BASE_ROLE_HINT, defaultBaseFor } from "./baseRoles";
@@ -20,7 +20,7 @@ export function SidebarPreviewModal({ role, isOpen, onClose }) {
 
   const groups = SIDEBAR_GROUPS.filter(g => !g.devOnly);
   const accessible = groups.reduce(
-    (n, g) => n + g.items.filter(i => i.path && (!i.routeKey || routeKeys.has(i.routeKey))).length, 0,
+    (n, g) => n + g.items.filter(i => i.path && accessibleItem(i, key => routeKeys.has(key))).length, 0,
   );
 
   return (
@@ -41,7 +41,7 @@ export function SidebarPreviewModal({ role, isOpen, onClose }) {
         <div key={group.id} style={{ marginBottom: "var(--yd-space-4)" }}>
           <p className="yd-rp-prev-group">{group.label}</p>
           {group.items.filter(i => i.path).map(item => {
-            const canAccess = !item.routeKey || routeKeys.has(item.routeKey);
+            const canAccess = !!accessibleItem(item, key => routeKeys.has(key));
             return (
               <p key={item.id} className={`yd-rp-prev-item ${canAccess ? "" : "is-off"}`}>
                 <span className="yd-rp-prev-dot" aria-hidden="true" />

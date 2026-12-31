@@ -31,7 +31,7 @@ export const RELEASE_NOTES = [
     environment: 'staging',
     title: 'Staged Release Infrastructure',
     changes: [
-      { type: 'feature', text: 'Two-environment strategy: Yellow Dot (staging) → KUE Boxs Care (production)' },
+      { type: 'feature', text: 'Two-environment strategy: staging → production' },
       { type: 'feature', text: 'Feature flags for controlled module rollouts per environment' },
       { type: 'feature', text: 'Release notes and build version info surfaced in Settings' },
       { type: 'feature', text: 'Environment badge in Settings for at-a-glance deployment awareness' },

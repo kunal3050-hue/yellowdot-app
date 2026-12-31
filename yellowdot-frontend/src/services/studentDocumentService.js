@@ -13,7 +13,7 @@ const LONG_SIDE = 2400;             // still sharp enough to read and print
 const SMALL     = 1.5 * 1024 * 1024;
 
 /** A phone photo of a paper is often over 10 MB; make it lighter, never crop it. */
-async function lighten(file) {
+export async function lighten(file) {
   if (!file.type.startsWith("image/") || file.size <= SMALL) return file;
   try {
     const img = await createImageBitmap(file);

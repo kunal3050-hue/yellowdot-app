@@ -14,7 +14,7 @@ const staffSvc    = require("../services/staffService");
 const timelineSvc = require("../services/employeeTimelineService");
 const { auth, db } = require("../firebaseAdmin");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
-const { _resolveAssignableRole, ASSIGNABLE_ROLES } = require("../services/userService");
+const { _resolveAssignableRole, ASSIGNABLE_ROLES, assertEmailNotTaken } = require("../services/userService");
 const roleSvc = require("../services/roleService");
 const { BYPASS_ROLES } = require("../config/permissionsBackend");
 
@@ -329,6 +329,7 @@ async function _ensureAuthUser({ email, displayName, schoolId, role, roleId = ""
   const userRef  = db.collection("users").doc(userRecord.uid);
   const userSnap = await userRef.get();
   if (!userSnap.exists) {
+    await assertEmailNotTaken(email, { excludeUserId: userRecord.uid });
     await userRef.set({
       userId:    userRecord.uid,
       name:      displayName,

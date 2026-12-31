@@ -2,8 +2,9 @@
  * ChildPresence.jsx — Gate Register / Reception & Security Dashboard
  * Route:   /child-presence  (routeKey: "attendance")
  *
- * Premium reception dashboard: live status cards, activity timeline,
- * student presence cards with ⋮ menus, Speed Dial FAB, and filter chips.
+ * Owns the data, the filters and every action. What it looks like is in
+ * gateRegister/: DesktopRegister.jsx and PhoneRegister.jsx, with the
+ * "who is collecting?" dialog below shared by both.
  *
  * This is the school's attendance screen. Checking a child in here marks them
  * Present on the register the parent app reads, and "Mark Absent" records the
@@ -27,9 +28,9 @@ import { schoolToday }           from "../utils/schoolDate";
 import capturePhotoFrom          from "../utils/capturePhoto";
 import { useIsMobile }           from "../hooks/useIsMobile";
 import PhoneRegister             from "./gateRegister/PhoneRegister";
+import DesktopRegister           from "./gateRegister/DesktopRegister";
 import {
-  initials, avatarGradient, emptyStateFor, fmtTime,
-  stuId, stuName, stuCls, stuPhoto, stuPhone, stuParent, stuAdmNo,
+  initials, stuId, stuName, stuCls, stuPhone, stuParent, stuAdmNo,
 } from "./gateRegister/helpers";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -40,19 +41,10 @@ const STATUS_ORDER = { CHECKED_IN: 0, NOT_ARRIVED: 1, CHECKED_OUT: 2 };
 const FILTER_TABS = [
   { key: "ALL",              label: "All"             },
   { key: "CHECKED_IN",       label: "Present"         },
-  { key: "NOT_ARRIVED",      label: "Not Arrived"     },
-  { key: "CHECKED_OUT",      label: "Picked Up"       },
-  { key: "PENDING_APPROVAL", label: "Pending Approval"},
+  { key: "NOT_ARRIVED",      label: "Not arrived"     },
+  { key: "CHECKED_OUT",      label: "Picked up"       },
+  { key: "PENDING_APPROVAL", label: "Pickup requests" },
 ];
-
-// Presentational only — maps each filter tab to a small leading icon.
-const FILTER_ICONS = {
-  ALL:              IcoUsers,
-  CHECKED_IN:       IcoCheckCircle,
-  NOT_ARRIVED:      IcoClock,
-  CHECKED_OUT:      IcoLogOut,
-  PENDING_APPROVAL: IcoHourglass,
-};
 
 const RELATION_OPTS = [
   "Unknown", "Father", "Mother", "Grandmother", "Grandfather",
@@ -70,19 +62,6 @@ const SPRING = "cubic-bezier(0.22,1,0.36,1)";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function todayLabel() {
-  return new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
-}
-function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "Good Morning";
-  if (h < 17) return "Good Afternoon";
-  return "Good Evening";
-}
-function firstName(user) {
-  const n = user?.displayName || user?.name || "";
-  return n.trim().split(" ")[0] || "there";
-}
 const REFRESH_MS = 20_000;
 const reqId = (r) => r.requestId || r.id;
 
@@ -170,11 +149,6 @@ export default function ChildPresence() {
   // ── Toast ─────────────────────────────────────────────────────────────────
   const [toast,    setToast]    = useState(null);
   const toastTimer = useRef(null);
-
-  // ── UI extras (new) ───────────────────────────────────────────────────────
-  const [moreMenuId, setMoreMenuId] = useState(null);  // studentId of open ⋮ menu
-  const [fabOpen,    setFabOpen]    = useState(false);
-  const [feedOpen,   setFeedOpen]   = useState(false); // activity timeline collapsed by default
 
   useEffect(() => {
     mountedRef.current = true;
@@ -689,52 +663,41 @@ export default function ChildPresence() {
 
   // ── ⋮ menu actions ────────────────────────────────────────────────────────
   function handleMoreAction(stu, action) {
-    setMoreMenuId(null);
     const sid = stuId(stu);
     if      (action === "view")     navigate(`/student-profile/${sid}`);
     else if (action === "attHist")  navigate(`/student-profile/${sid}?tab=attendance`);
     else if (action === "absent")   handleMarkAbsent(stu);
     else if (action === "pickHist") navigate(`/pickup-history?studentId=${sid}`);
-    else if (action === "emergency") openCheckout(stu);
-  }
-
-  // Close ⋮ menus and FAB when anything else is clicked
-  function handlePageClick() {
-    if (moreMenuId) setMoreMenuId(null);
-    if (fabOpen)    setFabOpen(false);
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
+
+  // Both layouts show the same register.
+  const view = {
+    loading, error: dataError, onRetry: loadData,
+    total: students.length, arrived: counts.present + counts.pickedUp,
+    rows: filtered.map(stu => {
+      const sid = stuId(stu);
+      return {
+        stu, detail: getStatusDetail(sid), busy: !!busyIds[sid],
+        approved: approvedMap.get(sid)?.[0], pending: pendingMap.get(sid)?.[0], rejected: rejectedMap.get(sid)?.[0],
+      };
+    }),
+    filters: FILTER_TABS.map(t => ({ ...t, count: countFor(t.key) })),
+    statusFilter, onStatusFilter: setStatusFilter,
+    classes, classFilter, onClassFilter: setClassFilter,
+    search, onSearch: setSearch,
+    canMark, onCheckIn: handleCheckIn, onPickUp: openCheckout, onAction: handleMoreAction,
+    activity: activityFeed,
+    scanner: { open: scannerOpen, result: scanResult, error: scanErr, onToggle: toggleScanner },
+  };
 
   return (
     <>
       <style>{`
         @keyframes cp-in  { from { opacity:0; transform:translateY(6px); }   to { opacity:1; transform:translateY(0); } }
         @keyframes cp-spn { to   { transform:rotate(360deg); } }
-        @keyframes cp-pop { from { opacity:0; transform:scale(0.94) translateY(3px); } to { opacity:1; transform:scale(1) translateY(0); } }
-
         @keyframes cp-fade { from { opacity:0; } to { opacity:1; } }
-
-        .cp-card      { animation:cp-in 0.28s ${SPRING} both; transition:box-shadow 0.16s ease, transform 0.16s ease, border-color 0.16s ease; }
-        .cp-card:hover  { box-shadow:0 10px 28px rgba(17,24,39,0.09) !important; transform:translateY(-3px); border-color:#E2E4E7; }
-
-        .cp-gridfade  { animation:cp-fade 0.18s ease both; }
-        .cp-emptystate{ animation:cp-pop 0.22s ${SPRING} both; }
-        .cp-heropop   { animation:cp-pop 0.22s ${SPRING} both; }
-
-        .cp-hero:hover:not(:disabled) { transform:translateY(-2px) !important; }
-
-        .cp-kpi       { transition:box-shadow 0.16s ease, transform 0.16s ease; cursor:default; }
-        .cp-kpi:hover   { box-shadow:0 2px 4px rgba(17,24,39,0.05), 0 10px 22px rgba(17,24,39,0.08) !important; transform:translateY(-2px); }
-
-        .cp-actbtn    { transition:filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease; }
-        .cp-actbtn:hover:not(:disabled) { filter:brightness(0.96); transform:translateY(-1px); box-shadow:0 3px 10px rgba(17,24,39,0.12); }
-        .cp-actbtn:active:not(:disabled) { transform:translateY(0); filter:brightness(0.92); }
-        .cp-actbtn:disabled { opacity:0.55; cursor:not-allowed; }
-
-        .cp-headbtn   { transition:background 0.15s ease, transform 0.15s ease; }
-        .cp-headbtn:hover { background:var(--yd-border) !important; }
-        .cp-headbtn:active { transform:translateY(1px); }
 
         .cp-btn       { transition:filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease; }
         .cp-btn:hover:not(:disabled) { filter:brightness(0.94); box-shadow:0 3px 10px rgba(17,24,39,0.12); }
@@ -744,45 +707,7 @@ export default function ChildPresence() {
         .cp-closebtn  { transition:background 0.15s ease, color 0.15s ease; }
         .cp-closebtn:hover { background:var(--yd-border) !important; color:var(--yd-charcoal) !important; }
 
-        .cp-searchclear { transition:background 0.15s ease; }
-        .cp-searchclear:hover { background:var(--yd-border-light) !important; }
-
-        .cp-fab, .cp-fabaction { transition:transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; }
-        .cp-fab:hover     { filter:brightness(0.96); box-shadow:0 6px 24px rgba(0,0,0,0.22); }
-        .cp-fabaction:hover { transform:scale(1.08); }
-        .cp-fab:focus-visible, .cp-fabaction:focus-visible { outline:2px solid var(--yd-yellow); outline-offset:3px; }
-
-        .cp-prow      { transition:background 0.15s ease; }
-        .cp-prow:hover   { background:var(--yd-soft) !important; }
-        .cp-morebtn   { transition:background 0.15s ease, color 0.15s ease; }
-        .cp-morebtn:hover { background:var(--yd-soft) !important; color:var(--yd-text) !important; }
-
-        .cp-chip:hover:not([aria-pressed="true"]) { border-color:var(--yd-border-light); background:var(--yd-soft) !important; }
-        .cp-chip:active { transform:translateY(1px); }
-
-        .cp-search    { transition:border-color 0.15s ease, box-shadow 0.15s ease; }
-        .cp-search:focus { border-color:var(--yd-yellow) !important; box-shadow:0 0 0 3px rgba(244,196,0,0.18); background:var(--yd-surface) !important; }
-        .cp-select    { transition:border-color 0.15s ease; }
-        .cp-select:focus { border-color:var(--yd-yellow) !important; box-shadow:0 0 0 3px rgba(244,196,0,0.18); }
-
-        /* Focus-visible rings for keyboard navigation across all interactive elements */
-        .cp-actbtn:focus-visible,
-        .cp-headbtn:focus-visible,
-        .cp-chip:focus-visible,
-        .cp-morebtn:focus-visible,
-        .cp-search:focus-visible,
-        .cp-select:focus-visible,
-        .cp-btn:focus-visible,
-        .cp-closebtn:focus-visible,
-        .cp-searchclear:focus-visible {
-          outline:2px solid var(--yd-yellow) !important;
-          outline-offset:2px;
-        }
-
-        /* Responsive card grid: 1 col → 2 col → 3 col → 4 col */
-        @media (min-width:600px)  { .cp-grid { grid-template-columns:repeat(2,1fr) !important; } }
-        @media (min-width:900px)  { .cp-grid { grid-template-columns:repeat(3,1fr) !important; } }
-        @media (min-width:1200px) { .cp-grid { grid-template-columns:repeat(4,1fr) !important; } }
+        .cp-btn:focus-visible, .cp-closebtn:focus-visible { outline:2px solid var(--yd-yellow); outline-offset:2px; }
 
         /* On a phone "who is collecting?" slides up from the bottom edge. */
         @media (max-width:768px) {
@@ -792,263 +717,11 @@ export default function ChildPresence() {
           .cp-modal h2 { padding-right:48px; }
         }
 
-        @media (prefers-reduced-motion: reduce) {
-          .cp-card, .cp-kpi, .cp-actbtn, .cp-headbtn, .cp-chip, .cp-search, .cp-select, .cp-hero { transition:none !important; animation:none !important; }
-          .cp-card:hover, .cp-kpi:hover, .cp-hero:hover { transform:none !important; }
-          .cp-gridfade, .cp-emptystate, .cp-heropop { animation:none !important; }
-        }
       `}</style>
 
-      {isMobile ? (
-        <PhoneRegister
-          loading={loading}
-          error={dataError}
-          onRetry={loadData}
-          total={students.length}
-          arrived={counts.present + counts.pickedUp}
-          here={counts.present}
-          rows={filtered.map(stu => {
-            const sid = stuId(stu);
-            return {
-              stu, detail: getStatusDetail(sid), busy: !!busyIds[sid],
-              approved: approvedMap.get(sid)?.[0], pending: pendingMap.get(sid)?.[0], rejected: rejectedMap.get(sid)?.[0],
-            };
-          })}
-          filters={FILTER_TABS.map(t => ({ ...t, count: countFor(t.key) }))}
-          statusFilter={statusFilter}
-          onStatusFilter={setStatusFilter}
-          classes={classes}
-          classFilter={classFilter}
-          onClassFilter={setClassFilter}
-          search={search}
-          onSearch={setSearch}
-          canMark={canMark}
-          onCheckIn={handleCheckIn}
-          onPickUp={openCheckout}
-          onAction={handleMoreAction}
-          activity={activityFeed}
-          scanner={{ open: scannerOpen, result: scanResult, error: scanErr, onToggle: toggleScanner }}
-        />
-      ) : (
-      <div style={S.page} onClick={handlePageClick}>
-
-        {/* ── Header ──────────────────────────────────────────────────────── */}
-        <div style={S.hdr}>
-          <div style={{ minWidth: 0 }}>
-            <p style={S.greeting}>{getGreeting()}, {firstName(user)} 👋</p>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-              <h1 style={S.title}>Gate Register</h1>
-              <span style={S.dateStr}>{todayLabel()}</span>
-            </div>
-            <p className="cp-subtitle" style={S.subtitle}>Monitor student arrivals, pickups and live attendance throughout the day.</p>
-          </div>
-          <button className="cp-headbtn" style={{ ...S.btn, ...S.btnGhost }} onClick={loadData} aria-label="Refresh gate register data">
-            <IcoRefresh /> Refresh
-          </button>
-        </div>
-
-        {/* ── QR Scanner panel ─────────────────────────────────────────────── */}
-        {scannerOpen && (
-          <div style={S.scanPanel}>
-            <div style={S.scanInner}>
-              <p style={S.scanHint}>Point camera at a student QR badge</p>
-              <div id="cp-qr-viewport" style={S.scanViewport} />
-              {scanErr && <p style={S.scanErrTxt}>{scanErr}</p>}
-              {scanResult && (
-                <div role="status" style={{
-                  ...S.scanRes,
-                  background: scanResult.action === "checkin" ? "var(--yd-success-soft)"
-                            : scanResult.action === "error"   ? "var(--yd-danger-soft)" : "var(--yd-soft)",
-                  color: scanResult.action === "checkin" ? "var(--yd-success)"
-                       : scanResult.action === "error"   ? "var(--yd-danger)" : "var(--yd-text)",
-                }}>
-                  {scanResult.message}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── Live Dashboard ───────────────────────────────────────────────── */}
-        <div className="cp-dash" style={S.dash}>
-          <DashCard
-            icon="🟢" label="Present" n={counts.present} color="var(--yd-success)" bg="var(--yd-success-soft)"
-            sub={counts.total ? `${Math.round((counts.present / counts.total) * 100)}% attendance today` : "No students yet"}
-          />
-          <DashCard icon="🟡" label="Not Arrived" n={counts.notArrived} color="var(--yd-warning)" bg="var(--yd-warning-soft)" sub="Awaiting arrival" />
-          <DashCard icon="🔵" label="Picked Up"   n={counts.pickedUp}   color="var(--yd-text)" bg="var(--yd-soft)" sub="Already home" />
-          <DashCard
-            icon="⏳" label="Pending Approval"
-            n={counts.pendingApproval}
-            color="var(--yd-info)" bg="var(--yd-info-soft)"
-            sub={counts.pendingApproval > 0 ? `${counts.pendingApproval} awaiting pickup` : "All caught up"}
-            pulse={counts.pendingApproval > 0}
-          />
-          <DashCard icon="👥" label="Total Students" n={counts.total} color="var(--yd-text)" bg="var(--yd-soft)" sub="Enrolled today" />
-        </div>
-
-        {/* ── Activity Timeline ────────────────────────────────────────────── */}
-        {activityFeed.length > 0 && (
-          <div style={S.timeline}>
-            <button
-              style={S.tlToggle}
-              onClick={e => { e.stopPropagation(); setFeedOpen(v => !v); }}
-            >
-              <IcoActivity size={15} />
-              <span style={{ flex: 1, textAlign: "left" }}>Activity Feed</span>
-              {!feedOpen && activityFeed[0] && (
-                <span style={{ fontSize: 12, color: "var(--yd-text-muted)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 240 }}>
-                  {fmtTime(activityFeed[0].time)} · {activityFeed[0].name} {activityFeed[0].action}
-                </span>
-              )}
-              <span style={{ fontSize: 11, color: "var(--yd-text-muted)", marginLeft: 8, flexShrink: 0 }}>
-                {feedOpen ? "▲" : "▼"}
-              </span>
-            </button>
-            {feedOpen && (
-              <div style={S.tlBody}>
-                {activityFeed.map((ev, i) => (
-                  <div key={i} style={S.tlRow}>
-                    <div style={S.tlIconCol}>
-                      <div style={{ ...S.tlDot, background: ev.isIn ? "var(--yd-success)" : "var(--yd-text-muted)" }} aria-hidden="true">
-                        {ev.isIn ? <IcoArrowIn /> : <IcoArrowOut />}
-                      </div>
-                      {i !== activityFeed.length - 1 && <div style={S.tlLine} />}
-                    </div>
-                    <div style={S.tlBodyCol}>
-                      <span style={S.tlText}>
-                        <strong style={{ color: "var(--yd-charcoal)" }}>{ev.name}</strong>{" "}
-                        <span style={{ color: "var(--yd-text-soft)" }}>{ev.action}</span>
-                      </span>
-                      <span style={S.tlTime}>{fmtTime(ev.time)}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── Filter chips ─────────────────────────────────────────────────── */}
-        <div className="cp-chips" style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center" }}>
-          {FILTER_TABS.map(tab => {
-            const count = countFor(tab.key);
-            const active = statusFilter === tab.key;
-            const Icon = FILTER_ICONS[tab.key];
-            return (
-              <button
-                key={tab.key}
-                className="cp-chip"
-                onClick={e => { e.stopPropagation(); setStatusFilter(tab.key); }}
-                aria-pressed={active}
-                style={{
-                  ...S.chipBtn,
-                  ...(active ? S.chipBtnActive : {}),
-                  ...(tab.key === "PENDING_APPROVAL" && counts.pendingApproval > 0 && !active
-                    ? { borderColor: "var(--yd-info)", color: "var(--yd-info)" } : {}),
-                }}
-              >
-                {Icon && <Icon size={12} />}
-                {tab.label}{count !== null ? ` (${count})` : ""}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ── Search row ───────────────────────────────────────────────────── */}
-        <div style={S.filters}>
-          <div style={S.searchWrap}>
-            <span style={S.searchIcon} aria-hidden="true"><IcoSearch /></span>
-            <input
-              ref={searchRef}
-              className="cp-search"
-              style={S.searchIn}
-              placeholder="Search students, parents, or phone number…"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              aria-label="Search students"
-            />
-            {search ? (
-              <button
-                type="button"
-                className="cp-searchclear"
-                style={S.searchClear}
-                onClick={() => { setSearch(""); searchRef.current?.focus(); }}
-                aria-label="Clear search"
-              >
-                <IcoX size={11} />
-              </button>
-            ) : (
-              <span style={S.searchHint} aria-hidden="true">/</span>
-            )}
-          </div>
-          <select
-            className="cp-select"
-            style={S.classIn}
-            value={classFilter}
-            onChange={e => setClassFilter(e.target.value)}
-            aria-label="Filter by class"
-          >
-            <option value="">All Classes</option>
-            {classes.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </div>
-
-        {/* Result count line */}
-        {!loading && !dataError && (
-          <p style={{ fontSize: 12, color: "var(--yd-text-muted)", marginBottom: 12, marginTop: -4 }}>
-            {filtered.length === students.length
-              ? `${students.length} students`
-              : `${filtered.length} of ${students.length} students`}
-          </p>
-        )}
-
-        {/* ── Student cards ─────────────────────────────────────────────────── */}
-        {loading ? (
-          <div style={S.centered}><Spin /><p style={S.muted}>Loading…</p></div>
-        ) : dataError ? (
-          <div style={S.centered}>
-            <p style={S.muted}>{dataError}</p>
-            <button className="cp-btn" style={{ ...S.btn, ...S.btnGhost }} onClick={loadData}>Retry</button>
-          </div>
-        ) : filtered.length === 0 ? (
-          (() => {
-            const empty = emptyStateFor(statusFilter, search, classFilter);
-            return (
-              <div key={`${statusFilter}-${search}-${classFilter}`} className="cp-emptystate" style={S.emptyState}>
-                <div style={S.emptyIcon} aria-hidden="true">{empty.icon}</div>
-                <p style={S.emptyText}>{empty.text}</p>
-              </div>
-            );
-          })()
-        ) : (
-          <div key={`${statusFilter}-${search}-${classFilter}`} className="cp-grid cp-gridfade" style={S.grid}>
-            {filtered.map((stu, i) => {
-              const sid      = stuId(stu);
-              const detail   = getStatusDetail(sid);
-              return (
-                <StudentCard
-                  key={sid}
-                  index={i}
-                  stu={stu}
-                  detail={detail}
-                  busy={!!busyIds[sid]}
-                  approvedRequest={approvedMap.get(sid)?.[0] || null}
-                  pendingRequest={pendingMap.get(sid)?.[0] || null}
-                  rejectedRequest={rejectedMap.get(sid)?.[0] || null}
-                  canMark={canMark}
-                  moreOpen={moreMenuId === sid}
-                  onCheckIn={e => { e.stopPropagation(); handleCheckIn(stu); }}
-                  onCheckOut={e => { e.stopPropagation(); openCheckout(stu); }}
-                  onMoreToggle={e => { e.stopPropagation(); setMoreMenuId(moreMenuId === sid ? null : sid); }}
-                  onMoreAction={action => handleMoreAction(stu, action)}
-                />
-              );
-            })}
-          </div>
-        )}
-      </div>
-      )}
+      {isMobile
+        ? <PhoneRegister {...view} here={counts.present} />
+        : <DesktopRegister {...view} searchRef={searchRef} onVisitor={can("visitors") ? () => navigate("/visitors?new=1") : null} />}
 
       {/* ── Checkout modal ───────────────────────────────────────────────── */}
       {checkoutStu && (
@@ -1077,24 +750,6 @@ export default function ChildPresence() {
         />
       )}
 
-      {/* ── Speed Dial FAB — a phone has Scan in its title bar instead ────── */}
-      {!isMobile && <SpeedDialFAB
-        open={fabOpen}
-        onToggle={e => { e.stopPropagation(); setFabOpen(v => !v); }}
-        onScanBadge={() => { setFabOpen(false); toggleScanner(); }}
-        onManualCheckIn={() => {
-          setFabOpen(false);
-          setStatusFilter("NOT_ARRIVED");
-          setTimeout(focusSearch, 80);
-        }}
-        onVisitorEntry={() => {
-          setFabOpen(false);
-          if (can("visitors")) navigate("/visitors?new=1");
-          else showToast("Visitors are signed in by reception", "warn");
-        }}
-        onEmergencyPickup={() => { setFabOpen(false); showToast("Select a student card to initiate emergency pickup", "warn"); }}
-      />}
-
       {/* ── Toast ────────────────────────────────────────────────────────── */}
       {toast && (
         <div style={{
@@ -1109,239 +764,6 @@ export default function ChildPresence() {
         </div>
       )}
     </>
-  );
-}
-
-// ── DashCard ──────────────────────────────────────────────────────────────────
-function DashCard({ icon, label, n, color, bg, sub, pulse }) {
-  return (
-    <div
-      className="cp-kpi"
-      role="group"
-      aria-label={`${label}: ${n}${sub ? `, ${sub}` : ""}`}
-      style={{
-        ...S.dashCard,
-        // Was a per-card pastel gradient. Five of them side by side, each a
-        // different hue, made the top of the page shout in five directions at
-        // once. One surface, one border; the colour stays on the number.
-        background: "var(--yd-surface)",
-        border: "1px solid var(--yd-border)",
-        outline: pulse ? `2px solid ${color}` : "none",
-        outlineOffset: 2,
-      }}
-    >
-      <span style={{ fontSize: 38, lineHeight: 1 }} aria-hidden="true">{icon}</span>
-      <span style={{ fontSize: 32, fontWeight: 800, color, lineHeight: 1, letterSpacing: "-0.02em" }}>{n}</span>
-      <span style={{ fontSize: 10.5, fontWeight: 600, color, opacity: 0.6, lineHeight: 1.3, textAlign: "left", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-        {label}
-      </span>
-      {sub && (
-        <span style={{ fontSize: 10.5, fontWeight: 500, color, opacity: 0.55, lineHeight: 1.3, textAlign: "left" }}>
-          {sub}
-        </span>
-      )}
-    </div>
-  );
-}
-
-// ── StudentCard ───────────────────────────────────────────────────────────────
-function StudentCard({ stu, detail, busy, approvedRequest, pendingRequest, rejectedRequest, canMark, moreOpen, onCheckIn, onCheckOut, onMoreToggle, onMoreAction, index = 0 }) {
-  const { status, time, collector, absent } = detail;
-  const here        = status === "CHECKED_IN";
-  const hasApproval = here && !!approvedRequest;
-  const hasPending  = here && !hasApproval && !!pendingRequest;
-  // The latest answer wins: a fresh request or approval replaces an old "no".
-  const hasRejected = here && !hasApproval && !hasPending && !!rejectedRequest;
-  const canIn       = status === "NOT_ARRIVED";
-  const photo       = stuPhoto(stu);
-  const name        = stuName(stu);
-
-  // Arrival/pickup time only shown when it's actually relevant (present or
-  // already picked up) -- not shown for "not arrived", nothing to say yet.
-  let subText = null;
-  if (status === "CHECKED_IN" && time && !hasApproval) {
-    subText = `Arrived ${fmtTime(time)}`;
-  } else if (status === "CHECKED_OUT" && time) {
-    const parts = [];
-    if (collector && collector !== "Staff") parts.push(collector);
-    parts.push(fmtTime(time));
-    subText = parts.join(" · ");
-  }
-
-  return (
-    <div
-      className="cp-card"
-      style={{ ...S.card, animationDelay: `${Math.min(index, 10) * 25}ms` }}
-    >
-
-      {/* Top: large avatar (the hero of the card) + name/class + ⋮ */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 16 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
-          {photo ? (
-            <img src={photo} alt="" style={S.cardPhoto} />
-          ) : (
-            <div style={{ ...S.cardAva, background: avatarGradient(name) }}>
-              <span style={S.avaText}>{initials(name)}</span>
-            </div>
-          )}
-          <div style={{ minWidth: 0 }}>
-            <div style={S.cardName}>{name}</div>
-            <div style={S.cardMeta}>{stuCls(stu)}</div>
-          </div>
-        </div>
-
-        {/* ⋮ menu trigger */}
-        <div style={{ position: "relative", flexShrink: 0 }}>
-          <button
-            className="cp-morebtn"
-            style={S.moreBtn}
-            onClick={onMoreToggle}
-            aria-label="More options"
-          >
-            ⋮
-          </button>
-          {moreOpen && (
-            <div style={S.moreMenu} onClick={e => e.stopPropagation()}>
-              <MoreItem icon="👤" label="View Student"       onClick={() => onMoreAction("view")} />
-              <MoreItem icon="📋" label="Attendance History" onClick={() => onMoreAction("attHist")} />
-              <MoreItem icon="🚗" label="Pickup History"     onClick={() => onMoreAction("pickHist")} />
-              <div style={{ height: 1, background: "var(--yd-soft)", margin: "4px 0" }} />
-              {here && (
-                <MoreItem icon="🚨" label="Emergency Pickup" onClick={() => onMoreAction("emergency")} red />
-              )}
-              {canIn && canMark && !absent && (
-                <MoreItem icon="✕" label="Mark Absent"       onClick={() => onMoreAction("absent")} />
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* No status pill here on purpose -- the filter chips above already
-          communicate Present/Not Arrived/Picked Up. Only a quiet caption
-          line for information the filter *can't* express: exact time, or
-          an in-progress approval hand-off. */}
-      <div style={{ flex: 1, marginBottom: 14 }}>
-        {hasApproval && (
-          <span style={S.cardNote}>
-            <IcoCheckCircle size={13} color="var(--yd-success)" />
-            Parent approved {approvedRequest.personName || "Unknown"}{approvedRequest.deviceAuthenticated ? " · 🔒" : ""}
-          </span>
-        )}
-        {absent && <span style={S.cardNote}>Marked absent today</span>}
-        {hasRejected && (
-          <span style={{ ...S.cardNote, color: "var(--yd-danger)" }}>
-            Parent said no to {rejectedRequest.personName || "Unknown"}
-          </span>
-        )}
-        {hasPending && (
-          <span style={S.cardNote}><IcoHourglass size={13} color="#8B5CF6" /> Waiting on parent</span>
-        )}
-        {subText && !hasApproval && !hasPending && !hasRejected && (
-          <span style={S.cardNote}>
-            {status === "CHECKED_IN" ? <IcoClock size={13} /> : <IcoLogOut size={13} />}
-            {subText}
-          </span>
-        )}
-      </div>
-
-      {/* Hero action — the one thing this card asks of you */}
-      <div key={status} className="cp-heropop">
-        {busy ? (
-          <div style={{ display: "flex", justifyContent: "center", padding: "14px 0" }}><Spin size={22} /></div>
-        ) : canIn ? (
-          <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "var(--yd-success)" }} onClick={onCheckIn} aria-label={`Check in ${name}`}>
-            <IcoCheckCircle size={19} /> Check In
-          </button>
-        ) : here ? (
-          <button className="cp-actbtn cp-hero" style={{ ...S.heroBtn, background: "var(--yd-warning)" }} onClick={onCheckOut} aria-label={`Start pickup for ${name}`}>
-            <IcoLogOut size={19} /> Pick Up
-          </button>
-        ) : (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, color: "var(--yd-border-light)", fontSize: 12.5, padding: "16px 0" }} aria-disabled="true">
-            Picked up{subText ? ` · ${subText}` : ""}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── MoreItem ──────────────────────────────────────────────────────────────────
-function MoreItem({ icon, label, onClick, red }) {
-  return (
-    <button
-      className="cp-prow"
-      style={{ ...S.moreItem, color: red ? "var(--yd-danger)" : "var(--yd-text)" }}
-      onClick={onClick}
-    >
-      <span style={{ fontSize: 14, width: 18, textAlign: "center" }}>{icon}</span>
-      <span>{label}</span>
-    </button>
-  );
-}
-
-// ── SpeedDialFAB ──────────────────────────────────────────────────────────────
-// Design decision (polish pass): kept as a floating Speed Dial rather than
-// folded into the header. Its four actions (Scan Badge, Manual Check-In,
-// Visitor Entry, Emergency Pickup) aren't tied to a specific student card,
-// so they don't belong inline in the grid -- and the header is intentionally
-// kept to a single Refresh action for clarity. A persistent, thumb-reachable
-// FAB is the right pattern for a high-frequency reception/gate screen.
-function SpeedDialFAB({ open, onToggle, onScanBadge, onManualCheckIn, onVisitorEntry, onEmergencyPickup }) {
-  const actions = [
-    { label: "Scan Badge",       color: "var(--yd-charcoal)", onClick: onScanBadge,       icon: <IcoQr size={18} /> },
-    { label: "Manual Check In",  color: "var(--yd-success)", onClick: onManualCheckIn,   icon: <span style={{ fontSize: 16 }}>✓</span> },
-    { label: "Visitor Entry",    color: "#0284C7", onClick: onVisitorEntry,    icon: <span style={{ fontSize: 16 }}>👤</span> },
-    { label: "Emergency Pickup", color: "var(--yd-danger)", onClick: onEmergencyPickup, icon: <span style={{ fontSize: 16 }}>🚨</span> },
-  ];
-  return (
-    <div style={S.fabWrap} onClick={e => e.stopPropagation()}>
-      {open && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14, alignItems: "flex-end" }}>
-          {actions.map((a, i) => (
-            <div
-              key={i}
-              style={{
-                display: "flex", alignItems: "center", gap: 10,
-                animation: `cp-pop 0.2s ${SPRING} both`,
-                animationDelay: `${i * 40}ms`,
-              }}
-            >
-              <span style={S.fabLabel}>{a.label}</span>
-              <button
-                className="cp-fabaction"
-                style={{ ...S.fabAction, background: a.color }}
-                onClick={a.onClick}
-                aria-label={a.label}
-              >
-                {a.icon}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      <button
-        className="cp-fab"
-        style={{
-          ...S.fab,
-          background: open ? "var(--yd-charcoal)" : "var(--yd-yellow)",
-          color:      open ? "var(--yd-surface)"  : "var(--yd-charcoal)",
-        }}
-        onClick={onToggle}
-        aria-label={open ? "Close menu" : "Quick actions"}
-      >
-        <span style={{
-          fontSize: 24,
-          transform: open ? "rotate(45deg)" : "none",
-          transition: "transform 0.2s",
-          display: "block",
-          lineHeight: 1,
-        }}>
-          +
-        </span>
-      </button>
-    </div>
   );
 }
 
@@ -1528,123 +950,7 @@ function CheckoutModal({
   );
 }
 
-// ── Icons ─────────────────────────────────────────────────────────────────────
-function IcoQr({ size = 15 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-      style={{ marginRight: 5, flexShrink: 0 }}>
-      <rect x="3" y="3" width="7" height="7" rx="1"/>
-      <rect x="14" y="3" width="7" height="7" rx="1"/>
-      <rect x="3" y="14" width="7" height="7" rx="1"/>
-      <line x1="14" y1="14" x2="14.01" y2="14"/><line x1="18" y1="14" x2="18.01" y2="14"/>
-      <line x1="14" y1="18" x2="14" y2="21"/><line x1="21" y1="18" x2="21" y2="21"/>
-    </svg>
-  );
-}
-
-function IcoRefresh() {
-  return (
-    <svg width={13} height={13} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-      style={{ marginRight: 5, flexShrink: 0 }}>
-      <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
-      <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-    </svg>
-  );
-}
-
-function IcoArrowIn() {
-  return (
-    <svg width={11} height={11} viewBox="0 0 24 24" fill="none"
-      stroke="var(--yd-surface)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="19 12 12 19 5 12"/><line x1="12" y1="19" x2="12" y2="5"/>
-    </svg>
-  );
-}
-
-function IcoArrowOut() {
-  return (
-    <svg width={11} height={11} viewBox="0 0 24 24" fill="none"
-      stroke="var(--yd-surface)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="5 12 12 5 19 12"/><line x1="12" y1="5" x2="12" y2="19"/>
-    </svg>
-  );
-}
-
-function IcoSearch() {
-  return (
-    <svg width={14} height={14} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-    </svg>
-  );
-}
-
-function IcoX({ size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-    </svg>
-  );
-}
-
-function IcoClock({ size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>
-    </svg>
-  );
-}
-
-function IcoCheckCircle({ size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
-    </svg>
-  );
-}
-
-function IcoLogOut({ size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
-    </svg>
-  );
-}
-
-function IcoHourglass({ size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 22h14M5 2h14M5 2v5a7 7 0 0 0 7 5 7 7 0 0 0 7-5V2M5 22v-5a7 7 0 0 1 7-5 7 7 0 0 1 7 5v5"/>
-    </svg>
-  );
-}
-
-function IcoUsers({ size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-    </svg>
-  );
-}
-
-function IcoActivity({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-      style={{ marginRight: 6, flexShrink: 0 }}>
-      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-    </svg>
-  );
-}
-
+// ── Spinner ─────────────────────────────────────────────────────────────────────
 function Spin({ size = 24 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none"
@@ -1657,120 +963,10 @@ function Spin({ size = 24 }) {
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const S = {
-  // Page
-  page: {
-    padding: "24px 20px 100px", maxWidth: 1400, margin: "0 auto",
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    animation: `cp-in 0.3s ${SPRING} both`,
-  },
-
-  // Header
-  hdr:      { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 20, flexWrap: "wrap" },
-  greeting: { fontSize: 13, fontWeight: 700, color: "var(--yd-warning)", margin: 0, letterSpacing: "0.01em" },
-  title:    { fontSize: 28, fontWeight: 800, color: "var(--yd-charcoal)", margin: 0, letterSpacing: "-0.5px", lineHeight: 1.15 },
-  subtitle: { fontSize: 13.5, color: "var(--yd-text-soft)", margin: "6px 0 0", maxWidth: 440, lineHeight: 1.5 },
-  dateStr:  { fontSize: 12.5, color: "var(--yd-text-muted)", fontWeight: 600 },
-
-  // Dashboard
-  dash:     { display: "flex", gap: 14, marginBottom: 20, flexWrap: "wrap" },
-  dashCard: {
-    display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 7,
-    padding: "20px 18px 17px", borderRadius: 18, flex: "1 1 150px", minWidth: 140, minHeight: 124,
-    border: "1px solid rgba(17,24,39,0.05)",
-    boxShadow: "0 1px 2px rgba(17,24,39,0.03), 0 6px 16px rgba(17,24,39,0.055)",
-    position: "relative", overflow: "hidden",
-  },
-
-  // Activity timeline
-  timeline:   { background: "var(--yd-bg-sunken)", border: "1px solid var(--yd-border)", borderRadius: 14, marginBottom: 14, overflow: "hidden" },
-  tlToggle:   { display: "flex", alignItems: "center", gap: 7, padding: "12px 14px", width: "100%", border: "none", background: "transparent", cursor: "pointer", fontSize: 13, fontWeight: 700, color: "var(--yd-text)" },
-  tlBody:     { padding: "2px 14px 14px", display: "flex", flexDirection: "column", gap: 0, maxHeight: 320, overflowY: "auto" },
-  tlRow:      { display: "flex", alignItems: "flex-start", gap: 12, padding: "7px 0" },
-  tlIconCol:  { display: "flex", flexDirection: "column", alignItems: "center", width: 20, flexShrink: 0 },
-  tlLine:     { width: 2, flex: 1, minHeight: 10, background: "var(--yd-border)", marginTop: 2 },
-  tlDot:      { width: 20, height: 20, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "0 0 0 3px #FAFAFA" },
-  tlBodyCol:  { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flex: 1, minWidth: 0, paddingTop: 1 },
-  tlTime:     { fontSize: 11.5, color: "var(--yd-text-muted)", fontWeight: 600, flexShrink: 0, whiteSpace: "nowrap" },
-  tlText:     { fontSize: 13, color: "var(--yd-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 },
-
-  // Filter chips — fixed height so every chip lines up regardless of label/count
-  chipBtn:       { height: 32, padding: "0 14px", borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1.5px solid var(--yd-border)", background: "var(--yd-bg-sunken)", color: "var(--yd-text)", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 7, transition: "background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease" },
-  chipBtnActive: { background: "var(--yd-charcoal)", color: "var(--yd-surface)", border: "1.5px solid var(--yd-charcoal)", boxShadow: "0 2px 8px rgba(17,24,39,0.22)" },
-
-  // Search / filters row — inputs share one height token (42px) with the KPI/button scale
-  filters:     { display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap" },
-  searchWrap:  { position: "relative", flex: "1 1 240px", display: "flex", alignItems: "center" },
-  searchIcon:  { position: "absolute", left: 13, display: "flex", color: "var(--yd-text-muted)", pointerEvents: "none" },
-  searchIn:    { width: "100%", height: 42, padding: "0 40px 0 36px", border: "1.5px solid var(--yd-border)", borderRadius: 10, fontSize: 14, color: "var(--yd-charcoal)", outline: "none", background: "var(--yd-bg-sunken)", boxSizing: "border-box" },
-  searchClear: { position: "absolute", right: 9, display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, borderRadius: "50%", border: "none", background: "var(--yd-border)", color: "var(--yd-text-soft)", cursor: "pointer" },
-  searchHint:  { position: "absolute", right: 12, fontSize: 11, fontWeight: 700, color: "var(--yd-text-muted)", background: "#EEF0F2", border: "1px solid var(--yd-border)", borderRadius: 5, padding: "1px 6px", pointerEvents: "none" },
-  classIn:     { height: 42, padding: "0 14px", border: "1.5px solid var(--yd-border)", borderRadius: 10, fontSize: 14, color: "var(--yd-text)", outline: "none", background: "var(--yd-bg-sunken)", cursor: "pointer", boxSizing: "border-box" },
-
-  // Card grid
-  grid: { display: "grid", gridTemplateColumns: "1fr", gap: 14, paddingBottom: 8 },
-
-  // Student card — profile-card feel: soft float, minimal chrome, avatar-led
-  card: {
-    display: "flex", flexDirection: "column", padding: "20px 20px 18px",
-    background: "var(--yd-surface)", border: "1px solid var(--yd-border)", borderRadius: 20,
-    // Was a fixed 216, which left a band of empty card between the name and
-    // the action on every child with nothing else to show.
-    minHeight: 168,
-    boxShadow: "var(--yd-elevation-small)",
-  },
-  cardPhoto: { width: 64, height: 64, borderRadius: "50%", objectFit: "cover", flexShrink: 0, boxShadow: "0 0 0 1px rgba(17,24,39,0.04)" },
-  cardAva:   { width: 64, height: 64, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "0 0 0 1px rgba(17,24,39,0.04)" },
-  avaText:   { fontSize: 20, fontWeight: 800, color: "var(--yd-surface)", textShadow: "0 1px 2px rgba(0,0,0,0.12)" },
-  cardName:  { fontSize: 16.5, fontWeight: 800, color: "var(--yd-charcoal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 175, letterSpacing: "-0.01em" },
-  cardMeta:  { fontSize: 12.5, color: "var(--yd-text-muted)", marginTop: 3, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  cardMetaDot: { color: "var(--yd-border-light)" },
-  cardSub:   { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: "var(--yd-text-muted)", fontWeight: 500 },
-
-  // Small caption line inside a card (e.g. "Arrived 8:14am", "Waiting on parent") —
-  // deliberately NOT a colored pill; the filter chips own status communication now
-  cardNote: { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--yd-text-muted)", fontWeight: 600 },
-
-  // Badge — fixed height (22px) so every status pill matches regardless of icon/label
-  badge: { display: "inline-flex", alignItems: "center", gap: 6, height: 22, padding: "0 10px", borderRadius: 20, fontSize: 11.5, fontWeight: 700, whiteSpace: "nowrap", letterSpacing: "0.01em" },
-
-  // Card action button — the primary action on every card; radius matches the
-  // page's one button-radius token (10px, shared with search/select/header btn)
-  cardBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", height: 44, borderRadius: 10, fontSize: 13.5, fontWeight: 700, cursor: "pointer", border: "none", textAlign: "center" },
-
-  // Hero action — the strongest visual element on the card (Check In / Release / Pick Up)
-  // Was 52px tall at weight 800. Eight of them in a grid read as a wall of
-  // colour rather than eight actions; this is the height and weight the rest
-  // of the app uses.
-  heroBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", height: 44, borderRadius: 12, fontSize: 13.5, fontWeight: 700, cursor: "pointer", border: "none", color: "var(--yd-surface)", textAlign: "center", letterSpacing: "-0.01em" },
-
-  // Empty state — replaces a blank grid when a filter matches nothing
-  emptyState: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "64px 20px", gap: 10 },
-  emptyIcon:  { fontSize: 40, lineHeight: 1 },
-  emptyText:  { fontSize: 14.5, fontWeight: 600, color: "var(--yd-text-muted)", margin: 0 },
-
-  // ⋮ menu
-  moreBtn:  { background: "transparent", border: "none", cursor: "pointer", padding: "3px 7px", fontSize: 18, color: "var(--yd-text-muted)", lineHeight: 1, borderRadius: 6 },
-  moreMenu: { position: "absolute", top: "calc(100% + 4px)", right: 0, background: "var(--yd-surface)", border: "1.5px solid var(--yd-border)", borderRadius: 12, padding: "6px 0", minWidth: 188, zIndex: 200, boxShadow: "0 8px 32px rgba(0,0,0,0.13)", animation: `cp-pop 0.15s ${SPRING} both` },
-  moreItem: { display: "flex", alignItems: "center", gap: 10, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", width: "100%", border: "none", background: "transparent", textAlign: "left" },
-
   // Buttons
   btn:        { display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "9px 16px", borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: "pointer", border: "none", userSelect: "none" },
   btnGhost:   { background: "var(--yd-soft)", color: "var(--yd-text)", border: "1.5px solid var(--yd-border)" },
   btnDark:    { background: "var(--yd-charcoal)", color: "var(--yd-surface)" },
-
-  // QR scanner panel
-  scanPanel:   { background: "var(--yd-charcoal)", borderRadius: 16, marginBottom: 16, overflow: "hidden", animation: `cp-in 0.25s ${SPRING} both` },
-  scanInner:   { padding: "18px 20px", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 },
-  scanHint:    { color: "var(--yd-text-soft)", fontSize: 12 },
-  scanViewport:{ width: "100%", maxWidth: 320, minHeight: 200, borderRadius: 10, overflow: "hidden" },
-  scanRes:     { padding: "10px 16px", borderRadius: 10, fontSize: 13, fontWeight: 600, width: "100%", maxWidth: 320, boxSizing: "border-box" },
-  scanErrTxt:  { color: "var(--yd-danger-soft)", fontSize: 13 },
-
-  // Speed Dial FAB
-  fabWrap: { position: "fixed", bottom: 24, right: 24, display: "flex", flexDirection: "column", alignItems: "flex-end", zIndex: 300 },
-  fab:     { width: 56, height: 56, borderRadius: "50%", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 20px rgba(0,0,0,0.18)", transition: "background 0.2s" },
-  fabAction:{ width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer", color: "var(--yd-surface)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 12px rgba(0,0,0,0.2)" },
-  fabLabel: { background: "rgba(17,24,39,0.82)", color: "var(--yd-surface)", borderRadius: 8, padding: "5px 12px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", backdropFilter: "blur(4px)" },
 
   // Checkout modal
   overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 },
@@ -1786,7 +982,7 @@ const S = {
   pName:   { fontSize: 14, fontWeight: 700, color: "var(--yd-charcoal)" },
   pRel:    { fontSize: 12, color: "var(--yd-text-muted)" },
   emerTag: { fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 20, background: "var(--yd-warning-soft)", color: "var(--yd-warning)" },
-  chev:    { fontSize: 22, color: "var(--yd-border-light)", flexShrink: 0, lineHeight: 1 },
+  chev:    { fontSize: 22, color: "var(--yd-text-muted)", flexShrink: 0, lineHeight: 1 },
   videoBox:{ width: "100%", background: "#000", borderRadius: 12, overflow: "hidden", minHeight: 220 },
   video:   { width: "100%", display: "block" },
   capImg:  { width: "100%", borderRadius: 12, display: "block", maxHeight: 240, objectFit: "cover" },

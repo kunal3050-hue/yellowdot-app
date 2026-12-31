@@ -72,6 +72,10 @@ export const PERMISSION_CATEGORIES = [
       { id: "dashboard", label: "Dashboard", actions: ["view"] },
       { id: "documents", label: "Documents", actions: ["view", "upload", "delete", "export"] },
       { id: "report_center", label: "Report Center", actions: ["view", "export"] },
+      // Every centre an owner runs, side by side. Other centres come only from a
+      // centre group the platform made (routes/multiBranchRoutes.js).
+      { id: "multi_branch",  label: "Multi-branch Dashboard", actions: ["view", "export"] },
+      { id: "my_franchise",  label: "My Franchise", actions: ["view"] },
     ],
   },
   {
@@ -98,6 +102,8 @@ export const PERMISSION_CATEGORIES = [
       { id: "medication",   label: "Medication Log",   actions: ["view", "mark", "edit"] },
       // Van routes and trips with live location (routes/transportRoutes.js). `mark` is the attendant running a trip on the phone.
       { id: "transport",    label: "Transport",        actions: ["view", "create", "edit", "delete", "mark"] },
+      // IAP vaccine schedule, dose records (parents report, staff verify) and height/weight vs WHO (routes/vaccinationRoutes.js).
+      { id: "vaccination_growth", label: "Vaccination & growth", actions: ["view", "create", "edit", "delete", "mark", "approve", "export"] },
     ],
   },
 {
@@ -129,6 +135,10 @@ export const PERMISSION_CATEGORIES = [
       // Staff Checklists (routes/staffChecklistRoutes.js): ticking my lists, and building them.
       { id: "staff_checklists",         label: "Staff Checklists (my lists)", actions: ["view"] },
       { id: "staff_checklists_manage",  label: "Staff Checklists (manage)",   actions: ["view", "create", "edit", "delete"] },
+      // Hiring and Training (routes/hiringRoutes.js, routes/trainingRoutes.js).
+      { id: "staff_hiring",             label: "Staff Hiring",                actions: ["view", "create", "edit", "approve", "delete"] },
+      { id: "staff_training",           label: "Staff Training (self)",       actions: ["view"] },
+      { id: "staff_training_manage",    label: "Staff Training (manage)",     actions: ["view", "create", "edit", "delete"] },
       { id: "staff_payroll",            label: "Staff Payroll (self)",        actions: ["view"] },
       { id: "staff_payroll_manage",     label: "Staff Payroll (process)",     actions: ["view"] },
       { id: "staff_performance",        label: "Staff Performance (self)",    actions: ["view"] },
@@ -150,10 +160,15 @@ export const PERMISSION_CATEGORIES = [
       { id: "announcements", label: "Announcements", actions: ["view"] },
       { id: "events",        label: "Events",        actions: ["view"] },
       { id: "ptm",           label: "PTM",           actions: ["view"] },
-      { id: "parent_chat",   label: "Parent Chat",   actions: ["view"] },
+      { id: "parent_chat",   label: "Parents Chat",   actions: ["view"] },
       // Reading the tracker and reminding parents needs view; writing, sending
       // and closing forms is kept to the admin tier by routes/consentFormRoutes.js.
       { id: "consent_forms", label: "Forms & Consent", actions: ["view", "create", "edit", "delete"] },
+      // Reels are rendered in the owner's browser and kept in a private library
+      // (routes/reelRoutes.js). Nothing is shown to parents.
+      { id: "reels",         label: "Reel Maker",      actions: ["view", "create", "edit", "delete"] },
+      // Sent by the server when an alert is raised (backend parentMessageService).
+      { id: "whatsapp_sms",  label: "WhatsApp & SMS",  actions: ["view", "edit"] },
     ],
   },
   {
@@ -166,6 +181,14 @@ export const PERMISSION_CATEGORIES = [
       { id: "student_enrollment",    label: "Student Enrollment",       actions: ["view"] },
       // Weekly schedule per class and day changes (routes/timetableRoutes.js).
       { id: "timetable",             label: "Timetable",                actions: ["view", "create", "edit", "delete"] },
+      // One permission: whoever holds the page plans, edits and shares. Deleting
+      // plans and the year plan go by job role (routes/lessonPlanRoutes.js).
+      { id: "lesson_plans",          label: "Lesson Plans",             actions: ["view"] },
+      // One permission, like Lesson Plans: reviewing, publishing and the skills
+      // checklist go by job role (routes/assessmentRoutes.js).
+      { id: "assessments",           label: "Assessments",              actions: ["view"] },
+      // Weekly ideas sent to a class's families (routes/homeActivityRoutes.js).
+      { id: "home_activities", label: "Home Activities", actions: ["view", "create", "edit", "delete"] },
     ],
   },
   {
@@ -243,6 +266,8 @@ const MODULE_ROUTE_MAP = {
   students:          ["students"],
   admissions:        ["admissions", "students"],
   report_center:     ["report-center"],
+  multi_branch:      ["multi-branch"],
+  my_franchise:      ["my-franchise"],
   expense_profit:    ["expense-profit"],
   inventory:         ["inventory"],
   fee_adjustments:   ["fee-adjustments"],
@@ -294,6 +319,9 @@ const MODULE_ROUTE_MAP = {
   staff_leave_manage:       ["staff-leave-approve", "staff-leave-types"],
   staff_checklists:         ["staff-checklists"],
   staff_checklists_manage:  ["staff-checklists-manage"],
+  staff_hiring:             ["staff-hiring"],
+  staff_training:           ["staff-training"],
+  staff_training_manage:    ["staff-training-manage"],
   staff_payroll:            ["staff-payroll"],
   staff_payroll_manage:     ["staff-payroll-process"],
   staff_performance:        ["staff-performance"],
@@ -305,9 +333,13 @@ const MODULE_ROUTE_MAP = {
   events:        ["events"],
   ptm:           ["ptm"],
   consent_forms: ["consent-forms"],
+  reels:         ["reel-maker"],
+  whatsapp_sms:  ["whatsapp-sms"],
   lesson_plans:  ["lesson-plans"],
+  home_activities: ["home-activities"],
   timetable:     ["timetable"],
   transport:     ["transport"],
+  vaccination_growth: ["vaccination-growth"],
   assessments:   ["assessments"],
 };
 
@@ -365,6 +397,16 @@ export function buildEmptyPermissions() {
   return result;
 }
 
+/**
+ * Old grants that open several pages at once (roleService MODULE_ROUTE_MAP).
+ * Shown and saved as the pages' own switches: kept as they are, switching one
+ * of those pages off would do nothing; dropped, a save would close them all.
+ */
+const LEGACY_GRANTS = {
+  communications: ["holidays", "notices", "announcements"],
+  academics:      ["classes_batches", "academic_allocation"],
+};
+
 export function normalizePermissions(raw = {}) {
   const base = buildEmptyPermissions();
   for (const [moduleId, actions] of Object.entries(raw || {})) {
@@ -372,7 +414,14 @@ export function normalizePermissions(raw = {}) {
       for (const [action, value] of Object.entries(actions || {})) {
         if (action in base[moduleId]) base[moduleId][action] = Boolean(value);
       }
+    } else if (!LEGACY_GRANTS[moduleId] && actions && typeof actions === "object") {
+      // Not on this screen. Saving replaces the role's whole matrix, so carry
+      // it through or the role silently loses a page nobody touched.
+      base[moduleId] = { ...actions };
     }
+  }
+  for (const [legacy, pages] of Object.entries(LEGACY_GRANTS)) {
+    if (raw?.[legacy]?.view) pages.forEach(id => { base[id].view = true; });
   }
   // Built-in roles were seeded with "create" for what this screen calls "upload".
   const docs = raw?.documents;
@@ -442,6 +491,13 @@ export const PERMISSION_DESCRIPTIONS = {
     edit:   "Update student information and records",
     delete: "Permanently remove student profiles",
     export: "Download student data as spreadsheets",
+  },
+  my_franchise: {
+    view:   "Open My Franchise: the franchise agreement and royalty statements from head office",
+  },
+  multi_branch: {
+    view:   "Open the Multi-branch Dashboard on a computer: children, attendance, fees, profit, admissions and staff for every centre this owner runs",
+    export: "Download the Multi-branch Dashboard as a spreadsheet (CSV)",
   },
   report_center: {
     view:   "Open Report Center on a computer: attendance, fees, staff and admissions reports (each also needs that module)",
@@ -559,11 +615,30 @@ export const PERMISSION_DESCRIPTIONS = {
   announcements: { view: "View announcements" },
   events:        { view: "View scheduled events" },
   ptm:           { view: "View parent-teacher meeting scheduling" },
+  whatsapp_sms: {
+    view: "Open WhatsApp & SMS on a computer: messages sent to parents and whether they arrived",
+    edit: "Switch messages on or off, choose what goes out, send a test and stop a number (messages are charged)",
+  },
+  reels: {
+    view:   "Watch and download the school's reels",
+    create: "Make reels from photos and videos and save them to the library",
+    edit:   "Rename reels and change their description",
+    delete: "Delete reels from the library",
+  },
   consent_forms: {
     view:   "See which parents have signed a consent form and remind the rest",
     create: "Write consent forms from templates",
     edit:   "Send forms to parents, change due dates, close and reopen them",
     delete: "Delete draft forms",
+  },
+  vaccination_growth: {
+    view:    "See each child's vaccines, due and overdue doses, and height and weight against the WHO standards",
+    create:  "Add the school's own vaccines to the schedule",
+    edit:    "Change the vaccine schedule: switch IAP doses off, add or remove the school's own",
+    delete:  "Remove dose records and height/weight measurements",
+    mark:    "Record a dose from the vaccination card and enter height and weight",
+    approve: "Verify a dose a parent reported, or send it back with a reason",
+    export:  "Download overdue vaccines and growth flags from Report Center",
   },
   transport: {
     view:   "See van routes, stops, riders and today's trips on the map",
@@ -578,17 +653,17 @@ export const PERMISSION_DESCRIPTIONS = {
     edit:   "Change weekly timetables and day changes",
     delete: "Remove day changes",
   },
+  home_activities: {
+    view:   "See what each class was sent and which families did it, with their photos and notes",
+    create: "Add home activities from the suggestions or write new ones",
+    edit:   "Change and send activities, attach worksheets, and reply to families",
+    delete: "Remove activities other people added, with the families' answers",
+  },
   lesson_plans: {
-    view:   "Read the class's week, month and year plans and the activity library",
-    create: "Plan weeks and months and add activities to the library",
-    edit:   "Change plans, tick activities done and share weeks with parents",
-    delete: "Delete plans and anyone's library activities (the year plan needs the admin tier)",
+    view: "Open and edit lesson plans, use the activity library, tick activities done and share weeks with parents (the year plan and deleting plans need the admin tier)",
   },
   assessments: {
-    view:   "Open the class's progress reports and Child Journey observations for them",
-    create: "Start a child's progress report for the term",
-    edit:   "Rate skills, write remarks and submit reports (reviewing, publishing and the checklist need the admin tier)",
-    delete: "Change terms, class age groups and the skills checklist",
+    view: "Open progress reports, rate skills, write remarks and submit reports (reviewing, publishing, terms and the skills checklist need the admin tier)",
   },
   parent_chat:   { view: "Read every parent conversation in the school and reply to it" },
   staff_attendance:         { view: "View your own staff attendance record" },
@@ -596,6 +671,20 @@ export const PERMISSION_DESCRIPTIONS = {
   staff_leave:              { view: "View your own leave record" },
   staff_leave_manage:       { view: "Approve leave and manage leave types for others" },
   staff_checklists:         { view: "See and tick the checklists assigned to you, with notes and photos" },
+  staff_hiring:             {
+    view:    "See job openings, applicants, their CVs and interviews",
+    create:  "Add openings and applicants",
+    edit:    "Change openings and applicants, move stages, set interviews",
+    approve: "Hire an applicant or mark them not selected",
+    delete:  "Delete applicants with their details, and empty openings",
+  },
+  staff_training:           { view: "See your own training, take courses and send in certificates" },
+  staff_training_manage:    {
+    view:   "See everyone's training records and who is missing what",
+    create: "Add trainings, records and sessions",
+    edit:   "Change trainings, courses and records, confirm what staff send in, mark attendance",
+    delete: "Archive trainings and delete records",
+  },
   staff_checklists_manage:  {
     view:   "See today's checklists for everyone, completion history and the Report Center section",
     create: "Create checklists and start onboarding for a new joiner",
@@ -613,6 +702,7 @@ export const PERMISSION_DESCRIPTIONS = {
 // "sensitive" — amber dot: affects privacy or data visibility
 // "critical"  — red dot: irreversible or high-impact action
 export const RISK_LEVELS = {
+  "vaccination_growth.delete": "sensitive",
   "students.delete":          "critical",
   "staff.delete":             "critical",
   "roles_permissions.manage": "critical",
@@ -623,6 +713,10 @@ export const RISK_LEVELS = {
   "students.export":          "sensitive",
   "analytics.export":         "sensitive",
   "report_center.export":     "sensitive",
+  "multi_branch.view":        "sensitive",
+  "my_franchise.view":        "sensitive",
+  "multi_branch.export":      "sensitive",
+  "whatsapp_sms.edit":        "sensitive",
   "expense_profit.view":      "sensitive",
   "expense_profit.approve":   "sensitive",
   "expense_profit.delete":    "sensitive",

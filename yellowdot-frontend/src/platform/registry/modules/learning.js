@@ -7,6 +7,7 @@
  * them into one entry would silently widen access.
  */
 import { defineModule } from "../defineModule.js";
+import { sectionMatchPaths } from "../../../config/pageSections.js";
 
 export const academicsClassesModule = defineModule({
   id: "academics_classes",
@@ -22,7 +23,7 @@ export const academicsClassesModule = defineModule({
   routes: [
     {
       path: "/academics/classes", routeKey: "academics-classes", label: "Classes", icon: "BookOpen",
-      nav: [{ category: "academics", order: 10 }],
+      nav: [{ category: "academics", order: 10, matchPaths: sectionMatchPaths("classes") }],
       grid: { section: "academics", label: "Classes", icon: "BookOpen",
               description: "Set up class sections and academic structure." },
     },
@@ -40,7 +41,7 @@ export const academicsBatchesModule = defineModule({
   routes: [
     {
       path: "/academics/batches", routeKey: "academics-batches", label: "Batches", icon: "Layers",
-      nav: [{ category: "academics", order: 20 }],
+      // A tab of Classes — config/pageSections.js.
       grid: { section: "academics", label: "Batches", icon: "Layers",
               description: "Organise batch timings and groupings." },
     },
@@ -59,7 +60,7 @@ export const academicsTeacherAllocationModule = defineModule({
     {
       path: "/academics/teacher-allocation", routeKey: "academics-teacher-allocation",
       label: "Teacher Allocation", icon: "Briefcase",
-      nav: [{ category: "academics", order: 30 }],
+      // A tab of Classes — config/pageSections.js.
       grid: { section: "academics", label: "Teacher Allocation", icon: "GraduationCap",
               description: "Assign teachers to the classes they lead." },
     },
@@ -78,7 +79,7 @@ export const academicsClassroomAllocationModule = defineModule({
     {
       path: "/academics/classroom-allocation", routeKey: "academics-classroom-allocation",
       label: "Classroom Allocation", icon: "Grid",
-      nav: [{ category: "academics", order: 40 }],
+      // A tab of Classes — config/pageSections.js.
       grid: { section: "academics", label: "Classroom Allocation", icon: "School",
               description: "Assign physical rooms to classes and batches." },
     },
@@ -97,7 +98,7 @@ export const academicsStudentAllocationModule = defineModule({
     {
       path: "/academics/student-allocation", routeKey: "academics-student-allocation",
       label: "Student Enrollment", icon: "UserCheck",
-      nav: [{ category: "academics", order: 50 }],
+      // A tab of Classes — config/pageSections.js.
       grid: { section: "admissions", label: "Student Allocation", icon: "ListChecks",
               description: "Place admitted students into their class and batch." },
     },
@@ -138,17 +139,18 @@ export const childJourneyModule = defineModule({
   capability: "observations.view",
   featureFlag: "CHILD_JOURNEY",
   actions: ["view", "create", "edit", "delete"],
-  keywords: ["journey", "milestone", "observation", "artwork", "memories", "portfolio"],
+  keywords: ["journey", "milestone", "observation", "artwork", "memories", "portfolio", "photo", "photos", "video", "videos"],
   surfaces: { care: { order: 30, roles: { teacher: 30 } } },
   routes: [
     {
       path: "/child-journey", routeKey: "child-journey", label: "Child Journey", icon: "BookOpen",
-      nav: [{ category: "child_journey", order: 10, matchPaths: ["/child-journey/"] }],
+      nav: [{ category: "people", order: 20, matchPaths: ["/child-journey/"] }],
       grid: { section: "students", label: "Child Journey", icon: "Sparkles",
               description: "Milestones, artwork and memories for every child." },
     },
     { path: "/child-journey/observe",   routeKey: "child-journey", capability: "observations.create" },
     { path: "/child-journey/artwork",   routeKey: "child-journey", capability: "artwork.create" },
+    { path: "/child-journey/media",     routeKey: "child-journey", capability: "observations.create" },
     { path: "/child-journey/milestone", routeKey: "child-journey", capability: "observations.create" },
   ],
 });
@@ -173,7 +175,7 @@ export const certificatesModule = defineModule({
   routes: [
     {
       path: "/certificates", routeKey: "certificates", label: "Certificates", icon: "Award",
-      nav: [{ category: "child_journey", order: 20, matchPaths: ["/certificates/"] }],
+      nav: [{ category: "people", order: 30, matchPaths: ["/certificates/"] }],
       grid: { section: "students", label: "Certificates", icon: "Award",
               description: "Issue, reprint and track certificates for every child." },
     },
@@ -201,6 +203,30 @@ export const lessonPlansModule = defineModule({
       nav: [{ category: "academics", order: 60 }],
       grid: { section: "academics", label: "Lesson Plans", icon: "NotebookPen",
               description: "Week, month and year plans, the activity library, and sharing with parents." },
+    },
+  ],
+});
+
+/**
+ * Home activities — a few things a week for families to try at home,
+ * suggested from the class's lesson plan. Teachers send them, with worksheets,
+ * and see which families joined in; parents answer at /parent-home-activities.
+ */
+export const homeActivitiesModule = defineModule({
+  id: "home-activities",
+  label: "Home Activities",
+  icon: "House",
+  category: "academics",
+  capability: "home_activities.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["home activities", "home activity", "homework", "worksheet", "worksheets", "try at home", "parents", "activity", "holiday homework"],
+  surfaces: { care: { order: 65, roles: { teacher: 21, admin: 65 } } },
+  routes: [
+    {
+      path: "/home-activities", routeKey: "home-activities", label: "Home Activities", icon: "House",
+      nav: [{ category: "academics", order: 60.5 }],
+      grid: { section: "academics", label: "Home Activities", icon: "House",
+              description: "Send families simple things to try at home that follow the week's lesson plan." },
     },
   ],
 });
@@ -257,5 +283,5 @@ export const assessmentsModule = defineModule({
 export default [
   academicsClassesModule, academicsBatchesModule, academicsTeacherAllocationModule,
   academicsClassroomAllocationModule, academicsStudentAllocationModule, myClassesModule, childJourneyModule,
-  certificatesModule, lessonPlansModule, timetableModule, assessmentsModule,
+  certificatesModule, lessonPlansModule, homeActivitiesModule, timetableModule, assessmentsModule,
 ];

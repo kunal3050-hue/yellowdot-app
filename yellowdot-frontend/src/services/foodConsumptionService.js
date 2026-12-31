@@ -16,9 +16,18 @@ const request = (path, options = {}) => {
 };
 
 const foodConsumptionService = {
+  getStudents: () => request("/students"),
+
   // GET /api/food-consumption?date=&class=
   getConsumption: (params = {}) =>
     request(`/api/food-consumption${qs(params)}`),
+
+  // GET /api/food-consumption/allergies → { studentId: "peanuts" }
+  getAllergies: () =>
+    request("/api/food-consumption/allergies").then(r => r.allergies),
+
+  // GET /api/food-consumption/present?date= → { studentIds } who came that day
+  getPresent: (date) => request(`/api/food-consumption/present${qs({ date })}`),
 
   // POST /api/food-consumption
   saveConsumption: (data) =>

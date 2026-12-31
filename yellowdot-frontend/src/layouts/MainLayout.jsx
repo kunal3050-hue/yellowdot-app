@@ -39,9 +39,15 @@ function ImpersonationBanner() {
   );
 }
 
+/** The dock tab a page belongs to. */
+function tabForPath(pathname) {
+  if (/^\/(profile|settings\/security)$/.test(pathname)) return "profile";
+  return pathname === "/chat" ? "chat" : "care";
+}
+
 /**
  * On a phone the sidebar and web topbar give way to a slim title bar and the
- * staff app's Home / Care / Profile dock. Both forms keep the page in the same
+ * staff app's Home / Care / Parents Chat dock. Both forms keep the page in the same
  * place in the tree, so turning a phone sideways does not lose a half-filled form.
  */
 function MainLayout({ children }) {
@@ -80,7 +86,7 @@ function MainLayout({ children }) {
           <div className="yd-content">
             <ImpersonationBanner />
             {isPhoneApp
-              ? <MobileBar title={title} titleId={titleIdForPath(pathname)} slotRef={setActionsSlot} />
+              ? <MobileBar title={title} titleId={titleIdForPath(pathname)} slotRef={setActionsSlot} showProfile={tabForPath(pathname) === "chat"} />
               : <Topbar onMenuToggle={() => setMobileSidebarOpen(o => !o)} />}
 
             <div className="yd-scroll-area" ref={scrollRef}>
@@ -91,7 +97,7 @@ function MainLayout({ children }) {
             </div>
           </div>
 
-          {showDock && <StaffDock activeTab={/^\/(profile|settings\/security)$/.test(pathname) ? "profile" : "care"} />}
+          {showDock && <StaffDock activeTab={tabForPath(pathname)} />}
         </div>
       </MobileFrameContext.Provider>
     </ToastProvider>

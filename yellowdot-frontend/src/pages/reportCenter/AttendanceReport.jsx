@@ -36,7 +36,7 @@ export default function AttendanceReport({ canExport }) {
         <KpiCard label="Attendance" value={t ? pct(t.rate) : "—"} loading={loading} comparison={t ? `${num(t.present + t.late)} of ${num(t.marked)} marks` : undefined} />
         <KpiCard label="School days" value={t ? num(t.schoolDays) : "—"} loading={loading} comparison={data ? `${fmtDate(data.from)} – ${fmtDate(data.to)}` : undefined} />
         <KpiCard label="Late arrivals" value={t ? num(t.late) : "—"} loading={loading} />
-        <KpiCard label="Children below 75%" value={t ? num(t.below75) : "—"} loading={loading} comparison={t ? `of ${num(t.students)} children` : undefined} />
+        <KpiCard label={t ? `Children below ${t.minAttendance}%` : "Children below minimum"} value={t ? num(t.belowMinimum) : "—"} loading={loading} comparison={t ? `of ${num(t.students)} children` : undefined} />
       </KpiRow>
 
       <div style={{ margin: "16px 0" }}>

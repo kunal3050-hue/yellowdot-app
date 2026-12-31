@@ -14,7 +14,7 @@ const idOf   = s => s.Student_ID || s.id;
 const nameOf = s => s.Student_Name || s.name || "";
 const clsOf  = s => s.Class || s.class || "";
 
-export function PhoneChildren({ loading, students, allStudents, search, onSearch, onOpen }) {
+export function PhoneChildren({ loading, failed, onRetry, students, allStudents, search, onSearch, onOpen }) {
   const { t } = useTranslation("staff");
   const searchBox = useSearch(search, onSearch, t("pickup.search"));
   const [cls, setCls] = useState("");
@@ -27,7 +27,7 @@ export function PhoneChildren({ loading, students, allStudents, search, onSearch
       {(classes.length > 1 || searchBox.field) && (
         <PhoneTools search={searchBox.field}><ClassSelect classes={classes} value={cls} onChange={setCls} /></PhoneTools>
       )}
-      {loading ? <GhostList /> : rows.length === 0 ? <Empty>{t("pickup.noStudents")}</Empty> : (
+      {loading ? <GhostList /> : failed ? <Failed onRetry={onRetry}>{t("pickup.studentsFailed")}</Failed> : rows.length === 0 ? <Empty>{t("pickup.noStudents")}</Empty> : (
         <ul className="pu-list">
           {rows.map(s => (
             <li key={idOf(s)} className="pu-row">
@@ -44,12 +44,20 @@ export function PhoneChildren({ loading, students, allStudents, search, onSearch
   );
 }
 
-function noteFor(p, t) {
-  if (p.status !== "Active") return <span className="pu-note pu-note--bad">{t("pickup.inactive")}</span>;
-  return [translateValue("relation", p.relation), p.emergency && t("pickup.emergency"), p.mobile].filter(Boolean).join(" · ");
+function Failed({ children, onRetry }) {
+  const { t } = useTranslation("staff");
+  return <Empty><p role="alert">{children}</p><button className="pu-act pu-act--out" onClick={onRetry}>{t("pickup.retry")}</button></Empty>;
 }
 
-export function PhoneAdults({ child, loading, people, onAdd, onEdit, onRemove }) {
+function noteFor(p, t) {
+  if (p.status !== "Active") return <span className="pu-note pu-note--bad">{t("pickup.inactive")}</span>;
+  return (<>
+    {[translateValue("relation", p.relation), p.emergency && t("pickup.emergency")].filter(Boolean).join(" · ")}
+    {!p.photoUrl && <span className="pu-note pu-note--bad">{t("pickup.noPhoto")}</span>}
+  </>);
+}
+
+export function PhoneAdults({ child, loading, failed, onRetry, people, onAdd, onEdit, onToggle, onRemove }) {
   const { t } = useTranslation("staff");
   const [menuFor, setMenuFor] = useState(null);
 
@@ -66,7 +74,7 @@ export function PhoneAdults({ child, loading, people, onAdd, onEdit, onRemove })
 
       <p className="pu-lead"><span className="pu-lead-main"><Trans t={t} i18nKey="pickup.whoCollects" values={{ name: child.name }} components={{ b: <b /> }} /></span></p>
 
-      {loading ? <GhostList /> : people.length === 0 ? (
+      {loading ? <GhostList /> : failed ? <Failed onRetry={onRetry}>{t("pickup.peopleFailed")}</Failed> : people.length === 0 ? (
         <Empty>
           <p>{t("pickup.noOne", { name: child.name })}</p>
           {onAdd && <button className="pu-act pu-act--out" onClick={onAdd}>{t("pickup.addPersonBtn")}</button>}
@@ -89,6 +97,7 @@ export function PhoneAdults({ child, loading, people, onAdd, onEdit, onRemove })
         <Sheet title={menuFor.pickupName} onClose={() => setMenuFor(null)}>
           {menuFor.mobile && <a className="pu-item" href={`tel:${menuFor.mobile}`}><Phone size={16} /> {t("pickup.call", { number: menuFor.mobile })}</a>}
           {onEdit && <button className="pu-item" onClick={() => act(onEdit)}>{t("pickup.edit")}</button>}
+          {onToggle && <button className={`pu-item${menuFor.status === "Active" ? " pu-item--danger" : ""}`} onClick={() => act(onToggle)}>{t(menuFor.status === "Active" ? "pickup.stop" : "pickup.allow")}</button>}
           {onRemove && (menuFor.isProtected
             ? <p className="pu-none">{t("pickup.protected")}</p>
             : <button className="pu-item pu-item--danger" onClick={() => act(onRemove)}>{t("pickup.remove")}</button>)}

@@ -14,7 +14,7 @@
  */
 
 const { FEATURES, BY_KEY, currentEnv } = require("./catalog");
-const { planIncludes, isEnrolled, DEFAULT_PLAN } = require("./plans");
+const { planIncludes, minPlanOf, isEnrolled, DEFAULT_PLAN } = require("./plans");
 
 /**
  * The layer-4 default for one feature.
@@ -51,7 +51,7 @@ function resolveFeature(key, tenant = null, env = currentEnv()) {
   // 3. Plan limit — only for schools that are on a plan (plans.isEnrolled).
   //    It can only take away: an included feature still falls through to the
   //    platform default, so buying a plan never switches on unreleased work.
-  if (isEnrolled(tenant) && !planIncludes(tenant.subscriptionPlan || DEFAULT_PLAN, feature.minPlan)) {
+  if (isEnrolled(tenant) && !planIncludes(tenant.subscriptionPlan || DEFAULT_PLAN, minPlanOf(feature))) {
     return { enabled: false, source: "plan-excluded" };
   }
 

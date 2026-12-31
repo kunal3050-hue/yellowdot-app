@@ -7,7 +7,13 @@
  * goals per learning area) and the year plan (a theme per month); the year
  * plan is written by the admin tier.
  *
- * Tabs: Week · Month · Year · Activity library.
+ * Tabs: Week · Month · Year · Activity library, and at a franchise "From head
+ * office": plans sent to the school, ready to use.
+ *
+ * A franchise head office uses the same page for the plans it sends out
+ * (pages/franchise/HqCurriculum.jsx). It passes its own `api` and
+ * `renderSend`; plans are then per age group, and ticking and sharing with
+ * parents are off.
  *
  * Saved on the server (/api/lesson-plans). There is one plan per level,
  * class and period, so saving always writes the same plan. A tick is made
@@ -17,13 +23,17 @@
  * staffMobile/screens/PhoneLessonPlans.jsx: a day's activities to tick.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
-  ArrowDown, ArrowUp, BookOpen, CalendarRange, Check, ChevronLeft, ChevronRight, Copy, EyeOff, Library, NotebookPen,
+  ArrowDown, ArrowUp, CalendarRange, Check, ChevronLeft, ChevronRight, Copy, EyeOff, Library, NotebookPen,
   Pencil, Plus, Search, Share2, Trash2, X,
 } from "lucide-react";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { PageShell, PageHeader, KpiRow, KpiCard, Tabs, Button, Modal, Input, Select, Badge, useToast } from "../../components/ui";
 import lessonPlanService, { lessonError } from "../../services/lessonPlanService";
+import { fromOffice } from "../../services/franchiseService";
+import FromHeadOffice from "./FromHeadOffice";
+import { Chip, Empty, Section } from "./lessonParts";
 import PhoneLessonPlans from "../../staffMobile/screens/PhoneLessonPlans";
 import {
   AREAS, AREA, AGE_GROUPS, AGE, DAYS, addDays, addMonths, weekStart, dateOfDay, fmtShort, weekLabel, monthLabel, monthShort,
@@ -32,13 +42,16 @@ import {
 
 const blankWeek = (classId, period) => ({ id: null, level: "week", classId, period, theme: "", goals: "", notes: "", days: emptyDays(), shared: false, counts: { total: 0, done: 0 } });
 
-export default function LessonPlans() {
+export default function LessonPlans({ api = lessonPlanService, renderSend = null }) {
+  const office = !!renderSend;
   const isMobile = useIsMobile();
   const { show: toast } = useToast();
 
   const [meta, setMeta]         = useState(null);
   const [metaError, setMetaError] = useState("");
-  const [tab, setTab]           = useState("week");
+  const [params]                = useSearchParams();
+  const [tab, setTab]           = useState(params.get("tab") === "office" ? "office" : "week");
+  const [inbox, setInbox]       = useState(null);      // what head office sent, at a franchise
   const [library, setLibrary]   = useState(null);
   const [classId, setClassId]   = useState("");
 
@@ -59,16 +72,23 @@ export default function LessonPlans() {
   const loadMeta = useCallback(async () => {
     setMetaError("");
     try {
-      const m = await lessonPlanService.meta();
+      const m = await api.meta();
       setMeta(m);
       setWeek(w => w || m.current.week);
       setClassId(c => c || m.classes[0]?.id || "");
     } catch (e) { setMetaError(lessonError(e, "Could not load lesson plans.")); setWeekLoading(false); }
-  }, []);
+  }, [api]);
   const loadLibrary = useCallback(async () => {
-    try { setLibrary(await lessonPlanService.activities()); }
+    try { setLibrary(await api.activities()); }
     catch (e) { toast(lessonError(e, "Could not load the activity library."), "error"); setLibrary([]); }
-  }, [toast]);
+  }, [api, toast]);
+  // Most schools are not a franchise, or their package has none: no tab then.
+  const loadInbox = useCallback(async () => {
+    try { const r = await fromOffice.list(); setInbox(r.linked ? r : null); }
+    catch { setInbox(null); }
+  }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
+  useEffect(() => { if (!office && !isMobile) loadInbox(); }, [office, isMobile, loadInbox]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
   useEffect(() => { loadMeta(); loadLibrary(); }, [loadMeta, loadLibrary]);
@@ -78,14 +98,14 @@ export default function LessonPlans() {
     setWeekLoading(true); setWeekError("");
     try {
       const [w, m, y] = await Promise.all([
-        lessonPlanService.list("week", week),
-        lessonPlanService.list("month", week.slice(0, 7)),
-        lessonPlanService.list("year", academicYearOf(week)),
+        api.list("week", week),
+        api.list("month", week.slice(0, 7)),
+        api.list("year", academicYearOf(week)),
       ]);
       setWeekPlans(w.plans); setFramePlans({ month: m.plans, year: y.plans });
     } catch (e) { setWeekError(lessonError(e, "Could not load the week.")); }
     finally { setWeekLoading(false); }
-  }, [week]);
+  }, [api, week]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
   useEffect(() => { loadWeek(); }, [loadWeek]);
 
@@ -108,7 +128,7 @@ export default function LessonPlans() {
     lessonPlanService.markDone(plan.id, item.id, !item.done).then(replacePlan).catch(e => { toast(lessonError(e), "error"); loadWeek(); });
   };
 
-  const saveWeek = draft => run("save", () => lessonPlanService.save({
+  const saveWeek = draft => run("save", () => api.save({
     level: "week", classId: draft.classId, period: draft.period, theme: draft.theme, goals: draft.goals, notes: draft.notes, days: draft.days,
   }), saved => { replacePlan(saved); setEditing(null); toast("Week saved.", "success"); });
 
@@ -118,8 +138,8 @@ export default function LessonPlans() {
   });
   const unshare = () => run("share", () => lessonPlanService.unshare(plan.id), p => { replacePlan(p); toast("Parents no longer see this week.", "success"); });
   const removeWeek = () => {
-    if (!window.confirm("Delete this week's plan for the class? Ticks and notes are lost.")) return;
-    run("delete", () => lessonPlanService.remove(plan.id), () => { setWeekPlans(l => l.filter(p => p.id !== plan.id)); toast("Week deleted.", "success"); });
+    if (!window.confirm(office ? "Delete this week's plan? Schools keep the copies you sent." : "Delete this week's plan for the class? Ticks and notes are lost.")) return;
+    run("delete", () => api.remove(plan.id), () => { setWeekPlans(l => l.filter(p => p.id !== plan.id)); toast("Week deleted.", "success"); });
   };
 
   // ── Phone ──────────────────────────────────────────────────────────────────
@@ -136,10 +156,10 @@ export default function LessonPlans() {
 
   const header = (
     <PageHeader
-      title="Lesson Plans"
-      tag="Curriculum"
-      subtitle="Plan each week, tick off what was done and share it with parents"
-      onRefresh={() => { loadWeek(); loadLibrary(); }}
+      title={office ? "Curriculum" : "Lesson Plans"}
+      tag={office ? undefined : "Curriculum"}
+      subtitle={office ? "Write plans once and send them to your schools. Each school gets its own copy." : "Plan each week, tick off what was done and share it with parents"}
+      onRefresh={() => { loadWeek(); loadLibrary(); if (!office) loadInbox(); }}
     />
   );
 
@@ -147,13 +167,15 @@ export default function LessonPlans() {
     return <PageShell header={header}><div style={errorBox}>{metaError} <Button size="xs" variant="ghost" onClick={loadMeta}>Try again</Button></div></PageShell>;
   }
 
+  const shown = tab === "office" && !inbox ? "week" : tab;
+  const waiting = (inbox?.items || []).filter(i => !i.usedAt).length;
   const items = plan ? DAYS.flatMap(d => plan.days[d.id] || []) : [];
   const shownDays = DAYS.filter(d => d.id !== "sat" || showSat || (plan?.days.sat || []).length || (editing?.days.sat || []).length);
 
   return (
     <PageShell
       header={header}
-      kpis={tab === "week" && (
+      kpis={!office && shown === "week" && (
         <KpiRow maxWidth={760}>
           <KpiCard label="Activities this week" value={items.length} loading={weekLoading} />
           <KpiCard label="Done" value={items.filter(i => i.done).length} comparison={items.length ? `of ${items.length}` : undefined} loading={weekLoading} />
@@ -168,15 +190,16 @@ export default function LessonPlans() {
             { id: "month", label: "Month" },
             { id: "year", label: "Year" },
             { id: "library", label: "Activity library", count: library ? library.length : undefined },
+            ...(inbox ? [{ id: "office", label: "From head office", count: waiting || undefined }] : []),
           ]}
-          activeTab={tab} onChange={t => { if (editing && !window.confirm("Leave without saving the week?")) return; setEditing(null); setTab(t); }}
+          activeTab={shown} onChange={t => { if (editing && !window.confirm("Leave without saving the week?")) return; setEditing(null); setTab(t); }}
         />
       </div>
 
-      {tab === "week" && (
+      {shown === "week" && (
         <>
           <div style={toolbar}>
-            <ClassPicker classes={classes} value={classId} onChange={v => { if (editing && !window.confirm("Leave without saving the week?")) return; setEditing(null); setClassId(v); }} />
+            <ClassPicker classes={classes} office={office} value={classId} onChange={v => { if (editing && !window.confirm("Leave without saving the week?")) return; setEditing(null); setClassId(v); }} />
             <PeriodNav
               label={week ? weekLabel(week) : ""}
               onPrev={() => setWeek(w => addDays(w, -7))} onNext={() => setWeek(w => addDays(w, 7))}
@@ -188,7 +211,7 @@ export default function LessonPlans() {
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {plan.id && canManage && <Button size="sm" variant="ghost" leftIcon={<Trash2 size={14} />} loading={busy === "delete"} onClick={removeWeek}>Delete</Button>}
                 {plan.id && <Button size="sm" variant="ghost" leftIcon={<Copy size={14} />} onClick={() => setCopying(true)}>Copy</Button>}
-                {plan.id && (plan.shared
+                {office ? items.length > 0 && renderSend({ kind: "plan", id: plan.id, title: `${plan.theme || "Week plan"} · ${plan.className}` }) : plan.id && (plan.shared
                   ? <Button size="sm" variant="outline" leftIcon={<EyeOff size={14} />} loading={busy === "share"} onClick={unshare}>Stop sharing</Button>
                   : <Button size="sm" variant="outline" leftIcon={<Share2 size={14} />} loading={busy === "share"} disabled={!items.length} onClick={share}>Share with parents</Button>)}
                 <Button size="sm" variant="primary" leftIcon={<Pencil size={14} />} onClick={() => setEditing(structuredClone(plan))}>
@@ -204,15 +227,15 @@ export default function LessonPlans() {
             <div style={errorBox}>{weekError} <Button size="xs" variant="ghost" onClick={loadWeek}>Try again</Button></div>
           ) : weekLoading || !plan ? <p style={muted}>Loading…</p> : (
             <>
-              <WeekHeader plan={editing || plan} frame={frame} editing={!!editing} onChange={patch => setEditing(d => ({ ...d, ...patch }))} />
+              <WeekHeader plan={editing || plan} frame={frame} editing={!!editing} office={office} onChange={patch => setEditing(d => ({ ...d, ...patch }))} />
               {!editing && !items.length ? (
-                <Empty icon={NotebookPen} text={`Nothing planned for ${plan.className || "this class"} this week yet.`}
+                <Empty icon={NotebookPen} text={`Nothing planned for ${plan.className || (office ? "this age group" : "this class")} this week yet.`}
                   action={<Button variant="outline" size="sm" leftIcon={<Plus size={14} />} onClick={() => setEditing(structuredClone(plan))}>Plan this week</Button>} />
               ) : (
                 <WeekGrid
                   days={shownDays} week={week} today={meta?.current.today}
                   plan={editing || plan} editing={!!editing} library={library || []} meta={meta}
-                  onToggle={toggle}
+                  onToggle={office ? null : toggle}
                   onChangeDays={days => setEditing(d => ({ ...d, days }))}
                 />
               )}
@@ -229,15 +252,15 @@ export default function LessonPlans() {
               )}
               {!editing && plan.id && (
                 <p style={{ ...muted, marginTop: 14 }}>
-                  {plan.shared ? `Parents can see this week · shared by ${plan.sharedByName || "staff"} ${fmtWhen(plan.sharedAt)}` : "Only staff can see this week."}
+                  {office ? "Schools see this only after you send it." : plan.shared ? `Parents can see this week · shared by ${plan.sharedByName || "staff"} ${fmtWhen(plan.sharedAt)}` : "Only staff can see this week."}
                   {plan.updatedByName ? ` · Last changed by ${plan.updatedByName} ${fmtWhen(plan.updatedAt)}` : ""}
                 </p>
               )}
             </>
           )}
           {copying && plan?.id && (
-            <CopyDialog plan={plan} classes={classes} busy={busy === "copy"} onClose={() => setCopying(false)}
-              onCopy={body => run("copy", () => lessonPlanService.copy(plan.id, body), ({ copied, skipped }) => {
+            <CopyDialog office={office} plan={plan} classes={classes} busy={busy === "copy"} onClose={() => setCopying(false)}
+              onCopy={body => run("copy", () => api.copy(plan.id, body), ({ copied, skipped }) => {
                 setCopying(false); loadWeek();
                 const names = id => classes.find(c => c.id === id)?.name || id;
                 const msg = [copied.length && `Copied to ${copied.length} ${copied.length === 1 ? "plan" : "plans"}`,
@@ -249,10 +272,14 @@ export default function LessonPlans() {
         </>
       )}
 
-      {tab === "month" && meta && <MonthTab meta={meta} classes={classes} canManage={canManage} toast={toast} />}
-      {tab === "year" && meta && <YearTab meta={meta} classes={classes} canManage={canManage} toast={toast} />}
-      {tab === "library" && meta && (
-        <LibraryTab library={library} canManage={canManage} me={meta.me} toast={toast} onChanged={loadLibrary} />
+      {shown === "month" && meta && <MonthTab api={api} renderSend={renderSend} meta={meta} classes={classes} canManage={canManage} toast={toast} />}
+      {shown === "year" && meta && <YearTab api={api} renderSend={renderSend} meta={meta} classes={classes} canManage={canManage} toast={toast} />}
+      {shown === "office" && meta && (
+        <FromHeadOffice inbox={inbox} classes={classes} canManage={canManage} toast={toast}
+          onUsed={() => { loadInbox(); loadWeek(); loadLibrary(); }} />
+      )}
+      {shown === "library" && meta && (
+        <LibraryTab api={api} renderSend={renderSend} library={library} canManage={canManage} me={meta.me} toast={toast} onChanged={loadLibrary} />
       )}
     </PageShell>
   );
@@ -260,11 +287,11 @@ export default function LessonPlans() {
 
 // ── Pickers ─────────────────────────────────────────────────────────────────
 
-function ClassPicker({ classes, value, onChange, allowAll }) {
-  const options = [...(allowAll ? [{ value: "", label: "Whole school" }] : []), ...classes.map(c => ({ value: c.id, label: c.name }))];
+function ClassPicker({ classes, value, onChange, allowAll, office }) {
+  const options = [...(allowAll ? [{ value: "", label: office ? "All ages" : "Whole school" }] : []), ...classes.map(c => ({ value: c.id, label: c.name }))];
   return (
     <div style={{ width: 210 }}>
-      <Select aria-label="Class" value={value} options={options} onChange={e => onChange(e.target.value)} />
+      <Select aria-label={office ? "Age group" : "Class"} value={value} options={options} onChange={e => onChange(e.target.value)} />
     </div>
   );
 }
@@ -282,7 +309,7 @@ function PeriodNav({ label, onPrev, onNext, onToday, todayLabel, disabled }) {
 
 // ── Week ────────────────────────────────────────────────────────────────────
 
-function WeekHeader({ plan, frame, editing, onChange }) {
+function WeekHeader({ plan, frame, editing, office, onChange }) {
   return (
     <div style={{ ...panel, marginBottom: 14, display: "grid", gap: 10 }}>
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -299,7 +326,7 @@ function WeekHeader({ plan, frame, editing, onChange }) {
           <div style={{ fontSize: 14, color: "var(--yd-charcoal)" }}>{frame?.theme || <span style={muted}>No month theme yet</span>}</div>
           {frame?.goals && <div style={{ ...muted, marginTop: 2, whiteSpace: "pre-line" }}>{frame.goals}</div>}
         </div>
-        {!editing && <Badge variant={plan.shared ? "success" : "neutral"} dot>{plan.shared ? "Parents can see" : "Staff only"}</Badge>}
+        {!editing && !office && <Badge variant={plan.shared ? "success" : "neutral"} dot>{plan.shared ? "Parents can see" : "Staff only"}</Badge>}
       </div>
       {editing ? (
         <label style={{ display: "grid", gap: 6 }}>
@@ -338,7 +365,7 @@ function WeekGrid({ days, week, today, plan, editing, library, meta, onToggle, o
                 {list.length === 0 && !editing && <p style={{ ...muted, margin: "4px 0" }}>Nothing planned.</p>}
                 {list.map((it, i) => (
                   <ItemCard key={it.id || `n${i}`} it={it} editing={editing}
-                    onToggle={() => onToggle(it)}
+                    onToggle={onToggle && (() => onToggle(it))}
                     onRemove={() => setDay(d.id, list.filter((_, j) => j !== i))}
                     onUp={i > 0 ? () => move(d.id, i, -1) : null}
                     onDown={i < list.length - 1 ? () => move(d.id, i, 1) : null}
@@ -380,7 +407,7 @@ function ItemCard({ it, editing, onToggle, onRemove, onUp, onDown, onNote }) {
   return (
     <div style={{ ...itemCard, borderLeftColor: area?.color || "var(--yd-border)", opacity: !editing && it.done ? 0.75 : 1 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-        {!editing && it.id && (
+        {!editing && it.id && onToggle && (
           <button onClick={onToggle} aria-pressed={!!it.done} aria-label={`${it.done ? "Untick" : "Tick"} ${it.title}`} style={tick(it.done)}>
             {it.done && <Check size={12} strokeWidth={3} />}
           </button>
@@ -430,7 +457,7 @@ function ActivityPicker({ library, dayLabel, onPick, onClose }) {
             <button key={a.id} style={pickRow} onClick={() => onPick(itemFromActivity(a))}>
               <span style={{ fontSize: 18 }} aria-hidden="true">{AREA[a.learningArea]?.emoji}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontWeight: 600, color: "var(--yd-charcoal)" }}>{a.title}{!a.builtIn && <span style={{ ...muted, fontWeight: 500 }}> · your school</span>}</span>
+                <span style={{ display: "block", fontWeight: 600, color: "var(--yd-charcoal)" }}>{a.title}{!a.builtIn && <span style={{ ...muted, fontWeight: 500 }}> · yours</span>}</span>
                 <span style={{ display: "block", fontSize: 12, color: "var(--yd-text-muted)" }}>{a.objective}</span>
               </span>
               <span style={{ ...muted, whiteSpace: "nowrap" }}>{a.ageGroups.map(g => AGE[g]?.short).join(" · ")}{a.durationMins ? ` · ${a.durationMins} min` : ""}</span>
@@ -452,7 +479,7 @@ function ActivityPicker({ library, dayLabel, onPick, onClose }) {
   );
 }
 
-function CopyDialog({ plan, classes, busy, onClose, onCopy }) {
+function CopyDialog({ office, plan, classes, busy, onClose, onCopy }) {
   const [toPeriod, setToPeriod] = useState(addDays(plan.period, 7));
   const [toClassIds, setToClassIds] = useState([plan.classId]);
   const [replace, setReplace] = useState(false);
@@ -465,11 +492,11 @@ function CopyDialog({ plan, classes, busy, onClose, onCopy }) {
           onClick={() => onCopy({ toPeriod, toClassIds, replace })}>Copy</Button>
       </div>}>
       <div style={{ display: "grid", gap: 14 }}>
-        <p style={lead}>Activities, theme and goals are copied; ticks and sharing are not.</p>
+        <p style={lead}>Activities, theme and goals are copied{office ? "." : "; ticks and sharing are not."}</p>
         <Input label="To the week of" type="date" value={toPeriod} onChange={e => setToPeriod(e.target.value ? weekStart(e.target.value) : toPeriod)}
           hint={weekLabel(toPeriod)} />
         <div>
-          <div style={{ ...fieldLabel, marginBottom: 8 }}>For these classes</div>
+          <div style={{ ...fieldLabel, marginBottom: 8 }}>{office ? "For these age groups" : "For these classes"}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {classes.map(c => <Chip key={c.id} active={toClassIds.includes(c.id)} onClick={() => toggle(c.id)}>{c.name}</Chip>)}
           </div>
@@ -484,37 +511,39 @@ function CopyDialog({ plan, classes, busy, onClose, onCopy }) {
 
 // ── Month ───────────────────────────────────────────────────────────────────
 
-function useLevelPlan(level, period, classId, toast) {
+function useLevelPlan(api, level, period, classId, toast) {
   const [plans, setPlans]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]   = useState("");
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    try { setPlans((await lessonPlanService.list(level, period)).plans); }
+    try { setPlans((await api.list(level, period)).plans); }
     catch (e) { setError(lessonError(e, "Could not load the plan.")); }
     finally { setLoading(false); }
-  }, [level, period]);
+  }, [api, level, period]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
   useEffect(() => { load(); }, [load]);
   const plan = plans.find(p => p.classId === classId) || null;
   const save = async body => {
-    const saved = await lessonPlanService.save({ level, period, classId, ...body });
+    const saved = await api.save({ level, period, classId, ...body });
     setPlans(l => [...l.filter(p => p.id !== saved.id), saved]);
     toast("Plan saved.", "success");
     return saved;
   };
   const remove = async () => {
-    await lessonPlanService.remove(plan.id);
+    await api.remove(plan.id);
     setPlans(l => l.filter(p => p.id !== plan.id));
     toast("Plan deleted.", "success");
   };
   return { plans, plan, loading, error, load, save, remove };
 }
 
-function MonthTab({ meta, classes, canManage, toast }) {
+const sendTitle = (plan, what) => `${plan.theme || what} · ${plan.classId ? plan.className : "All ages"}`;
+
+function MonthTab({ api, renderSend, meta, classes, canManage, toast }) {
   const [month, setMonth] = useState(meta.current.month);
   const [classId, setClassId] = useState("");
-  const { plans, plan, loading, error, load, save, remove } = useLevelPlan("month", month, classId, toast);
+  const { plans, plan, loading, error, load, save, remove } = useLevelPlan(api, "month", month, classId, toast);
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the form follows the loaded plan
@@ -529,11 +558,11 @@ function MonthTab({ meta, classes, canManage, toast }) {
   return (
     <>
       <div style={toolbar}>
-        <ClassPicker classes={classes} value={classId} onChange={setClassId} allowAll />
+        <ClassPicker classes={classes} office={!!renderSend} value={classId} onChange={setClassId} allowAll />
         <PeriodNav label={monthLabel(month)} onPrev={() => setMonth(m => addMonths(m, -1))} onNext={() => setMonth(m => addMonths(m, 1))}
           onToday={month !== meta.current.month ? () => setMonth(meta.current.month) : null} todayLabel="This month" />
         <div style={{ flex: 1 }} />
-        <span style={muted}>{plans.length ? `Planned for: ${plans.map(p => p.className).join(", ")}` : "No month plans yet"}</span>
+        <span style={muted}>{plans.length ? `Planned for: ${plans.map(p => (renderSend && !p.classId ? "All ages" : p.className)).join(", ")}` : "No month plans yet"}</span>
       </div>
       {error ? <div style={errorBox}>{error} <Button size="xs" variant="ghost" onClick={load}>Try again</Button></div>
         : loading || !d ? <p style={muted}>Loading…</p> : (
@@ -563,6 +592,7 @@ function MonthTab({ meta, classes, canManage, toast }) {
               {plan?.updatedByName && <span style={muted}>Last changed by {plan.updatedByName} {fmtWhen(plan.updatedAt)}</span>}
               <div style={{ flex: 1 }} />
               {plan && canManage && <Button variant="ghost" leftIcon={<Trash2 size={14} />} disabled={busy} onClick={del}>Delete</Button>}
+              {plan && renderSend?.({ kind: "plan", id: plan.id, title: sendTitle(plan, "Month plan"), unsaved: ["theme", "goals", "notes"].some(k => d[k] !== plan[k]) || AREAS.some(a => (d.areaGoals[a.id] || "") !== (plan.areaGoals[a.id] || "")) })}
               <Button variant="primary" leftIcon={<Check size={14} />} loading={busy} onClick={submit}>Save month plan</Button>
             </div>
           </div>
@@ -573,10 +603,10 @@ function MonthTab({ meta, classes, canManage, toast }) {
 
 // ── Year ────────────────────────────────────────────────────────────────────
 
-function YearTab({ meta, classes, canManage, toast }) {
+function YearTab({ api, renderSend, meta, classes, canManage, toast }) {
   const [year, setYear] = useState(meta.current.year);
   const [classId, setClassId] = useState("");
-  const { plan, loading, error, load, save, remove } = useLevelPlan("year", year, classId, toast);
+  const { plan, loading, error, load, save, remove } = useLevelPlan(api, "year", year, classId, toast);
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
   const months = useMemo(() => Array.from({ length: 12 }, (_, i) => addMonths(`${year}-04`, i)), [year]);
@@ -594,7 +624,7 @@ function YearTab({ meta, classes, canManage, toast }) {
   return (
     <>
       <div style={toolbar}>
-        <ClassPicker classes={classes} value={classId} onChange={setClassId} allowAll />
+        <ClassPicker classes={classes} office={!!renderSend} value={classId} onChange={setClassId} allowAll />
         <PeriodNav label={`Academic year ${yearLabel(year)}`} onPrev={() => setYear(y => String(Number(y) - 1))} onNext={() => setYear(y => String(Number(y) + 1))}
           onToday={year !== meta.current.year ? () => setYear(meta.current.year) : null} todayLabel="This year" />
         <div style={{ flex: 1 }} />
@@ -633,6 +663,7 @@ function YearTab({ meta, classes, canManage, toast }) {
                 {plan?.updatedByName && <span style={muted}>Last changed by {plan.updatedByName} {fmtWhen(plan.updatedAt)}</span>}
                 <div style={{ flex: 1 }} />
                 {plan && <Button variant="ghost" leftIcon={<Trash2 size={14} />} disabled={busy} onClick={del}>Delete</Button>}
+                {plan && renderSend?.({ kind: "plan", id: plan.id, title: sendTitle(plan, "Year plan"), unsaved: d.theme !== plan.theme || d.goals !== plan.goals || JSON.stringify(d.months) !== JSON.stringify(plan.months) })}
                 <Button variant="primary" leftIcon={<Check size={14} />} loading={busy} onClick={submit}>Save year plan</Button>
               </div>
             )}
@@ -646,7 +677,7 @@ function YearTab({ meta, classes, canManage, toast }) {
 
 const blankActivity = () => ({ title: "", learningArea: "language", ageGroups: [], durationMins: 15, objective: "", materials: "", steps: "" });
 
-function LibraryTab({ library, canManage, me, toast, onChanged }) {
+function LibraryTab({ api, renderSend, library, canManage, me, toast, onChanged }) {
   const [q, setQ]         = useState("");
   const [area, setArea]   = useState("");
   const [age, setAge]     = useState("");
@@ -666,7 +697,7 @@ function LibraryTab({ library, canManage, me, toast, onChanged }) {
     setBusy(true);
     try {
       const { id, ...body } = editing;
-      if (id) await lessonPlanService.updateActivity(id, body); else await lessonPlanService.addActivity(body);
+      if (id) await api.updateActivity(id, body); else await api.addActivity(body);
       toast(id ? "Activity saved." : "Added to your library.", "success");
       setEditing(null); setViewing(null); onChanged();
     } catch (e) { toast(lessonError(e), "error"); }
@@ -675,7 +706,7 @@ function LibraryTab({ library, canManage, me, toast, onChanged }) {
   const del = async a => {
     if (!window.confirm(`Remove “${a.title}” from your library? Weeks that already use it keep it.`)) return;
     setBusy(true);
-    try { await lessonPlanService.removeActivity(a.id); toast("Activity removed.", "success"); setViewing(null); onChanged(); }
+    try { await api.removeActivity(a.id); toast("Activity removed.", "success"); setViewing(null); onChanged(); }
     catch (e) { toast(lessonError(e), "error"); }
     finally { setBusy(false); }
   };
@@ -689,7 +720,7 @@ function LibraryTab({ library, canManage, me, toast, onChanged }) {
           options={[{ value: "", label: "Every age" }, ...AGE_GROUPS.map(a => ({ value: a.id, label: a.label }))]} /></div>
         <div style={{ display: "flex", gap: 6 }}>
           <Chip active={source === "all"} onClick={() => setSource("all")}>All</Chip>
-          <Chip active={source === "own"} onClick={() => setSource("own")}>Your school's</Chip>
+          <Chip active={source === "own"} onClick={() => setSource("own")}>{renderSend ? "Yours" : "Your school's"}</Chip>
           <Chip active={source === "builtIn"} onClick={() => setSource("builtIn")}>Built-in</Chip>
         </div>
         <div style={{ flex: 1 }} />
@@ -707,7 +738,7 @@ function LibraryTab({ library, canManage, me, toast, onChanged }) {
               <button key={a.id} style={{ ...libCard, borderTopColor: ar?.color }} onClick={() => setViewing(a)}>
                 <span style={{ display: "flex", justifyContent: "space-between", gap: 8, width: "100%" }}>
                   <span style={{ fontSize: 12, color: "var(--yd-text-muted)" }}>{ar?.emoji} {ar?.label}</span>
-                  {!a.builtIn && <Badge variant="yellow">Your school</Badge>}
+                  {!a.builtIn && <Badge variant="yellow">{renderSend ? "Yours" : "Your school"}</Badge>}
                 </span>
                 <span style={{ fontWeight: 700, color: "var(--yd-charcoal)", fontSize: 14 }}>{a.title}</span>
                 <span style={{ fontSize: 12, color: "var(--yd-text-soft)", lineHeight: 1.4 }}>{a.objective}</span>
@@ -724,6 +755,7 @@ function LibraryTab({ library, canManage, me, toast, onChanged }) {
         footer={viewing && <div style={{ ...footerRow, width: "100%", justifyContent: "space-between" }}>
           <span style={muted}>{viewing.builtIn ? "Built-in activity" : `Added by ${viewing.createdByName || "staff"}`}</span>
           <div style={{ display: "flex", gap: 8 }}>
+            {!viewing.builtIn && renderSend?.({ kind: "activity", id: viewing.id, title: viewing.title })}
             {mayEdit(viewing) && <Button variant="ghost" leftIcon={<Trash2 size={14} />} disabled={busy} onClick={() => del(viewing)}>Remove</Button>}
             {mayEdit(viewing) && <Button variant="outline" leftIcon={<Pencil size={14} />} onClick={() => setEditing({ id: viewing.id, ...copyOf(viewing) })}>Edit</Button>}
             {viewing.builtIn && <Button variant="outline" leftIcon={<Copy size={14} />} onClick={() => setEditing({ ...copyOf(viewing), title: `${viewing.title} (our version)` })}>Copy to your library</Button>}
@@ -772,7 +804,7 @@ function LibraryTab({ library, canManage, me, toast, onChanged }) {
               </div>
             </div>
             <Input label="Children will…" value={editing.objective} maxLength={500} onChange={e => setEditing(x => ({ ...x, objective: e.target.value }))}
-              placeholder="What the children learn or practise" hint="Parents see this when the week is shared." />
+              placeholder="What the children learn or practise" hint={renderSend ? undefined : "Parents see this when the week is shared."} />
             <Input label="You need" value={editing.materials} maxLength={500} onChange={e => setEditing(x => ({ ...x, materials: e.target.value }))} placeholder="Materials to get ready" />
             <label style={{ display: "grid", gap: 6 }}>
               <span style={fieldLabel}>Steps</span>
@@ -788,40 +820,11 @@ function LibraryTab({ library, canManage, me, toast, onChanged }) {
 
 // ── Small pieces ────────────────────────────────────────────────────────────
 
-function Section({ title, children }) {
-  return (
-    <div>
-      <div style={{ ...smallCaps, marginBottom: 4 }}>{title}</div>
-      <div style={{ whiteSpace: "pre-line", lineHeight: 1.5 }}>{children}</div>
-    </div>
-  );
-}
-
 function SearchBox({ value, onChange, placeholder }) {
   return (
     <div style={{ position: "relative" }}>
       <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--yd-text-muted)" }} />
       <input className="yd-input" style={{ paddingLeft: 30, width: 240 }} aria-label={placeholder} placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)} />
-    </div>
-  );
-}
-
-function Chip({ active, onClick, children }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={active} style={{
-      padding: "5px 12px", borderRadius: 99, fontSize: 13, cursor: "pointer", fontWeight: active ? 700 : 500,
-      border: `1.5px solid ${active ? "var(--yd-yellow)" : "var(--yd-border)"}`,
-      background: active ? "var(--yd-yellow-light)" : "var(--yd-surface)", color: "var(--yd-charcoal)", whiteSpace: "nowrap",
-    }}>{children}</button>
-  );
-}
-
-function Empty({ icon: Icon = BookOpen, text, action }) {
-  return (
-    <div style={{ textAlign: "center", padding: "48px 16px", color: "var(--yd-text-muted)", border: "1.5px dashed var(--yd-border)", borderRadius: 14 }}>
-      <Icon size={28} style={{ marginBottom: 8, opacity: 0.6 }} />
-      <p style={{ margin: 0, fontSize: 14 }}>{text}</p>
-      {action && <div style={{ marginTop: 12 }}>{action}</div>}
     </div>
   );
 }

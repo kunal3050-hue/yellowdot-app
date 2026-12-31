@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { tenantService } from "../../services/tenantService";
-import { isOnPlan, planName, rupees } from "../../config/plans";
+import { inPlan, isOnPlan, planName, rupees } from "../../config/plans";
 
 const FULL = "full";
 
@@ -33,6 +33,13 @@ export default function PlanPanel({ tenant, mayManage, onSaved }) {
 
   const set = (field, value) => setForm(f => ({ ...f, [field]: value }));
   const chosen = form && catalog?.plans.find(p => p.id === form.plan);
+  // What this plan leaves out, and which of it this school gets anyway.
+  const outside   = chosen ? catalog.modules.filter(m => !inPlan(catalog, chosen.id, m)) : [];
+  const extras    = form ? outside.filter(m => form.extras.includes(m.key)) : [];
+  const hasCctv   = chosen?.cameras > 0 || extras.some(m => m.key === "CCTV");
+  const nowExtras = isOnPlan(tenant) && catalog
+    ? catalog.modules.filter(m => tenant.features?.[m.key] === true && !inPlan(catalog, tenant.subscriptionPlan, m))
+    : [];
 
   function startEditing() {
     setError(null);
@@ -41,21 +48,34 @@ export default function PlanPanel({ tenant, mayManage, onSaved }) {
       maxStudents:              tenant.maxStudents || 0,
       cameraAllowance:          tenant.cameraAllowance ?? "",
       camerasNeedingConversion: tenant.camerasNeedingConversion || 0,
+      extras:                   Object.keys(tenant.features || {}).filter(k => tenant.features[k] === true),
     });
+  }
+
+  /** tenant.features with the extras replaced and anything else left alone. */
+  function featuresToSave() {
+    const sold = new Set(catalog.modules.map(m => m.key));
+    const kept = Object.entries(tenant.features || {}).filter(([k, v]) => !(sold.has(k) && v === true));
+    return { ...Object.fromEntries(kept), ...Object.fromEntries(extras.map(m => [m.key, true])) };
   }
 
   async function save() {
     const onPlan = form.plan !== FULL;
-    const before = planName(tenant);
+    const before = planName(tenant, catalog.plans);
     const after  = onPlan ? chosen.label : "Full access";
     if (before !== after &&
         !window.confirm(`Move ${tenant.schoolName} from ${before} to ${after}? Modules outside the new plan close within a minute or two. Nothing is deleted.`)) return;
+
+    if (extras.some(m => m.key === "CCTV") && !(parseInt(form.cameraAllowance, 10) > 0)) {
+      setError("Set how many cameras this school has bought.");
+      return;
+    }
 
     setSaving(true);
     setError(null);
     try {
       await tenantService.update(tenantId, {
-        ...(onPlan ? { subscriptionPlan: form.plan, planVersion: 1 } : { planVersion: null }),
+        ...(onPlan ? { subscriptionPlan: form.plan, planVersion: 1, features: featuresToSave() } : { planVersion: null }),
         maxStudents:              parseInt(form.maxStudents, 10) || 0,
         cameraAllowance:          form.cameraAllowance === "" ? null : parseInt(form.cameraAllowance, 10),
         camerasNeedingConversion: parseInt(form.camerasNeedingConversion, 10) || 0,
@@ -74,7 +94,7 @@ export default function PlanPanel({ tenant, mayManage, onSaved }) {
   return (
     <section style={{ border: "1.5px solid #F5F0E8", borderRadius: 10, padding: 18, marginBottom: 24 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#1C1917" }}>Plan: {planName(tenant)}</h2>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#1C1917" }}>Plan: {planName(tenant, catalog?.plans)}</h2>
         {mayManage && catalog && (form ? (
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={save} disabled={saving} style={{ ...button, background: "#DCFCE7", color: "#15803D" }}>{saving ? "Saving…" : "Save plan"}</button>
@@ -102,14 +122,30 @@ export default function PlanPanel({ tenant, mayManage, onSaved }) {
               <input type="number" min={0} value={form.maxStudents} onChange={e => set("maxStudents", e.target.value)} style={inputStyle} />
             </Field>
           )}
-          {chosen?.cameras > 0 && <>
-            <Field label="Cameras sold" hint={`Blank means the ${chosen.cameras} per centre included; extras ${rupees(catalog.extraCamera)} each`}>
+          {hasCctv && <>
+            <Field label="Cameras sold" hint={chosen.cameras > 0 ? `Blank means the ${chosen.cameras} per centre included; extras ${rupees(catalog.extraCamera)} each` : `${rupees(catalog.extraCamera)} each`}>
               <input type="number" min={0} value={form.cameraAllowance} onChange={e => set("cameraAllowance", e.target.value)} style={inputStyle} />
             </Field>
             <Field label="Cameras needing conversion" hint={`Cannot send H.264; ${rupees(catalog.convertedExtra)} more each`}>
               <input type="number" min={0} value={form.camerasNeedingConversion} onChange={e => set("camerasNeedingConversion", e.target.value)} style={inputStyle} />
             </Field>
           </>}
+          {outside.length > 0 && (
+            <fieldset style={{ gridColumn: "1 / -1", border: "none", margin: 0, padding: 0 }}>
+              <legend style={{ fontSize: 12, fontWeight: 600, color: "#57534E", padding: 0, marginBottom: 6 }}>
+                Extra modules for this school, on top of {chosen.label}
+              </legend>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: "6px 14px" }}>
+                {outside.map(m => (
+                  <label key={m.key} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: "#1C1917", cursor: "pointer" }}>
+                    <input type="checkbox" checked={form.extras.includes(m.key)}
+                      onChange={e => set("extras", e.target.checked ? [...form.extras, m.key] : form.extras.filter(k => k !== m.key))} />
+                    {m.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
         </div>
       ) : usage && (
         <div style={{ marginTop: 12, fontSize: 14, color: "#57534E" }}>
@@ -118,6 +154,7 @@ export default function PlanPanel({ tenant, mayManage, onSaved }) {
             {" · "}
             {usage.cameras.used} cameras{usage.cameras.allowance != null && ` (${usage.cameras.allowance} allowed)`}
           </p>
+          {nowExtras.length > 0 && <p style={{ margin: "6px 0 0" }}>Extra modules: {nowExtras.map(m => m.label).join(", ")}</p>}
           {usage.quote ? (
             <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 12 }}>
               <tbody>

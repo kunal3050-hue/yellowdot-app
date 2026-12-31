@@ -4,24 +4,26 @@
  * Time a daycare child spends outside their hours, from the attendance
  * check-in and check-out, priced by the school's rule and reviewed here
  * before it is billed.
- *   Charges          — each child's extra time by day: approve (or lower with
- *                      a reason), waive with a reason, reopen. Approved ones
+ *   Charges          — each child's extra time by day; the counts on top are
+ *                      the views. Approve in one tap, change the amount or
+ *                      waive with a reason, reopen. Approved ones
  *                      go on the child's next monthly invoice as one line.
- *   Children's hours — the default hours, and each child's own where different.
+ *   Children's hours — each child's own hours where they differ from the class.
  *   Rule             — on/off, classes, hours, grace, block, rate, early drop-off.
  *
  * Desktop only, like Discounts & GST. URL: ?tab=charges|hours|rule
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
-import { Monitor, Check, Undo2, RotateCcw, Download, RefreshCw, Save } from "lucide-react";
-import { PageShell, PageHeader, Tabs, Button, Badge, Modal, Input, Select, Switch, KpiRow, KpiCard, useToast } from "../../components/ui";
+import { Monitor, Check, RotateCcw, Download, RefreshCw, Save } from "lucide-react";
+import { PageShell, PageHeader, Tabs, Button, Badge, Modal, Input, Select, Switch, useToast } from "../../components/ui";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import extraHoursService, { extraHoursError, STATUS_LABELS, STATUS_BADGE, fmtMinutes } from "../../services/extraHoursService";
+import extraHoursService, { extraHoursError, fmtMinutes } from "../../services/extraHoursService";
 import { ErrorLine, RangePicker } from "../reportCenter/reportKit";
 import { muted, th, td, inr, num, fmtDate, rangeFor } from "../reportCenter/reportUtils";
 import { Section } from "../feeAdjustments/kit";
 import { numInput, rowLabel } from "../feeAdjustments/kitStyles";
+import "../gateRegister/desktopRegister.css";
 
 const TABS = [
   { id: "charges", label: "Charges" },
@@ -101,12 +103,11 @@ function ExtraHoursDesktop() {
 
 // ── Charges ──────────────────────────────────────────────────────────────────
 
-const STATUS_FILTERS = [
-  { value: "", label: "All" },
-  { value: "pending", label: "Waiting for review" },
-  { value: "approved", label: "Approved (next invoice)" },
-  { value: "billed", label: "On invoice" },
-  { value: "waived", label: "Waived" },
+const VIEWS = [
+  { id: "pending",  label: "Waiting for review", empty: "Nothing is waiting for review in this period." },
+  { id: "approved", label: "Approved, next invoice", empty: "No approved charges are waiting for an invoice." },
+  { id: "billed",   label: "On an invoice", empty: "No extra hours have been billed in this period." },
+  { id: "waived",   label: "Waived", empty: "Nothing was waived in this period." },
 ];
 
 function ChargesTab({ meta }) {
@@ -114,7 +115,7 @@ function ChargesTab({ meta }) {
   const canApprove = meta.abilities?.approve;
   const canEdit = meta.abilities?.edit;
   const [range, setRange] = useState(() => ({ preset: "month", ...rangeFor("month") }));
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState("pending");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -123,15 +124,16 @@ function ChargesTab({ meta }) {
 
   const load = useCallback(async () => {
     setError("");
-    try { setData(await extraHoursService.charges({ from: range.from, to: range.to, status: status || undefined })); setPicked(new Set()); }
+    try { setData(await extraHoursService.charges({ from: range.from, to: range.to })); setPicked(new Set()); }
     catch (e) { setError(await extraHoursError(e, "Could not load charges.")); }
-  }, [range.from, range.to, status]);
+  }, [range.from, range.to]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
   useEffect(() => { load(); }, [load]);
 
-  const rows = useMemo(() => data?.rows || [], [data]);
+  const rows = useMemo(() => (data?.rows || []).filter(r => r.status === status), [data, status]);
   const pendingIds = rows.filter(r => r.status === "pending").map(r => r.chargeId);
   const s = data?.summary;
+  const view = VIEWS.find(v => v.id === status);
 
   async function act(fn, ok) {
     try { await fn(); toast(ok, "success"); await load(); }
@@ -141,8 +143,8 @@ function ChargesTab({ meta }) {
     setBusy("many");
     await act(async () => {
       const r = await extraHoursService.approveMany([...picked]);
-      if (r.skipped?.length) toast(`${r.skipped.length} could not be approved (already reviewed).`, "info");
-    }, `Approved ${picked.size} charge${picked.size === 1 ? "" : "s"}.`);
+      if (r.skipped?.length) toast(`${r.skipped.length} had already been reviewed and were left as they are.`, "info");
+    }, "Approved. They go on the next invoices.");
     setBusy("");
   }
   async function recalc() {
@@ -155,7 +157,7 @@ function ChargesTab({ meta }) {
     finally { setBusy(""); }
   }
   async function download() {
-    try { await extraHoursService.download({ from: range.from, to: range.to, status: status || undefined }); }
+    try { await extraHoursService.download({ from: range.from, to: range.to, status }); }
     catch (e) { toast(await extraHoursError(e, "Could not download."), "error"); }
   }
   const toggle = id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -165,20 +167,20 @@ function ChargesTab({ meta }) {
     <div>
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 16 }}>
         <RangePicker value={range} onChange={setRange} />
-        <Select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)} options={STATUS_FILTERS} />
       </div>
 
       <ErrorLine error={error} onRetry={load} />
 
-      <KpiRow maxWidth={1100}>
-        <KpiCard label="Waiting for review" value={s ? num(s.pending.count) : "—"} loading={!data && !error} comparison={s ? inr(s.pending.amount) : undefined} />
-        <KpiCard label="Approved · next invoice" value={s ? num(s.approved.count) : "—"} loading={!data && !error} comparison={s ? inr(s.approved.amount) : undefined} />
-        <KpiCard label="Billed" value={s ? num(s.billed.count) : "—"} loading={!data && !error} comparison={s ? inr(s.billed.amount) : undefined} />
-        <KpiCard label="Waived" value={s ? num(s.waived.count) : "—"} loading={!data && !error} comparison={s ? `${inr(s.waived.amount)} not charged` : undefined} />
-      </KpiRow>
+      <div className="gd-stats" role="group" aria-label="Show">
+        {VIEWS.map(v => (
+          <button key={v.id} type="button" className="gd-stat" aria-pressed={status === v.id} onClick={() => { setStatus(v.id); setPicked(new Set()); }}>
+            <b>{s ? num(s[v.id].count) : "–"}</b><span>{v.label}{s && s[v.id].count > 0 && <><br />{inr(s[v.id].amount)}</>}</span>
+          </button>
+        ))}
+      </div>
 
       <Section
-        title="Extra time by day"
+        title={view.label}
         subtitle="Worked out when a child is checked out, and re-checked every 30 minutes. Approved charges are added when the next monthly invoices are raised."
         pad={false}
         actions={(
@@ -194,54 +196,56 @@ function ChargesTab({ meta }) {
         )}
       >
         {!data ? <p style={{ ...muted, padding: 14, margin: 0 }}>{error ? "" : "Loading…"}</p>
-          : !rows.length ? <p style={{ ...muted, padding: 14, margin: 0 }}>No extra hours in this period.</p>
+          : !rows.length ? <p style={{ ...muted, padding: 14, margin: 0 }}>{view.empty}</p>
             : (
               <div style={{ overflow: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead><tr style={{ color: "var(--yd-text-muted)", fontSize: 12, textAlign: "left" }}>
-                    {canApprove && (
+                    {canApprove && status === "pending" && (
                       <th style={{ ...th, width: 32 }}>
                         <input type="checkbox" aria-label="Pick every charge waiting for review" checked={allPicked} disabled={!pendingIds.length}
                           onChange={() => setPicked(allPicked ? new Set() : new Set(pendingIds))} />
                       </th>
                     )}
                     <th style={th}>Date</th><th style={th}>Child</th><th style={th}>Hours</th><th style={th}>In – out</th>
-                    <th style={th}>Extra</th><th style={{ ...th, textAlign: "right" }}>Amount</th><th style={th}>Status</th><th style={th} />
+                    <th style={th}>Extra</th><th style={{ ...th, textAlign: "right" }}>Amount</th>{status !== "pending" && <th style={th}>{status === "billed" ? "Invoice" : "Note"}</th>}<th style={th} />
                   </tr></thead>
                   <tbody>
                     {rows.map(r => (
                       <tr key={r.chargeId} style={{ borderTop: "1px solid var(--yd-border)" }}>
-                        {canApprove && (
+                        {canApprove && status === "pending" && (
                           <td style={td}>
-                            {r.status === "pending" && <input type="checkbox" aria-label={`Pick ${r.studentName} on ${r.date}`} checked={picked.has(r.chargeId)} onChange={() => toggle(r.chargeId)} />}
+                            <input type="checkbox" aria-label={`Pick ${r.studentName} on ${r.date}`} checked={picked.has(r.chargeId)} onChange={() => toggle(r.chargeId)} />
                           </td>
                         )}
                         <td style={{ ...td, whiteSpace: "nowrap" }}>{fmtDate(r.date)}</td>
-                        <td style={td}>{r.studentName}<div style={muted}>{r.class}</div></td>
+                        <td style={{ ...td, whiteSpace: "nowrap" }}>{r.studentName}<div style={muted}>{r.class}</div></td>
                         <td style={{ ...td, whiteSpace: "nowrap" }}>{r.scheduledStart}–{r.scheduledEnd}</td>
                         <td style={{ ...td, whiteSpace: "nowrap" }}>{r.inTime} – {r.outTime}</td>
                         <td style={{ ...td, whiteSpace: "nowrap" }}>
                           {fmtMinutes(r.extraMinutes)}
                           <div style={muted}>
-                            {[r.earlyMinutes ? `${r.earlyMinutes} min early` : "", r.lateMinutes ? `${r.lateMinutes} min late` : ""].filter(Boolean).join(" · ")}
+                            {[r.earlyMinutes ? `${r.earlyMinutes} min early` : "", r.lateMinutes ? `${r.lateMinutes} min late` : "", `${r.blocks} × ${inr(r.ratePerBlock)}`].filter(Boolean).join(" · ")}
                           </div>
-                          <div style={muted}>{r.blocks} × {inr(r.ratePerBlock)}</div>
                         </td>
                         <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                           {r.status === "waived" ? <s style={muted}>{inr(r.computedAmount)}</s> : inr(r.status === "pending" ? r.computedAmount : r.amount)}
                           {r.status !== "waived" && r.status !== "pending" && r.amount !== r.computedAmount && <div style={muted}>was {inr(r.computedAmount)}</div>}
                         </td>
-                        <td style={{ ...td, minWidth: 150 }}>
-                          <Badge variant={STATUS_BADGE[r.status]}>{STATUS_LABELS[r.status]}</Badge>
-                          {r.status === "billed" && r.invoiceId && <div style={{ marginTop: 4 }}><Link to={`/billing/invoices/${r.invoiceId}`}>{r.invoiceNumber}</Link></div>}
-                          {r.reviewNote && <div style={{ ...muted, marginTop: 4 }}>{r.reviewNote}</div>}
-                        </td>
+                        {status !== "pending" && (
+                          <td style={td}>
+                            {r.status === "billed" && r.invoiceId && <Link to={`/billing/invoices/${r.invoiceId}`}>{r.invoiceNumber}</Link>}
+                            {r.reviewNote && <div style={muted}>{r.reviewNote}</div>}
+                          </td>
+                        )}
                         <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                           {canApprove && r.status === "pending" && (
-                            <>
-                              <Button size="xs" variant="ghost" leftIcon={<Check size={13} />} onClick={() => setDialog({ kind: "approve", charge: r })}>Approve</Button>
-                              <Button size="xs" variant="ghost" leftIcon={<Undo2 size={13} />} onClick={() => setDialog({ kind: "waive", charge: r })}>Waive</Button>
-                            </>
+                            <div style={{ display: "inline-flex", gap: 6 }}>
+                              <Button size="xs" variant="outline" leftIcon={<Check size={13} />} disabled={busy === r.chargeId}
+                                onClick={async () => { setBusy(r.chargeId); await act(() => extraHoursService.approve(r.chargeId), `Approved ${inr(r.computedAmount)} for ${r.studentName}. It goes on the next invoice.`); setBusy(""); }}>Approve</Button>
+                              <Button size="xs" variant="ghost" onClick={() => setDialog({ kind: "approve", charge: r })}>Change</Button>
+                              <Button size="xs" variant="ghost" onClick={() => setDialog({ kind: "waive", charge: r })}>Waive</Button>
+                            </div>
                           )}
                           {canApprove && (r.status === "approved" || r.status === "waived") && (
                             <Button size="xs" variant="ghost" leftIcon={<RotateCcw size={13} />}
@@ -284,7 +288,7 @@ function ReviewDialog({ kind, charge, onClose, onDone }) {
     finally { setBusy(false); }
   }
   return (
-    <Modal isOpen onClose={onClose} title={kind === "waive" ? "Waive this charge" : "Approve this charge"}
+    <Modal isOpen onClose={onClose} title={kind === "waive" ? "Waive this charge" : "Change the amount"}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
@@ -336,7 +340,7 @@ function HoursTab({ meta }) {
     setSaving(c.studentId);
     try {
       await extraHoursService.setHours(c.studentId, reset ? { reset: true } : { start: val(c, "start"), end: val(c, "end") });
-      toast(reset ? `${c.studentName} is back on the default hours.` : `Saved ${c.studentName}'s hours.`, "success");
+      toast(reset ? `${c.studentName} is back on the class hours.` : `Saved ${c.studentName}'s hours.`, "success");
       await load();
     } catch (e) { toast(await extraHoursError(e), "error"); }
     finally { setSaving(""); }
@@ -348,7 +352,7 @@ function HoursTab({ meta }) {
       <ErrorLine error={error} onRetry={load} />
       <Section
         title="Each child's daycare hours"
-        subtitle={`Default ${s.defaultStart}–${s.defaultEnd} for ${s.classes.join(", ")}. Set a child's own hours when their plan is different (half day, late shift). Changes apply to days not yet reviewed.`}
+        subtitle="Each child follows their class's hours from the Rule tab. Set a child's own hours when their plan is different (half day, late shift). Changes apply to days not yet reviewed."
         pad={false}
       >
         {!list ? <p style={{ ...muted, padding: 14, margin: 0 }}>{error ? "" : "Loading…"}</p>
@@ -366,10 +370,10 @@ function HoursTab({ meta }) {
                         <td style={td}>{c.studentName}<div style={muted}>{c.class}</div></td>
                         <td style={td}><input type="time" style={{ ...numInput, width: 120 }} value={val(c, "start")} disabled={!canEdit} onChange={e => set(c, "start", e.target.value)} aria-label={`${c.studentName} from`} /></td>
                         <td style={td}><input type="time" style={{ ...numInput, width: 120 }} value={val(c, "end")} disabled={!canEdit} onChange={e => set(c, "end", e.target.value)} aria-label={`${c.studentName} to`} /></td>
-                        <td style={td}>{c.custom ? <Badge variant="info">Own hours</Badge> : <span style={muted}>Default</span>}</td>
+                        <td style={td}>{c.custom ? <Badge variant="info">Own hours</Badge> : <span style={muted}>Class hours</span>}</td>
                         <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                           {canEdit && dirty && <Button size="xs" variant="primary" disabled={saving === c.studentId} onClick={() => save(c)}>Save</Button>}
-                          {canEdit && c.custom && !dirty && <Button size="xs" variant="ghost" disabled={saving === c.studentId} onClick={() => save(c, true)}>Use default</Button>}
+                          {canEdit && c.custom && !dirty && <Button size="xs" variant="ghost" disabled={saving === c.studentId} onClick={() => save(c, true)}>Use class hours</Button>}
                         </td>
                       </tr>
                     );
@@ -391,12 +395,14 @@ function RuleTab({ meta, onSettings }) {
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const classes = [...new Set([...(meta.classes || []), ...form.classes])];
+  const hoursOf = c => (form.classHours || []).find(h => h.class === c);
+  const setHours = (c, h) => set("classHours", [...(form.classHours || []).filter(x => x.class !== c), ...(h ? [{ class: c, start: h.start, end: h.end }] : [])]);
 
   async function save() {
     setSaving(true);
     try {
       const s = await extraHoursService.saveSettings({
-        enabled: form.enabled, classes: form.classes, defaultStart: form.defaultStart, defaultEnd: form.defaultEnd,
+        enabled: form.enabled, classes: form.classes, defaultStart: form.defaultStart, defaultEnd: form.defaultEnd, classHours: form.classHours || [],
         graceMinutes: Number(form.graceMinutes), blockMinutes: Number(form.blockMinutes),
         ratePerBlock: Number(form.ratePerBlock), chargeEarly: form.chargeEarly,
       });
@@ -439,6 +445,34 @@ function RuleTab({ meta, onSettings }) {
           <span>to</span>
           <input type="time" style={{ ...numInput, width: 120 }} value={form.defaultEnd} disabled={!canEdit} onChange={e => set("defaultEnd", e.target.value)} aria-label="Default to" />
         </div>
+        {form.classes.length > 0 && (
+          <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+            <span style={{ ...rowLabel, paddingTop: 6 }}>Hours by class</span>
+            <div style={{ display: "grid", gap: 8 }}>
+              {form.classes.map(c => {
+                const h = hoursOf(c);
+                return (
+                  <div key={c} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 34, fontSize: 13 }}>
+                    <span style={{ minWidth: 110 }}>{c}</span>
+                    {h ? (
+                      <>
+                        <input type="time" style={{ ...numInput, width: 120 }} value={h.start} disabled={!canEdit} onChange={e => setHours(c, { ...h, start: e.target.value })} aria-label={`${c} from`} />
+                        <span>to</span>
+                        <input type="time" style={{ ...numInput, width: 120 }} value={h.end} disabled={!canEdit} onChange={e => setHours(c, { ...h, end: e.target.value })} aria-label={`${c} to`} />
+                        {canEdit && <Button size="xs" variant="ghost" onClick={() => setHours(c, null)}>Use default</Button>}
+                      </>
+                    ) : (
+                      <>
+                        <span style={muted}>Default hours</span>
+                        {canEdit && <Button size="xs" variant="ghost" onClick={() => setHours(c, { start: form.defaultStart, end: form.defaultEnd })}>Set own hours</Button>}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <span style={rowLabel}>Grace (minutes)</span>
           <input type="number" min={0} max={120} style={numInput} value={form.graceMinutes} disabled={!canEdit} onChange={e => set("graceMinutes", e.target.value)} aria-label="Grace minutes" />

@@ -1,38 +1,24 @@
 import { api } from "./authService";
 
-function qs(params) {
-  const q = new URLSearchParams(
-    Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v != null))
-  ).toString();
-  return q ? `?${q}` : "";
-}
-
-const request = (path, options = {}) => {
-  const { method = "GET", body } = options;
-  const data = body ? JSON.parse(body) : undefined;
-  return api({ method, url: path, data }).then(r => r.data);
-};
+const get  = (url, params) => api.get(url, { params }).then(r => r.data);
+const post = (url, body) => api.post(url, body).then(r => r.data);
 
 const napService = {
-  // ── Students ─────────────────────────────────────────────────
-  getStudents: () => request("/students"),
+  getStudents: () => get("/students"),
 
-  // ── Active naps ──────────────────────────────────────────────
-  getActiveNaps: () => request("/naps/active"),
+  /** Naps running now, and those of the last days that nobody ended. */
+  getActiveNaps: () => get("/naps/active"),
+  /** { studentIds } of the children in school now. */
+  getPresent: () => get("/naps/present"),
+  /** Newest first. Accepts { date, studentId, limit }. */
+  getNapHistory: (params) => get("/naps/history", params),
 
-  // ── Stats — accepts optional { date } ────────────────────────
-  getStats: (params = {}) => request(`/naps/stats/today${qs(params)}`),
-
-  // ── History — accepts { date?, class?, student? } ────────────
-  getNapHistory: (params = {}) => request(`/naps/history${qs(params)}`),
-
-  // ── Start nap ────────────────────────────────────────────────
-  startNap: (data) =>
-    request("/naps/start", { method: "POST", body: JSON.stringify(data) }),
-
-  // ── Wake up ──────────────────────────────────────────────────
-  wakeUp: (data) =>
-    request("/naps/wakeup", { method: "POST", body: JSON.stringify(data) }),
+  /** → { naps, alreadyAsleep } */
+  startNaps: (studentIds, startTime) => post("/naps/start", { studentIds, startTime }),
+  /** Possible for a few seconds; refused with 409 after that. */
+  undo: (napIds) => post("/naps/undo", { napIds }),
+  /** { napId, mood, notes, startTime?, endTime? } */
+  wakeUp: (data) => post("/naps/wakeup", data),
 };
 
 export default napService;

@@ -397,7 +397,7 @@ export default function Medication() {
                         <div style={{ fontSize: 13, color: colors.text.secondary }}>{row.request.dosage}</div>
                         {row.dose && (
                           <div style={{ fontSize: 12, color: colors.text.muted, marginTop: 2 }}>
-                            {fmtClock(row.dose.recordedAt)}{row.dose.recordedByName ? ` · ${row.dose.recordedByName}` : ""}{row.dose.note ? ` · ${row.dose.note}` : ""}
+                            {fmtClock(row.dose.givenAt || row.dose.recordedAt)}{row.dose.recordedByName ? ` · ${row.dose.recordedByName}` : ""}{row.dose.note ? ` · ${row.dose.note}` : ""}
                           </div>
                         )}
                         {row.corrections.map(c => <Correction key={c.id} c={c} />)}

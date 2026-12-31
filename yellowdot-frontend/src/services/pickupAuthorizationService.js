@@ -13,7 +13,13 @@ const request = (path, options = {}) => {
   return api({ method, url: path, data }).then(r => r.data);
 };
 
+/** What the server said went wrong, not axios's "Request failed with status code 409". */
+export const pickupError = (e, fallback) => e?.response?.data?.error || fallback;
+
 const pickupAuthorizationService = {
+  // GET /api/pickup-authorization/summary → { summary: { [studentId]: { active, noPhoto } } }
+  getSummary: () => request("/api/pickup-authorization/summary"),
+
   // GET /api/pickup-authorization?studentId=&status=
   getPersons: (params = {}) =>
     request(`/api/pickup-authorization${qs(params)}`),

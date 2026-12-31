@@ -14,6 +14,7 @@
  *   subscriptionPlan: "trial" | "starter" | "professional" | "enterprise" | "camera"
  *   planVersion:      number | null  (null = predates plans: full access, no limits)
  *   cameraAllowance:  number | null  (cameras sold; null = what the plan includes)
+ *   features:         { FEATURE_KEY: boolean }  (true = an extra module on top of the plan)
  *   camerasNeedingConversion: number (of those, how many cannot send H.264)
  *   status:           "trial" | "active" | "suspended" | "cancelled"
  *   trialEndsAt:      ISO string (null for paid plans)
@@ -37,6 +38,9 @@
 
 const { db } = require("../firebaseAdmin");
 const { PLAN_ORDER, PLAN_VERSION, planLabel } = require("../platform/features/plans");
+const { ACCESS } = require("../platform/features/planAccess");
+const { BY_KEY } = require("../platform/features/catalog");
+const packages = require("./packageService");
 
 const TENANTS_COL = "tenants";
 const AUDIT_COL   = "tenantAuditLogs";
@@ -62,7 +66,21 @@ function _checkPlanFields(data) {
     const v = data[field];
     if (v != null && !(Number.isInteger(v) && v >= 0)) throw new Error(`${field} must be a whole number`);
   }
+  if (data.features !== undefined) {
+    const f = data.features;
+    if (!f || typeof f !== "object" || Array.isArray(f)) throw new Error("features must be a list of modules");
+    for (const [key, value] of Object.entries(f)) {
+      if (!BY_KEY[key])               throw new Error(`Unknown module '${key}'`);
+      if (typeof value !== "boolean") throw new Error(`${BY_KEY[key].label} must be on or off`);
+    }
+  }
 }
+
+/** The modules a school has been given on top of its plan, by name. */
+const _extras = tenant => Object.keys(tenant.features || {})
+  .filter(k => ACCESS[k] && tenant.features[k] === true)
+  .map(k => BY_KEY[k].label)
+  .sort();
 
 function slugify(name) {
   return name
@@ -85,6 +103,7 @@ async function _logAudit(action, { tenantId, actorUserId, actorEmail, meta = {} 
 // ── Reads ──────────────────────────────────────────────────────────────────────
 
 async function getAll({ status, plan, search } = {}) {
+  await packages.refresh();
   const snap = await tenantCol().orderBy("createdAt", "desc").get();
   let tenants = snap.docs.map(docToTenant);
 
@@ -103,8 +122,10 @@ async function getAll({ status, plan, search } = {}) {
   return tenants;
 }
 
+// Reading a school also brings the packages up to date (at most once a
+// minute), so whoever asks what this school may open gets today's answer.
 async function getById(tenantId) {
-  const snap = await tenantCol().doc(tenantId).get();
+  const [snap] = await Promise.all([tenantCol().doc(tenantId).get(), packages.refresh()]);
   if (!snap.exists) return null;
   return docToTenant(snap);
 }
@@ -229,6 +250,13 @@ async function update(tenantId, updates, { actorUserId, actorEmail } = {}) {
       tenantId, actorUserId, actorEmail,
       meta: { from: name(fromPlan, wasEnrolled), to: name(toPlan, nowEnrolled) },
     });
+  }
+
+  if (safeUpdates.features !== undefined) {
+    const from = _extras(before), to = _extras(safeUpdates);
+    if (from.join() !== to.join()) {
+      await _logAudit("tenant.extras_changed", { tenantId, actorUserId, actorEmail, meta: { from, to } });
+    }
   }
 
   await _logAudit("tenant.updated", { tenantId, actorUserId, actorEmail, meta: Object.keys(safeUpdates) });

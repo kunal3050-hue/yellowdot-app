@@ -14,9 +14,11 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import staffService, { STAFF_ENUMS } from "../../services/staffService";
+import hiringService, { hiringError } from "../../services/hiringService";
+import { employeeFromApplicant } from "../staffHiring/hiringMeta";
 import PhotoUploader from "../../components/staff/PhotoUploader";
 import {
   PageShell, PageHeader, StatusBadge, Button, Tabs,
@@ -72,6 +74,9 @@ export default function StaffProfile() {
   const location        = useLocation();
 
   const isCreating   = !staffId || staffId === "new";
+  // Hiring opens this form for an applicant; saving marks them hired.
+  const [params]     = useSearchParams();
+  const applicantId  = isCreating ? params.get("fromApplicant") || "" : "";
   const canEditSalary= ["developer", "super_admin", "admin", "center_owner"].includes(role);
   const canManage    = ["developer", "super_admin", "admin", "center_owner", "center_admin"].includes(role);
 
@@ -89,6 +94,7 @@ export default function StaffProfile() {
   const incomingNotice = location.state?.notice || "";
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (incomingNotice) setNotice(incomingNotice); }, [incomingNotice, location.key]);
+  const joiner = location.state?.joiner || "";
   const [original, setOriginal]       = useState(initial);
   const [loading, setLoading]         = useState(!isCreating);
   const [saving, setSaving]           = useState(false);
@@ -124,6 +130,18 @@ export default function StaffProfile() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (!applicantId) return;
+    Promise.all([hiringService.applicant(applicantId), hiringService.openings()])
+      .then(([{ applicant }, openings]) => {
+        if (applicant.stage === "hired") { setError(`${applicant.name} has already been hired.`); return; }
+        const from = employeeFromApplicant(applicant, openings.find(o => o.id === applicant.openingId));
+        setData(prev => ({ ...prev, ...from }));
+        setNotice(`Filled in from ${applicant.name}'s application. Check it, pick their role, and create the employee.`);
+      })
+      .catch(err => setError(hiringError(err, "Could not open the application. Fill in the form yourself.")));
+  }, [applicantId]);
 
   useEffect(() => {
     if (isCreating || tab !== "timeline") return;
@@ -172,7 +190,11 @@ export default function StaffProfile() {
             try { await staffService.invite(res.staffId); next = `Employee added and a login invite was sent to ${data.email.trim()}.`; }
             catch (err) { next = `Employee added, but the login invite failed: ${err.response?.data?.error || err.message}. Send it again from the Login tab.`; }
           }
-          navigate(`/staff/employees/${res.staffId}`, { replace: true, state: { notice: next } });
+          if (applicantId) {
+            try { await hiringService.hire(applicantId, res.staffId); next += " Their application is marked hired."; }
+            catch (err) { next += ` Their application could not be marked hired: ${hiringError(err)}`; }
+          }
+          navigate(`/staff/employees/${res.staffId}`, { replace: true, state: { notice: next, joiner: applicantId ? `${data.firstName} ${data.lastName}`.trim() : "" } });
         }
       } else {
         const res = await staffService.update(staffId, data);
@@ -245,6 +267,7 @@ export default function StaffProfile() {
       {notice && !error && (
         <div style={{ background: "var(--yd-success-soft, #ecfdf5)", color: "var(--yd-success, #047857)", border: "1px solid var(--yd-success-border, #a7f3d0)", borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 13 }}>
           {notice}
+          {joiner && !isCreating && <> <Link to={`/staff/checklists?tab=checklists&joiner=${encodeURIComponent(joiner)}`} style={{ textDecoration: "underline", fontWeight: 600, color: "inherit" }}>Start their onboarding checklist</Link></>}
         </div>
       )}
 

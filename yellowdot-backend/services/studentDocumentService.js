@@ -148,4 +148,5 @@ async function removeAllFor({ schoolId, studentId }) {
   }
 }
 
-module.exports = { TYPES, EXPECTED, MAX_BYTES, DocumentError, list, add, open, setShared, remove, removeAllFor };
+// sniff and cleanName are shared with family documents (familyService.js).
+module.exports = { TYPES, EXPECTED, MAX_BYTES, DocumentError, list, add, open, setShared, remove, removeAllFor, sniff, cleanName };

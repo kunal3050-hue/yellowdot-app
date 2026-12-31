@@ -11,6 +11,13 @@ export const post = (url, d) => api.post(url, d).then(r => r.data);
 export const put  = (url, d) => api.put(url, d).then(r => r.data);
 export const del  = url      => api.delete(url).then(r => r.data);
 
+/** A stored day (2023-09-14 or 14/09/2023) as "14 Sep 2023"; "" when it is not one. */
+export function dayLabel(day) {
+  if (!day) return "";
+  const d = new Date(day.includes("/") ? day.split("/").reverse().join("-") : day);
+  return isNaN(d) ? "" : d.toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+}
+
 export function calcAge(dob) {
   if (!dob) return "—";
   const raw = dob.includes("/") ? dob.split("/").reverse().join("-") : dob;

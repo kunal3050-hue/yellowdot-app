@@ -1784,7 +1784,7 @@
   .yd-iab-card-btn { width: 100%; }
 }
 
-/* Staff area tab strip (components/staff/StaffSectionTabs.jsx) */
+/* Staff area tab strip (components/PageSectionTabs.jsx) */
 .yd-staff-tabs { margin-bottom: var(--yd-space-4); }
 
 /* ── Switch (canonical on/off control — components/ui/Switch.jsx) ──── */

@@ -2,6 +2,7 @@
  * pickupAuthorizationController.js — Firestore-backed
  *
  * GET    /api/pickup-authorization          — list (filter: studentId, status)
+ * GET    /api/pickup-authorization/summary  — per child: how many may collect, how many have no photo
  * POST   /api/pickup-authorization          — create pickup person
  * PUT    /api/pickup-authorization/:id      — update pickup person
  * DELETE /api/pickup-authorization/:id      — delete (blocked for protected Father/Mother)
@@ -9,6 +10,7 @@
  */
 
 const svc = require("../services/pickupAuthorizationService");
+const studentSvc = require("../services/studentService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
@@ -27,7 +29,7 @@ function logErr(route, e) { console.error(`[${route}]`, e.message); }
 
 async function getPickupPersons(req, res) {
   try {
-    const { schoolId, centerId } = resolveCtx(req);
+    const { schoolId, centerId, actorUserId } = resolveCtx(req);
     const role         = req.user?.role;
     const bypassCenter = ["developer", "super_admin", "admin"].includes(role);
     const { status }   = req.query;
@@ -41,16 +43,38 @@ async function getPickupPersons(req, res) {
       studentId = linkedId;
     }
 
-    let entries = await svc.getAll(
-      studentId || null,
-      { schoolId, centerId: bypassCenter ? undefined : centerId }
-    );
+    const scope = { schoolId, centerId: bypassCenter ? undefined : centerId };
+    let entries = studentId
+      ? await svc.getForStudent(studentId, { ...scope, actorUserId })
+      : await svc.getAll(null, scope);
 
     if (status) entries = entries.filter(e => e.status === status);
 
     res.json({ success: true, count: entries.length, entries });
   } catch (e) {
     logErr("GET /api/pickup-authorization", e);
+    res.status(500).json({ success: false, error: e.message });
+  }
+}
+
+// ── GET /api/pickup-authorization/summary ─────────────────────────
+// Counts only: the photos themselves would make this a very large answer.
+
+async function getPickupSummary(req, res) {
+  try {
+    const { schoolId, centerId } = resolveCtx(req);
+    const bypassCenter = ["developer", "super_admin", "admin"].includes(req.user?.role);
+    const people  = await svc.getAll(null, { schoolId, centerId: bypassCenter ? undefined : centerId });
+    const summary = {};
+    for (const p of people) {
+      const row = (summary[p.studentId] ||= { active: 0, noPhoto: 0 });
+      if (p.status !== "Active") continue;
+      row.active += 1;
+      if (!p.photoUrl) row.noPhoto += 1;
+    }
+    res.json({ success: true, summary });
+  } catch (e) {
+    logErr("GET /api/pickup-authorization/summary", e);
     res.status(500).json({ success: false, error: e.message });
   }
 }
@@ -88,7 +112,7 @@ async function createPickupPerson(req, res) {
     if (!relation)    return res.status(400).json({ success: false, error: "relation required." });
 
     // Duplicate check: same studentId + pickupName (case-insensitive)
-    const all = await svc.getAll(studentId, { schoolId });
+    const all = await svc.getForStudent(studentId, { schoolId, actorUserId });
     const dup = all.some(e => e.pickupName.toLowerCase() === (pickupName || "").toLowerCase());
     if (dup) {
       return res.status(409).json({
@@ -138,6 +162,26 @@ async function updatePickupPerson(req, res) {
     const existing = await svc.getOne(id);
     if (!checkTenantAccess(req, existing).allowed) {
       return res.status(404).json({ success: false, error: "Pickup person not found." });
+    }
+
+    // A parent's card must keep meaning that parent. The only new name it takes
+    // is the one on the child's own record, for when a spelling is put right there.
+    if (existing.isParent || existing.isProtected) {
+      const relationChanged = relation !== undefined && relation !== existing.relation;
+      let   nameRefused     = pickupName !== undefined && pickupName !== existing.pickupName;
+      if (nameRefused && !relationChanged) {
+        const student  = await studentSvc.getOne(existing.studentId);
+        const onRecord = student && student.schoolId === existing.schoolId
+          ? { Father: student.fatherName, Mother: student.motherName }[existing.relation] : "";
+        nameRefused = !onRecord || pickupName.trim() !== onRecord.trim();
+      }
+      if (relationChanged || nameRefused) {
+        return res.status(403).json({
+          success: false,
+          error: "A parent's name and relation come from the child's record. To allow someone else, add them as a new person.",
+          code:  "PARENT_IDENTITY_LOCKED",
+        });
+      }
     }
 
     const updates = {};
@@ -206,6 +250,7 @@ async function deletePickupPerson(req, res) {
 
 module.exports = {
   getPickupPersons,
+  getPickupSummary,
   getAuditLog,
   createPickupPerson,
   updatePickupPerson,

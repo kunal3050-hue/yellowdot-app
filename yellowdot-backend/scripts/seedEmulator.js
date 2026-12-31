@@ -43,9 +43,10 @@ function rnd() {
 const pick = arr => arr[Math.floor(rnd() * arr.length)];
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
-const TODAY = new Date();
+const { schoolToday } = require("../utils/schoolDate");
+const TODAY = new Date(`${schoolToday()}T12:00:00Z`);
 const iso = d => d.toISOString().slice(0, 10);
-const TODAY_ISO = iso(TODAY);
+const TODAY_ISO = schoolToday();   // the school day, not the UTC one: they differ until 5:30 am in India
 function daysAgo(n) { const d = new Date(TODAY); d.setDate(d.getDate() - n); return d; }
 function atTime(h, m = 0) { const d = new Date(TODAY); d.setHours(h, m, 0, 0); return d.toISOString(); }
 /** dd/mm/yyyy — the format the app's DOB parser expects. */
@@ -181,15 +182,22 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        home_activities: { view: true, create: true, edit: true, delete: true },
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        staff_hiring: { view: true, create: true, edit: true, approve: true, delete: true },
+        staff_training: { view: true },
+        staff_training_manage: { view: true, create: true, edit: true, delete: true },
         transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+        vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
         inventory:      { view: true, create: true, edit: true, delete: true, export: true },
+        reels:          { view: true, create: true, edit: true, delete: true },
+        whatsapp_sms:   { view: true, edit: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
         // Daycare extra hours: the rule, review/waive, billed on the next invoice.
         extra_hours:       { view: true, edit: true, approve: true, export: true },
@@ -206,15 +214,24 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        home_activities: { view: true, create: true, edit: true, delete: true },
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        staff_hiring: { view: true, create: true, edit: true, approve: true, delete: true },
+        staff_training: { view: true },
+        staff_training_manage: { view: true, create: true, edit: true, delete: true },
         transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+        vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: true, export: true },
+        multi_branch: { view: true, export: true },
+        my_franchise: { view: true },
         inventory:      { view: true, create: true, edit: true, delete: true, export: true },
+        reels:          { view: true, create: true, edit: true, delete: true },
+        whatsapp_sms:   { view: true, edit: true },
         fee_adjustments: { view: true, create: true, edit: true, approve: true, export: true },
         // Daycare extra hours: the rule, review/waive, billed on the next invoice.
         extra_hours:       { view: true, edit: true, approve: true, export: true },
@@ -229,15 +246,22 @@ async function seedRoles() {
         ...viewOnly("visitors"),
         consent_forms: { view: true, create: true, edit: true, delete: true },
         lesson_plans:  { view: true, create: true, edit: true, delete: true },
+        home_activities: { view: true, create: true, edit: true, delete: true },
         timetable:     { view: true, create: true, edit: true, delete: true },
         staff_checklists: { view: true },
         staff_checklists_manage: { view: true, create: true, edit: true, delete: true },
+        staff_hiring: { view: true, create: true, edit: true, approve: true, delete: true },
+        staff_training: { view: true },
+        staff_training_manage: { view: true, create: true, edit: true, delete: true },
         transport:     { view: true, create: true, edit: true, delete: true, mark: true },
+        vaccination_growth: { view: true, create: true, edit: true, delete: true, mark: true, approve: true, export: true },
         assessments:   { view: true, create: true, edit: true, delete: true },
         admissions:    { view: true, create: true, edit: true, approve: true },
         report_center: { view: true, export: true },
         expense_profit: { view: true, create: true, edit: true, delete: true, approve: false, export: true },
         inventory:      { view: true, create: true, edit: true, delete: false, export: true },
+        reels:          { view: true, create: true, edit: true, delete: false },
+        whatsapp_sms:   { view: true, edit: false },
         fee_adjustments: { view: true, create: true, edit: true, approve: false, export: true },
         // Daycare extra hours: the rule, review/waive, billed on the next invoice.
         extra_hours:       { view: true, edit: true, approve: true, export: true },
@@ -256,10 +280,13 @@ async function seedRoles() {
         consent_forms: { view: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers plan, tick and share weeks.
         lesson_plans: { view: true, create: true, edit: true },
+        home_activities: { view: true, create: true, edit: true },
         timetable:    { view: true },
         // Mirroring roleService.SYSTEM_ROLES: ticks their duty lists.
         staff_checklists: { view: true },
+        staff_training: { view: true },
         transport:    { view: true, mark: true },
+        vaccination_growth: { view: true, mark: true },
         // Mirroring roleService.SYSTEM_ROLES: teachers rate, remark and submit.
         assessments:  { view: true, create: true, edit: true },
         observations: { view: true, create: true, edit: true },
@@ -289,8 +316,11 @@ async function seedRoles() {
         // Visitor Management, mirroring roleService.SYSTEM_ROLES (one permission).
         visitors:    { view: true },
         staff_checklists: { view: true },
+        staff_training: { view: true },
         // Transport, mirroring roleService.SYSTEM_ROLES: runs van trips.
         transport:   { view: true, mark: true },
+        // Vaccination & growth, mirroring roleService.SYSTEM_ROLES.
+        vaccination_growth: { view: true, mark: true, approve: true },
       },
     },
     accountant: {
@@ -303,6 +333,7 @@ async function seedRoles() {
         // "delete", so voids, credit notes and reversals stay admin-tier.
         billing:     { view: true, create: true, edit: true },
         staff_checklists: { view: true },
+        staff_training: { view: true },
       },
     },
   };
@@ -379,6 +410,8 @@ function buildStudents() {
       // Kept for any consumer reading the document directly rather than the API.
       name: `${FIRST[i]} ${LAST[i % LAST.length]}`,
       class: cls.name, classId: cls.id, batch: cls.batch,
+      // FIRST alternates boy, girl; Vaccination & growth needs it for the WHO lines.
+      gender: i % 2 === 0 ? "Male" : "Female",
       schoolId: SCHOOL_ID, centerId: CENTER_ID,
       admissionDate: iso(daysAgo(200 + i)),
       active: true,
@@ -597,7 +630,7 @@ async function seedLessonPlans() {
   return { plans: 4, activities: 1 };
 }
 
-/** Visitor Management: one visitor on site, one expected later today, one gone. */
+/** Visitor Management: one visitor on site, one expected later today, one gone, one gone with remarks owed. */
 async function seedVisitors() {
   const batch = db.batch();
   const base = {
@@ -617,6 +650,11 @@ async function seedVisitors() {
       badgeNumber: "V2", expectedDate: "", expectedTime: "",
       signedInAt: atTime(8, 15), signedInBy: "demo-reception", signedInByName: "Rhea Reception",
       signedOutAt: atTime(9, 5), signedOutBy: "demo-reception", signedOutByName: "Rhea Reception" },
+    { id: "vis-004", status: "signed_out", name: "Farhan Shaikh", phone: "9811122233", company: "",
+      visitorType: "prospective_parent", purpose: "Nursery tour", hostUserId: "demo-teacher", hostName: "Tara Teacher",
+      badgeNumber: "", expectedDate: "", expectedTime: "",
+      signedInAt: atTime(8, 20), signedInBy: "demo-reception", signedInByName: "Rhea Reception",
+      signedOutAt: atTime(8, 50), signedOutBy: "demo-reception", signedOutByName: "Rhea Reception", remarksState: "pending" },
   ];
   for (const r of rows) {
     const { id, ...rest } = r;
@@ -632,11 +670,11 @@ async function seedVisitors() {
 /** Daily Care: hygiene logs, meals and naps for today. */
 async function seedDailyCare(students) {
   const batch = db.batch();
-  const careTypes = ["Diaper Change", "Water Refilled", "Handwash", "Nappy Change"];
+  const careTypes = ["Diaper Change", "Water Refilled", "Toilet Visit", "Urine"];
   students.slice(0, 10).forEach((s, i) => {
     batch.set(db.collection("careLogs").doc(`care-${s.id}-1`), {
       id: `care-${s.id}-1`, studentId: s.id, studentName: s.name,
-      type: pick(careTypes), notes: "", date: TODAY_ISO,
+      class: s.class || "", type: pick(careTypes), notes: "", date: TODAY_ISO, loggedAt: atTime(10, i),
       schoolId: SCHOOL_ID, centerId: CENTER_ID, createdAt: atTime(10, i),
     });
     batch.set(db.collection("foodConsumption").doc(`food-${s.id}-lunch`), {
@@ -667,9 +705,12 @@ async function main() {
   await wipe([
     "students", "attendance", "pickupRequests", "incidentReports", "careLogs", "foodConsumption", "napLogs", "enquiries", "enquiryActivity", "enquiryReminders", "roles", "users",
     "staff", "classes", "tenants", "consentForms", "consentResponses", "consentSignatures", "consentRemovals",
-    "lessonPlans", "curriculumActivities", "timetables", "timetableChanges", "transportRoutes", "transportTrips",
+    "lessonPlans", "curriculumActivities", "homeActivities", "homeActivityResponses", "homeActivityPhotos", "homeActivityReminders", "timetables", "timetableChanges", "transportRoutes", "transportTrips", "transportSettings", "vaccineSchedules", "vaccineRecords", "vaccineCardPhotos", "growthMeasurements", "vaccineReminderClaims",
     "assessmentSettings", "assessmentSkills", "progressReports", "journeyEntries",
     "staffChecklists", "staffChecklistRuns", "staffChecklistReminders",
+    "franchiseOrgs", "franchises", "royaltyStatements", "franchiseCounters", "franchiseAuditLog",
+    "franchiseAuditTemplates", "franchiseAudits", "franchiseFixes", "franchiseCurriculum",
+    "jobOpenings", "jobApplicants", "jobApplicantActivity", "trainings", "trainingRecords", "trainingSessions", "staffDevelopmentReminders",
     "extraHoursCharges", "daycareHours",
   ]);
 
@@ -692,9 +733,13 @@ async function main() {
     dailyCare: await seedDailyCare(students),
     enquiries: await require("./seedAdmissionsDemo").seedAdmissions({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO, students }),
     expenses:  await require("./seedExpenseDemo").seedExpenses({ db, SCHOOL_ID, CENTER_ID, TODAY_ISO }),
+    franchise: await require("./seedFranchiseDemo").seedFranchise({ db, auth, SCHOOL_ID, TODAY_ISO, password: DEMO_PASSWORD }),
     timetable: await require("./seedTimetableDemo").seedTimetables({ db, SCHOOL_ID, TODAY_ISO }),
     checklists: await require("./seedStaffChecklistsDemo").seedStaffChecklists({ db, SCHOOL_ID, TODAY_ISO }),
+    development: await require("./seedStaffDevelopmentDemo").seedStaffDevelopment({ db, SCHOOL_ID, TODAY_ISO }),
     transport: await require("./seedTransportDemo").seedTransport({ db, SCHOOL_ID, TODAY_ISO, students }),
+    homeActivities: await require("./seedHomeActivitiesDemo").seedHomeActivities({ db, SCHOOL_ID, TODAY_ISO, students }),
+    vaccination: await require("./seedVaccinationDemo").seedVaccination({ db, SCHOOL_ID, TODAY_ISO, students }),
   };
 
   console.log("✅ Seed complete\n");
@@ -713,7 +758,10 @@ async function main() {
   console.log(`   expenses        ${counts.expenses.expenses} over three months, ${counts.expenses.pending} waiting for approval`);
   console.log(`   timetables      ${counts.timetable.templates} class weeks, ${counts.timetable.changes} day changes (sports day, school holiday)`);
   console.log(`   checklists      ${counts.checklists.checklists} (one of each kind), ${counts.checklists.runs} runs, ${counts.checklists.finished} finished; one onboarding under way`);
+  console.log(`   hiring          ${counts.development.openings} openings, ${counts.development.applicants} applicants; ${counts.development.trainings} trainings, ${counts.development.records} records, ${counts.development.sessions} sessions`);
   console.log(`   transport       ${counts.transport.routes} routes, ${counts.transport.riders} riders, this morning's trip done (afternoon free to start)`);
+  console.log(`   home activities ${counts.homeActivities.activities} in the parent demo class, ${counts.homeActivities.responses} answers`);
+  console.log(`   vaccination     ${counts.vaccination.records} dose records (${counts.vaccination.toVerify} to verify), ${counts.vaccination.measurements} height/weight entries (${counts.vaccination.flagged} flagged)`);
   console.log(`   roles           ${counts.roles} (includes center_owner — absent in production, see D1)`);
 
   console.log(`\n👥 Demo logins — password for ALL: ${DEMO_PASSWORD}`);

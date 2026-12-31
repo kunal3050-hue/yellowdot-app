@@ -106,7 +106,7 @@ export default function ExtraHours() {
       ) : loading && !data ? (
         <div style={{ height: 160, borderRadius: radius.card, background: colors.gray100 }} />
       ) : data && !data.enabled && !charges.length ? (
-        <Card style={{ textAlign: "center" }}><p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>{t("extraHours.off")}</p></Card>
+        <Card style={{ textAlign: "center" }}><p style={{ ...typography.body, color: colors.text.muted, margin: 0 }}>{t("extraHours.off", { name: first })}</p></Card>
       ) : data && (
         <>
           <Card style={{ background: colors.yellow100 }}>

@@ -7,6 +7,8 @@ const PORT = process.env.PORT || 5000;
 
 const express = require("express");
 const cors    = require("cors");
+const helmet  = require("helmet");
+const { apiLimiter, streamAuthLimiter, credentialGuard } = require("./middleware/rateLimits");
 const app     = express();
 
 // ── Trust proxy — what req.ip is allowed to believe ─────────────────
@@ -47,6 +49,32 @@ const TRUST_PROXY = resolveTrustProxy(process.env.TRUST_PROXY);
 app.set("trust proxy", TRUST_PROXY);
 console.log(`[trust-proxy] req.ip trusts: ${JSON.stringify(TRUST_PROXY)}`);
 
+// ── Security headers ────────────────────────────────────────────────
+//
+// Helmet's defaults, unmodified. On a JSON API most of them are cheap
+// insurance rather than load bearing, and two are worth naming:
+//
+//   Strict-Transport-Security  the one that does real work here. Caddy
+//                             terminates TLS in front of this process, so the
+//                             header is what stops a client ever trying port
+//                             80 again.
+//   X-Content-Type-Options    nosniff, so a JSON error body carrying
+//                             attacker-supplied text can never be rendered as
+//                             HTML by a browser that guessed.
+//
+// Cross-Origin-Resource-Policy: same-origin is left on deliberately. Nothing
+// loads a response from this API as a subresource — the frontend speaks to it
+// only over fetch/XHR with CORS, and the one direct URL it builds
+// (/api/payslips/:id/pdf) is opened as a top-level navigation, which CORP does
+// not govern. Checked before enabling rather than assumed.
+//
+// The default CSP is kept as-is instead of being tightened to
+// `default-src 'none'`, which is the usual advice for an API. The difference is
+// unobservable for JSON, and this process also streams a PDF; a CSP whose
+// effect on a browser's built-in PDF viewer has not been tested in a browser
+// is not an improvement worth shipping blind.
+app.use(helmet());
+
 // CORS — restrict to known frontend origins in production
 const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || "http://localhost:5173,http://localhost:3000")
   .split(",").map(o => o.trim());
@@ -59,6 +87,16 @@ app.use(cors({
   },
   credentials: true,
 }));
+
+// ── Rate limits ─────────────────────────────────────────────────────
+//
+// Before express.json(), so a flood is refused without first buying 5 MB of
+// body parsing per request, and after cors(), so the 429 carries the CORS
+// headers a browser needs to read it. See middleware/rateLimits.js for why the
+// ceilings are sized for a building rather than a browser.
+app.use(apiLimiter);
+app.use(streamAuthLimiter);
+app.use(credentialGuard);
 app.use(express.json({ limit: "5mb" })); // Allow photo base64 uploads
 
 // ── Version probe (PUBLIC) ──────────────────────────────────────────
@@ -84,7 +122,7 @@ app.get("/api/version", (req, res) => {
   const buildTimestamp =
     process.env.APP_BUILD_TIME || _BUILD_INFO.builtAt || "unknown";
   res.json({
-    service:        "yellowdot-backend",
+    service:        "kueboxs-care-backend",
     version:        _PKG_VERSION,
     environment:    process.env.APP_ENV || process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV || "unknown",
     commit,
@@ -123,15 +161,23 @@ const assessmentRoutes       = require("./routes/assessmentRoutes");
 const enquiryRoutes          = require("./routes/enquiryRoutes");
 const reportCenterRoutes     = require("./routes/reportCenterRoutes");
 const expenseRoutes          = require("./routes/expenseRoutes");
+const multiBranchRoutes      = require("./routes/multiBranchRoutes");
+const franchiseRoutes        = require("./routes/franchiseRoutes");
+const reelRoutes             = require("./routes/reelRoutes");
 const inventoryRoutes        = require("./routes/inventoryRoutes");
 const feeAdjustmentRoutes    = require("./routes/feeAdjustmentRoutes");
 const timetableRoutes        = require("./routes/timetableRoutes");
 const staffChecklistRoutes   = require("./routes/staffChecklistRoutes");
 const transportRoutes        = require("./routes/transportRoutes");
+const hiringRoutes           = require("./routes/hiringRoutes");
+const trainingRoutes         = require("./routes/trainingRoutes");
+const vaccinationRoutes      = require("./routes/vaccinationRoutes");
+const homeActivityRoutes     = require("./routes/homeActivityRoutes");
 const extraHoursRoutes       = require("./routes/extraHoursRoutes");
 const notificationRoutes     = require("./routes/notificationRoutes");
 const staffNotificationRoutes = require("./routes/staffNotificationRoutes");
 const pushReceiptRoutes      = require("./routes/pushReceiptRoutes");
+const parentMessageRoutes    = require("./routes/parentMessageRoutes");
 const studentDocumentRoutes  = require("./routes/studentDocumentRoutes");
 const careRoutes             = require("./routes/careRoutes");
 const medicationRoutes       = require("./routes/medicationRoutes");
@@ -153,10 +199,18 @@ const billingRoutes          = require("./routes/billingRoutes");
 const billingScheduler       = require("./services/billingScheduler");
 const medicationReminders    = require("./services/medicationReminders");
 const enquiryFollowUps       = require("./services/enquiryFollowUps");
+const visitorRemarksReminders = require("./services/visitorRemarksReminders");
 const milestoneScheduler     = require("./services/milestoneScheduler");
 const staffChecklistScheduler = require("./services/staffChecklistScheduler");
+const reelIdeaReminders       = require("./services/reelIdeaReminders");
+const staffDevelopmentReminders = require("./services/staffDevelopmentReminders");
 const extraHoursScheduler    = require("./services/extraHoursScheduler");
 const billingNotifications   = require("./services/billingNotifications");
+const vaccineReminders       = require("./services/vaccineReminders");
+const homeActivityReminders  = require("./services/homeActivityReminders");
+const dayBeforeReminders = require("./services/dayBeforeReminders");
+const parentMessages = require("./services/parentMessageService");
+const homeActivitySvc        = require("./services/homeActivityService");
 
 // ── Services (for inline routes below) ────────────────────────────
 const studentSvc        = require("./services/studentService");
@@ -171,6 +225,7 @@ const notif             = require("./services/notificationService");
 
 // ── Auth middleware ────────────────────────────────────────────────
 const { authenticate, authorize, blockUnknown, staffOnly } = require("./middleware/authMiddleware");
+const { isBypassRole } = require("./config/permissionsBackend");
 
 // ── Mount route modules ────────────────────────────────────────────
 // Tenant management (super_admin only — no tenant enforcement needed here)
@@ -196,6 +251,7 @@ app.use(cctvRoutes);           // /api/cctv/cameras  (CCTV V2 — metadata CRUD,
 app.use(notificationRoutes);   // /api/parent/notifications/*  (must be before parentRoutes)
 app.use(staffNotificationRoutes); // /api/staff-notifications/*  (the staff bell)
 app.use(pushReceiptRoutes);    // /api/push-receipt  (devices report pushes; no auth, logs only)
+app.use(parentMessageRoutes);  // /api/parent-messages/* (WhatsApp & SMS), /api/msg91/* (delivery reports; shared secret)
 app.use(studentDocumentRoutes); // /api/students/:id/documents + /api/parent/child/:id/documents  (must be before parentRoutes)
 app.use(careRoutes);           // /api/care/*  (Care & Hygiene — staff only)
 app.use(medicationRoutes);     // /api/medication/*  (Medication Log — staff only)
@@ -204,19 +260,26 @@ app.use(academicsRoutes);      // /api/academics/*  (Class Management)
 app.use(eventRoutes);          // /api/events/*  (Events — staff CRUD)
 app.use(ptmRoutes);            // /api/ptm/*       (PTM — staff CRUD + slot management)
 app.use(incidentRoutes);       // /api/incidents/* (Incident Reports — staff CRUD)
-app.use(visitorRoutes);        // /api/visitors/* (Visitor Management — front desk gate log)
+app.use(visitorRoutes);        // /api/visitors/*, /api/my-visitors/* (Visitor Management — front desk gate log)
 app.use(consentFormRoutes);    // /api/consent-forms/* (Digital Forms & Consent — staff side)
 app.use(languageRoutes);       // /api/languages/*     (app language — own choice + school's offered languages)
+app.use(homeActivityRoutes);   // /api/home-activities/* (Home activities — weekly ideas for families)
 app.use(lessonPlanRoutes);     // /api/lesson-plans/*  (Lesson Plans & Curriculum — staff side)
 app.use(assessmentRoutes);     // /api/assessments/*   (Assessments & Progress Reports — staff side)
 app.use(enquiryRoutes);        // /api/enquiries/*     (Admissions & Enquiries — staff only)
 app.use(reportCenterRoutes);   // /api/report-center/* (Report Center — read-only reports, desktop only)
 app.use(inventoryRoutes);      // /api/inventory/* (Inventory & School Store — owners/admins, desktop only)
 app.use(expenseRoutes);        // /api/expenses/*, /api/profit/* (Expense & Profit — owners/admins, desktop only)
+app.use(reelRoutes);           // /api/reels/* (Reel Maker — owners/admins; rendered in the browser)
+app.use(multiBranchRoutes);    // /api/multi-branch/*, /api/centre-groups/* (Multi-branch dashboard — owners, desktop only)
+app.use(franchiseRoutes);      // /api/franchise-hq/* (head office), /api/my-franchise/* (owners), /api/franchise-orgs (platform)
 app.use(feeAdjustmentRoutes);  // /api/fee-adjustments/* (Discounts, Late Fees, Refunds & GST — owners/admins, desktop only)
 app.use(timetableRoutes);      // /api/timetable/*     (Timetable — admins edit, teachers view)
 app.use(staffChecklistRoutes); // /api/staff-checklists/* (Staff Checklists — staff tick, managers build)
+app.use(hiringRoutes);         // /api/hiring/*, /api/public/jobs/* (Staff Hiring — owners/admins; public apply page)
+app.use(trainingRoutes);       // /api/training/*      (Staff Training — my training, managers run it)
 app.use(transportRoutes);      // /api/transport/*     (Transport — routes, trips, live van location)
+app.use(vaccinationRoutes);    // /api/vaccination/*   (Vaccination & growth — schedule, doses, height/weight)
 app.use(extraHoursRoutes);     // /api/extra-hours/*   (Daycare extra hours — rule, review, billing)
 app.use(familyRoutes);         // /api/families/*  (Family & Sibling Management)
 app.use(staffRoutes);          // /api/staff/*       (Staff Management — Phase 1)
@@ -240,7 +303,7 @@ app.use(journeyRoutes);        // /api/journey/*   (Child Journey — staff CRUD
 app.use(releaseRoutes);        // /api/releases/*  (Staged Release Dashboard — developer only)
 app.use(parentRoutes);         // /api/parent/*    (Parent Module V1 — parent-scoped)
 const { resolveContext } = require("./middleware/requestScope");
-const { checkMedicalAccess, checkNotesAccess } = require("./middleware/studentRecordAccess");
+const { isStaffRole, checkMedicalAccess, checkNotesAccess } = require("./middleware/studentRecordAccess");
 const { checkStudentAccess } = require("./middleware/studentAccess");
 const { text } = require("./services/notificationText");
 
@@ -251,7 +314,7 @@ const { text } = require("./services/notificationText");
 app.get("/", (req, res) => {
   res.json({
     status:  "ok",
-    service: "Yellow Dot Backend",
+    service: "KUE BOXS Care",
     backend: "Firestore",
     uptime:  Math.floor(process.uptime()) + "s",
   });
@@ -320,59 +383,24 @@ app.post("/add-student", authenticate, authorize("admin","center_admin","recepti
 
     const result = await studentSvc.create(body, { schoolId, centerId, actorUserId });
 
-    // ── Auto-create Father & Mother as protected pickup persons ────
-    const studentId   = result?.studentId || result?.student?.studentId;
-    const studentName = body.student_name || body.studentName || "";
-    if (studentId) {
-      const parents = [];
-
-      const fatherName  = body.father_name  || body.fatherName  || "";
-      const fatherPhone = body.father_whatsapp || body.fatherWhatsapp || body.father_phone || "";
-      const fatherPhoto = body.father_photo || body.fatherPhoto || "";
-
-      const motherName  = body.mother_name  || body.motherName  || "";
-      const motherPhone = body.mother_whatsapp || body.motherWhatsapp || body.mother_phone || "";
-      const motherPhoto = body.mother_photo || body.motherPhoto || "";
-
-      if (fatherName.trim()) {
-        parents.push({
-          studentId, studentName,
-          pickupName:  fatherName.trim(),
-          relation:    "Father",
-          mobile:      fatherPhone || "",
-          photoUrl:    fatherPhoto || "",
-          emergency:   true,
-          isParent:    true,
-          isProtected: true,
-          notes:       "Auto-created from admission form",
-        });
-      }
-      if (motherName.trim()) {
-        parents.push({
-          studentId, studentName,
-          pickupName:  motherName.trim(),
-          relation:    "Mother",
-          mobile:      motherPhone || "",
-          photoUrl:    motherPhoto || "",
-          emergency:   true,
-          isParent:    true,
-          isProtected: true,
-          notes:       "Auto-created from admission form",
-        });
-      }
-
-      // Fire-and-forget — don't fail the student creation if pickup creation fails
-      Promise.allSettled(
-        parents.map(p => pickupAuthSvc.create(p, { schoolId, centerId, actorUserId }))
-      ).then(results => {
-        const failed = results.filter(r => r.status === "rejected");
-        if (failed.length) {
-          console.warn("[add-student] Auto-pickup creation partial failure:",
-            failed.map(f => f.reason?.message).join(", "));
-        }
-      });
+    // ── Mother and father may collect the child by default ─────────
+    // Names come from the saved record; photos exist only on this form. Waited
+    // for, so no screen can add them first without the photos.
+    if (result?.studentId) {
+      await pickupAuthSvc.ensureParents(result.studentId, {
+        schoolId, actorUserId,
+        extras: {
+          Father: {
+            photoUrl: body.father_photo || body.fatherPhoto || "",
+            mobile:   body.father_whatsapp || body.fatherWhatsapp || body.fatherWhatsApp || body.father_phone || "",
+          },
+          Mother: {
+            photoUrl: body.mother_photo || body.motherPhoto || "",
+            mobile:   body.mother_whatsapp || body.motherWhatsapp || body.motherWhatsApp || body.mother_phone || "",
+          },
+        },
+      }).catch(e => console.warn("[add-student] adding parents to pickup failed:", e.message));
     }
-
 
     res.json(result);
   } catch (err) {
@@ -413,6 +441,7 @@ app.delete("/delete-student/:id", authenticate, authorize("admin","super_admin",
     const { actorUserId } = resolveContext(req);
     // First, so a failure leaves the child in place and the delete can be retried.
     await studentDocSvc.removeAllFor({ schoolId: student.schoolId, studentId: student.studentId });
+    await homeActivitySvc.removeAllFor({ schoolId: student.schoolId, studentId: student.studentId });
     const deleted = await studentSvc.remove(req.params.id, { actorUserId });
     if (!deleted) return res.status(404).json({ success: false, message: "Student not found" });
     res.json({ success: true, message: "Student deleted successfully" });
@@ -425,6 +454,21 @@ app.delete("/delete-student/:id", authenticate, authorize("admin","super_admin",
 // ============================================================
 // STUDENT MEDICAL
 // ============================================================
+
+// Every child's allergy answer at once, for the Students list. The same children
+// GET /students returns, to the same staff who may open each medical record.
+app.get("/api/student-allergies", authenticate, async (req, res) => {
+  try {
+    if (!isStaffRole(req.user?.role)) return res.status(403).json({ success: false, error: "You do not have access to this resource." });
+    const { schoolId, centerId } = resolveContext(req);
+    const bypassAll = ["developer", "super_admin", "admin"].includes(req.user.role);
+    const students  = await studentSvc.getAll(bypassAll ? { schoolId } : { schoolId, centerId: centerId || req.user.centerId });
+    res.json({ success: true, allergies: await studentMedicalSvc.allergyAnswers(students.map(s => s.studentId)) });
+  } catch (e) {
+    console.error("[GET /api/student-allergies]", e.message);
+    res.status(500).json({ success: false, error: "Could not load allergies." });
+  }
+});
 
 app.get("/api/student-medical/:studentId", authenticate, async (req, res) => {
   try {
@@ -555,10 +599,18 @@ app.put("/api/settings/users/:id", authenticate, authorize("admin","super_admin"
   res.status(410).json(RETIRED_USERS_WRITE);
 });
 
-app.get("/api/settings", authenticate, async (req, res) => {
+// Every section goes only to people who can open the Settings page. Everyone
+// else signed in (teachers, parents) gets the school's name and logo, which is
+// all the topbar shows.
+app.get("/api/settings", authenticate, blockUnknown, async (req, res) => {
   try {
-    const settings = await settingsSvc.getAllSettings();
-    res.json(settings);
+    const { schoolId } = resolveContext(req);
+    const { role, permissions = [] } = req.user;
+    const canOpenSettings = isBypassRole(role) ||
+      (role !== "parent" && (permissions.includes("*") || permissions.includes("settings")));
+    res.json(canOpenSettings
+      ? await settingsSvc.getAllSettings(schoolId)
+      : await settingsSvc.getIdentitySettings(schoolId));
   } catch (e) {
     logRouteError("GET /api/settings", e);
     res.status(500).json({ error: "Failed to load settings", details: e.message });
@@ -567,12 +619,16 @@ app.get("/api/settings", authenticate, async (req, res) => {
 
 app.put("/api/settings/:section", authenticate, authorize("admin","super_admin","developer"), async (req, res) => {
   try {
+    const { schoolId } = resolveContext(req);
     const { section } = req.params;
     const data = req.body?.data || req.body || {};
-    if (!section || typeof data !== "object") {
+    if (!settingsSvc.isSection(section)) {
+      return res.status(400).json({ error: "Unknown settings section.", code: "UNKNOWN_SECTION" });
+    }
+    if (typeof data !== "object" || Array.isArray(data)) {
       return res.status(400).json({ error: "section param and data body are required" });
     }
-    await settingsSvc.saveSection(section, data);
+    await settingsSvc.saveSection(schoolId, section, data);
     res.json({ success: true, section });
   } catch (e) {
     logRouteError(`PUT /api/settings/${req.params.section}`, e);
@@ -658,7 +714,7 @@ function runStartupDiagnostics() {
   } else {
     console.log("    Firebase Admin credentials configured ✓");
   }
-  console.log(`    School ID: ${process.env.SCHOOL_ID || "yd-main (default)"}`);
+  console.log(`    School ID: ${process.env.SCHOOL_ID || "(not set)"}`);
 }
 
 // When run directly (`node server.js` or `npm start`) → start HTTP server.
@@ -673,18 +729,29 @@ if (require.main === module) {
 
     // Inside this guard on purpose: the test suite imports `app` and must
     // never arm a timer that could raise invoices mid-run. It is also inert
-    // until a school sets settings/billing.autoGenerateDay, so arming it here
+    // until a school sets settings/billing_{schoolId}.autoGenerateDay, so arming it here
     // changes nothing by itself.
     billingScheduler.start();
     // Same guard: tests import `app` and must never ring the staff bell.
     medicationReminders.start();
     enquiryFollowUps.start();
+    visitorRemarksReminders.start();
     // Same guard: tests must never post birthdays to real Journeys.
     milestoneScheduler.start();
     // Same guard: tests must never ring the staff bell about checklists.
     staffChecklistScheduler.start();
+    // Same guard: tests must never send Monday reel ideas.
+    reelIdeaReminders.start();
+    // Same guard: tests must never send training or interview reminders.
+    staffDevelopmentReminders.start();
     extraHoursScheduler.start();
     billingNotifications.start();
+    // Same guard: tests must never push vaccine reminders to parents.
+    vaccineReminders.start();
+    homeActivityReminders.start();
+    // Same guard: tests must never remind or message parents.
+    dayBeforeReminders.start();
+    parentMessages.start();
   });
 
 }

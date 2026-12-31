@@ -5,6 +5,7 @@
 
 const svc       = require("../services/payrollService");
 const staffSvc  = require("../services/staffService");
+const { schoolNameOf } = require("../services/schoolName");
 const PDFDocument = require("pdfkit");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 const { isBypassRole } = require("../config/permissionsBackend");
@@ -151,6 +152,9 @@ async function upsertStaffSalary(req, res) {
       return res.status(404).json({ success: false, error: "Staff salary not found." });
     }
     const { schoolId, tenantId, actorUserId } = _ctx(req);
+    if (!existing && !checkTenantAccess(req, await svc.getStaff(req.params.staffId)).allowed) {
+      return res.status(404).json({ success: false, error: "Staff member not found." });
+    }
     const s = await svc.upsertStaffSalary(req.params.staffId, req.body, { schoolId, tenantId, actorUserId });
     res.json({ success: true, staffSalary: s });
   } catch (err) { _err(res, "PUT /api/staff-salary/:staffId", err); }
@@ -249,6 +253,9 @@ async function payslipPdf(req, res) {
     const p = await svc.getPayslip(req.params.id);
     if (!(await _canSeePayslip(req, p))) return res.status(404).json({ success: false, error: "Payslip not found." });
 
+    // Before the first byte of the PDF, so a failure can still be an error reply.
+    const schoolName = await schoolNameOf(p.schoolId);
+
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="payslip-${p.employeeCode}-${p.year}-${String(p.month).padStart(2, "0")}.pdf"`);
 
@@ -261,7 +268,7 @@ async function payslipPdf(req, res) {
        .text(`For ${monthName(p.month)} ${p.year}`)
        .moveDown(0.5);
 
-    doc.fillColor("#000").font("Helvetica-Bold").text("Yellow Dot Preschool", { align: "right" });
+    doc.fillColor("#000").font("Helvetica-Bold").text(schoolName, { align: "right" });
     doc.font("Helvetica").fontSize(9).fillColor("#666").text("Auto-generated payslip", { align: "right" });
     doc.moveDown();
 

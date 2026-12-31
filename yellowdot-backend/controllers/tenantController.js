@@ -10,7 +10,7 @@ const tenantSvc = require("../services/tenantService");
 const { auth }  = require("../firebaseAdmin");
 const { invalidateTenantCache } = require("../middleware/tenantMiddleware");
 
-const { PLAN_CATALOG, EXTRA_CAMERA, CONVERTED_EXTRA } = require("../platform/features/plans");
+const packages = require("../services/packageService");
 const { planUsage } = require("../services/planLimits");
 
 function actor(req) {
@@ -44,8 +44,22 @@ async function getTenant(req, res) {
 }
 
 // ── Plans and prices ───────────────────────────────────────────────────────────
-function listPlans(req, res) {
-  res.json({ plans: PLAN_CATALOG, extraCamera: EXTRA_CAMERA, convertedExtra: CONVERTED_EXTRA });
+async function listPlans(req, res) {
+  try {
+    res.json(await packages.describe());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+async function savePlans(req, res) {
+  try {
+    res.json(await packages.save(req.body, actor(req)));
+  } catch (err) {
+    if (err instanceof packages.PackageError) return res.status(400).json({ error: err.message });
+    console.error("[tenantController.savePlans]", err.message);
+    res.status(500).json({ error: "Could not save the packages." });
+  }
 }
 
 // ── What a school uses and what to charge it ───────────────────────────────────
@@ -203,6 +217,7 @@ async function impersonateTenant(req, res) {
 
 module.exports = {
   listPlans,
+  savePlans,
   getPlanUsage,
   listTenants,
   getTenant,

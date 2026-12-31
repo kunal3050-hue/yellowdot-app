@@ -6,7 +6,7 @@
  *   feeInvoices/{invoiceId}  — one itemised bill for one child, one period
  *   feePayments/{paymentId}  — money received, always against one invoice
  *   feeAuditLog/{entryId}    — every mutation (see billingAuditService.js)
- *   settings/billing         — UPI payee and receipt details (existing collection)
+ *   settings/billing_{schoolId} — UPI payee and receipt details (existing collection)
  *   counters/{key}           — invoice and receipt sequences (existing collection)
  *
  * ── What this carries over from the two deleted implementations ───────────────
@@ -63,6 +63,7 @@ const audit  = require("./billingAuditService");
 const M      = require("./billingMoney");
 const tenantSvc = require("./tenantService");
 const settingsSvc = require("./settingsService");
+const settingsStore = require("./schoolSettingsStore");
 const { directImageUrl } = require("../utils/directImageUrl");
 const billingNotif = require("./billingNotifications");
 const pricing = require("./feePricing");
@@ -681,6 +682,10 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
 
   const doc = await db.runTransaction(async (tx) => {
     const seq = await _nextSeq(tx, seqKey, 4);
+    if (extraHoursChargeIds.length > 0) {
+      const xhLine = lines.find(l => l.source === "extra_hours");
+      await require("./extraHoursService").assertUnbilledInTx(tx, extraHoursChargeIds, xhLine?.amount);
+    }
 
     const computed = _recompute({
       lines, adjustments: [], paidAmount: 0, dueDate: effectiveDue, voided: false, gstRates,
@@ -738,6 +743,29 @@ async function _buildInvoice({ lines, student, period, invoiceDate, dueDate, not
   });
 
   return toInvoice(doc);
+}
+
+/**
+ * _buildInvoice, for a bill that may carry a daycare extra-hours line. If an
+ * admin reviews one of those charges while the run is going, the line is
+ * worked out again; if it keeps changing, the bill goes out without it and the
+ * charges wait for the next one. Null when nothing is left to bill.
+ */
+async function _buildWithExtraHours(args, ctx) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await _buildInvoice(args, ctx); }
+    catch (err) {
+      if (err.code !== "CHARGES_CHANGED") throw err;
+      const id = args.student.studentId;
+      const xh = attempt < 2
+        ? (await require("./extraHoursService").unbilledLines(ctx.schoolId, { before: today(), studentIds: new Set([id]) })).get(id)
+        : null;
+      const lines = args.lines.filter(l => l.source !== "extra_hours");
+      if (xh) lines.push({ ...xh.line });
+      if (lines.length === 0) return null;
+      args = { ...args, lines, extraHoursChargeIds: xh ? xh.chargeIds : [] };
+    }
+  }
 }
 
 /**
@@ -1075,12 +1103,13 @@ async function generateForPeriod({
 
   const created = [];
   for (const item of planned) {
-    const invoice = await _buildInvoice({
+    const invoice = await _buildWithExtraHours({
       lines: item.lines, student: item.student, period,
       invoiceDate: today(), dueDate: due, notes: "", generatedBy: "plan",
       gstin: item.gstin, gstRates: item.gstRates,
       extraHoursChargeIds: item.extraHoursChargeIds,
     }, { schoolId, centerId, actorUserId });
+    if (!invoice) continue;
     billingNotif.invoiceRaised(invoice, { schoolId });
 
     created.push({
@@ -1726,7 +1755,7 @@ async function getLetterhead({ schoolId, settings }) {
 
   let app = {};
   try {
-    app = await settingsSvc.getAllSettings();
+    app = await settingsSvc.getAllSettings(schoolId);
   } catch (err) {
     console.warn(`[billing] settings lookup failed for ${schoolId}: ${err.message}`);
   }
@@ -1937,6 +1966,19 @@ async function getSummary({ schoolId = SCHOOL_ID, period, asOf = today() } = {})
 // ── Parent-facing ────────────────────────────────────────────────────────────
 
 /**
+ * Who a child's family pays: the child's OWN school. A login with no schoolId
+ * is treated as the deployment's own school (authMiddleware), so trusting the
+ * login's school here could show another school's UPI ID.
+ */
+async function _payeeFor(studentId, schoolId) {
+  const snap = await db.collection("students").doc(studentId).get();
+  const payeeSchool = snap.exists ? snap.data().schoolId : schoolId;
+  if (!payeeSchool) return { upiId: "", upiName: "", schoolName: "" };
+  const { upiId, upiName, schoolName } = await getSettings({ schoolId: payeeSchool });
+  return { upiId, upiName, schoolName };
+}
+
+/**
  * One child's own bills and receipts. The caller has already resolved which
  * child this is from the parent's own link (requireOwnChild) — this function
  * never takes a client-supplied studentId, which is what kept the deleted
@@ -1948,10 +1990,10 @@ async function getSummary({ schoolId = SCHOOL_ID, period, asOf = today() } = {})
 async function getForStudent({ schoolId = SCHOOL_ID, studentId, asOf = today() } = {}) {
   if (!studentId) throw invalid("studentId is required.");
 
-  const [invoices, payments, settings] = await Promise.all([
+  const [invoices, payments, payee] = await Promise.all([
     listInvoices({ schoolId, studentId, includeVoid: false }),
     listPayments({ schoolId, studentId, includeReversed: false }),
-    getSettings({ schoolId }),
+    _payeeFor(studentId, schoolId),
   ]);
 
   const overdue = invoices.filter(i => i.status === "Overdue");
@@ -1970,14 +2012,15 @@ async function getForStudent({ schoolId = SCHOOL_ID, studentId, asOf = today() }
       nextDueDate:   nextDue,
     },
     invoices, payments,
-    payee: { upiId: settings.upiId, upiName: settings.upiName, schoolName: settings.schoolName },
+    payee,
   };
 }
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 
 /**
- * Billing settings live in the existing `settings/{section}` collection rather
+ * Billing settings live in the existing `settings` collection, one document per
+ * school (settings/billing_{schoolId}, see schoolSettingsStore.js), rather
  * than one of their own — the audit's complaint about the deleted module was
  * eleven collections for one domain, and this is a payee name and a VPA.
  *
@@ -1986,11 +2029,10 @@ async function getForStudent({ schoolId = SCHOOL_ID, studentId, asOf = today() }
  * record the payment they can see has arrived. Nothing here calls a payment
  * provider or moves money, and there is no gateway key to leak.
  */
-const SETTINGS_DOC = "billing";
+const SETTINGS_SECTION = "billing";
 
-async function getSettings({ schoolId = SCHOOL_ID } = {}) {
-  const snap = await db.collection("settings").doc(SETTINGS_DOC).get();
-  const d = snap.exists ? snap.data() : {};
+async function getSettings({ schoolId } = {}) {
+  const d = (await settingsStore.readSection(schoolId, SETTINGS_SECTION)) || {};
   return {
     schoolName:    d.schoolName    || "",
     upiId:         d.upiId         || "",
@@ -2006,7 +2048,7 @@ async function getSettings({ schoolId = SCHOOL_ID } = {}) {
     // mailing families about their money because it happened to ship.
     mailInvoices:  d.mailInvoices  === true,
     mailReceipts:  d.mailReceipts  === true,
-    schoolId:      d.schoolId      || schoolId,
+    schoolId,
     updatedAt:     d.updatedAt     || "",
     updatedBy:     d.updatedBy     || "",
   };
@@ -2018,7 +2060,7 @@ function isUpiId(v) {
 }
 
 async function updateSettings(data = {}, ctx = {}) {
-  const { schoolId = SCHOOL_ID, centerId = "", actorUserId = "system" } = ctx;
+  const { schoolId, centerId = "", actorUserId = "system" } = ctx;
   const before  = await getSettings({ schoolId });
   const updates = { schoolId, updatedAt: nowISO(), updatedBy: actorUserId };
 
@@ -2063,12 +2105,12 @@ async function updateSettings(data = {}, ctx = {}) {
     updates[key] = v === true || v === "true";
   }
 
-  await db.collection("settings").doc(SETTINGS_DOC).set(updates, { merge: true });
+  await settingsStore.sectionRef(schoolId, SETTINGS_SECTION).set(updates, { merge: true });
 
   await audit.log({
     schoolId, centerId, actorUserId,
     action: audit.ACTIONS.SETTINGS_UPDATE,
-    entityType: "billingSettings", entityId: SETTINGS_DOC,
+    entityType: "billingSettings", entityId: SETTINGS_SECTION,
     before: {
       upiId: before.upiId, upiName: before.upiName,
       dueDayOfMonth: before.dueDayOfMonth, autoGenerateDay: before.autoGenerateDay,

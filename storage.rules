@@ -5,10 +5,11 @@ rules_version = '2';
 // Mirrors the role model in firestore.rules via cross-service lookups
 // (firestore.get) since Storage has no Firestore user-doc access of its own.
 //
-// Known limitation: incidents/ and journey/ paths do not carry a schoolId
-// segment (see storageService.js), so per-tenant isolation cannot be
-// enforced by path for those uploads yet — only staff-photos/{schoolId}/...
-// is fully tenant-scoped. Restructuring those paths is a separate milestone.
+// incidents/ and journey/ paths do not carry a schoolId segment (see
+// storageService.js), so the school cannot be checked there. What protects
+// them: nobody may LIST a folder, so a photo is reachable only by someone who
+// was given its long random name, and nobody may replace or delete one that
+// exists. staff-photos/{schoolId}/... is fully tenant-scoped.
 // ═══════════════════════════════════════════════════════════════════════════
 
 service firebase.storage {
@@ -26,7 +27,7 @@ service firebase.storage {
       return isSignedIn() &&
         firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)) &&
         myUserDoc().role in
-          ['developer', 'super_admin', 'admin', 'center_admin', 'teacher', 'accountant', 'reception'];
+          ['developer', 'super_admin', 'admin', 'center_owner', 'center_admin', 'teacher', 'accountant', 'reception'];
     }
 
     function mySchoolId() {
@@ -52,19 +53,19 @@ service firebase.storage {
 
     // ── Incident photos — staff-only writes (no schoolId path segment) ──
     match /incidents/{fileName} {
-      allow read:  if isSignedIn();
-      allow write: if isStaff() && isImageUpload();
+      allow get:    if isSignedIn();
+      allow create: if resource == null && isStaff() && isImageUpload();
     }
 
     // ── Child Journey artwork/media — staff-only writes ─────────────────
     match /journey/artwork/{fileName} {
-      allow read:  if isSignedIn();
-      allow write: if isStaff() && isImageUpload();
+      allow get:    if isSignedIn();
+      allow create: if resource == null && isStaff() && isImageUpload();
     }
 
     match /journey/media/{fileName} {
-      allow read:  if isSignedIn();
-      allow write: if isStaff() && isMediaUpload();
+      allow get:    if isSignedIn();
+      allow create: if resource == null && isStaff() && isMediaUpload();
     }
 
     // ── Deny everything else by default ─────────────────────────────────

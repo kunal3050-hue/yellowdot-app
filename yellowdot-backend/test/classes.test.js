@@ -5,7 +5,8 @@
  * the class names children carry with no class yet; only the centre's
  * leaders change classes. Creating a class links the children carrying its
  * name, takes the old picker id for its name when free, and a rename reaches
- * children, batches, allocations, timetables and consent forms. A class
+ * children, batches, allocations, timetables, consent forms, cameras and the
+ * class lists on login and staff records. A class
  * something still points at cannot be deleted.
  *
  * The real guards run; only `authenticate` is replaced, so a test header
@@ -145,6 +146,44 @@ test("a rename reaches children, batches, allocations, timetables and consent fo
   assert.deepEqual(fake.peek("consentForms", "f1").classNames, ["Daycare", "Junior KG"]);
   assert.equal(fake.peek("batches", "bx").className, "LKG", "another school's batch is untouched");
   assert.equal((await call("admin", "PUT", `${URL_}/3`, { name: "Daycare" })).body.code, "DUPLICATE_NAME");
+});
+
+test("a rename reaches cameras, so parents and teachers of the class keep their live view", async () => {
+  const resolver = require("../services/cctvAccessResolver");
+  const slot = (id, classroom, startTime, endTime) => ({ id, classroom, days: [1, 2, 3, 4, 5], startTime, endTime });
+  const cam = { schoolId: "S1", centerId: "c1", status: "Active", password: "enc", classroom: "Daycare",
+    classrooms: ["Daycare", "Hill Room"], timeline: [slot("a", "Daycare", "08:00", "18:00"), slot("b", "hill room ", "09:00", "13:00")] };
+  fake.seed("classes", "hill", { schoolId: "S1", name: "Hill Room", nameKey: "hill room", status: "Active" });
+  fake.seed("cameras", "k1", cam);
+  fake.seed("cameras", "k2", { schoolId: "S1", centerId: "c1", classroom: "Hill Room", classrooms: ["Hill Room"] });
+  fake.seed("cameras", "k3", { ...cam, classrooms: ["Daycare"], timeline: [cam.timeline[0]] });
+  fake.seed("cameras", "kx", { ...cam, schoolId: "S2" });
+  fake.seed("users", "u1", { schoolId: "S1", role: "teacher", centerId: "c1", classrooms: ["Hill Room", "Daycare"] });
+  fake.seed("staff", "e1", { schoolId: "S1", assignedClassrooms: ["Hill Room"], assignedClassroom: "Hill Room" });
+  fake.seed("students", "h1", { schoolId: "S1", class: "Hill Room", classId: "hill", status: "Active" });
+  const untouched = JSON.stringify([fake.peek("cameras", "k3"), fake.peek("cameras", "kx")]);
+
+  const r = await call("admin", "PUT", `${URL_}/hill`, { name: "River Room" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+
+  const k1 = fake.peek("cameras", "k1");
+  assert.deepEqual(k1.timeline, [cam.timeline[0], { ...cam.timeline[1], classroom: "River Room" }], "only the class name of its own slot changes");
+  assert.deepEqual(k1.classrooms, ["Daycare", "River Room"]);
+  assert.equal(k1.classroom, "Daycare");
+  assert.equal(k1.password, "enc");
+  assert.equal(fake.peek("cameras", "k2").classroom, "River Room", "a camera with no time slots");
+  assert.deepEqual(fake.peek("users", "u1").classrooms, ["River Room", "Daycare"]);
+  assert.deepEqual(fake.peek("staff", "e1").assignedClassrooms, ["River Room"]);
+  assert.equal(fake.peek("staff", "e1").assignedClassroom, "River Room");
+  assert.equal(JSON.stringify([fake.peek("cameras", "k3"), fake.peek("cameras", "kx")]), untouched, "other classes and other schools stay as they were");
+
+  // The real access rules, on a Wednesday at 10:00 in India.
+  const child = { studentId: "h1", schoolId: "S1", centerId: "c1", classroom: student("h1").class };
+  assert.equal(child.classroom, "River Room");
+  const now = new Date("2027-01-06T04:30:00Z");
+  assert.deepEqual(resolver.canParentViewCamera(child, { status: "PRESENT" }, k1, { now }).allowed, true);
+  assert.equal(resolver.canParentViewCamera(child, { status: "PRESENT" }, { ...cam }, { now }).allowed, false, "the old name would have shut the parent out");
+  assert.equal(resolver.canViewCamera(fake.peek("users", "u1"), fake.peek("cameras", "k2")).allowed, true);
 });
 
 test("a class something points at cannot be deleted; an unused one can", async () => {

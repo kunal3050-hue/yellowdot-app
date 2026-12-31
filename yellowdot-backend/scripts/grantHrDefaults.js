@@ -38,7 +38,7 @@ const SCHOOL  = iSchool > -1 ? process.argv[iSchool + 1] : "";
 (async () => {
   const snap = await db.collection("roles").get();
   const docs = snap.docs
-    .map(d => ({ id: d.id, ...d.data() }))
+    .map(d => ({ ...d.data(), docId: d.id, id: roleSvc.roleIdOf(d.id, d.data()) }))
     .filter(r => r.isSystem && HR_ROLE_DEFAULTS[r.id] && (!SCHOOL || r.schoolId === SCHOOL))
     .sort((a, b) => `${a.schoolId}${a.id}`.localeCompare(`${b.schoolId}${b.id}`));
 
@@ -53,7 +53,7 @@ const SCHOOL  = iSchool > -1 ? process.argv[iSchool + 1] : "";
     console.log(`  missing: ${missing.join(", ") || "none"}`);
     console.log(`  off:     ${off.join(", ") || "none"}${off.length && !INCLUDE_OFF ? "  (kept off; --include-off grants them)" : ""}`);
     if (CONFIRM && add.length) {
-      await roleSvc.updatePermissions(r.id, applyHrTopUp(r.permissions || {}, add), "script:grantHrDefaults");
+      await roleSvc.updatePermissions(r.docId, applyHrTopUp(r.permissions || {}, add), "script:grantHrDefaults");
       console.log(`  -> added ${add.length}`);
       changed++;
     }

@@ -41,9 +41,6 @@ export async function extraHoursError(e, fallback = "Something went wrong. Try a
   return d?.error || fallback;
 }
 
-export const STATUS_LABELS = { pending: "Waiting for review", approved: "Approved", waived: "Waived", billed: "On invoice" };
-export const STATUS_BADGE  = { pending: "warn", approved: "info", waived: "neutral", billed: "success" };
-
 /** "1 h 05 min" / "45 min" */
 export function fmtMinutes(m) {
   const n = Number(m || 0);

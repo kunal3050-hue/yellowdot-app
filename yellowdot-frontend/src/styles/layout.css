@@ -790,11 +790,13 @@
   overflow: hidden;
   transition:
     max-height 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity    220ms ease;
+    opacity    220ms ease,
+    visibility 300ms;
 }
 
 .yd-sl-section-body--open  { max-height: 600px; opacity: 1; }
-.yd-sl-section-body--closed { max-height: 0;    opacity: 0; }
+/* hidden, not just clipped: Tab must not land on links nobody can see */
+.yd-sl-section-body--closed { max-height: 0;    opacity: 0; visibility: hidden; }
 
 /* ── Item badges ─────────────────────────────────────────────────── */
 

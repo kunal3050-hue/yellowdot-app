@@ -13,6 +13,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const studentSvc = require("./studentService");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const col      = () => db.collection("pickupLogs");
@@ -55,7 +56,7 @@ function docToAuth(snap) {
 
 function writeAudit({ action, entityId, studentId, studentName, description, changes = {}, actorUserId = "system", schoolId = SCHOOL_ID, centerId = "" }) {
   const logId = `PKAL-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  auditCol().doc(logId).set({
+  return auditCol().doc(logId).set({
     logId,
     action,           // "created" | "updated" | "status_changed" | "deleted" | "disabled"
     entityId:    entityId    || "",
@@ -114,7 +115,9 @@ async function getAuditLogs(studentId, { schoolId = SCHOOL_ID, limit = 50 } = {}
 // ── Write ──────────────────────────────────────────────────────────
 
 async function create(data, { schoolId = SCHOOL_ID, centerId = "", actorUserId = "system" } = {}) {
-  const entryId        = `PKUP-${Date.now()}`;
+  // The random part matters: people added together share a millisecond, and
+  // one would overwrite the other.
+  const entryId        = data.entryId || `PKUP-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const resolvedCenter = centerId || data.centerId || data.center || "";
   const photoStr   = typeof data.photoUrl === "string" ? data.photoUrl.slice(0, 49_000) : "";
   const idProofStr = typeof data.idProof  === "string" ? data.idProof.slice(0, 49_000)  : "";
@@ -153,14 +156,14 @@ async function create(data, { schoolId = SCHOOL_ID, centerId = "", actorUserId =
     createdBy:    actorUserId,
     updatedBy:    actorUserId,
   };
-  await col().doc(entryId).set(doc);
+  await col().doc(entryId).create(doc);   // refuses if the id is taken
 
   writeAudit({
     action:      "created",
     entityId:    entryId,
     studentId:   data.studentId,
     studentName: data.studentName,
-    description: `${data.pickupName} (${data.relation}) added as authorized pickup person${data.isParent ? " [Parent — auto-created on admission]" : ""}`,
+    description: `${data.pickupName} (${data.relation}) added as authorized pickup person${data.isParent ? " [Parent — added automatically]" : ""}`,
     actorUserId, schoolId, centerId: resolvedCenter,
   });
 
@@ -248,7 +251,8 @@ async function remove(entryId, { actorUserId = "system", schoolId = SCHOOL_ID, c
 
   await ref.delete();
 
-  writeAudit({
+  // Awaited: ensureParents() reads this to keep a removed parent removed.
+  await writeAudit({
     action:      "deleted",
     entityId:    entryId,
     studentId:   prev.studentId,
@@ -260,4 +264,84 @@ async function remove(entryId, { actorUserId = "system", schoolId = SCHOOL_ID, c
   return true;
 }
 
-module.exports = { getAll, getOne, getAuditLogs, create, update, remove };
+// ── Mother and father by default ───────────────────────────────────
+
+const ALREADY_EXISTS = 6;
+const mobile10 = v => String(v || "").replace(/\D/g, "").slice(-10);
+const same     = (a, b) => (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+
+/**
+ * A child's mother and father may collect them unless the school says
+ * otherwise, so whichever is named on the student record and missing from the
+ * list is added. Not added: a parent already listed (Inactive included), or one
+ * the school has removed.
+ *
+ * Ids are fixed per child and parent, so screens loading together cannot add
+ * the same parent twice. `extras` carries what the student record does not
+ * hold, e.g. { Father: { photoUrl, mobile } } from the admission form.
+ * Returns the parents that `existing` lacked and are now on the list.
+ */
+async function ensureParents(studentId, { schoolId = SCHOOL_ID, actorUserId = "system", existing, extras = {} } = {}) {
+  const listed  = existing || await getAll(studentId, { schoolId });
+  const missing = ["Father", "Mother"].filter(rel => !listed.some(e => same(e.relation, rel)));
+  if (!missing.length) return [];
+
+  const student = await studentSvc.getOne(studentId);
+  if (!student || student.schoolId !== schoolId) return [];
+
+  const wanted = missing
+    .map(relation => ({
+      relation,
+      name:   (relation === "Father" ? student.fatherName : student.motherName || "").trim(),
+      mobile: relation === "Father" ? student.fatherWhatsApp : student.motherWhatsApp,
+      ...extras[relation],
+    }))
+    .filter(p => p.name && !listed.some(e => same(e.pickupName, p.name)));
+  if (!wanted.length) return [];
+
+  const removed = (await auditCol()
+    .where("schoolId",  "==", schoolId)
+    .where("studentId", "==", studentId)
+    .where("action",    "==", "deleted")
+    .get()).docs.map(d => d.data().description || "");
+
+  const added = [];
+  for (const p of wanted) {
+    if (removed.some(text => text.includes(`(${p.relation})`))) continue;
+    try {
+      added.push(await create({
+        entryId:     `PKUP-${studentId}-${p.relation}`,
+        studentId,
+        studentName: student.studentName,
+        pickupName:  p.name,
+        relation:    p.relation,
+        mobile:      mobile10(p.mobile),
+        photoUrl:    p.photoUrl || "",
+        emergency:   true,
+        isParent:    true,
+        isProtected: true,
+        notes:       "Added from the student record",
+      }, { schoolId, centerId: student.centerId, actorUserId }));
+    } catch (e) {
+      if (e.code !== ALREADY_EXISTS) throw e;
+      added.push(p);   // another request added them first; `existing` is stale either way
+    }
+  }
+  return added;
+}
+
+/** One child's list, mother and father included. */
+async function getForStudent(studentId, { schoolId = SCHOOL_ID, centerId, actorUserId } = {}) {
+  const existing = await getAll(studentId, { schoolId });
+  let entries = existing;
+  try {
+    const added = await ensureParents(studentId, { schoolId, actorUserId, existing });
+    if (added.length) entries = await getAll(studentId, { schoolId });
+  } catch (e) {
+    // The people already on the list must still show.
+    console.warn("[pickupAuth] adding parents failed:", e.message);
+  }
+  return centerId ? entries.filter(e => e.centerId === centerId) : entries;
+}
+
+module.exports = { getAll, getForStudent, ensureParents, getOne, getAuditLogs, create, update, remove };

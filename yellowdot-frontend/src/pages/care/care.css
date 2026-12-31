@@ -1,0 +1,80 @@
+/* Care & Hygiene. Built on the Nap Tracker's cards, tiles and buttons
+   (naps.css); this is what they lack. */
+
+.ch-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ch .pu-chip { font-family: var(--yd-font); }
+.ch .pu-chip[aria-pressed="true"] { border-color: var(--yd-yellow); background: var(--yd-yellow); color: #0F172A; }
+.ch-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+.ch-top .gd-search { flex: 0 1 260px; }
+.ch-cols { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.ch-tiles { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.ch-tiles .nt-tile { min-height: 82px; }
+.ch-ago { display: block; }
+.ch-away { margin-top: 14px; }
+
+/* ── What happened ────────────────────────────────────────────────────── */
+.ch-bar-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ch-bar-head h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--yd-charcoal); }
+.ch-first { display: flex; gap: 10px; margin: 8px 0 10px; }
+.ch-first :is(select, input), .ch-form select, .ch-date {
+  box-sizing: border-box; height: 44px; min-width: 0; padding: 0 12px; border: 1px solid var(--yd-border-warm); border-radius: 12px;
+  background: var(--yd-surface); color: var(--yd-text); font: 500 14px var(--yd-font);
+}
+.ch-first select { flex: 0 0 auto; max-width: 42%; cursor: pointer; }
+.ch-first input { flex: 1; }
+.ch-first input::placeholder { color: var(--yd-text-soft); opacity: 1; }
+.ch :is(select, input):focus, .ch-phone :is(select, input):focus, .ch-form select:focus, .ch-date:focus { outline: none; border-color: var(--yd-yellow); box-shadow: 0 0 0 3px var(--yd-yellow-glow); }
+.ch-types { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.ch-types button {
+  min-width: 0; min-height: 74px; padding: 8px 3px; border: 1px solid var(--yd-border-warm); border-radius: 14px; background: var(--yd-surface);
+  color: var(--yd-text); font: 600 12.5px/1.2 var(--yd-font); overflow-wrap: anywhere; cursor: pointer;
+}
+.ch-types span { display: block; margin-bottom: 4px; font-size: 22px; line-height: 1.25; white-space: nowrap; }
+.ch-types button:hover:enabled { border-color: var(--yd-yellow); background: var(--yd-yellow-light); }
+.dark .ch-types button:hover:enabled { background: rgba(244, 196, 0, 0.16); }
+.ch-types button:disabled { opacity: 0.55; cursor: default; }
+.ch-types button[aria-busy="true"] { opacity: 1; border-color: var(--yd-yellow); }
+
+/* ── The log ──────────────────────────────────────────────────────────── */
+.ch-date { width: 160px; height: 38px; }
+.ch-pad { padding: 14px 0; }
+.ch-log, .ch-names { margin: 0; padding: 0; list-style: none; }
+.ch-log > li { border-top: 1px solid var(--yd-border-light); }
+.ch-line, .ch-name { width: 100%; box-sizing: border-box; border: none; border-radius: 10px; background: none; color: inherit; font: 500 13.5px var(--yd-font); text-align: left; }
+.ch-line { display: flex; align-items: flex-start; gap: 12px; min-height: 60px; padding: 11px 6px; }
+.ch-name { min-height: 44px; padding: 10px 6px; color: var(--yd-charcoal); font-weight: 600; }
+button:is(.ch-line, .ch-name) { cursor: pointer; }
+button:is(.ch-line, .ch-name):hover { background: var(--yd-soft); }
+:is(.ch-line, .ch-name, .ch-types button):focus-visible { outline: 2px solid var(--yd-yellow-dark); outline-offset: 2px; }
+.ch-line time { flex: 0 0 66px; font-weight: 700; color: var(--yd-charcoal); font-variant-numeric: tabular-nums; }
+.ch-what { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--yd-text-soft); }
+.ch-what b { display: block; margin-bottom: 2px; font-size: 14.5px; color: var(--yd-charcoal); }
+.ch-by { flex-shrink: 0; max-width: 90px; color: var(--yd-text-soft); font-size: 12.5px; overflow-wrap: anywhere; }
+.ch-chev { flex-shrink: 0; margin-top: 1px; color: var(--yd-text-soft); transition: transform 0.15s ease; }
+[aria-expanded="true"] > .ch-chev { transform: rotate(180deg); }
+.ch-names { padding: 0 0 8px 78px; }
+
+/* ── Correcting an entry ──────────────────────────────────────────────── */
+.ch-form { margin: 4px 0 14px; padding: 14px; border: 1px solid var(--yd-border); border-radius: 14px; }
+.pu-sheet .ch-form { margin: 0; border: none; padding: 0 20px 8px; }
+.ch-names .ch-form { margin-left: -78px; }
+.ch-two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; }
+.ch-form select { display: block; width: 100%; height: 46px; margin-top: 6px; cursor: pointer; }
+.ch-ask { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--yd-charcoal); }
+.ch-bad { color: #B91C1C; }
+.dark .ch-bad { color: #FCA5A5; }
+
+/* ── Phone ────────────────────────────────────────────────────────────── */
+.ch-phone--bar { padding-bottom: 330px; /* the last child clears the panel */ }
+.ch-dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; /* over the dock, whose mascot would cover a button */ padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--yd-border); border-radius: 22px 22px 0 0; background: var(--yd-surface); box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.14);
+}
+.ch-dock .ch-types { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ch-dock .nt-link { min-height: 44px; }
+.ch-sheet { padding: 0 20px 12px; }
+.ch-sheet .ch-date { width: 100%; height: 46px; margin-bottom: 8px; }
+.pu-sheet .ch-sheet-by { padding: 0 20px 12px; }
+@media (max-width: 1100px) and (min-width: 769px) { .ch-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) { .ch-first :is(select, input), .ch-form select, .ch-date { font-size: 16px; /* smaller makes iPhones zoom in */ } }
+:root:has(.ch-dock) .yd-toast-container { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }

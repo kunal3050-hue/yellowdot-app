@@ -10,6 +10,7 @@
 
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const svc = require("./extraHoursService");
+const { moduleOpen } = require("./planGate");
 
 const TICK_MS = 30 * 60 * 1000;
 let timer = null;
@@ -18,6 +19,7 @@ async function runOnce({ now = new Date() } = {}) {
   const out = [];
   for (const schoolId of await svc.enabledSchools()) {
     try {
+      if (!(await moduleOpen(schoolId, "EXTRA_HOURS"))) continue;   // not in the school's package
       for (const day of [schoolDaysAgo(1, now), schoolToday(now)]) {
         const r = await svc.scanDay(schoolId, day);
         svc.notifyNew(schoolId, r.created || []);

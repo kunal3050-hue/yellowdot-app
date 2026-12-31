@@ -636,8 +636,8 @@ Staged Releases Dashboard (/releases):
 |--------|------|-------------|
 | GET/POST/PUT/DELETE | `/api/roles(/:roleId)` | Role CRUD |
 | PUT | `/api/roles/:roleId/permissions` | Update permissions |
-| GET | `/api/settings` | Get all settings |
-| PUT | `/api/settings/:section` | Save settings section |
+| GET | `/api/settings` | Get the caller's school settings (name and logo only without the settings page) |
+| PUT | `/api/settings/:section` | Save one known section for the caller's school |
 | GET | `/api/version` | Server version + build info (public) |
 | GET | `/` | Health check (public) |
 
@@ -663,7 +663,7 @@ Staged Releases Dashboard (/releases):
 | `parents` | Parent profiles — uid, studentIds[], schoolId, fcmToken. Lazily provisioned from student email fields on first parent login |
 | `roles` | Custom role definitions per school |
 | `permissionAuditLogs` | Role permission change history |
-| `settings` | System config (doc-per-section, e.g. `cctv_parent`) |
+| `settings` | System config (one doc per section and school, e.g. `cctv_parent_{schoolId}`) |
 | `auditLogs` | General auth/action audit trail |
 | `_counters` | Atomic sequence generators (student ID counter) |
 
@@ -1532,12 +1532,12 @@ Current: PlatformAnalytics page with KPIs by status/plan. Enhancements: charts, 
 
 | Attribute | Detail |
 |-----------|--------|
-| Status | Not Started |
+| Status | Live 2026-12-23 as the Multi-branch Dashboard (PR #253, console screen PR #255) |
 | Priority | High |
 | Dependencies | Multi-School Dashboard, Tenant Management |
-| Estimated Phase | V5 |
+| Estimated Phase | ✅ Live |
 
-New concept: `franchises` collection — a franchise owns multiple tenants. Dashboard aggregates across all tenantIds in a franchise.
+Built as `centreGroups` (not `franchises`): a group lists schools and owner emails, managed from the platform console. `/multi-branch` aggregates across the group's schools. See MASTER_PLATFORM_STATUS.md §5.
 
 ---
 

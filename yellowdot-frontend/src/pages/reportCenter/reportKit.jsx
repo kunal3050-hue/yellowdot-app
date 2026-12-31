@@ -11,11 +11,11 @@ import { schoolToday } from "../../utils/schoolDate";
 import { RANGE_PRESETS, rangeFor, muted, card, errorBox, th, td, dateInput } from "./reportUtils";
 
 /** Preset buttons, plus custom From/To dates. value: { preset, from, to }. */
-export function RangePicker({ value, onChange }) {
+export function RangePicker({ value, onChange, presets = RANGE_PRESETS }) {
   const set = patch => onChange({ ...value, ...patch });
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }} role="group" aria-label="Period">
-      {RANGE_PRESETS.map(p => (
+      {presets.map(p => (
         <Button key={p.id} size="sm" variant={value.preset === p.id ? "primary" : "outline"}
           onClick={() => set({ preset: p.id, ...rangeFor(p.id) })}>{p.label}</Button>
       ))}
@@ -48,8 +48,9 @@ export function ErrorLine({ error, onRetry }) {
  * A sortable table with its own CSV button.
  *   columns: [{ key, label, align?, render?(row), sort?(row) }]
  *   download: { section, table, params } — omitted when the role cannot export.
+ *   rowKey(row): a unique key, when rows have no studentId/staffId/class/date of their own.
  */
-export function ReportTable({ title, subtitle, columns, rows, empty = "Nothing to show for this period.", download, initialSort, maxHeight = 520 }) {
+export function ReportTable({ title, subtitle, columns, rows, empty = "Nothing to show for this period.", download, initialSort, maxHeight = 520, rowKey }) {
   const { show: toast } = useToast();
   const [sort, setSort] = useState(initialSort || null);
   const [busy, setBusy] = useState(false);
@@ -111,7 +112,7 @@ export function ReportTable({ title, subtitle, columns, rows, empty = "Nothing t
             </thead>
             <tbody>
               {sorted.map((r, i) => (
-                <tr key={r.studentId || r.staffId || r.class || r.date || i} style={{ borderTop: "1px solid var(--yd-border)" }}>
+                <tr key={rowKey ? rowKey(r) : (r.studentId || r.staffId || r.class || r.date || i)} style={{ borderTop: "1px solid var(--yd-border)" }}>
                   {columns.map(c => (
                     <td key={c.key} style={{ ...td, textAlign: c.align || "left", fontVariantNumeric: c.align === "right" ? "tabular-nums" : undefined }}>
                       {c.render ? c.render(r) : r[c.key]}

@@ -10,6 +10,7 @@
  */
 
 const foodMenuService = require("./foodMenuService");
+const { schoolToday } = require("../utils/schoolDate");
 
 const DEFAULT_SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -19,7 +20,7 @@ const MEAL_ORDER = ["Breakfast", "Mid-Morning", "Roti Sabzi", "Dal Rice", "Milk"
 /**
  * @param {Object} opts
  * @param {string}  opts.schoolId
- * @param {string} [opts.date]  YYYY-MM-DD (defaults to the most recent menu, else today)
+ * @param {string} [opts.date]  YYYY-MM-DD (defaults to today, else the last day that had a menu)
  * @returns {Promise<{date, meals, availableDates}>}
  */
 async function getFoodMenuView({ schoolId = DEFAULT_SCHOOL_ID, date } = {}) {
@@ -29,9 +30,13 @@ async function getFoodMenuView({ schoolId = DEFAULT_SCHOOL_ID, date } = {}) {
     .sort((a, b) => b.localeCompare(a))   // newest first
     .slice(0, 30);
 
+  // Staff plan ahead, so the newest menu may be for a day still to come.
+  const today = schoolToday();
+  const latest = availableDates.find(d => d <= today) || availableDates[availableDates.length - 1];
+
   const targetDate =
     (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) ? date
-    : (availableDates[0] || new Date().toISOString().slice(0, 10));
+    : (latest || today);
 
   const dayItems = all.filter(m => m.date === targetDate && m.itemName);
 

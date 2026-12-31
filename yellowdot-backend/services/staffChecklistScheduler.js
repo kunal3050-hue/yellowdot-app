@@ -23,6 +23,7 @@ const { db } = require("../firebaseAdmin");
 const { schoolToday } = require("../utils/schoolDate");
 const svc = require("./staffChecklistService");
 const staffNotif = require("./staffNotificationService");
+const { moduleOpen } = require("./planGate");
 
 const TICK_MS            = 5 * 60 * 1000;
 const OVERDUE_AFTER_MIN  = 15;
@@ -57,6 +58,7 @@ async function runOnce({ now = new Date(), notify = staffNotif } = {}) {
   const schools = await svc.schoolsWithChecklists();
   for (const schoolId of schools) {
     try {
+      if (!(await moduleOpen(schoolId, "STAFF_CHECKLISTS"))) continue;
       await svc.ensureRuns(schoolId, schoolToday(now), { force: true });
       const late = await svc.overdueRuns(schoolId, now);
       const escalate = [];

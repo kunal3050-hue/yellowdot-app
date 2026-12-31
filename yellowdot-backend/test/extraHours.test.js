@@ -272,6 +272,53 @@ test("parents see only their own child's log", async () => {
   assert.equal((await call("parent2", "GET", "/api/parent/extra-hours?studentId=D1")).status, 404);
 });
 
+test("a charge waived while invoices are being raised is not billed", async () => {
+  const day = "2026-12-04";
+  fake.seed("students", "R1", { studentId: "R1", studentName: "Riya Sen", schoolId: S, class: "Daycare", status: "Active" });
+  fake.seed("extraHoursCharges", idOf(day, "R1"), {
+    chargeId: idOf(day, "R1"), schoolId: S, date: day, studentId: "R1", studentName: "Riya Sen",
+    status: "approved", amount: 200, computedAmount: 200, extraMinutes: 60,
+  });
+  // The waive lands after the run has worked its lines out, before R1's bill.
+  const real = svc.assertUnbilledInTx;
+  let once = true;
+  svc.assertUnbilledInTx = async (tx, ids, amount) => {
+    if (once && ids.includes(idOf(day, "R1"))) { once = false; await svc.review(S, idOf(day, "R1"), "waive", { note: "Called ahead" }); }
+    return real(tx, ids, amount);
+  };
+  try {
+    const run = await billing.generateForPeriod({ ...CTX, period: periodOf() });
+    assert.equal(once, false, "the waive really happened mid-run");
+    assert.equal(run.created.find(c => c.studentId === "R1").totalAmount, 6000, "the monthly fee only");
+    assert.equal((await svc.listCharges(S, { studentId: "R1" }))[0].status, "waived");
+  } finally { svc.assertUnbilledInTx = real; }
+});
+
+test("marking a child absent afterwards clears an unreviewed charge", async () => {
+  const day = "2026-12-05";
+  seedAtt(day, "D2", "Diya Rao", "Daycare", "09:00", "20:00");
+  assert.equal((await svc.scanDay(S, day)).created.length, 1);
+  seedAtt(day, "D2", "Diya Rao", "Daycare", null, null, { status: "Absent" });
+  assert.equal((await svc.scanDay(S, day)).cleared, 1);
+  assert.equal((await svc.listCharges(S, { studentId: "D2", from: day, to: day })).length, 0);
+});
+
+test("a class can have its own hours; a child's own hours still win", async () => {
+  const before = await svc.getSettings(S);
+  await svc.saveSettings(S, { classHours: [{ class: "Daycare", start: "07:30", end: "13:30" }] });
+  const kids = await svc.listChildren(S);
+  const r1 = kids.find(k => k.studentId === "R1");
+  assert.deepEqual([r1.start, r1.end], ["07:30", "13:30"]);
+  for (const k of kids.filter(x => x.custom)) assert.notDeepEqual([k.start, k.end], ["07:30", "13:30"]);
+  await assert.rejects(svc.saveSettings(S, { classHours: [{ class: "Daycare", start: "14:00", end: "08:00" }] }), /after the start/);
+  await svc.saveSettings(S, { classHours: before.classHours });
+});
+
+test("a child outside the rule's classes has no daycare hours on the parent page", async () => {
+  assert.equal((await svc.parentView(S, "N1", { className: "Nursery" })).enabled, false);
+  assert.equal((await svc.parentView(S, "D1", { className: "daycare" })).enabled, true);
+});
+
 test("switched off: nothing is scanned", async () => {
   await svc.saveSettings(S, { enabled: false });
   seedAtt("2026-12-03", "D1", "Aarav Sharma", "Daycare", "07:00", "20:00");

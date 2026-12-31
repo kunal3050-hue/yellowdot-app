@@ -11,8 +11,8 @@ import { Card, Field, Input, Select, Button, Skeleton } from "../../../component
 import useStudentMedical from "../hooks/useStudentMedical";
 import { BLOOD_GROUPS } from "../StudentWizard/schema";
 
-export default function MedicalCard({ student, toast }) {
-  const { form: saved, loading, saving, save } = useStudentMedical(student.Student_ID, toast);
+export default function MedicalCard({ student, toast, onSaved }) {
+  const { form: saved, noAllergies, loading, saving, save } = useStudentMedical(student.Student_ID, toast);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(saved);
 
@@ -22,7 +22,7 @@ export default function MedicalCard({ student, toast }) {
 
   async function handleSave() {
     const ok = await save(form);
-    if (ok) setEditing(false);
+    if (ok) { setEditing(false); onSaved?.(); }
   }
 
   if (loading) {
@@ -47,7 +47,7 @@ export default function MedicalCard({ student, toast }) {
         )}
       </div>
 
-      {form.allergies && !editing && (
+      {form.allergies && !noAllergies && !editing && (
         <Card padding="12px 16px" style={{ background: "var(--yd-danger-soft)", border: "1px solid var(--yd-danger-border)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <TriangleAlert size={20} strokeWidth={2} color="var(--yd-danger)" />
@@ -98,9 +98,18 @@ export default function MedicalCard({ student, toast }) {
         </Card>
       </div>
 
+      {!editing && (noAllergies || !form.allergies) && (
+        <p style={{ fontSize: 13, fontWeight: 600, color: noAllergies ? "var(--yd-text-soft)" : "var(--yd-warning)" }}>
+          {noAllergies ? "No allergies" : "Allergies: not filled in yet"}
+        </p>
+      )}
+
       {editing && (
         <Field label="Allergies">
-          <Input value={form.allergies} onChange={e => sf("allergies", e.target.value)} placeholder="e.g. peanuts, dust…" />
+          <div style={{ display: "flex", gap: 8 }}>
+            <Input value={form.allergies} onChange={e => sf("allergies", e.target.value)} placeholder="e.g. peanuts, dust…" />
+            <Button size="sm" variant="outline" onClick={() => sf("allergies", "None")} style={{ flexShrink: 0 }}>No allergies</Button>
+          </div>
         </Field>
       )}
 

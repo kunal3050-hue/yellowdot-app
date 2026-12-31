@@ -1,10 +1,12 @@
 /**
  * Settings.jsx — Yellow Dot full settings module
  * ───────────────────────────────────────────────
- * Sections: School Profile · Academic Year · Fee Settings ·
- * Attendance Rules · User Management · Role Permissions ·
- * Branding · Notifications · Parent App · Payment ·
- * Gate Config · About
+ * Sections: School Profile · Branding · Attendance Rules · Care & Hygiene ·
+ * User Management · Role Permissions · Gate Config · Parent App ·
+ * Languages · About
+ *
+ * Every control here must change something. Attendance Rules, Care &
+ * Hygiene and Parent App are read by the backend's schoolRulesService; add the reader with the control.
  *
  * Staged Releases and Release & Build moved to the Platform Console
  * (/platform/releases, /platform/build): they describe the whole platform,
@@ -14,19 +16,20 @@
  * Admin/Center Admin can access all except Role Permissions.
  */
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { useToast, Switch } from "../components/ui";
+import { useToast, Switch, Button } from "../components/ui";
 import settingsService, { DEFAULT_SETTINGS } from "../services/settingsService";
+import { changedKeys, normaliseSection, validateSection } from "./settingsForm";
 import staffService from "../services/staffService";
-import { Link } from "react-router-dom";
+import roleService from "../services/roleService";
+import { Link, useSearchParams } from "react-router-dom";
 import QRManagement from "./QRManagement";
 import {
   ROLE_LABELS,
   isBypassRole,
 } from "../config/permissions";
-import { APP_ENV, APP_VERSION, PLATFORM_NAME, currentEnvMeta } from "../config/environment";
-import { FLAGS } from "../config/featureFlags";
+import { APP_VERSION, PLATFORM_NAME, currentEnvMeta } from "../config/environment";
 import InstallAppButton from "../components/InstallAppButton";
 import languageService from "../services/languageService";
 
@@ -37,7 +40,7 @@ import languageService from "../services/languageService";
 import {
   Building, Calendar, CreditCard, Clock, Camera, Users, Shield, Palette,
   Bell, Smartphone, Wallet, Settings as SettingsIcon, Plus, Trash, Check,
-  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages,
+  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages, Heart,
 } from "lucide-react";
 import directImageUrl from "../utils/directImageUrl";
 
@@ -46,7 +49,7 @@ const IC = { w: 16, h: 16, sw: 1.75 };
 const LUCIDE_ICONS = {
   Building, Calendar, CreditCard, Clock, Camera, Users, Shield, Palette,
   Bell, Smartphone, Wallet, Settings: SettingsIcon, Plus, Trash, Check,
-  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages,
+  Info, Mail, Save, UserPlus, AlertTriangle, QrCode, GitBranch, Rocket, Languages, Heart,
 };
 
 const Icons = Object.fromEntries(
@@ -62,16 +65,22 @@ const Icons = Object.fromEntries(
 
 const SECTIONS = [
   { id: "school",        label: "School Profile",   icon: "Building",   desc: "Basic info, contact details, logo" },
-  { id: "academic",      label: "Academic Year",    icon: "Calendar",   desc: "Year label, dates, and terms" },
-  { id: "attendance",    label: "Attendance Rules", icon: "Clock",      desc: "Check-in windows and thresholds" },
+  { id: "attendance",    label: "Attendance Rules", icon: "Clock",      desc: "Late arrivals and minimum attendance" },
+  { id: "care",          label: "Care & Hygiene",   icon: "Heart",      desc: "Who can correct care entries" },
   { id: "users",         label: "User Management",  icon: "Users",      desc: "Staff accounts and roles" },
   { id: "permissions",   label: "Role Permissions", icon: "Shield",     desc: "Access control matrix" },
-  { id: "branding",      label: "Branding",         icon: "Palette",    desc: "Logo, colors, report styles" },
-  { id: "notifications", label: "Notifications",    icon: "Bell",       desc: "Alerts and delivery channels" },
+  { id: "branding",      label: "Branding",         icon: "Palette",    desc: "Logo and report header" },
   { id: "parent",        label: "Parent App",       icon: "Smartphone", desc: "What parents can see and do" },
   { id: "languages",     label: "Languages",        icon: "Languages",  desc: "Languages families and staff can choose" },
   { id: "gate_config",  label: "Gate Configuration", icon: "QrCode",      desc: "QR codes for gate entry and check-in" },
   { id: "about",        label: "About",              icon: "Info",        desc: "App version and install options" },
+];
+
+const SECTION_GROUPS = [
+  { label: "School",        ids: ["school", "branding", "attendance", "care"] },
+  { label: "Access",        ids: ["users", "permissions", "gate_config"] },
+  { label: "Communication", ids: ["parent", "languages"] },
+  { label: "App",           ids: ["about"] },
 ];
 
 // ══════════════════════════════════════════════════════════════════
@@ -80,9 +89,6 @@ const SECTIONS = [
 
 const toBool = (v) => v === true || v === "true";
 const toNum  = (v, def = 0) => { const n = Number(v); return isNaN(n) ? def : n; };
-const toArr  = (v) => (typeof v === "string" && v ? v.split(",") : Array.isArray(v) ? v : []);
-const toJSON = (v, def = []) => { try { return JSON.parse(v); } catch { return def; } };
-const fromArr= (arr) => arr.join(",");
 
 // ══════════════════════════════════════════════════════════════════
 // SHARED SUB-COMPONENTS
@@ -101,18 +107,37 @@ function ToggleRow({ label, sub, checked, onChange, disabled }) {
         <div className="yd-toggle-label">{label}</div>
         {sub && <div className="yd-toggle-sub">{sub}</div>}
       </div>
-      <Toggle checked={checked} onChange={onChange} disabled={disabled} />
+      <Toggle checked={checked} onChange={onChange} disabled={disabled} label={label} />
     </div>
   );
 }
 
 /** Labelled text/select/textarea input */
-function Field({ label, hint, children, span2 }) {
+function Field({ label, hint, error, required, children, span2 }) {
+  const id     = useId();
+  const noteId = `${id}-note`;
+  // Only real form controls take the label; a composed child (the range row)
+  // names its own input.
+  const isControl = isValidElement(children) && ["input", "select", "textarea"].includes(children.type);
+  const control = isControl
+    ? cloneElement(children, {
+        id,
+        "aria-invalid":     error ? true : undefined,
+        "aria-required":    required || undefined,
+        "aria-describedby": error || hint ? noteId : undefined,
+        className: `${children.props.className || ""}${error ? " error" : ""}`,
+      })
+    : children;
+
   return (
     <div className={`yd-stg-field${span2 ? " yd-stg-span2" : ""}`}>
-      <label className="yd-stg-label">{label}</label>
-      {children}
-      {hint && <span className="yd-stg-hint">{hint}</span>}
+      <label className="yd-stg-label" htmlFor={isControl ? id : undefined}>
+        {label}{required && <span className="yd-stg-req" aria-hidden="true"> *</span>}
+      </label>
+      {control}
+      {(error || hint) && (
+        <span id={noteId} className={error ? "yd-stg-error" : "yd-stg-hint"}>{error || hint}</span>
+      )}
     </div>
   );
 }
@@ -133,29 +158,28 @@ function Card({ title, icon, children }) {
   );
 }
 
-/** Section page header with save button */
-function SectionHeader({ title, desc, dirty, saving, onSave, children }) {
+/** Section page header. Saving lives in SaveBar, which stays in view. */
+function SectionHeader({ title, desc, children }) {
   return (
     <div className="yd-stg-sec-hd">
       <div className="yd-stg-sec-info">
-        <div className="yd-stg-sec-title">{title}</div>
-        <div className="yd-stg-sec-desc">{desc}</div>
+        <h2 className="yd-stg-sec-title">{title}</h2>
+        <p className="yd-stg-sec-desc">{desc}</p>
       </div>
-      <div className="yd-stg-sec-actions">
-        {children}
-        {dirty && !saving && (
-          <span className="yd-stg-dirty">● Unsaved</span>
-        )}
-        {onSave && (
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={onSave}
-            disabled={saving}
-          >
-            {saving ? "Saving…" : "Save Changes"}
-          </button>
-        )}
-      </div>
+      {children && <div className="yd-stg-sec-actions">{children}</div>}
+    </div>
+  );
+}
+
+/** Appears once something has changed, and stays in view while scrolling. */
+function SaveBar({ saving, invalid = false, onSave, onDiscard }) {
+  return (
+    <div className="yd-stg-savebar" role="region" aria-label="Unsaved changes">
+      <span className="yd-stg-savebar-text" role="status">
+        {invalid ? "Fix the highlighted fields to save" : "Unsaved changes"}
+      </span>
+      <Button variant="outline" size="sm" onClick={onDiscard} disabled={saving}>Discard</Button>
+      <Button variant="primary" size="sm" onClick={onSave} loading={saving}>Save changes</Button>
     </div>
   );
 }
@@ -164,37 +188,75 @@ function SectionHeader({ title, desc, dirty, saving, onSave, children }) {
 // SECTION 1 — SCHOOL PROFILE
 // ══════════════════════════════════════════════════════════════════
 
-function SchoolSection({ data, onSave, saving }) {
-  const [d, setD] = useState(() => ({ ...DEFAULT_SETTINGS.school, ...data }));
-  const dirty = JSON.stringify(d) !== JSON.stringify({ ...DEFAULT_SETTINGS.school, ...data });
+/**
+ * The top of an invoice, as the details on this page will print it.
+ *
+ * Same precedence as getLetterhead() in the backend's billingService: the
+ * Branding tab's report header and logo win over the ones here. Saying so
+ * matters, because otherwise a school edits its name and the invoice does not
+ * change.
+ */
+function LetterheadPreview({ school, branding }) {
+  const [failedSrc, setFailedSrc] = useState("");
+  const header  = (branding.reportHeader || "").trim();
+  const name    = header || (school.name || "").trim();
+  const logo    = directImageUrl((branding.logoUrl || "").trim() || school.logoUrl);
+  const lines   = [school.address, school.phone, school.email, school.website].map(v => (v || "").trim()).filter(Boolean);
+  const nameOverridden = header && header !== (school.name || "").trim();
+  const logoOverridden = (branding.logoUrl || "").trim() && branding.logoUrl.trim() !== (school.logoUrl || "").trim();
+
+  return (
+    <aside className="yd-stg-preview" aria-label="Invoice preview">
+      <div className="yd-stg-preview-title">On your invoices</div>
+      <div className="yd-stg-paper">
+        <div className="yd-stg-paper-hd">
+          {logo && failedSrc !== logo
+            ? <img src={logo} alt="" onError={() => setFailedSrc(logo)} />
+            : <span className="yd-stg-logo-placeholder">{(name || "S").charAt(0).toUpperCase()}</span>}
+          <strong>{name || "Your school name"}</strong>
+        </div>
+        {lines.map((line, i) => <p key={i}>{line}</p>)}
+        <div className="yd-stg-paper-lines" aria-hidden="true"><span /><span /><span /></div>
+      </div>
+      {(nameOverridden || logoOverridden) && (
+        <p className="yd-stg-hint">
+          The {nameOverridden && logoOverridden ? "name and logo come" : nameOverridden ? "name comes" : "logo comes"} from{" "}
+          <Link to="/settings?section=branding">Branding</Link>, which is used ahead of this page.
+        </p>
+      )}
+      <p className="yd-stg-hint">Tagline, principal, year and registration number are kept on file and not printed.</p>
+    </aside>
+  );
+}
+
+function SchoolSection({ d, setD, errors, branding }) {
   const set = (k) => (e) => setD((p) => ({ ...p, [k]: e.target.value }));
 
   return (
     <>
       <SectionHeader
         title="School Profile"
-        desc="Public-facing information about your school — shown on invoices and reports."
-        dirty={dirty}
-        saving={saving}
-        onSave={() => onSave("school", d)}
+        desc="Your school's name, contact details and logo, as families see them on invoices and receipts."
       />
 
+      <div className="yd-stg-split">
+      <div>
       <Card title="Identity" icon="Building">
         <div className="yd-stg-grid">
-          <Field label="School Name" span2>
+          <Field label="School Name" span2 required error={errors.name}>
             <input className="yd-input" value={d.name} onChange={set("name")} placeholder="e.g. Sunshine Preschool" />
           </Field>
           <Field label="Tagline / Motto">
-            <input className="yd-input" value={d.tagline} onChange={set("tagline")} placeholder="Where Little Minds Grow" />
+            <input className="yd-input" value={d.tagline} onChange={set("tagline")} placeholder="e.g. Where Little Minds Grow" />
           </Field>
-          <Field label="Established Year">
-            <input className="yd-input" type="number" value={d.establishedYear} onChange={set("establishedYear")} placeholder="2010" min="1900" max="2030" />
+          <Field label="Established Year" error={errors.establishedYear}>
+            <input className="yd-input" inputMode="numeric" maxLength={4} value={d.establishedYear} onChange={set("establishedYear")} placeholder="e.g. 2016" />
           </Field>
           <Field label="Principal Name">
-            <input className="yd-input" value={d.principalName} onChange={set("principalName")} placeholder="Dr. Anita Sharma" />
+            <input className="yd-input" value={d.principalName} onChange={set("principalName")} placeholder="e.g. Anita Sharma" />
           </Field>
           <Field label="Affiliation / Reg. Number">
-            <input className="yd-input" value={d.affiliationNumber} onChange={set("affiliationNumber")} placeholder="CBSE / State Board number" />
+            <input className="yd-input" value={d.affiliationNumber} onChange={set("affiliationNumber")} placeholder="If your school has one" />
           </Field>
           <Field label="Address" span2>
             <textarea
@@ -202,7 +264,7 @@ function SchoolSection({ data, onSave, saving }) {
               value={d.address}
               onChange={set("address")}
               rows={3}
-              placeholder="123 MG Road, Bengaluru, Karnataka 560001"
+              placeholder="Building, street, area, city and PIN code"
               style={{ resize: "vertical" }}
             />
           </Field>
@@ -211,187 +273,121 @@ function SchoolSection({ data, onSave, saving }) {
 
       <Card title="Contact" icon="Mail">
         <div className="yd-stg-grid">
-          <Field label="Phone">
-            <input className="yd-input" type="tel" value={d.phone} onChange={set("phone")} placeholder="+91 98765 43210" />
+          <Field label="Phone" error={errors.phone}>
+            <input className="yd-input" type="tel" autoComplete="off" value={d.phone} onChange={set("phone")} placeholder="+91 98765 43210" />
           </Field>
-          <Field label="Email">
-            <input className="yd-input" type="email" value={d.email} onChange={set("email")} placeholder="admin@yellowdot.school" />
+          <Field label="Email" error={errors.email}>
+            <input className="yd-input" type="email" autoComplete="off" value={d.email} onChange={set("email")} placeholder="hello@yourschool.com" />
           </Field>
-          <Field label="Website" span2>
-            <input className="yd-input" type="url" value={d.website} onChange={set("website")} placeholder="https://yellowdot.school" />
+          <Field label="Website" span2 error={errors.website}>
+            <input className="yd-input" type="url" value={d.website} onChange={set("website")} placeholder="www.yourschool.com" />
           </Field>
         </div>
       </Card>
 
       <Card title="Logo" icon="Palette">
-        <Field label="Logo URL" hint="A direct link to the image file. A Drive or Dropbox share link is converted for you.">
+        <Field label="Logo URL" error={errors.logoUrl} hint="Paste a link to the image. Google Drive and Dropbox share links work too.">
           <input className="yd-input" type="url" value={d.logoUrl} onChange={set("logoUrl")} placeholder="https://cdn.example.com/logo.png" />
         </Field>
         <LogoPreview url={d.logoUrl} fallbackLetter={(d.name || "S").charAt(0)} />
       </Card>
+      </div>
+      <LetterheadPreview school={d} branding={branding} />
+      </div>
     </>
   );
 }
-
-// ══════════════════════════════════════════════════════════════════
-// SECTION 2 — ACADEMIC YEAR
-// ══════════════════════════════════════════════════════════════════
-
-function AcademicSection({ data, onSave, saving }) {
-  const [d, setD] = useState(() => ({ ...DEFAULT_SETTINGS.academic, ...data }));
-  const dirty = JSON.stringify(d) !== JSON.stringify({ ...DEFAULT_SETTINGS.academic, ...data });
-  const set = (k) => (e) => setD((p) => ({ ...p, [k]: e.target.value }));
-  const terms = toNum(d.termCount, 2);
-
-  return (
-    <>
-      <SectionHeader
-        title="Academic Year"
-        desc="Define the current year, its dates, and how it is divided into terms."
-        dirty={dirty}
-        saving={saving}
-        onSave={() => onSave("academic", d)}
-      />
-
-      <Card title="Year" icon="Calendar">
-        <div className="yd-stg-grid">
-          <Field label="Year Label" hint='e.g. "2024-25"'>
-            <input className="yd-input" value={d.yearLabel} onChange={set("yearLabel")} placeholder="2024-25" />
-          </Field>
-          <Field label="Number of Terms">
-            <select className="yd-input" value={d.termCount} onChange={set("termCount")}>
-              <option value="1">1 Term</option>
-              <option value="2">2 Terms</option>
-              <option value="3">3 Terms</option>
-            </select>
-          </Field>
-          <Field label="Year Start Date">
-            <input className="yd-input" type="date" value={d.startDate} onChange={set("startDate")} />
-          </Field>
-          <Field label="Year End Date">
-            <input className="yd-input" type="date" value={d.endDate} onChange={set("endDate")} />
-          </Field>
-        </div>
-      </Card>
-
-      <Card title="Term Dates" icon="Calendar">
-        <div className="yd-stg-grid">
-          {[1, 2, 3].filter((t) => t <= terms).map((t) => (
-            <div key={t} className="yd-stg-span2 yd-stg-grid" style={{ gridTemplateColumns: "auto 1fr 1fr", alignItems: "center", gap: 12 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "var(--yd-text-muted)", whiteSpace: "nowrap", paddingTop: 20 }}>Term {t}</span>
-              <Field label={`Term ${t} Start`}>
-                <input className="yd-input" type="date" value={d[`term${t}Start`]} onChange={set(`term${t}Start`)} />
-              </Field>
-              <Field label={`Term ${t} End`}>
-                <input className="yd-input" type="date" value={d[`term${t}End`]} onChange={set(`term${t}End`)} />
-              </Field>
-            </div>
-          ))}
-        </div>
-      </Card>
-    </>
-  );
-}
-
-// ══════════════════════════════════════════════════════════════════
-// SECTION 3 — FEE SETTINGS
-// ══════════════════════════════════════════════════════════════════
-
-const PAYMENT_OPTIONS = [
-  { id: "cash",          label: "Cash" },
-  { id: "upi",           label: "UPI" },
-  { id: "bank_transfer", label: "Bank Transfer" },
-  { id: "cheque",        label: "Cheque" },
-  { id: "card",          label: "Card" },
-];
-
-
 
 // ══════════════════════════════════════════════════════════════════
 // SECTION 4 — ATTENDANCE RULES
 // ══════════════════════════════════════════════════════════════════
 
-const DAYS = [
-  { id: "mon", label: "Mo" },
-  { id: "tue", label: "Tu" },
-  { id: "wed", label: "We" },
-  { id: "thu", label: "Th" },
-  { id: "fri", label: "Fr" },
-  { id: "sat", label: "Sa" },
-  { id: "sun", label: "Su" },
-];
-
-function AttendanceSection({ data, onSave, saving }) {
-  const [d, setD] = useState(() => ({ ...DEFAULT_SETTINGS.attendance, ...data }));
-  const dirty = JSON.stringify(d) !== JSON.stringify({ ...DEFAULT_SETTINGS.attendance, ...data });
+function AttendanceSection({ d, setD, errors }) {
   const set = (k) => (e) => setD((p) => ({ ...p, [k]: e.target.value }));
-
-  const workingDays = toArr(d.workingDays);
-  const toggleDay = (id) => {
-    const next = workingDays.includes(id) ? workingDays.filter((x) => x !== id) : [...workingDays, id];
-    setD((p) => ({ ...p, workingDays: fromArr(next) }));
-  };
-
   const pct = toNum(d.minAttendancePercent, 75);
+  const lateOn = toBool(d.lateMarking);
 
   return (
     <>
       <SectionHeader
         title="Attendance Rules"
-        desc="Define working days, check-in windows, late thresholds, and minimum attendance."
-        dirty={dirty}
-        saving={saving}
-        onSave={() => onSave("attendance", d)}
+        desc="When a child counts as late, and how much attendance you expect."
       />
 
-      <Card title="Working Days" icon="Calendar">
-        <label className="yd-stg-label" style={{ display: "block", marginBottom: 10 }}>Select school working days</label>
-        <div className="yd-days-row">
-          {DAYS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className={`yd-day-pill${workingDays.includes(id) ? " on" : ""}`}
-              onClick={() => toggleDay(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      <Card title="Check-In Windows" icon="Clock">
-        <div className="yd-stg-grid">
-          <Field label="Check-In Opens" hint="QR scanner and manual mark enabled from this time">
-            <input className="yd-input" type="time" value={d.checkinOpens} onChange={set("checkinOpens")} />
-          </Field>
-          <Field label="Late Arrival After" hint="Students arriving after this time are marked Late">
+      <Card title="Late arrivals" icon="Clock">
+        <ToggleRow
+          label="Mark late arrivals"
+          sub="Children checked in at the gate or by QR after the time you set go on the register as Late. Late still counts as attended."
+          checked={lateOn}
+          onChange={(v) => setD((p) => ({ ...p, lateMarking: String(v) }))}
+        />
+        {lateOn && (
+          <Field label="Late after" error={errors.lateAfter} hint="Does not apply to children whose batch starts later than this. Days already recorded do not change.">
             <input className="yd-input" type="time" value={d.lateAfter} onChange={set("lateAfter")} />
           </Field>
-          <Field label="Absent After" hint="No check-in after this time counts as Absent">
-            <input className="yd-input" type="time" value={d.absentAfter} onChange={set("absentAfter")} />
-          </Field>
-          <Field label="Early Leave Before" hint="Check-out before this time is flagged as Early Leave">
-            <input className="yd-input" type="time" value={d.earlyLeaveBefore} onChange={set("earlyLeaveBefore")} />
-          </Field>
-        </div>
+        )}
       </Card>
 
-      <Card title="Attendance Threshold" icon="Check">
-        <Field label="Minimum Attendance %" hint="Students below this level get a low-attendance alert">
+      <Card title="Minimum attendance" icon="Check">
+        <Field label="Minimum attendance %" hint="Report Center counts the children below this level.">
           <div className="yd-stg-range-row" style={{ marginTop: 6 }}>
             <input
               className="yd-stg-range"
               type="range"
+              aria-label="Minimum attendance percent"
               min="50"
               max="100"
               step="5"
               value={pct}
-              onChange={(e) => setD((p) => ({ ...p, minAttendancePercent: e.target.value }))}
+              onChange={set("minAttendancePercent")}
             />
             <span className="yd-stg-range-val">{pct}%</span>
           </div>
         </Field>
+      </Card>
+    </>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════
+// SECTION — CARE & HYGIENE
+// ══════════════════════════════════════════════════════════════════
+//
+// Off, the "edit" tick on Roles & Permissions decides, so the roles are named
+// here but still chosen there.
+
+function CareSection({ d, setD }) {
+  const everyone = toBool(d.everyoneCanCorrect);
+  const [roles, setRoles] = useState(null);   // names, or null until known
+
+  useEffect(() => {
+    let live = true;
+    roleService.getAll().then(({ roles: all }) => {
+      if (live) setRoles(all.filter((r) => r.isActive !== false && r.permissions?.care_hygiene?.edit === true).map((r) => r.name));
+    }, () => {});
+    return () => { live = false; };
+  }, []);
+
+  return (
+    <>
+      <SectionHeader
+        title="Care & Hygiene"
+        desc="Who can correct or remove an entry after it is saved."
+      />
+
+      <Card title="Correcting entries" icon="Heart">
+        <ToggleRow
+          label="Everyone can correct entries"
+          sub="Anyone who can open Care & Hygiene can correct or remove any entry. Logging, and undoing it straight away, is always open to them."
+          checked={everyone}
+          onChange={(v) => setD((p) => ({ ...p, everyoneCanCorrect: String(v) }))}
+        />
+        {!everyone && (
+          <p className="yd-stg-hint" style={{ margin: "12px 0 0" }}>
+            {roles && (roles.length ? `Only these roles can: ${roles.join(", ")}. ` : "No role can right now. ")}
+            To choose roles, tick Edit for Care &amp; Hygiene on <Link to="/roles-permissions" style={{ textDecoration: "underline", fontWeight: 600 }}>Roles &amp; Permissions</Link>.
+          </p>
+        )}
       </Card>
     </>
   );
@@ -445,12 +441,13 @@ function UsersSection() {
   const [users, setUsers]     = useState([]);
   const [staffByUid, setStaffByUid] = useState({});
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed]   = useState(false);
 
   useEffect(() => {
     Promise.all([
       // The endpoint answers { success, users } — the old screen treated that
       // object as the list, so it always showed "No staff users found".
-      settingsService.getUsers().then(r => r?.users || []).catch(() => []),
+      settingsService.getUsers().then(r => r?.users || []).catch(() => { setFailed(true); return []; }),
       staffService.getAll().then(r => r?.staff || r || []).catch(() => []),
     ]).then(([u, staff]) => {
       setUsers((u || []).filter(x => x.role !== "parent"));
@@ -465,8 +462,6 @@ function UsersSection() {
       <SectionHeader
         title="User Management"
         desc="Everyone who can sign in to the staff app."
-        dirty={false}
-        saving={false}
       >
         <Link className="btn btn-primary btn-sm" to="/staff/employees">Manage on Employees</Link>
       </SectionHeader>
@@ -483,7 +478,7 @@ function UsersSection() {
           </div>
         ) : users.length === 0 ? (
           <div style={{ textAlign: "center", padding: "32px 16px", color: "var(--yd-text-muted)", fontSize: 13 }}>
-            No staff logins found.
+            {failed ? "Could not load staff logins. Check your connection and reload." : "No staff logins found."}
           </div>
         ) : (
           <div className="yd-usr-table-wrap">
@@ -521,7 +516,7 @@ function UsersSection() {
 function PermissionsSection() {
   return (
     <>
-      <SectionHeader title="Role Permissions" desc="What each role can open." dirty={false} saving={false}>
+      <SectionHeader title="Role Permissions" desc="What each role can open.">
         <Link className="btn btn-primary btn-sm" to="/roles-permissions">Open Roles &amp; Permissions</Link>
       </SectionHeader>
       <Card>
@@ -538,151 +533,30 @@ function PermissionsSection() {
 // SECTION 8 — BRANDING
 // ══════════════════════════════════════════════════════════════════
 
-const ACCENT_COLORS = [
-  { hex: "#F4C400", label: "Default Yellow" },
-  { hex: "#F97316", label: "Warm Orange" },
-  { hex: "#22C55E", label: "Success Green" },
-  { hex: "#3B82F6", label: "Blue" },
-  { hex: "#8B5CF6", label: "Purple" },
-  { hex: "#EC4899", label: "Pink" },
-  { hex: "#1E1E1E", label: "Charcoal" },
-];
-
-function BrandingSection({ data, onSave, saving }) {
-  const [d, setD] = useState(() => ({ ...DEFAULT_SETTINGS.branding, ...data }));
-  const dirty = JSON.stringify(d) !== JSON.stringify({ ...DEFAULT_SETTINGS.branding, ...data });
+function BrandingSection({ d, setD }) {
   const set = (k) => (e) => setD((p) => ({ ...p, [k]: e.target.value }));
 
   return (
     <>
       <SectionHeader
         title="Branding"
-        desc="Customize your logo, accent color, and report styles."
-        dirty={dirty}
-        saving={saving}
-        onSave={() => onSave("branding", d)}
+        desc="The logo and name printed on invoices and receipts."
       />
 
-      <Card title="Logo & Favicon" icon="Palette">
-        <div className="yd-stg-grid">
+      <Card title="Logo" icon="Palette">
+        <div className="yd-stg-grid yd-stg-grid-1">
           <Field label="Logo URL" hint="A direct link to the image file; share links are converted">
             <input className="yd-input" type="url" value={d.logoUrl} onChange={set("logoUrl")} placeholder="https://cdn.example.com/logo.png" />
-          </Field>
-          <Field label="Favicon URL" hint="Browser tab icon">
-            <input className="yd-input" type="url" value={d.faviconUrl} onChange={set("faviconUrl")} placeholder="https://cdn.example.com/favicon.ico" />
           </Field>
         </div>
         <LogoPreview url={d.logoUrl} />
       </Card>
 
-      <Card title="Accent Color" icon="Palette">
-        <div className="yd-stg-info-banner" style={{ marginBottom: 14 }}>
-          <Icons.Info />
-          <span>Accent color is applied to buttons, highlights, and report headings. Full theme customization will be in a future update.</span>
-        </div>
-        <label className="yd-stg-label" style={{ display: "block", marginBottom: 10 }}>Choose accent color</label>
-        <div className="yd-color-swatch">
-          {ACCENT_COLORS.map(({ hex, label }) => (
-            <button
-              key={hex}
-              type="button"
-              className={`yd-color-chip${d.accentColor === hex ? " selected" : ""}`}
-              style={{ background: hex }}
-              title={label}
-              onClick={() => setD((p) => ({ ...p, accentColor: hex }))}
-            />
-          ))}
-        </div>
-      </Card>
-
       <Card title="Report Text" icon="Settings">
         <div className="yd-stg-grid yd-stg-grid-1">
-          <Field label="Report Header" hint="Appears at the top of PDF reports and invoices">
+          <Field label="Report Header" hint="The name at the top of invoices and receipts. Leave blank to use the school name.">
             <input className="yd-input" value={d.reportHeader} onChange={set("reportHeader")} placeholder="e.g. Sunshine Preschool" />
           </Field>
-          <Field label="School Motto" hint="Displayed below header on formal documents">
-            <input className="yd-input" value={d.motto} onChange={set("motto")} placeholder="Where Little Minds Grow" />
-          </Field>
-          <Field label="Report Footer" hint="Appears at the bottom of each invoice">
-            <textarea
-              className="yd-input"
-              value={d.reportFooter}
-              onChange={set("reportFooter")}
-              rows={2}
-              style={{ resize: "vertical" }}
-              placeholder="Thank you for trusting us with your child's education."
-            />
-          </Field>
-        </div>
-      </Card>
-    </>
-  );
-}
-
-// ══════════════════════════════════════════════════════════════════
-// SECTION 9 — NOTIFICATIONS
-// ══════════════════════════════════════════════════════════════════
-
-const NOTIF_EVENTS = [
-  { id: "attendance",    label: "Attendance Marked",       sub: "When a student is checked in or out" },
-  { id: "pickup",        label: "Pickup Notification",     sub: "When a student is picked up" },
-  { id: "lowAttendance", label: "Low Attendance Alert",    sub: `When attendance drops below threshold` },
-];
-
-const CHANNELS = [
-  { id: "Email",     label: "Email" },
-  { id: "Whatsapp",  label: "WhatsApp" },
-  { id: "Sms",       label: "SMS" },
-];
-
-function NotifSection({ data, onSave, saving }) {
-  const [d, setD] = useState(() => ({ ...DEFAULT_SETTINGS.notifications, ...data }));
-  const dirty = JSON.stringify(d) !== JSON.stringify({ ...DEFAULT_SETTINGS.notifications, ...data });
-  const key = (event, ch) => `${event}${ch}`;
-  const toggle = (k) => (v) => setD((p) => ({ ...p, [k]: String(v) }));
-
-  return (
-    <>
-      <SectionHeader
-        title="Notification Settings"
-        desc="Choose which events trigger notifications and through which channels."
-        dirty={dirty}
-        saving={saving}
-        onSave={() => onSave("notifications", d)}
-      />
-
-      <div className="yd-stg-info-banner">
-        <Icons.Info />
-        <span>Channel delivery requires backend configuration of SMS/WhatsApp provider. Email uses the configured SMTP server.</span>
-      </div>
-
-      <Card>
-        <div className="yd-notif-matrix">
-          {/* Header row */}
-          <div className="yd-notif-matrix-hd" style={{ textAlign: "left" }}>Event</div>
-          {CHANNELS.map((ch) => (
-            <div key={ch.id} className="yd-notif-matrix-hd">{ch.label}</div>
-          ))}
-
-          {/* Event rows */}
-          {NOTIF_EVENTS.map((ev) => (
-            <>
-              <div key={ev.id + "_label"} className="yd-notif-event">
-                <div>
-                  <div style={{ fontWeight: 500, color: "var(--yd-text)" }}>{ev.label}</div>
-                  <div style={{ fontSize: 11, color: "var(--yd-text-muted)", marginTop: 1 }}>{ev.sub}</div>
-                </div>
-              </div>
-              {CHANNELS.map((ch) => (
-                <div key={ev.id + ch.id} className="yd-notif-cell">
-                  <Toggle
-                    checked={toBool(d[key(ev.id, ch.id)])}
-                    onChange={toggle(key(ev.id, ch.id))}
-                  />
-                </div>
-              ))}
-            </>
-          ))}
         </div>
       </Card>
     </>
@@ -694,31 +568,22 @@ function NotifSection({ data, onSave, saving }) {
 // ══════════════════════════════════════════════════════════════════
 
 const PARENT_TOGGLES = [
-  { key: "showAttendance",     label: "Attendance History",    sub: "Parents can view their child's daily attendance record" },
-  { key: "showFoodMenu",       label: "Food Menu",             sub: "Display today's and weekly food menu" },
-  { key: "showNapLog",         label: "Nap Log",               sub: "Show nap times and durations for the day" },
-  { key: "showSiblingInfo",    label: "Sibling Information",   sub: "Show enrolled siblings on the parent portal" },
-  { key: "allowCheckinSelfie", label: "Check-In Selfie",       sub: "Require parent selfie photo during check-in" },
-  { key: "showPickupHistory",  label: "Pickup History",        sub: "Show pickup log with timestamps and authorizer" },
-  { key: "parentNotifications","label": "Push Notifications",  sub: "Enable real-time push notifications for parents" },
+  { key: "showAttendance", label: "Attendance", sub: "The attendance page, and arrivals and absences on Home. Check-in and check-out alerts are still sent." },
+  { key: "showFoodMenu",   label: "Food menu",  sub: "The menu page, and menu updates on Home. What their child ate is still shown." },
+  { key: "showNapLog",     label: "Nap log",    sub: "The nap page, naps on Home, and nap alerts." },
 ];
 
-function ParentSection({ data, onSave, saving }) {
-  const [d, setD] = useState(() => ({ ...DEFAULT_SETTINGS.parent, ...data }));
-  const dirty = JSON.stringify(d) !== JSON.stringify({ ...DEFAULT_SETTINGS.parent, ...data });
+function ParentSection({ d, setD }) {
   const toggle = (k) => (v) => setD((p) => ({ ...p, [k]: String(v) }));
 
   return (
     <>
       <SectionHeader
-        title="Parent App Controls"
-        desc="Manage what parents can see and do through the parent portal."
-        dirty={dirty}
-        saving={saving}
-        onSave={() => onSave("parent", d)}
+        title="Parent App"
+        desc="Choose which records parents can see in their app."
       />
 
-      <Card title="Visibility & Permissions" icon="Smartphone">
+      <Card title="What parents see" icon="Smartphone">
         {PARENT_TOGGLES.map(({ key: k, label, sub }) => (
           <ToggleRow
             key={k}
@@ -745,7 +610,7 @@ function ParentSection({ data, onSave, saving }) {
 
 const LANGUAGE_MANAGERS = ["admin", "center_admin", "center_owner"];
 
-function LanguagesSection({ role }) {
+function LanguagesSection({ role, onDirty }) {
   const { show: toast } = useToast();
   const canEdit = isBypassRole(role) || LANGUAGE_MANAGERS.includes(role);
   const [all,     setAll]     = useState(null);   // [{ code, name, nativeName }]
@@ -762,6 +627,7 @@ function LanguagesSection({ role }) {
   }, [canEdit]);
 
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
+  useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
 
   function toggle(code, on) {
     setDraft(d => {
@@ -787,9 +653,6 @@ function LanguagesSection({ role }) {
       <SectionHeader
         title="Languages"
         desc="Choose the languages parents and staff can use the app in. Each person picks their own from their profile."
-        dirty={dirty}
-        saving={saving}
-        onSave={canEdit && draft ? save : undefined}
       />
 
       {!canEdit ? (
@@ -834,6 +697,7 @@ function LanguagesSection({ role }) {
               Translation is rolling out screen by screen. Screens not yet translated stay in English.
             </p>
           </Card>
+          {dirty && <SaveBar saving={saving} onSave={save} onDiscard={() => setDraft(saved)} />}
         </>
       )}
     </>
@@ -970,104 +834,200 @@ function LogoPreview({ url, fallbackLetter = "S" }) {
   );
 }
 
+// PUT /api/settings/:section accepts these roles (plus the bypass roles) and
+// refuses everyone else, so the form is read-only for everyone else.
+const SETTINGS_EDITORS = ["admin"];
+
+const FORM_SECTIONS = {
+  school:        SchoolSection,
+  attendance:    AttendanceSection,
+  care:          CareSection,
+  branding:      BrandingSection,
+  parent:        ParentSection,
+};
+
 export default function Settings() {
-  const { role, devRole, isDeveloper, canDo } = useAuth();
+  const { role, devRole, isDeveloper } = useAuth();
   const { show: toast } = useToast();
+  const [params, setParams] = useSearchParams();
 
   const effectiveRole = devRole || role;
-  // Allow edit if bypass role OR if the role matrix grants settings.edit
-  const isFullAccess  = isBypassRole(effectiveRole) || isDeveloper || canDo("settings", "edit");
+  const canEdit = isBypassRole(effectiveRole) || SETTINGS_EDITORS.includes(effectiveRole);
 
-  const [activeId,  setActiveId]  = useState("school");
+  // The section is in the address, so a refresh or a shared link keeps it.
+  const wanted   = params.get("section");
+  const activeId = SECTIONS.some((sec) => sec.id === wanted) ? wanted : "school";
+
   const [settings,  setSettings]  = useState(null);   // null = loading
+  const [loadError, setLoadError] = useState(false);
+  const [drafts,    setDrafts]    = useState({});     // section -> edited values, kept across sections
+  const [checked,   setChecked]   = useState({});     // sections whose errors are showing
   const [saving,    setSaving]    = useState(false);
+  const [langDirty, setLangDirty] = useState(false);
+  const [langOpened, setLangOpened] = useState(activeId === "languages");
+  const paneRef = useRef(null);
+  const navRef  = useRef(null);
 
-  // Load all settings on mount
-  useEffect(() => {
-    settingsService.getAll().then(setSettings);
+  // A failed load must not fall back to defaults here: they would look like
+  // the school's own details, and saving would write them over the real ones.
+  const fetchSettings = useCallback(() => {
+    settingsService.load().then(setSettings).catch(() => setLoadError(true));
   }, []);
+  useEffect(() => { fetchSettings(); }, [fetchSettings]);
 
-  // Save a single section
-  const handleSave = useCallback(async (section, data) => {
+  const baseOf  = (id) => ({ ...DEFAULT_SETTINGS[id], ...settings?.[id] });
+  const isDirty = (id) => id === "languages"
+    ? langDirty
+    : Boolean(drafts[id]) && changedKeys(baseOf(id), drafts[id]).length > 0;
+  const anyDirty = SECTIONS.some((sec) => isDirty(sec.id));
+
+  useEffect(() => {
+    if (!anyDirty) return;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [anyDirty]);
+
+  // On a phone the sections are a sideways strip: keep the open one in view,
+  // and start each section at its top.
+  useEffect(() => {
+    const list = navRef.current;
+    const btn  = list?.querySelector("[aria-current]");
+    if (btn) list.scrollLeft = btn.offsetLeft - (list.clientWidth - btn.offsetWidth) / 2;
+    const scroller = paneRef.current?.closest(".yd-scroll-area");
+    if (scroller) scroller.scrollTop = 0;
+  }, [activeId]);
+
+  const openSection = (id) => {
+    if (id === "languages") setLangOpened(true);
+    setParams(id === "school" ? {} : { section: id }, { replace: true });
+  };
+
+  const discard = (id) => {
+    setDrafts((prev) => ({ ...prev, [id]: undefined }));
+    setChecked((prev) => ({ ...prev, [id]: false }));
+  };
+
+  const save = async (id) => {
+    const data = normaliseSection(id, drafts[id]);
+    if (Object.keys(validateSection(id, data)).length > 0) {
+      setChecked((prev) => ({ ...prev, [id]: true }));
+      requestAnimationFrame(() => paneRef.current?.querySelector("[aria-invalid]")?.focus());
+      return;
+    }
     setSaving(true);
     try {
-      await settingsService.save(section, data);
-      setSettings((prev) => ({ ...prev, [section]: data }));
-      toast("Settings saved successfully", "success");
+      await settingsService.save(id, data);
+      setSettings((prev) => ({ ...prev, [id]: data }));
+      discard(id);
+      toast("Settings saved", "success");
     } catch (err) {
-      toast(err.message || "Failed to save — check backend connectivity", "error");
+      toast(err.response?.data?.error || "Could not save. Check your connection and try again.", "error");
     }
     setSaving(false);
-  }, [toast]);
+  };
 
-  // Render the active section component
-  const renderSection = () => {
-    if (!settings) return <SettingsSkeleton />;
-    const props = { data: settings[activeId] || {}, onSave: handleSave, saving, isBypass: isFullAccess };
-    switch (activeId) {
-      case "school":        return <SchoolSection      {...props} />;
-      case "academic":      return <AcademicSection    {...props} />;
-      case "attendance":    return <AttendanceSection  {...props} />;
-      case "users":         return <UsersSection       isBypass={isFullAccess} />;
-      case "permissions":   return <PermissionsSection isBypass={isFullAccess} />;
-      case "branding":      return <BrandingSection    {...props} />;
-      case "notifications": return <NotifSection       {...props} />;
-      case "parent":        return <ParentSection      {...props} />;
-      case "languages":     return <LanguagesSection   role={effectiveRole} />;
-      case "gate_config":   return <GateConfigSection />;
-      case "about":         return <AboutSection />;
-      default:              return null;
+  const renderForm = () => {
+    if (loadError) {
+      return (
+        <div className="yd-stg-card yd-stg-load-error" role="alert">
+          <p>Could not load your settings. Check your connection and try again.</p>
+          <Button variant="primary" size="sm" onClick={() => { setLoadError(false); fetchSettings(); }}>Try again</Button>
+        </div>
+      );
     }
+    if (!settings) return <SettingsSkeleton />;
+
+    const Section = FORM_SECTIONS[activeId];
+    const d = drafts[activeId] ?? baseOf(activeId);
+    const setD = (update) => setDrafts((prev) => ({
+      ...prev, [activeId]: update(prev[activeId] ?? baseOf(activeId)),
+    }));
+    const errors = checked[activeId] ? validateSection(activeId, normaliseSection(activeId, d)) : {};
+    return (
+      <>
+        {!canEdit && (
+          <div className="yd-stg-info-banner">
+            <Icons.Info />
+            <span>You can view these settings. Only a school admin can change them.</span>
+          </div>
+        )}
+        <fieldset className="yd-stg-fieldset" disabled={!canEdit || saving}>
+          <Section
+            d={d}
+            setD={setD}
+            errors={errors}
+            branding={drafts.branding ?? baseOf("branding")}
+          />
+        </fieldset>
+        {isDirty(activeId) && (
+          <SaveBar
+            saving={saving}
+            invalid={Object.keys(errors).length > 0}
+            onSave={() => save(activeId)}
+            onDiscard={() => discard(activeId)}
+          />
+        )}
+      </>
+    );
   };
 
   return (
     <div className="yd-stg-shell">
 
-      {/* ── Left sidebar nav ─────────────────────────────────────── */}
-      <nav className="yd-stg-nav">
+      {/* ── Section list ─────────────────────────────────────────── */}
+      <nav className="yd-stg-nav" aria-label="Settings sections">
         <div className="yd-stg-nav-hd">
-          <div className="yd-stg-nav-title">Settings</div>
-          <div className="yd-stg-nav-sub" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            System configuration
-            {isDeveloper && (
-              <span style={{
-                fontSize: 9, padding: "1px 6px", borderRadius: 10, fontWeight: 700,
-                textTransform: "uppercase", letterSpacing: "0.05em",
-                background: currentEnvMeta.bg, color: currentEnvMeta.color,
-                border: `1px solid ${currentEnvMeta.border}`,
-              }}>
-                {currentEnvMeta.label}
-              </span>
-            )}
-          </div>
+          <h1 className="yd-stg-nav-title">Settings</h1>
+          {isDeveloper && (
+            <span
+              className="yd-stg-env"
+              style={{ background: currentEnvMeta.bg, color: currentEnvMeta.color, borderColor: currentEnvMeta.border }}
+            >
+              {currentEnvMeta.label}
+            </span>
+          )}
         </div>
 
-        <div className="yd-stg-nav-list">
-          {SECTIONS.filter((sec) => !sec.developerOnly || isDeveloper).map((sec, idx) => {
-            const I = Icons[sec.icon];
-            // Separator before User Management group
-            const needsSep = idx === 5;
-            return (
-              <div key={sec.id} style={{ display: "contents" }}>
-                {needsSep && <div className="yd-stg-nav-sep" />}
-                <button
-                  className={`yd-stg-nav-btn${activeId === sec.id ? " active" : ""}`}
-                  onClick={() => setActiveId(sec.id)}
-                >
-                  <span className="yd-stg-nav-icon">{I && <I />}</span>
-                  {sec.label}
-                </button>
-              </div>
-            );
-          })}
+        <div className="yd-stg-nav-list" ref={navRef}>
+          {SECTION_GROUPS.map((group) => (
+            <div key={group.label} className="yd-stg-nav-group">
+              <div className="yd-stg-nav-group-label">{group.label}</div>
+              {group.ids.map((id) => {
+                const sec = SECTIONS.find((x) => x.id === id);
+                const I = Icons[sec.icon];
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`yd-stg-nav-btn${activeId === id ? " active" : ""}`}
+                    aria-current={activeId === id ? "page" : undefined}
+                    onClick={() => openSection(id)}
+                  >
+                    <span className="yd-stg-nav-icon"><I /></span>
+                    {sec.label}
+                    {isDirty(id) && <span className="yd-stg-nav-dot" role="img" aria-label="Unsaved changes" />}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </nav>
 
-      {/* ── Right content pane ───────────────────────────────────── */}
-      <div className="yd-stg-content">
-        <div className="yd-stg-inner">
-          {renderSection()}
-        </div>
+      {/* ── Section content ──────────────────────────────────────── */}
+      <div className="yd-stg-content" ref={paneRef}>
+        {FORM_SECTIONS[activeId] && renderForm()}
+        {activeId === "users"       && <UsersSection />}
+        {activeId === "permissions" && <PermissionsSection />}
+        {activeId === "gate_config" && <GateConfigSection />}
+        {activeId === "about"       && <AboutSection />}
+        {/* Holds its own draft, so it stays mounted once opened. */}
+        {(langOpened || activeId === "languages") && (
+          <div hidden={activeId !== "languages"}>
+            <LanguagesSection role={effectiveRole} onDirty={setLangDirty} />
+          </div>
+        )}
       </div>
 
     </div>

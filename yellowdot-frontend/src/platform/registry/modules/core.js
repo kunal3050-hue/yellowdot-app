@@ -29,10 +29,24 @@ export const authModule = defineModule({
     // session but no permission key — ProtectedRoute sends people there.
     { path: "/privacy",            public: true },
     { path: "/terms",              public: true },
+    // A job opening's apply page (Staff Hiring): the link schools share.
+    { path: "/jobs/:openingId",    public: true },
+    // Sign-in for the sample school shown to prospects (private password).
+    { path: "/demo",               public: true },
     { path: "/accept-terms",       public: true },
     { path: "/unauthorized",       public: true },
     { path: "/select-center",      public: true },
     { path: "/impersonate",        public: true },
+    // Franchise head office: a login with no school and no permission keys.
+    // FranchiseRoute guards these by role, and /api/franchise-hq by login type.
+    { path: "/franchise-hq",            public: true },
+    { path: "/franchise-hq/franchises", public: true },
+    { path: "/franchise-hq/royalty",    public: true },
+    { path: "/franchise-hq/audits",     public: true },
+    { path: "/franchise-hq/audits/:id", public: true },
+    { path: "/franchise-hq/curriculum", public: true },
+    { path: "/franchise-hq/enquiries",  public: true },
+    { path: "/franchise-hq/enquiries/:id", public: true },
     // RootRedirect — resolves the post-login landing page. Becomes /dashboard
     // for every non-parent role in §12 Phase 8 (frozen decision Q3).
     { path: "/",                   public: true },
@@ -63,7 +77,7 @@ export const dashboardModule = defineModule({
       // the sidebarConfig.js entry, and Dashboard.jsx's own docblock already
       // calls this page "insights only."
       path: "/dashboard", routeKey: "dashboard", label: "Insights", icon: "TrendingUp",
-      nav: [{ category: "overview", order: 15 }],
+      nav: [{ category: "overview", order: 35 }],
     },
     {
       // §7 — Care. C2, Care experience review (2026-07-31): given a real
@@ -130,6 +144,54 @@ export const reportCenterModule = defineModule({
   ],
 });
 
+/**
+ * Multi-branch Dashboard — every centre an owner runs, side by side. Each
+ * centre is its own school; other centres appear only through a centre group
+ * the platform made (centreGroups). Read-only, owners only, desktop only: no
+ * `surfaces.care`, and the page asks for a computer on a phone-sized screen.
+ */
+export const multiBranchModule = defineModule({
+  id: "multi_branch",
+  label: "Multi-branch Dashboard",
+  icon: "Network",
+  category: "overview",
+  capability: "multi_branch.view",
+  actions: ["view", "export"],
+  desktopOnly: true,
+  keywords: ["branches", "branch", "centres", "centers", "multi-branch", "multi branch", "compare centres", "all schools", "group", "chain", "franchise", "owner dashboard"],
+  routes: [
+    {
+      path: "/multi-branch", routeKey: "multi-branch", label: "Multi-branch Dashboard", icon: "Network",
+      nav: [{ category: "overview", order: 45 }],
+      grid: { section: "dashboard", label: "Multi-branch Dashboard", icon: "Network",
+              description: "Every centre you run side by side: children, attendance, fees, profit, admissions and staff." },
+    },
+  ],
+});
+
+/**
+ * My Franchise — a franchise owner's side of Franchise Management: agreement,
+ * renewal and royalty statements, read-only. Head office has its own login and
+ * pages (/franchise-hq), which no school role can open.
+ */
+export const myFranchiseModule = defineModule({
+  id: "my_franchise",
+  label: "My Franchise",
+  icon: "Building2",
+  category: "overview",
+  capability: "my_franchise.view",
+  actions: ["view"],
+  keywords: ["franchise", "royalty", "head office", "agreement", "renewal", "statement"],
+  routes: [
+    {
+      path: "/my-franchise", routeKey: "my-franchise", label: "My Franchise", icon: "Building2",
+      nav: [{ category: "overview", order: 46 }],
+      grid: { section: "dashboard", label: "My Franchise", icon: "Building2",
+              description: "Your franchise agreement, renewal date and royalty statements from head office." },
+    },
+  ],
+});
+
 export const profileModule = defineModule({
   id: "profile",
   label: "Profile",
@@ -143,6 +205,8 @@ export const profileModule = defineModule({
     { path: "/profile", routeKey: "profile" },
     // The signed-in person's own alerts. Reached from the bell, not the sidebar.
     { path: "/notifications", routeKey: "profile", label: "Notifications" },
+    // The visitors who came to see me, reached from the visitor alerts and the profile menu.
+    { path: "/my-visitors", routeKey: "profile", label: "My Visitors" },
   ],
 });
 
@@ -167,5 +231,5 @@ export const settingsModule = defineModule({
 });
 
 export default [
-  authModule, dashboardModule, reportCenterModule, profileModule, settingsModule,
+  authModule, dashboardModule, reportCenterModule, multiBranchModule, myFranchiseModule, profileModule, settingsModule,
 ];

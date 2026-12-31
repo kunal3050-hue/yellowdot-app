@@ -201,8 +201,8 @@ test("a thrown run is swallowed by tick, so the schedule survives it", () => wit
     // If this rejected, the setInterval callback would reject unhandled and
     // the school would never be billed again until someone restarted the
     // container — the failure mode worth guarding.
-    const outcome = await scheduler.tick();
-    assert.equal(outcome, null, "tick reports nothing happened rather than throwing");
+    const runs = await scheduler.tick({ asOf: "2026-06-05" });
+    assert.deepEqual(runs, [], "tick reports nothing happened rather than throwing");
   } finally {
     billing.generateForPeriod = real;
   }

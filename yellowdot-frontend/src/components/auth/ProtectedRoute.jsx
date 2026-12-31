@@ -66,6 +66,13 @@ export default function ProtectedRoute({ children, routeKey, feature }) {
     return <Navigate to="/accept-terms" state={{ from: location }} replace />;
   }
 
+  // ── 1e. Franchise head office ────────────────────────────────────────
+  // A login with no school: no school screen is for them, whatever its key.
+  // The agreement step is the one shared page, and only while it is owed.
+  if (role === "franchise_hq" && !policyAcceptanceRequired) {
+    return <Navigate to="/franchise-hq" replace />;
+  }
+
   // ── 2. Bypass roles (developer / super_admin) ────────────────────────
   // These roles NEVER get blocked — skip every remaining check.
   if (isBypassRole(role)) {

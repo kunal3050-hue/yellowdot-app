@@ -10,6 +10,7 @@
  */
 
 import { api } from "../../../services/authService";
+import { saveBlob } from "../../../services/studentDocumentService";
 
 export async function getParentProfile() {
   const { data } = await api.get("/api/parent/me");
@@ -322,6 +323,59 @@ export async function getExtraHours(studentId) {
 export async function getTransport(studentId) {
   const { data } = await api.get("/api/parent/transport", { params: studentId ? { studentId } : {} });
   return data;
+}
+
+// ── Vaccination & growth ────────────────────────────────────────────
+/** { today, child: { dob, sex }, vaccines: [{ code, name, group, optional, dueDate, status, record }], counts,
+ *    growth: { points: [{ date, heightCm, weightKg, bmi, ageMonths }], bands: { weight, height } | null } } */
+export async function getHealth(studentId) {
+  const { data } = await api.get("/api/parent/health", { params: studentId ? { studentId } : {} });
+  return data;
+}
+/** Mark a dose given: { code, givenOn, note, photo } — the school then verifies it. */
+export async function reportVaccine(studentId, body) {
+  const { data } = await api.post("/api/parent/health/doses", { studentId, ...body });
+  return data.record;
+}
+/** Several doses from the card at once: [{ code, givenOn }] → { saved, skipped }. The school checks them. */
+export async function addVaccineCard(studentId, doses, skipped = []) {
+  const { data } = await api.post("/api/parent/health/card", { studentId, doses, skipped });
+  return data;
+}
+/** Choose not to give an optional dose; its reminders stop. */
+export async function skipVaccine(studentId, code, reason) {
+  const { data } = await api.post(`/api/parent/health/doses/${encodeURIComponent(code)}/skip`, { studentId, reason });
+  return data.record;
+}
+/** Take back their own report or skip, until the school verifies it. */
+export async function withdrawVaccine(studentId, code) {
+  const { data } = await api.delete(`/api/parent/health/doses/${encodeURIComponent(code)}`, { params: { studentId } });
+  return data;
+}
+
+// ── Home activities ─────────────────────────────────────────────────
+/** { today, week, prevWeek, nextWeek, className, activities: [{ id, title, …, files, response | null }] } */
+export async function getHomeActivities(studentId, week) {
+  const { data } = await api.get("/api/parent/home-activities", { params: { studentId, ...(week ? { week } : {}) } });
+  return data;
+}
+/** { note, photo } — photo undefined keeps the one there, "" removes it. */
+export async function markHomeActivity(studentId, id, body) {
+  const { data } = await api.post(`/api/parent/home-activities/${encodeURIComponent(id)}/done`, { studentId, ...body });
+  return data.response;
+}
+export async function undoHomeActivity(studentId, id) {
+  await api.delete(`/api/parent/home-activities/${encodeURIComponent(id)}/done`, { params: { studentId } });
+}
+export async function getHomeActivityPhoto(studentId, id) {
+  const { data } = await api.get(`/api/parent/home-activities/${encodeURIComponent(id)}/photo`, { params: { studentId } });
+  return data.photo;
+}
+/** Worksheets are private, so one is fetched with the parent's own sign-in and then saved. */
+export async function openHomeActivityFile(studentId, id, file) {
+  const { data } = await api.get(`/api/parent/home-activities/${encodeURIComponent(id)}/files/${encodeURIComponent(file.id)}`,
+    { params: { studentId }, responseType: "blob", timeout: 120_000 });
+  saveBlob(data, file.fileName);
 }
 
 // ── School store ────────────────────────────────────────────────────

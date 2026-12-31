@@ -61,10 +61,21 @@ export const RANGE_PRESETS = [
   { id: "90",    label: "Last 90 days" },
 ];
 
+/** Day-level presets, for logs read one day at a time (the gate register). */
+export const DAY_PRESETS = [
+  { id: "today",     label: "Today" },
+  { id: "yesterday", label: "Yesterday" },
+  { id: "7",         label: "Last 7 days" },
+  { id: "month",     label: "This month" },
+];
+
 /** { from, to } for a preset, in the school's calendar. */
 export function rangeFor(id, today = schoolToday()) {
   const [y, m] = today.split("-").map(Number);
   if (id === "last") return { from: iso(new Date(Date.UTC(y, m - 2, 1))), to: iso(new Date(Date.UTC(y, m - 1, 0))) };
+  if (id === "today") return { from: today, to: today };
+  if (id === "yesterday") return { from: addDays(today, -1), to: addDays(today, -1) };
+  if (id === "7") return { from: addDays(today, -6), to: today };
   if (id === "30") return { from: addDays(today, -29), to: today };
   if (id === "90") return { from: addDays(today, -89), to: today };
   return { from: `${today.slice(0, 7)}-01`, to: today };

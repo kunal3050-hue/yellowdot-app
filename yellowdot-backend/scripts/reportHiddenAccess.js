@@ -23,7 +23,7 @@ const SCHOOL  = iSchool > -1 ? process.argv[iSchool + 1] : "";
 
 (async () => {
   const snap = await db.collection("roles").get();
-  const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+  const docs = snap.docs.map(d => ({ ...d.data(), docId: d.id, id: roleSvc.roleIdOf(d.id, d.data()) }))
     .filter(r => r.isSystem && roleSvc.STATIC_ROLE_PERMS[r.id] && (!SCHOOL || r.schoolId === SCHOOL))
     .filter(r => !(roleSvc.STATIC_ROLE_PERMS[r.id] || []).includes("*"))
     .sort((a, b) => `${a.schoolId}${a.id}`.localeCompare(`${b.schoolId}${b.id}`));

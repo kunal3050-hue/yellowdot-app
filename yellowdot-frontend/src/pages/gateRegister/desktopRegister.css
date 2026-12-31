@@ -1,0 +1,120 @@
+/* The Gate Register on a desktop or tablet — see DesktopRegister.jsx */
+
+.gd {
+  --gd-in-bg: #DCFCE7; --gd-in-bg-hover: #BBF7D0; --gd-in: #166534;
+  --gd-wait: #B45309; --gd-bad: #B91C1C; --gd-ready: #15803D;
+  max-width: 1400px; margin: 0 auto; padding-bottom: 150px; /* room for the last row's menu */
+  color: var(--yd-text);
+}
+.dark .gd {
+  --gd-in-bg: rgba(34, 197, 94, 0.16); --gd-in-bg-hover: rgba(34, 197, 94, 0.26); --gd-in: #86EFAC;
+  --gd-wait: #FBBF24; --gd-bad: #FCA5A5;
+}
+.gd .yd-ph { flex-wrap: wrap; }
+.gd .yd-ph-sub { color: var(--yd-text-soft); font-size: 13px; }
+
+/* ── The day's numbers, which are also the filters ────────────────────── */
+.gd-stats {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px; margin-bottom: 12px;
+  border: 1px solid var(--yd-border); border-radius: var(--yd-radius-card); background: var(--yd-surface);
+}
+.gd-stat {
+  display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 12px 14px;
+  border: none; border-radius: 14px; background: none; color: var(--yd-text-soft);
+  font: 600 13px/1.25 var(--yd-font); text-align: left; cursor: pointer; transition: background 0.15s ease;
+}
+.gd-stat b { font-size: 22px; font-weight: 800; line-height: 1; color: var(--yd-charcoal); font-variant-numeric: tabular-nums; }
+.gd-stat:hover { background: var(--yd-soft); }
+.gd-stat[aria-pressed="true"] { background: var(--yd-yellow-light); color: #0F172A; box-shadow: inset 0 0 0 1.5px var(--yd-yellow); }
+.gd-stat[aria-pressed="true"] b { color: #0F172A; }
+.gd-stat--PENDING_APPROVAL.gd-stat--some b { color: var(--gd-wait); }
+
+/* ── Search and class ─────────────────────────────────────────────────── */
+.gd-tools { display: flex; gap: 10px; margin-bottom: 14px; }
+.gd-search { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--yd-text-soft); }
+.gd-search > svg { position: absolute; left: 13px; pointer-events: none; }
+.gd-search input, .gd-tools select {
+  height: 42px; box-sizing: border-box; border: 1px solid var(--yd-border); border-radius: var(--yd-radius-button);
+  background: var(--yd-surface); color: var(--yd-text); font: 500 14px var(--yd-font); outline: none;
+}
+.gd-search input { width: 100%; padding: 0 42px 0 38px; }
+.gd-search input::placeholder { color: var(--yd-text-soft); opacity: 1; }
+.gd-tools select { padding: 0 12px; min-width: 150px; cursor: pointer; }
+.gd-search input:focus, .gd-tools select:focus { border-color: var(--yd-yellow); box-shadow: 0 0 0 3px var(--yd-yellow-glow); }
+.gd-search kbd {
+  position: absolute; right: 12px; padding: 1px 7px; border: 1px solid var(--yd-border); border-radius: 5px;
+  background: var(--yd-soft); font: 600 11px var(--yd-font); pointer-events: none;
+}
+.gd-search button {
+  position: absolute; right: 6px; width: 30px; height: 30px; display: grid; place-items: center;
+  border: none; border-radius: 8px; background: none; color: inherit; cursor: pointer;
+}
+.gd-search button:hover { background: var(--yd-soft); }
+.gd-count { margin: 0 0 10px; font-size: 13px; color: var(--yd-text-soft); }
+
+/* ── Children ─────────────────────────────────────────────────────────── */
+.gd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.gd-row {
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box; padding: 12px 8px 12px 14px;
+  border: 1px solid var(--yd-border); border-radius: 16px; background: var(--yd-surface);
+}
+.gd-row--open { z-index: 20; }
+.gd-ava {
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; object-fit: cover;
+  display: grid; place-items: center; font-size: 14px; font-weight: 700; color: #1E293B;
+}
+.gd-info { flex: 1; min-width: 0; }
+.gd-name { font-size: 14.5px; font-weight: 700; line-height: 1.25; color: var(--yd-charcoal); overflow-wrap: anywhere; }
+.gd-meta { margin-top: 3px; font-size: 12.5px; line-height: 1.35; color: var(--yd-text-soft); }
+.gd-note--in, .gd-note--good { color: var(--gd-in); font-weight: 600; }
+.gd-note--wait { color: var(--gd-wait); font-weight: 600; }
+.gd-note--bad  { color: var(--gd-bad); font-weight: 600; }
+
+/* Quiet by default, so that a solid button means a parent has approved. */
+.gd-act {
+  flex-shrink: 0; height: 40px; padding: 0 14px; border: 1px solid var(--yd-border-warm); border-radius: var(--yd-radius-button);
+  background: var(--yd-surface); color: var(--yd-text); font: 700 13px var(--yd-font); cursor: pointer; transition: background 0.15s ease;
+}
+.gd-act:hover { background: var(--yd-soft); }
+.gd-act--in { border-color: transparent; background: var(--gd-in-bg); color: var(--gd-in); }
+.gd-act--in:hover { background: var(--gd-in-bg-hover); }
+.gd-act--ready, .gd-act--ready:hover { border-color: transparent; background: var(--gd-ready); color: #fff; }
+.gd-busy { width: 20px; height: 20px; margin: 0 24px; flex-shrink: 0; border: 2.5px solid var(--yd-border); border-top-color: var(--yd-yellow); border-radius: 50%; animation: gd-spin 0.8s linear infinite; }
+@keyframes gd-spin { to { transform: rotate(360deg); } }
+
+.gd-more-wrap { position: relative; flex-shrink: 0; margin-left: -6px; }
+.gd-more { width: 32px; height: 40px; display: grid; place-items: center; border: none; border-radius: 10px; background: none; color: var(--yd-text-soft); cursor: pointer; }
+.gd-more:hover, .gd-more[aria-expanded="true"] { background: var(--yd-soft); color: var(--yd-text); }
+.gd-menu {
+  position: absolute; top: calc(100% + 4px); right: 0; min-width: 184px; padding: 6px;
+  border: 1px solid var(--yd-border); border-radius: 14px; background: var(--yd-surface); box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+}
+.gd-menu button { display: block; width: 100%; padding: 10px 12px; border: none; border-radius: 9px; background: none; color: var(--yd-text); font: 600 13px var(--yd-font); text-align: left; cursor: pointer; }
+.gd-menu button:hover { background: var(--yd-soft); }
+
+.gd-row--ghost .gd-ava, .gd-bar { background: var(--yd-soft); }
+.gd-bar { width: 45%; height: 12px; border-radius: 6px; }
+
+.gd-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 64px 20px; text-align: center; font-size: 14.5px; font-weight: 600; color: var(--yd-text-soft); }
+.gd-empty p { margin: 0; }
+
+/* ── Today's activity ─────────────────────────────────────────────────── */
+.gd-none { color: var(--yd-text-soft); font-size: 14px; }
+.gd-feed { margin: 0; padding: 0; list-style: none; }
+.gd-feed li { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--yd-border); font-size: 13.5px; color: var(--yd-text-soft); }
+.gd-feed li:last-child { border-bottom: none; }
+.gd-feed b { color: var(--yd-charcoal); }
+.gd-feed time { flex-shrink: 0; font-size: 12.5px; }
+
+/* ── Badge scanner ────────────────────────────────────────────────────── */
+.gd-scan { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 14px; padding: 20px; border-radius: var(--yd-radius-card); background: #111827; color: #fff; }
+.gd-scan p { margin: 0; font-size: 14px; }
+.gd-scan-close { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; display: grid; place-items: center; border: none; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer; }
+.gd-scan-view { width: 100%; max-width: 320px; min-height: 200px; border-radius: 12px; overflow: hidden; background: #000; }
+.gd-scan-msg:not(:empty) { padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; background: rgba(255, 255, 255, 0.12); }
+.gd-scan-msg--checkin { background: #15803D !important; }
+.gd-scan-msg--error   { background: #B91C1C !important; }
+
+@media (max-width: 1100px) {
+  .gd-stat { flex-direction: column; gap: 6px; }
+}

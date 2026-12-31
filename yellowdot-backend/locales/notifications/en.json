@@ -171,9 +171,9 @@
       "message": "The school withdrew the \"not given\" record: {{reason}}"
     },
     "medCancelled": {
-      "title": "💊 {{medicine}} stopped by the school",
-      "message": "No more doses will be given from this request.",
-      "message_reason": "{{reason}}"
+      "title": "💊 {{medicine}} stopped for {{name|yourChild}}",
+      "message": "The school will give no more doses from this request.",
+      "message_reason": "The school will give no more doses from this request. Reason: {{reason}}"
     },
     "ptmCreated": {
       "title": "New PTM: {{title}}",
@@ -251,6 +251,15 @@
       "message_one": "{{who}} with {{count}} other is at reception: {{purpose}}",
       "message_other": "{{who}} with {{count}} others is at reception: {{purpose}}"
     },
+    "staffVisitorRemarks": {
+      "title": "How did the visit go?",
+      "message": "{{who}} has left ({{purpose}}). Add your remarks to close the visit."
+    },
+    "staffVisitorRemarksReminder": {
+      "title_one": "1 visit needs your remarks",
+      "title_other": "{{count}} visits need your remarks",
+      "message": "Add what came of it to close: {{names}}"
+    },
     "staffEnquiryFollowUps": {
       "title_one": "1 enquiry to follow up today",
       "title_other": "{{count}} enquiries to follow up today",
@@ -324,6 +333,59 @@
       "title_other": "{{count}} checklists are not done",
       "message": "{{lists}}."
     },
+    "staffJobApplication": {
+      "title": "New application: {{job}}",
+      "message": "{{name}} has applied."
+    },
+    "staffInterviewSet": {
+      "title": "Interview on {{date}} at {{time}}",
+      "message": "You are interviewing {{name}} for {{job}}.",
+      "message_place": "You are interviewing {{name}} for {{job}}. Place: {{place}}."
+    },
+    "staffInterviewToday": {
+      "title": "Interview today at {{time}}",
+      "message": "{{name}}, for {{job}}.",
+      "message_place": "{{name}}, for {{job}}. Place: {{place}}."
+    },
+    "staffTrainingSentIn": {
+      "title": "Training to check: {{name}}",
+      "message": "{{name}} sent in {{training}}. Check it so it counts."
+    },
+    "staffTrainingConfirmed": {
+      "title": "Training confirmed",
+      "message": "{{training}} is on your record."
+    },
+    "staffTrainingSentBack": {
+      "title": "Please check: {{training}}",
+      "message": "The office sent it back: {{reason}}"
+    },
+    "staffTrainingExpiring": {
+      "title": "Renew soon: {{training}}",
+      "message": "It runs out on {{date}}."
+    },
+    "staffTrainingExpired": {
+      "title": "Expired: {{training}}",
+      "message": "It ran out on {{date}}. Please renew it."
+    },
+    "staffTrainingInvited": {
+      "title": "Training: {{training}}",
+      "message": "On {{date}} at {{time}}.",
+      "message_place": "On {{date}} at {{time}}. Place: {{place}}."
+    },
+    "staffTrainingTomorrow": {
+      "title": "Training tomorrow: {{training}}",
+      "message": "{{date}} at {{time}}.",
+      "message_place": "{{date}} at {{time}}. Place: {{place}}."
+    },
+    "staffTrainingCancelled": {
+      "title": "Training cancelled: {{training}}",
+      "message": "The session on {{date}} at {{time}} will not be held.",
+      "message_place": "The session on {{date}} at {{time}} ({{place}}) will not be held."
+    },
+    "staffTrainingWeekly": {
+      "title": "Staff training this week",
+      "message": "Missing or expired: {{lacking}}. Expiring soon: {{expiring}}."
+    },
     "transportBoarded": {
       "title": "🚌 {{name}} is on the van",
       "message": "{{name}} got on the van at {{stop}} at {{time}}."
@@ -349,6 +411,74 @@
       "message_one": "{{parent|aParent}} ordered 1 item ({{items}}), {{total}}. They will pay at the office.",
       "message_other": "{{parent|aParent}} ordered {{count}} items ({{items}}), {{total}}. They will pay at the office."
     },
+    "vaccineSoon": {
+      "title_one": "💉 {{vaccines}} due soon for {{name}}",
+      "title_other": "💉 {{count}} vaccines due soon for {{name}}",
+      "message": "Due on {{dueDate}}: {{vaccines}}. Tap to mark it done after the visit."
+    },
+    "vaccineDue": {
+      "title_one": "💉 {{vaccines}} is due for {{name}}",
+      "title_other": "💉 {{count}} vaccines are due for {{name}}",
+      "message": "{{vaccines}}. Once given, mark it done and add a photo of the card."
+    },
+    "vaccineOverdue": {
+      "title_one": "💉 {{vaccines}} is overdue for {{name}}",
+      "title_other": "💉 {{count}} vaccines are overdue for {{name}}",
+      "message": "{{vaccines}}. If already given, mark it done so the school can update the record."
+    },
+    "vaccineReturned": {
+      "title": "💉 Please check {{vaccine}} for {{name}}",
+      "message": "The school could not confirm it: {{reason}}"
+    },
+    "vaccineCardAsk": {
+      "title": "💉 Please add {{name}}'s vaccination card",
+      "message": "Open Vaccines & growth and tick the doses on the card. It takes about a minute."
+    },
+    "staffFranchiseAudit": {
+      "title": "New audit from head office",
+      "message_one": "You scored {{score}}%. There is 1 thing to fix. Open My Franchise to see it.",
+      "message_other": "You scored {{score}}%. There are {{count}} things to fix. Open My Franchise to see them.",
+      "message_clear": "You scored {{score}}%. There is nothing to fix."
+    },
+    "staffFranchiseFixReturned": {
+      "title": "Head office sent a fix back",
+      "message": "“{{title}}” still needs work. Please fix it by {{dueDate}}."
+    },
+    "staffFranchisePlanSent": {
+      "title": "New from head office",
+      "message": "“{{title}}” has arrived. Open Lesson Plans on a computer to use it.",
+      "message_untitled": "A new plan has arrived. Open Lesson Plans on a computer to use it."
+    },
+    "staffReelIdeaEvent": {
+      "title": "Make a reel of {{title}}",
+      "message_one": "1 photo is ready in Child Journey, with parents' consent. Tap to make a reel in a minute.",
+      "message_other": "{{count}} photos are ready in Child Journey, with parents' consent. Tap to make a reel in a minute."
+    },
+    "staffReelIdeaWeek": {
+      "title": "This week would make a lovely reel",
+      "message_one": "1 photo from this week is ready, with parents' consent. Tap to make a reel.",
+      "message_other": "{{count}} photos and videos from this week are ready, with parents' consent. Tap to make a reel."
+    },
+    "homeActivitiesSent": {
+      "title_one": "🏡 A new home activity for {{name}}",
+      "title_other": "🏡 {{count}} home activities for {{name}}",
+      "message": "Simple things to try together at home this week. Tap to see them."
+    },
+    "homeActivityReminder": {
+      "title": "🏡 Something to try with {{name}} this weekend",
+      "message_one": "1 home activity from school is waiting. Even ten minutes together counts.",
+      "message_other": "{{count}} home activities from school are waiting. Pick any one; even ten minutes together counts."
+    },
+    "eventReminder": {
+      "title": "Tomorrow: {{title}}",
+      "message": "{{title}} is on {{date}}.",
+      "message_time": "{{title}} is on {{date}} at {{time}}."
+    },
+    "ptmReminder": {
+      "title": "Parent-teacher meeting tomorrow",
+      "message": "Your meeting for {{name}} is on {{date}}.",
+      "message_time": "Your meeting for {{name}} is on {{date}} at {{time}}."
+    },
     "extraHours": {
       "title": "⏰ Extra daycare time",
       "message": "{{name}} stayed {{minutes}} min outside daycare hours on {{day}}. ₹{{amount}} is waiting for the school's review."
@@ -361,7 +491,7 @@
       "both": "Both",
       "diaper_change": "Diaper Change",
       "toilet_visit": "Toilet Visit",
-      "accident": "Accident",
+      "accident": "Toilet Accident",
       "water_refilled": "Water Refilled"
     },
     "meal": {
@@ -448,6 +578,7 @@
     }
   },
   "words": {
+    "yourChild": "your child",
     "aChild": "a child",
     "aParent": "a parent",
     "aStaffMember": "A staff member"

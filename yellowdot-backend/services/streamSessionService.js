@@ -24,6 +24,9 @@ const crypto = require("crypto");
 const { db } = require("../firebaseAdmin");
 
 const TTL_SECONDS = 120;
+// How long after expiry a token can still be exchanged for the next one, so a
+// viewer who lost their connection for a moment carries on in the same session.
+const RENEW_GRACE_SECONDS = 600;
 const auditCol = () => db.collection("cctvAuditLogs");
 
 let _secret = null;
@@ -47,10 +50,10 @@ function sign(payloadStr) {
  * might be journaled); callers pass Date.now().
  * @returns { token, expiresIn, sessionId, mediaMtxPath }
  */
-function issueToken({ subjectId, kind, cameraId, mediaMtxPath, centerId, classroom, childId }, nowMs) {
+function issueToken({ subjectId, kind, cameraId, mediaMtxPath, centerId, classroom, childId, sessionId: continued }, nowMs) {
   const iat = Math.floor(nowMs / 1000);
   const exp = iat + TTL_SECONDS;
-  const sessionId = b64url(crypto.randomBytes(9));
+  const sessionId = continued || b64url(crypto.randomBytes(9));
   const payload = { sub: subjectId, kind, cam: cameraId, p: mediaMtxPath, sid: sessionId, iat, exp };
   const body = b64url(JSON.stringify(payload));
   const token = `${body}.${sign(body)}`;
@@ -61,7 +64,7 @@ function issueToken({ subjectId, kind, cameraId, mediaMtxPath, centerId, classro
  * Verify a token for a given mediaMtxPath. `nowMs` injected.
  * @returns { valid, reason?, payload? }
  */
-function verifyToken(token, expectedPath, nowMs) {
+function verifyToken(token, expectedPath, nowMs, graceSeconds = 0) {
   if (!token || typeof token !== "string" || !token.includes(".")) {
     return { valid: false, reason: "malformed" };
   }
@@ -75,9 +78,20 @@ function verifyToken(token, expectedPath, nowMs) {
   let payload;
   try { payload = JSON.parse(Buffer.from(body.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString()); }
   catch { return { valid: false, reason: "bad-payload" }; }
-  if (Math.floor(nowMs / 1000) > payload.exp) return { valid: false, reason: "expired" };
+  if (Math.floor(nowMs / 1000) > payload.exp + graceSeconds) return { valid: false, reason: "expired" };
   if (expectedPath && payload.p !== expectedPath) return { valid: false, reason: "path-mismatch" };
   return { valid: true, payload };
+}
+
+/**
+ * The session a previous token belongs to, when that token was issued to this
+ * same person for this same camera; otherwise null. Lets a renewal continue one
+ * viewing session instead of being logged as a new one every 90 seconds. It
+ * grants nothing by itself: the caller still runs the full access check.
+ */
+function renewableSession(token, { subjectId, cameraId }, nowMs) {
+  const { valid, payload } = verifyToken(token, null, nowMs, RENEW_GRACE_SECONDS);
+  return valid && payload.sub === subjectId && payload.cam === cameraId ? payload.sid : null;
 }
 
 // ── Audit ────────────────────────────────────────────────────────────────────
@@ -94,6 +108,7 @@ async function audit(event, data, nowISO) {
       cameraId:   data.cameraId   || "",
       cameraName: data.cameraName || "",
       classroom:  data.classroom  || "",
+      schoolId:   data.schoolId   || "",
       centerId:   data.centerId   || "",
       childId:    data.childId    || "",
       sessionId:  data.sessionId  || "",
@@ -106,4 +121,4 @@ async function audit(event, data, nowISO) {
   }
 }
 
-module.exports = { issueToken, verifyToken, audit, TTL_SECONDS };
+module.exports = { issueToken, verifyToken, renewableSession, audit, TTL_SECONDS };

@@ -13,8 +13,7 @@
  * resolves that from capabilities, exactly as it does on desktop.
  *
  * The task feed (NEEDS ATTENTION / TEAM ACTIVITY) was removed on
- * 2026-12-08: Home already surfaces the same alerts as widgets, so this
- * tab is the module launcher only.
+ * 2026-12-08: this tab is the module launcher only.
  *
  * The "All modules" list below the grid (added 2026-12-15) was removed on
  * 2026-12-21 at the owner's request: it made the tab too long. Pages without a

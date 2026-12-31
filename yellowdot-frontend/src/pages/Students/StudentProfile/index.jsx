@@ -26,6 +26,8 @@ import JourneyTimeline from "../components/JourneyTimeline";
 import StudentNotes from "../components/StudentNotes";
 import FoodCard from "../components/FoodCard";
 import NapCard from "../components/NapCard";
+import { useIsMobile } from "../../../hooks/useIsMobile";
+import PhoneStudentProfile from "../../../staffMobile/screens/PhoneStudentProfile";
 
 const TABS = [
   { id: "overview",   label: "Overview",  icon: User },
@@ -41,11 +43,15 @@ const TABS = [
   { id: "naps",       label: "Naps",      icon: Moon },
 ];
 
-export default function StudentProfile({ studentId, students, onEdit, onDelete, onRefresh, toast, canEdit = true, canDelete = true, onBack = null }) {
+export default function StudentProfile({ studentId, students, onEdit, onDelete, onRefresh, toast, canEdit = true, canDelete = true, onBack = null, onMarkLeft = null, onBringBack = null, initialTab = "" }) {
   const student = students.find(s => (s.Student_ID || s.id) === studentId);
   // ?tab= lets another screen open a child straight on, say, their attendance.
   const [searchParams] = useSearchParams();
-  const asked = searchParams.get("tab");
+  const asked = initialTab || searchParams.get("tab");
+  const isMobile = useIsMobile();
+  // Counted up when the medical record is saved, so the allergy line follows it.
+  const [medicalSaves, setMedicalSaves] = useState(0);
+  const medicalSaved = () => { setMedicalSaves(n => n + 1); onRefresh?.(); };
   const [activeTab, setActiveTab] = useState(TABS.some(t => t.id === asked) ? asked : "overview");
 
   if (!student) {
@@ -59,9 +65,20 @@ export default function StudentProfile({ studentId, students, onEdit, onDelete, 
     );
   }
 
+  if (isMobile) {
+    return (
+      <PhoneStudentProfile
+        student={student} toast={toast} version={medicalSaves}
+        onEdit={canEdit ? onEdit : null} onDelete={canDelete ? onDelete : null}
+        onMarkLeft={onMarkLeft} onBringBack={onBringBack} onRefresh={onRefresh} onMedicalSaved={medicalSaved}
+      />
+    );
+  }
+
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0 }}>
-      <StudentHeader student={student} onEdit={onEdit} onDelete={onDelete} canEdit={canEdit} canDelete={canDelete} onBack={onBack} />
+      <StudentHeader student={student} onEdit={onEdit} onDelete={onDelete} canEdit={canEdit} canDelete={canDelete} onBack={onBack} version={medicalSaves}
+        onMarkLeft={onMarkLeft && (() => onMarkLeft(student))} onBringBack={onBringBack && (() => onBringBack(student))} />
 
       {/* Tab bar */}
       <div style={{ display: "flex", overflowX: "auto", borderTop: "1px solid var(--yd-border-light)", background: "var(--yd-surface)", flexShrink: 0 }} className="scrollbar-none">
@@ -95,7 +112,7 @@ export default function StudentProfile({ studentId, students, onEdit, onDelete, 
         {activeTab === "parents"    && <ParentCard      student={student} onSaved={onRefresh} toast={toast} />}
         {activeTab === "attendance" && <AttendanceCard  student={student} />}
         {activeTab === "pickup"     && <PickupCard      student={student} toast={toast} />}
-        {activeTab === "medical"    && <MedicalCard     student={student} toast={toast} />}
+        {activeTab === "medical"    && <MedicalCard     student={student} toast={toast} onSaved={medicalSaved} />}
         {activeTab === "documents"  && <DocumentsCard   key={student.Student_ID} student={student} toast={toast} />}
         {activeTab === "journey"    && <JourneyTimeline student={student} />}
         {activeTab === "notes"      && <StudentNotes    student={student} toast={toast} />}

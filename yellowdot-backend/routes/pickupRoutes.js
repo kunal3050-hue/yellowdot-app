@@ -4,6 +4,7 @@ const { authenticate, blockUnknown, staffOnly } = require("../middleware/authMid
 
 const {
   getPickupPersons,
+  getPickupSummary,
   getAuditLog,
   createPickupPerson,
   updatePickupPerson,
@@ -32,6 +33,7 @@ router.use(["/api/pickup-authorization", "/api/pickup-history"], authenticate, b
 // POST/PUT/DELETE: staff only — parents manage pickup persons through the parent app UI
 //   but mutations (adding/removing) are center-admin / teacher ops
 router.get   ("/api/pickup-authorization",       getPickupPersons);
+router.get   ("/api/pickup-authorization/summary", staffOnly, getPickupSummary);
 router.get   ("/api/pickup-authorization/audit", staffOnly, getAuditLog);
 router.post  ("/api/pickup-authorization",       staffOnly, createPickupPerson);
 router.put   ("/api/pickup-authorization/:id",   staffOnly, updatePickupPerson);

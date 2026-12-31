@@ -21,7 +21,7 @@ export const holidaysModule = defineModule({
   routes: [
     {
       path: "/holidays", routeKey: "holidays", label: "Holidays", icon: "CalendarDays",
-      nav: [{ category: "communications", order: 10 }],
+      nav: [{ category: "communications", order: 45 }],
       grid: { section: "communication", label: "Holidays", icon: "CalendarDays",
               description: "Plan and publish the academic holiday calendar." },
     },
@@ -44,7 +44,7 @@ export const noticesModule = defineModule({
   routes: [
     {
       path: "/notices", routeKey: "notices", label: "Notices", icon: "Bell",
-      nav: [{ category: "communications", order: 20 }],
+      nav: [{ category: "communications", order: 32 }],
       grid: { section: "communication", label: "Notices", icon: "Bell",
               description: "Share important notices with staff and parents." },
     },
@@ -136,7 +136,7 @@ export const consentFormsModule = defineModule({
  */
 export const parentChatModule = defineModule({
   id: "parent-chat",
-  label: "Parent Chat",
+  label: "Parents Chat",
   icon: "MessageCircle",
   category: "communications",
   capability: "parent_chat.view",
@@ -145,14 +145,63 @@ export const parentChatModule = defineModule({
   surfaces: { care: { order: 58, roles: { teacher: 58, admin: 58 } } },
   routes: [
     {
-      path: "/chat", routeKey: "parent-chat", label: "Parent Chat", icon: "MessageCircle",
-      nav: [{ category: "communications", order: 35 }],
-      grid: { section: "communication", label: "Parent Chat", icon: "MessageCircle",
+      path: "/chat", routeKey: "parent-chat", label: "Parents Chat", icon: "MessageCircle",
+      nav: [{ category: "communications", order: 10 }],
+      grid: { section: "communication", label: "Parents Chat", icon: "MessageCircle",
               description: "Read and answer messages from parents." },
     },
   ],
 });
 
+/**
+ * Reel Maker — owners pick photos and videos, write a title and a short
+ * description, choose a look and music, and the browser renders a 9:16 video
+ * to download for Instagram or WhatsApp. Finished reels stay in a private
+ * library; nothing here reaches parents.
+ */
+export const reelMakerModule = defineModule({
+  id: "reel-maker",
+  label: "Reel Maker",
+  icon: "Clapperboard",
+  category: "communications",
+  capability: "reels.view",
+  actions: ["view", "create", "edit", "delete"],
+  keywords: ["reel", "reels", "video", "slideshow", "instagram", "whatsapp status", "marketing", "social media", "promo", "montage", "photos to video"],
+  surfaces: { care: { order: 70, roles: { center_owner: 40, admin: 70 } } },
+  routes: [
+    {
+      path: "/reel-maker", routeKey: "reel-maker", label: "Reel Maker", icon: "Clapperboard",
+      nav: [{ category: "communications", order: 60 }],
+      grid: { section: "communication", label: "Reel Maker", icon: "Clapperboard",
+              description: "Turn photos and videos into a reel for Instagram and WhatsApp." },
+    },
+  ],
+});
+
+/**
+ * WhatsApp & SMS — fee, notice, safety and event alerts that also go to
+ * parents' phones through MSG91. Nothing is written here: the server sends
+ * them when the alert is raised. Desktop only.
+ */
+export const whatsappSmsModule = defineModule({
+  id: "whatsapp-sms",
+  label: "WhatsApp & SMS",
+  icon: "MessageSquareText",
+  category: "communications",
+  capability: "whatsapp_sms.view",
+  actions: ["view", "edit"],
+  desktopOnly: true,
+  keywords: ["whatsapp", "sms", "text message", "text messages", "msg91", "reminder", "parents", "delivery", "stop messages"],
+  routes: [
+    {
+      path: "/whatsapp-sms", routeKey: "whatsapp-sms", label: "WhatsApp & SMS", icon: "MessageSquareText",
+      nav: [{ category: "communications", order: 70 }],
+      grid: { section: "communication", label: "WhatsApp & SMS", icon: "MessageSquareText",
+              description: "Fee, notice, safety and event messages to parents, and whether they arrived." },
+    },
+  ],
+});
+
 export default [
-  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule, consentFormsModule, parentChatModule,
+  holidaysModule, noticesModule, announcementsModule, eventsModule, ptmModule, consentFormsModule, parentChatModule, reelMakerModule, whatsappSmsModule,
 ];

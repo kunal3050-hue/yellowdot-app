@@ -33,6 +33,7 @@
 
 const { db } = require("../firebaseAdmin");
 const { schoolToday, SCHOOL_TIMEZONE } = require("../utils/schoolDate");
+const { moduleOpen } = require("./planGate");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 
@@ -47,6 +48,7 @@ const DEFAULTS = Object.freeze({
   classes:       ["Daycare"],   // students.class values the rule applies to
   defaultStart:  "09:00",
   defaultEnd:    "18:00",
+  classHours:    [],            // [{ class, start, end }] where a class differs from the default
   graceMinutes:  10,
   blockMinutes:  30,
   ratePerBlock:  100,
@@ -116,6 +118,7 @@ async function getSettings(schoolId = SCHOOL_ID) {
     classes:      Array.isArray(d.classes) ? d.classes : [...DEFAULTS.classes],
     defaultStart: isHHMM(d.defaultStart) ? d.defaultStart : DEFAULTS.defaultStart,
     defaultEnd:   isHHMM(d.defaultEnd)   ? d.defaultEnd   : DEFAULTS.defaultEnd,
+    classHours:   (Array.isArray(d.classHours) ? d.classHours : []).filter(h => h && h.class && isHHMM(h.start) && isHHMM(h.end)),
     graceMinutes: Number.isFinite(d.graceMinutes) ? d.graceMinutes : DEFAULTS.graceMinutes,
     blockMinutes: Number.isFinite(d.blockMinutes) ? d.blockMinutes : DEFAULTS.blockMinutes,
     ratePerBlock: Number.isFinite(d.ratePerBlock) ? d.ratePerBlock : DEFAULTS.ratePerBlock,
@@ -147,6 +150,17 @@ async function saveSettings(schoolId, input = {}, actor = {}) {
     }
   }
   if (toMin(next.defaultEnd) <= toMin(next.defaultStart)) throw invalid("The end time must be after the start time.");
+  if (input.classHours !== undefined) {
+    if (!Array.isArray(input.classHours)) throw invalid("classHours must be a list.");
+    next.classHours = input.classHours.slice(0, 30).map(h => {
+      const cls = String(h?.class || "").trim();
+      if (!cls || !isHHMM(h.start) || !isHHMM(h.end)) throw invalid("Each class needs a start and end time.");
+      if (toMin(h.end) <= toMin(h.start)) throw invalid(`${cls}: the end time must be after the start time.`);
+      return { class: cls, start: h.start, end: h.end };
+    });
+  }
+  // Hours of a class that is no longer ticked are dropped with it.
+  next.classHours = next.classHours.filter(h => inClasses(next, h.class));
   if (input.graceMinutes !== undefined) next.graceMinutes = _int(input.graceMinutes, "Grace minutes", 0, 120);
   if (input.blockMinutes !== undefined) next.blockMinutes = _int(input.blockMinutes, "Block minutes", 5, 240);
   if (input.ratePerBlock !== undefined) {
@@ -158,7 +172,7 @@ async function saveSettings(schoolId, input = {}, actor = {}) {
 
   const doc = {
     enabled: next.enabled, classes: next.classes,
-    defaultStart: next.defaultStart, defaultEnd: next.defaultEnd,
+    defaultStart: next.defaultStart, defaultEnd: next.defaultEnd, classHours: next.classHours,
     graceMinutes: next.graceMinutes, blockMinutes: next.blockMinutes,
     ratePerBlock: next.ratePerBlock, chargeEarly: next.chargeEarly,
     schoolId, updatedAt: nowISO(), updatedBy: actor.id || "system",
@@ -171,16 +185,28 @@ async function saveSettings(schoolId, input = {}, actor = {}) {
 
 const inClasses = (settings, cls) => settings.classes.map(norm).includes(norm(cls));
 
+/** The hours that apply to a child: their own, else the class's, else the default. */
+function hoursFor(settings, cls, own) {
+  const byClass = settings.classHours.find(h => norm(h.class) === norm(cls));
+  const base = byClass || { start: settings.defaultStart, end: settings.defaultEnd };
+  return { start: own?.start || base.start, end: own?.end || base.end };
+}
+
 async function _hoursMap(schoolId) {
   const snap = await hoursCol().where("schoolId", "==", schoolId).get();
   return new Map(snap.docs.map(d => [d.data().studentId, d.data()]));
 }
 
-/** Every active child in an extra-hours class, with the hours that apply. */
-async function listChildren(schoolId = SCHOOL_ID) {
+/**
+ * Every active child in an extra-hours class, with the hours that apply.
+ * `studentId` reads just that child, so a check-out never reads the school.
+ */
+async function listChildren(schoolId = SCHOOL_ID, { studentId = "" } = {}) {
+  let students = db.collection("students").where("schoolId", "==", schoolId);
+  if (studentId) students = students.where("studentId", "==", studentId);
   const [settings, stuSnap, hours] = await Promise.all([
     getSettings(schoolId),
-    db.collection("students").where("schoolId", "==", schoolId).get(),
+    students.get(),
     _hoursMap(schoolId),
   ]);
   return stuSnap.docs
@@ -194,8 +220,8 @@ async function listChildren(schoolId = SCHOOL_ID) {
         studentId: sid,
         studentName: d.studentName || d.Student_Name || "",
         class: d.class || d.Class || "",
-        start: own?.start || settings.defaultStart,
-        end:   own?.end   || settings.defaultEnd,
+        familyId: d.familyId || "",
+        ...hoursFor(settings, d.class || d.Class, own),
         custom: !!own,
       };
     })
@@ -253,10 +279,9 @@ async function scanDay(schoolId, date, { studentId = "" } = {}) {
 
   let q = db.collection("attendance").where("schoolId", "==", schoolId).where("date", "==", date);
   if (studentId) q = db.collection("attendance").where("schoolId", "==", schoolId).where("studentId", "==", studentId);
-  const [attSnap, children] = await Promise.all([q.get(), listChildren(schoolId)]);
+  const [attSnap, children] = await Promise.all([q.get(), listChildren(schoolId, { studentId })]);
   const byChild = new Map(children.map(c => [c.studentId, c]));
 
-  const familyOf = new Map();
   const created = [];
   let updated = 0, cleared = 0;
 
@@ -265,18 +290,15 @@ async function scanDay(schoolId, date, { studentId = "" } = {}) {
     if (a.date !== date) continue;
     const child = byChild.get(a.studentId);
     if (!child) continue;                                   // not a daycare child
-    if (String(a.status || "").toLowerCase() === "absent") continue;
-    if (!a.checkInAt || !a.checkOutAt) continue;            // still inside: wait for check-out
-
-    const inTime = localHHMM(a.checkInAt), outTime = localHHMM(a.checkOutAt);
-    if (!inTime || !outTime) continue;
-    const calc = computeCharge({ inTime, outTime, start: child.start, end: child.end, settings });
+    // Absent, or still inside: no charge yet, and one made before the
+    // attendance was corrected is cleared below unless it was reviewed.
+    const absent = String(a.status || "").toLowerCase() === "absent";
+    const inTime = absent ? "" : localHHMM(a.checkInAt), outTime = absent ? "" : localHHMM(a.checkOutAt);
+    const calc = inTime && outTime
+      ? computeCharge({ inTime, outTime, start: child.start, end: child.end, settings })
+      : { amount: 0 };
 
     const ref = chargeCol().doc(chargeId(schoolId, date, child.studentId));
-    if (calc.amount > 0 && !familyOf.has(child.studentId)) {
-      const s = await db.collection("students").doc(child.studentId).get();
-      familyOf.set(child.studentId, s.exists ? (s.data().familyId || "") : "");
-    }
 
     // In a transaction: the check-out hook and the scheduler can scan the same
     // child at once, and only one of them may call the charge new (and push).
@@ -291,7 +313,7 @@ async function scanDay(schoolId, date, { studentId = "" } = {}) {
       const doc2 = {
         chargeId: ref.id, schoolId, date,
         studentId: child.studentId, studentName: child.studentName, class: child.class,
-        familyId: familyOf.get(child.studentId),
+        familyId: child.familyId,
         scheduledStart: child.start, scheduledEnd: child.end, inTime, outTime,
         ...calc,
         computedAmount: calc.amount,
@@ -356,8 +378,8 @@ function summarise(rows) {
   };
 }
 
-async function _owned(schoolId, id) {
-  const snap = await chargeCol().doc(String(id || "")).get();
+async function _owned(tx, schoolId, id) {
+  const snap = await tx.get(chargeCol().doc(String(id || "")));
   if (!snap.exists || snap.data().schoolId !== schoolId) throw notFound("Charge not found.");
   return snap;
 }
@@ -367,10 +389,16 @@ async function _owned(schoolId, id) {
  *   approve  { amount? , note? }  amount may be lowered (never raised above computed)
  *   waive    { note }             reason required
  *   reopen                        back to pending (not once billed)
+ * In a transaction, so a review and an invoice run can never both win.
  */
-async function review(schoolId, id, action, { amount, note } = {}, actor = {}) {
-  const snap = await _owned(schoolId, id);
+async function review(schoolId, id, action, input = {}, actor = {}, { onlyPending = false } = {}) {
+  return db.runTransaction(tx => _review(tx, schoolId, id, action, input, actor, onlyPending));
+}
+
+async function _review(tx, schoolId, id, action, { amount, note } = {}, actor, onlyPending) {
+  const snap = await _owned(tx, schoolId, id);
   const cur = toCharge(snap);
+  if (onlyPending && cur.status !== "pending") throw invalid("Already reviewed.");
   if (cur.status === "billed") throw invalid(`Already on invoice ${cur.invoiceNumber || ""}. Void that invoice to change it.`.trim());
   const text = String(note || "").trim().slice(0, 300);
   const stamp = { reviewedBy: actor.id || "system", reviewedAt: nowISO(), updatedAt: nowISO() };
@@ -393,7 +421,7 @@ async function review(schoolId, id, action, { amount, note } = {}, actor = {}) {
   } else {
     throw invalid("Unknown action.");
   }
-  await chargeCol().doc(snap.id).update(patch);
+  tx.update(chargeCol().doc(snap.id), patch);
   return toCharge({ ...snap.data(), ...patch });
 }
 
@@ -405,11 +433,12 @@ async function approveMany(schoolId, ids = [], actor = {}) {
   const skipped = [];
   for (const id of ids) {
     try {
-      const snap = await _owned(schoolId, id);
-      if (snap.data().status !== "pending") { skipped.push(id); continue; }
-      await review(schoolId, id, "approve", {}, actor);
+      await review(schoolId, id, "approve", {}, actor, { onlyPending: true });
       approved++;
-    } catch { skipped.push(id); }
+    } catch (err) {
+      if (err.name !== "ExtraHoursError") throw err;       // a database failure is not "already reviewed"
+      skipped.push(id);
+    }
   }
   return { approved, skipped };
 }
@@ -451,6 +480,22 @@ async function unbilledLines(schoolId, { before = schoolToday(), studentIds = nu
   return out;
 }
 
+/**
+ * Re-read a line's charges inside the invoice's transaction, before its writes.
+ * Throws CHARGES_CHANGED when one was waived, reopened, lowered or billed since
+ * the line was worked out, so the caller can work it out again.
+ */
+async function assertUnbilledInTx(tx, chargeIds, amount) {
+  let total = 0;
+  for (const id of chargeIds) {
+    const snap = await tx.get(chargeCol().doc(id));
+    const c = snap.exists ? snap.data() : null;
+    if (!c || c.status !== "approved" || c.invoiceId) throw new ExtraHoursError("These extra hours changed.", 409, "CHARGES_CHANGED");
+    total += Number(c.amount || 0);
+  }
+  if (money(total) !== money(amount)) throw new ExtraHoursError("These extra hours changed.", 409, "CHARGES_CHANGED");
+}
+
 /** Stage the "billed" writes inside the invoice's own transaction. */
 function markBilledInTx(tx, chargeIds, invoice) {
   for (const id of chargeIds) {
@@ -475,15 +520,16 @@ function releaseInTx(tx, refs) {
 
 // ── Parent view and push ──────────────────────────────────────────
 
-async function parentView(schoolId, studentId, { months = 3 } = {}) {
+async function parentView(schoolId, studentId, { months = 3, className = "" } = {}) {
   const settings = await getSettings(schoolId);
   const from = new Date(Date.now() - months * 31 * 86400000).toISOString().slice(0, 10);
   const rows = (await listCharges(schoolId, { studentId, from }));
   const hours = (await hoursCol().doc(`${schoolId}_${studentId}`).get());
   const own = hours.exists ? hours.data() : null;
   return {
-    enabled: settings.enabled,
-    hours: { start: own?.start || settings.defaultStart, end: own?.end || settings.defaultEnd },
+    // Only for a child in one of the rule's classes; others have no daycare hours.
+    enabled: settings.enabled && inClasses(settings, className),
+    hours: hoursFor(settings, className, own),
     rule: { graceMinutes: settings.graceMinutes, blockMinutes: settings.blockMinutes, ratePerBlock: settings.ratePerBlock, chargeEarly: settings.chargeEarly },
     charges: rows.map(r => ({
       chargeId: r.chargeId, date: r.date, inTime: r.inTime, outTime: r.outTime,
@@ -521,7 +567,8 @@ function onCheckOut(record) {
   if (!record || !record.studentId || !record.date) return;
   const schoolId = record.schoolId || SCHOOL_ID;
   Promise.resolve()
-    .then(() => scanDay(schoolId, record.date, { studentId: record.studentId }))
+    .then(() => moduleOpen(schoolId, "EXTRA_HOURS"))
+    .then(open => (open ? scanDay(schoolId, record.date, { studentId: record.studentId }) : {}))
     .then(r => notifyNew(schoolId, r.created || []))
     .catch(err => console.warn(`[extra-hours] check-out scan failed: ${err.message}`));
 }
@@ -540,6 +587,6 @@ module.exports = {
   getSettings, saveSettings,
   listChildren, setChildHours,
   scanDay, scanRange, listCharges, summarise, review, approveMany,
-  unbilledLines, markBilledInTx, billedRefsFor, releaseInTx,
+  unbilledLines, assertUnbilledInTx, markBilledInTx, billedRefsFor, releaseInTx,
   parentView, notifyNew, onCheckOut, enabledSchools,
 };

@@ -14,6 +14,7 @@ import { Component, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { SIDEBAR_GROUPS, PARENT_MENU } from "../../config/sidebarConfig";
+import { PAGE_SECTIONS } from "../../config/pageSections";
 import { ROUTES, ROLE_PERMISSIONS, ROLE_LABELS, ROLE_HIERARCHY } from "../../config/permissions";
 
 // ── LocalStorage helpers ──────────────────────────────────────────────────────
@@ -96,6 +97,10 @@ function buildSidebarLookup() {
       for (const item of group.items) {
         if (item?.routeKey) {
           map[item.routeKey] = { ...item, groupId: group.id, groupLabel: group.label };
+        }
+        // Pages reached as tabs of this item.
+        for (const tab of PAGE_SECTIONS.find(s => s.id === item?.section)?.tabs ?? []) {
+          map[tab.routeKey] ??= { ...item, ...tab, groupId: group.id, groupLabel: group.label };
         }
       }
     }

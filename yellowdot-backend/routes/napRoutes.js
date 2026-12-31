@@ -5,7 +5,9 @@ const {
   getActiveNaps,
   getNapHistory,
   getTodayStats,
+  getPresent,
   startNap,
+  undoStart,
   wakeUp,
 } = require("../controllers/napController");
 
@@ -15,9 +17,11 @@ const {
 router.use("/naps", authenticate, staffOnly);
 
 router.get("/naps/active",      getActiveNaps);
+router.get("/naps/present",     getPresent);
 router.get("/naps/history",     getNapHistory);
 router.get("/naps/stats/today", getTodayStats);
 router.post("/naps/start",      startNap);
+router.post("/naps/undo",       undoStart);
 router.post("/naps/wakeup",     wakeUp);
 
 module.exports = router;
