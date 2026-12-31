@@ -40,14 +40,14 @@ function conflictFor(form, allocs, selfId, teachers) {
 
 // ── Drawer: view, edit or add one allocation ───────────────────────────────────
 function TeacherDrawer({ drawer, allocs, teachers, classes, batches, onClose, onSaved, onRemove }) {
-  const { alloc, mode: initMode } = drawer;
+  const { alloc, mode: initMode, classId: presetClass = "" } = drawer;
   const [mode, setMode] = useState(initMode);
   const [form, setForm] = useState(alloc
     ? { userId: alloc.userId, classId: alloc.classId || classes.find(c => inClass(alloc, c))?.id || "",
         batchId: alloc.batchId || "", classRole: alloc.classRole || "lead",
         startTime: alloc.startTime, endTime: alloc.endTime,
         effectiveDate: alloc.effectiveDate, notes: alloc.notes, status: alloc.status }
-    : { userId: "", classId: "", batchId: "", classRole: "lead", startTime: "", endTime: "",
+    : { userId: "", classId: presetClass, batchId: "", classRole: "lead", startTime: "", endTime: "",
         effectiveDate: todayLocal(), notes: "", status: "Active" });
   const [errors, setErrors]   = useState({});
   const [refused, setRefused] = useState(null);
@@ -288,6 +288,15 @@ export default function AcademicsTeacherAllocation() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
     load();
   }, [load]);
+
+  // Classes → "Assign teacher" opens here with ?assign=<classId>: the Add drawer, that class chosen.
+  const [assignFor, setAssignFor] = useState(() => searchParams.get("assign") || "");
+  useEffect(() => {
+    if (!data || !assignFor) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the drawer once the classes have loaded
+    if (data.classes?.some(c => c.id === assignFor)) setDrawer({ alloc: null, mode: "add", classId: assignFor });
+    setAssignFor("");
+  }, [data, assignFor]);
 
   const allocs   = useMemo(() => data?.allocations || [], [data]);
   const teachers = useMemo(() => data?.teachers || [], [data]);

@@ -90,19 +90,44 @@ async function listActive(schoolId) {
 
 /**
  * The Classes page: every class with its children and batches counted, and
- * the class names children carry that no class is set up for yet.
+ * what each needs next: its teachers (active allocations), batches with
+ * their children, booked room, whether a timetable exists, and its children.
+ * Also the class names children carry that no class is set up for yet.
  */
 async function listForManage(schoolId) {
-  const [classes, studentDocs, batchDocs] = await Promise.all([
-    rawClasses(schoolId), docsOf("students", schoolId), docsOf("batches", schoolId),
+  const [classes, studentDocs, batchDocs, teacherDocs, roomDocs, timetableDocs] = await Promise.all([
+    rawClasses(schoolId),
+    ...["students", "batches", "teacherAllocations", "classroomAllocations", "timetables"].map(c => docsOf(c, schoolId)),
   ]);
-  const children = studentDocs.map(d => d.data()).filter(isActiveChild);
-  const batches = batchDocs.map(d => d.data());
+  const children = studentDocs.map(d => ({ id: d.id, ...d.data() })).filter(isActiveChild);
+  const batches = batchDocs.map(d => ({ id: d.id, ...d.data() }));
+  const active = x => (x.status || "Active") === "Active";
+  const keyOf = x => x.classKey || classKey(x.className);
+  const timetabled = new Set(timetableDocs.map(d => d.data().classId).filter(Boolean));
+  const batchName = new Map(batches.map(b => [b.id, b.name || ""]));
 
-  const out = classes.map(c => shape(c.id, c.data, {
-    students: children.filter(s => childIn(s, c)).length,
-    batches: batches.filter(b => (b.classKey || classKey(b.className)) === c.key).length,
-  })).sort((a, b) => a.name.localeCompare(b.name));
+  const out = classes.map(c => {
+    const kids = children.filter(s => childIn(s, c));
+    const own = batches.filter(b => keyOf(b) === c.key);
+    const room = roomDocs.map(d => d.data()).find(r => active(r) && keyOf(r) === c.key && !r.batchId)
+      || roomDocs.map(d => d.data()).find(r => active(r) && keyOf(r) === c.key);
+    return {
+      ...shape(c.id, c.data, { students: kids.length, batches: own.length }),
+      teachers: teacherDocs.map(d => d.data())
+        .filter(a => active(a) && (a.classId ? a.classId === c.id : keyOf(a) === c.key))
+        .map(a => ({ name: a.teacherName || "", role: a.classRole || "lead", batchName: a.batchId ? batchName.get(a.batchId) || "" : "" }))
+        .sort((a, b) => (a.role === b.role ? 0 : a.role === "lead" ? -1 : 1) || a.name.localeCompare(b.name)),
+      batchList: own.map(b => ({
+        id: b.id, name: b.name || "", startTime: b.startTime || "", endTime: b.endTime || "",
+        capacity: b.capacity || 0, status: b.status || "Active",
+        children: kids.filter(s => s.batchId === b.id).length,
+      })).sort((a, b) => a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name)),
+      roomName: room ? room.roomName || "" : "",
+      hasTimetable: timetabled.has(c.id),
+      children: kids.map(s => ({ id: s.id, name: s.studentName || s.name || "", photo: s.profileImage || "" }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
 
   const ids = new Set(classes.map(c => c.id));
   const keys = new Set(classes.map(c => c.key));
