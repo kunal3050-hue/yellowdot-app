@@ -61,7 +61,7 @@ const STATUS_LABEL_GROUP = {
   // its example, which is how the gap was easy to miss.
   Paid: "success", Pending: "warning", Partial: "warning",
   Overdue: "danger", Void: "neutral",
-  Outstanding: "warning", Clear: "success", "No Invoices": "neutral",
+  Outstanding: "warning", Clear: "success", "Not billed": "neutral",
 
 };
 

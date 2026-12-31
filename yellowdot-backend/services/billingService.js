@@ -1855,7 +1855,11 @@ async function getOutstanding({ schoolId = SCHOOL_ID, asOf = today() } = {}) {
       overdueAmount: sumMoney(overdue, "balance"),
       oldestDueDate: oldest,
       aging:         oldest ? agingBucket(oldest, asOf) : "current",
-      status:        mine.length === 0      ? "No Invoices"
+      // "Not billed" is deliberately not "Clear". A child nobody has raised an
+      // invoice for owes nothing *yet*, and a screen that calls that settled
+      // hides the school's real backlog — see the family rollup below, which
+      // used to do exactly that.
+      status:        mine.length === 0      ? "Not billed"
                    : overdue.length > 0     ? "Overdue"
                    : balance > 0            ? "Outstanding"
                    : "Clear",
@@ -1870,7 +1874,8 @@ async function getOutstanding({ schoolId = SCHOOL_ID, asOf = today() } = {}) {
     if (!familyMap.has(key)) {
       familyMap.set(key, {
         familyId: s.familyId || "", groupKey: key, children: [],
-        billed: 0, paid: 0, balance: 0, overdueCount: 0, overdueAmount: 0,
+        billed: 0, paid: 0, balance: 0, invoiceCount: 0,
+        overdueCount: 0, overdueAmount: 0,
       });
     }
     const f = familyMap.get(key);
@@ -1883,13 +1888,20 @@ async function getOutstanding({ schoolId = SCHOOL_ID, asOf = today() } = {}) {
     f.balance       = addMoney(f.balance, s.balance);
     f.overdueAmount = addMoney(f.overdueAmount, s.overdueAmount);
     f.overdueCount += s.overdueCount;
+    f.invoiceCount += s.invoiceCount;
   }
 
   const families = [...familyMap.values()]
     .map(f => ({
       ...f,
       childCount: f.children.length,
-      status: f.overdueCount > 0 ? "Overdue" : f.balance > 0 ? "Outstanding" : "Clear",
+      // The same four words the child rollup uses. These two lists are the
+      // same money seen two ways, so a family that reads "Clear" while every
+      // one of its children reads "Not billed" is a bug, not a view.
+      status: f.overdueCount > 0  ? "Overdue"
+            : f.balance > 0       ? "Outstanding"
+            : f.invoiceCount === 0 ? "Not billed"
+            : "Clear",
     }))
     .sort((a, b) => b.balance - a.balance);
 

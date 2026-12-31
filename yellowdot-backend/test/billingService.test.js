@@ -1246,13 +1246,64 @@ test("outstanding excludes void invoices from every total", () => withFakeDb(asy
   assert.equal(out.totals.invoices, 1);
 }));
 
-test("a child with no invoices reads No Invoices, not a zero balance that looks settled",
+test("a child with no invoices reads Not billed, not a zero balance that looks settled",
   () => withFakeDb(async (fake) => {
     seedStudent(fake, "YD001");
     const out = await billing.getOutstanding({ schoolId: CTX.schoolId });
-    assert.equal(out.students[0].status, "No Invoices");
+    assert.equal(out.students[0].status, "Not billed");
     assert.equal(out.students[0].balance, 0);
     assert.equal(out.students[0].invoiceCount, 0);
+  }));
+
+/**
+ * The bug this pair of tests exists for: the family rollup had no "never
+ * billed" case, so it fell through to "Clear" — and the Billing page, which
+ * opens on families, told a school that twenty families it had never invoiced
+ * were settled up, while the child view beside it called the same children
+ * Not billed. Two views of one set of money must never disagree.
+ */
+test("a family nobody has invoiced reads Not billed, exactly as its children do",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001", { familyId: "F1" });
+    seedStudent(fake, "YD002", { familyId: "F1" });
+
+    const out = await billing.getOutstanding({ schoolId: CTX.schoolId });
+
+    assert.equal(out.families.length, 1);
+    assert.equal(out.families[0].status, "Not billed");
+    assert.equal(out.families[0].invoiceCount, 0);
+    assert.deepEqual(
+      [...new Set(out.students.map(s => s.status))], ["Not billed"],
+      "the child view and the family view must say the same thing",
+    );
+  }));
+
+test("a family that has paid every bill reads Clear, not Not billed",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001", { familyId: "F1" });
+    await createPlan({ name: "Tuition", feeType: "tuition", amount: 5000 }, CTX);
+    await billing.generateForPeriod({ ...CTX, period: PERIOD, dueDate: DUE });
+    const [inv] = await billing.listInvoices({ schoolId: CTX.schoolId });
+    await billing.recordPayment({ invoiceId: inv.invoiceId, amount: 5000, paymentMode: "cash" }, CTX);
+
+    const out = await billing.getOutstanding({ schoolId: CTX.schoolId });
+    assert.equal(out.families[0].status, "Clear");
+    assert.equal(out.families[0].invoiceCount, 1);
+  }));
+
+test("one billed child in a family is enough to lift the family off Not billed",
+  () => withFakeDb(async (fake) => {
+    seedStudent(fake, "YD001", { familyId: "F1" });
+    seedStudent(fake, "YD002", { familyId: "F1" });
+    await createPlan(
+      { name: "Tuition", feeType: "tuition", amount: 5000, studentIds: ["YD001"] },
+      CTX,
+    );
+    await billing.generateForPeriod({ ...CTX, period: PERIOD, dueDate: DUE });
+
+    const out = await billing.getOutstanding({ schoolId: CTX.schoolId });
+    assert.equal(out.families[0].status, "Outstanding", "the family owes, so Not billed would be wrong");
+    assert.equal(out.families[0].invoiceCount, 1);
   }));
 
 test("the summary and the outstanding rollup agree on what is owed", () => withFakeDb(async (fake) => {
