@@ -30,6 +30,7 @@ const MANAGE_KEY  = "staff-management";
 const DASH_KEY    = "staff-dashboard";
 
 const canManage   = [authenticate, staffOnly, authorizeRoute(MANAGE_KEY)];
+const canWrite    = [...canManage, ctrl.guardOwnerTier];   // owners' roles and logins are the owner tier's
 const canSeeDash  = [authenticate, staffOnly, authorizeRoute(DASH_KEY)];
 
 // Order matters: literal paths before the `:staffId` parameter route.
@@ -47,21 +48,21 @@ router.get("/api/staff/birthdays",        authenticate, staffOnly, ctrl.birthday
 router.get("/api/staff",                  ...canManage, ctrl.list);
 router.get("/api/staff/linkable-logins",  ...canManage, ctrl.linkableLogins);   // before /:staffId
 router.get("/api/staff/assignable-roles", ...canManage, ctrl.assignableRoles);  // before /:staffId
-router.post("/api/staff",                 ...canManage, ctrl.create);
+router.post("/api/staff",                 ...canWrite, ctrl.create);
 
 // Individual profile read: any authenticated staff hits the route; the controller
 // itself enforces "managers can see anyone, others can only see themselves".
 router.get("/api/staff/:staffId",         authenticate, staffOnly, ctrl.getOne);
 router.get("/api/staff/:staffId/timeline",...canManage, ctrl.getTimeline);
 
-router.put("/api/staff/:staffId",         ...canManage, ctrl.update);
-router.delete("/api/staff/:staffId",      ...canManage, ctrl.remove);    // soft delete
-router.post("/api/staff/:staffId/restore",...canManage, ctrl.restore);
+router.put("/api/staff/:staffId",         ...canWrite, ctrl.update);
+router.delete("/api/staff/:staffId",      ...canWrite, ctrl.remove);    // soft delete
+router.post("/api/staff/:staffId/restore",...canWrite, ctrl.restore);
 
 // ── Login account linkage ──
-router.post("/api/staff/:staffId/invite",       ...canManage, ctrl.invite);
-router.post("/api/staff/:staffId/link-user",    ...canManage, ctrl.linkUser);
-router.post("/api/staff/:staffId/unlink-user",  ...canManage, ctrl.unlinkUser);
-router.post("/api/staff/:staffId/disable-user", ...canManage, ctrl.setUserDisabled);
+router.post("/api/staff/:staffId/invite",       ...canWrite, ctrl.invite);
+router.post("/api/staff/:staffId/link-user",    ...canWrite, ctrl.linkUser);
+router.post("/api/staff/:staffId/unlink-user",  ...canWrite, ctrl.unlinkUser);
+router.post("/api/staff/:staffId/disable-user", ...canWrite, ctrl.setUserDisabled);
 
 module.exports = router;

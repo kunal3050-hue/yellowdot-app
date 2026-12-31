@@ -617,6 +617,9 @@ const SYSTEM_ROLES = [
       food_menu:         { view: true, create: true, edit: true, delete: false },
       analytics:         { view: true, export: false },
       staff:             { view: true, create: true, edit: true, delete: false },
+      // Employees: adds and edits staff. Cannot hand out the owner tier's roles
+      // (staffController.guardOwnerTier).
+      staff_management:  { view: true, create: true, edit: true, delete: false },
       roles_permissions: { view: true, manage: false },
       settings:          { view: true, edit: true },
       cctv:              { view: true, manage: true },

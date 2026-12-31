@@ -19,6 +19,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import staffService, { STAFF_ENUMS } from "../../services/staffService";
 import hiringService, { hiringError } from "../../services/hiringService";
 import { employeeFromApplicant } from "../staffHiring/hiringMeta";
+import { useMobileFrame } from "../../staffMobile/mobileFrame";
 import PhotoUploader from "../../components/staff/PhotoUploader";
 import {
   PageShell, PageHeader, StatusBadge, Button, Tabs,
@@ -74,6 +75,9 @@ export default function StaffProfile() {
   const location        = useLocation();
 
   const isCreating   = !staffId || staffId === "new";
+  // On a phone the app bar has the title and Back; Save follows the last field.
+  const onPhone      = !!useMobileFrame();
+  const phoneCreate  = onPhone && isCreating;
   // Hiring opens this form for an applicant; saving marks them hired.
   const [params]     = useSearchParams();
   const applicantId  = isCreating ? params.get("fromApplicant") || "" : "";
@@ -84,7 +88,7 @@ export default function StaffProfile() {
   // A new employee starts today, at the centre of whoever adds them. The
   // same values seed "original" so the prefill does not count as an edit.
   const [initial]                     = useState(() => isCreating
-    ? { ...EMPTY, joiningDate: new Date().toISOString().slice(0, 10), centerId: user?.centerId || "" }
+    ? { ...EMPTY, joiningDate: new Date().toLocaleDateString("en-CA"), centerId: user?.centerId || "" }
     : EMPTY);
   const [data, setData]               = useState(initial);
   const [sendInvite, setSendInvite]   = useState(false);
@@ -236,12 +240,13 @@ export default function StaffProfile() {
 
   return (
     <PageShell
-      header={
+      className="sp-form"
+      header={!phoneCreate &&
         <PageHeader
           title={isCreating ? "New Employee" : (data.displayName || `${data.firstName} ${data.lastName}`.trim() || "Loading…")}
           tag="Staff Management"
-          backLabel="Back to Directory"
-          onBack={() => navigate("/staff/employees")}
+          backLabel={onPhone ? undefined : "Back to Directory"}
+          onBack={onPhone ? undefined : () => navigate("/staff/employees")}
           subtitle={!isCreating && (
             <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span style={{ fontFamily: "ui-monospace, Cascadia Code, monospace", fontSize: 12 }}>{data.employeeCode}</span>
@@ -259,7 +264,7 @@ export default function StaffProfile() {
         />
       }
     >
-      {error && (
+      {error && !phoneCreate && (
         <div style={{ background: "var(--yd-danger-soft)", color: "var(--yd-danger)", border: "1px solid var(--yd-danger-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 13 }}>
           {error}
         </div>
@@ -318,6 +323,12 @@ export default function StaffProfile() {
             />
           )}
           {!isCreating && tab === "timeline"   && <TimelineTab events={timeline} />}
+          {phoneCreate && (
+            <>
+              {error && <div role="alert" style={{ color: "var(--yd-danger)", fontSize: 14, marginBottom: 10 }}>{error}</div>}
+              <Button variant="primary" size="lg" style={{ width: "100%" }} onClick={handleSave} disabled={saving}>{saving ? "Saving…" : "Add staff"}</Button>
+            </>
+          )}
         </>
       )}
     </PageShell>

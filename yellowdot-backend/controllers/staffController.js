@@ -46,6 +46,62 @@ function _err(res, route, err) {
   res.status(code).json({ success: false, error: err.message || "Server error.", field: err.field });
 }
 
+// ── Who may hand out which role ───────────────────────────────────
+//
+// Employees opens with one key, "staff-management", which centre admins hold
+// too. Without this, anyone holding it could give themselves the owner's role,
+// or take an owner's login over with an invite link. Only the owner tier may
+// give, change or act on the login of someone in the owner tier.
+const OWNER_TIER = new Set(["admin", "center_owner"]);
+const OWNER_ONLY = "Only the centre owner can do this for an owner or principal.";
+const _isOwnerTier = req => isBypassRole(req.user?.role) || OWNER_TIER.has(req.user?.role);
+
+async function _isSenior(roleId, schoolId) {
+  if (!roleId) return false;
+  if (OWNER_TIER.has(roleId) || BYPASS_ROLES.has(roleId)) return true;
+  const r = await roleSvc.resolveAssignable(roleId, schoolId);
+  return OWNER_TIER.has(r?.baseRole);
+}
+
+/** Route guard for every write on an employee. Runs after canManage. */
+async function guardOwnerTier(req, res, next) {
+  try {
+    if (_isOwnerTier(req)) return next();
+    const refuse = () => res.status(403).json({ success: false, error: OWNER_ONLY });
+    const { schoolId } = _ctx(req);
+    const asked = typeof req.body?.role === "string" ? req.body.role.trim() : undefined;
+    if (!req.params.staffId) return (await _isSenior(asked, schoolId)) ? refuse() : next();
+
+    const staff = await staffSvc.getOne(req.params.staffId);
+    if (!staff || !checkTenantAccess(req, staff).allowed) return next();   // the handler answers 404
+    // Editing anything but the role is ordinary HR work.
+    const editing = req.method === "PUT";
+    if (editing && (asked === undefined || asked === (staff.role || ""))) return next();
+    if (editing && await _isSenior(asked, schoolId)) return refuse();
+    const login = staff.linkedUserId ? (await db.collection("users").doc(staff.linkedUserId).get()).data() : null;
+    if (await _isSenior(staff.role, schoolId) || await _isSenior(login?.role, schoolId)) return refuse();
+    next();
+  } catch (err) {
+    _err(res, "staff role guard", err);
+  }
+}
+
+/** The same rule for writes made straight on a login (/api/users). */
+async function guardOwnerLogin(req, res, next) {
+  try {
+    if (_isOwnerTier(req)) return next();
+    const refuse = () => res.status(403).json({ success: false, error: OWNER_ONLY });
+    const { schoolId } = _ctx(req);
+    if (await _isSenior(req.body?.role, schoolId)) return refuse();
+    if (!req.params.userId) return next();
+    const login = (await db.collection("users").doc(req.params.userId).get()).data();
+    if (!login || !checkTenantAccess(req, login).allowed) return next();   // the handler answers 404
+    return (await _isSenior(login.role, schoolId)) ? refuse() : next();
+  } catch (err) {
+    _err(res, "login role guard", err);
+  }
+}
+
 // ── List + counts ─────────────────────────────────────────────────
 
 async function list(req, res) {
@@ -418,7 +474,7 @@ async function invite(req, res) {
     try {
       const existingAuth = await auth.getUserByEmail(staff.email);
       if ((await db.collection("users").doc(existingAuth.uid).get()).exists) {
-        const refusal = await _linkRefusal(staff, existingAuth.uid);
+        const refusal = await _linkRefusal(staff, existingAuth.uid, req);
         if (refusal) return res.status(refusal.status).json({ success: false, error: refusal.error });
       }
     } catch (e) {
@@ -475,7 +531,7 @@ async function _linkedStaffIds(uid) {
 }
 
 /** null when uid may be linked to staff, else { status, error }. */
-async function _linkRefusal(staff, uid) {
+async function _linkRefusal(staff, uid, req) {
   const snap = await db.collection("users").doc(uid).get();
   const login = snap.exists ? snap.data() : null;
   // Another school's login is reported exactly like a missing one.
@@ -489,6 +545,7 @@ async function _linkRefusal(staff, uid) {
   if (BYPASS_ROLES.has(login.role)) {
     return { status: 400, error: "Platform logins (developer / super admin) cannot be linked from here." };
   }
+  if (OWNER_TIER.has(login.role) && !_isOwnerTier(req)) return { status: 403, error: OWNER_ONLY };
   const others = (await _linkedStaffIds(uid)).filter(id => id !== staff.staffId);
   if (others.length) return { status: 409, error: "That login is already linked to another employee." };
   return null;
@@ -543,7 +600,8 @@ async function assignableRoles(req, res) {
       .map(d => ({ id: d.roleId, name: d.name || d.roleId, custom: true, baseRole: d.baseRole, baseName: nameOf(d.baseRole) }));
     // Same order as the Roles & Permissions list: built-in by name, then custom.
     const byName = (x, y) => x.name.localeCompare(y.name);
-    const roles = [...builtIn.sort(byName), ...custom.sort(byName)];
+    const mayGive = r => _isOwnerTier(req) || !OWNER_TIER.has(r.baseRole || r.id);
+    const roles = [...builtIn.sort(byName), ...custom.sort(byName)].filter(mayGive);
     res.json({ success: true, roles });
   } catch (err) {
     _err(res, "GET /api/staff/assignable-roles", err);
@@ -560,7 +618,7 @@ async function linkUser(req, res) {
     const { uid } = req.body || {};
     if (!uid) return res.status(400).json({ success: false, error: "uid is required." });
 
-    const refusal = await _linkRefusal(existing, uid);
+    const refusal = await _linkRefusal(existing, uid, req);
     if (refusal) return res.status(refusal.status).json({ success: false, error: refusal.error });
 
     let userRecord;
@@ -654,5 +712,5 @@ module.exports = {
   create, update, remove,
   invite, linkUser, unlinkUser, setUserDisabled, linkableLogins, assignableRoles,
   restore: restoreStaff,
-  _syncLoginRole,
+  _syncLoginRole, guardOwnerTier, guardOwnerLogin,
 };
