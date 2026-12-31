@@ -13,7 +13,7 @@ import { muted, onDate } from "./familyFormat";
 
 const isWebLink = url => /^https?:\/\//i.test(url || "");
 
-export default function FamilyDocuments({ familyId, documents, onChange, toast }) {
+export default function FamilyDocuments({ familyId, documents, onChange, toast, bare = false }) {
   const input = useRef(null);
   const [type, setType] = useState("Address Proof");
   const [busy, setBusy] = useState("");
@@ -56,17 +56,15 @@ export default function FamilyDocuments({ familyId, documents, onChange, toast }
     }
   }
 
-  return (
-    <Section
-      title={`Documents (${documents.length})`}
-      action={(
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <Select aria-label="Document type" value={type} onChange={e => setType(e.target.value)} options={DOC_TYPES} />
-          <Button size="sm" leftIcon={<Upload size={14} />} loading={busy === "upload"} onClick={() => input.current?.click()}>Upload</Button>
-          <input ref={input} type="file" accept={DOC_ACCEPT} hidden onChange={upload} />
-        </div>
-      )}
-    >
+  const controls = (
+    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <Select aria-label="Document type" value={type} onChange={e => setType(e.target.value)} options={DOC_TYPES} />
+      <Button size="sm" leftIcon={<Upload size={14} />} loading={busy === "upload"} onClick={() => input.current?.click()}>Upload</Button>
+      <input ref={input} type="file" accept={DOC_ACCEPT} hidden onChange={upload} />
+    </div>
+  );
+  const list = (
+    <>
       {documents.length === 0 ? (
         <p style={muted}>No documents yet. PDF, Word or a photo, up to 10 MB.</p>
       ) : (
@@ -88,6 +86,9 @@ export default function FamilyDocuments({ familyId, documents, onChange, toast }
           ))}
         </div>
       )}
-    </Section>
+    </>
   );
+
+  if (bare) return <div style={{ display: "grid", gap: 12 }}>{list}{controls}</div>;
+  return <Section title={`Documents (${documents.length})`} action={controls}>{list}</Section>;
 }

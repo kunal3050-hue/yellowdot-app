@@ -204,6 +204,12 @@ test("fees: totals across the children and the sibling discount each one gets", 
   const pct = Object.fromEntries(data.children.map(c => [c.studentName, c.discountPercent]));
   assert.deepEqual(pct, { ravi: 0, meera: 10, baby: 15 });
   assert.equal(data.siblingDiscount.enabled, true);
+
+  // The list's per-family dues agree with the family's own fees view.
+  assert.equal((await call("helper", "GET", "/api/families/dues")).status, 403);
+  const list = await call("cadmin", "GET", "/api/families/dues");
+  assert.equal(list.status, 200, JSON.stringify(list.data));
+  assert.deepEqual(list.data.dues[famId], { outstanding: 650, overdue: 400 });
 });
 
 test("documents: a real file is stored privately, served only through the API, and removed with its entry", async () => {
