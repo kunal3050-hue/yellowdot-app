@@ -1,0 +1,371 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   join.css — the public /join/:token page a new preschool fills in.
+
+   This page is opened from WhatsApp, mostly on a phone, by someone who has
+   never seen the product. It is the only screen in the app with no sign-in
+   and no shell, so it carries its own look: one column, large fields and
+   plenty of air, rather than the dense admin styling of .yd-input.
+
+   Everything is scoped to .jn-*, including the few overrides of shared
+   form classes, so nothing here can reach another screen.
+   ───────────────────────────────────────────────────────────────────── */
+
+.jn-page {
+  min-height: 100vh;
+  padding: 0 16px 72px;
+  font-family: var(--yd-font);
+  color: var(--yd-charcoal);
+  background:
+    radial-gradient(900px 380px at 50% -140px, var(--yd-yellow-glow), transparent 72%),
+    var(--yd-bg-page);
+  -webkit-font-smoothing: antialiased;
+}
+
+.jn-wrap { max-width: 560px; margin: 0 auto; }
+
+/* ── brand line ─────────────────────────────────────────────────────── */
+.jn-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 0 28px;
+}
+.jn-brand img { width: 30px; height: 30px; display: block; }
+.jn-brand span {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* ── hero ───────────────────────────────────────────────────────────── */
+.jn-hero { text-align: center; margin-bottom: 26px; }
+.jn-eyebrow {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--yd-yellow-dark);
+}
+.jn-h1 {
+  margin: 10px 0 0;
+  font-size: clamp(25px, 6.2vw, 33px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.jn-lead {
+  margin: 12px auto 0;
+  max-width: 44ch;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--yd-text-soft);
+}
+.jn-lead strong { color: var(--yd-charcoal); overflow-wrap: anywhere; }
+
+/* a round mark above the heading, for the pages that only report a state */
+.jn-mark {
+  width: 62px;
+  height: 62px;
+  margin: 4px auto 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 27px;
+  line-height: 1;
+}
+.jn-mark--ok   { background: var(--yd-success-soft); color: var(--yd-success); }
+.jn-mark--wait { background: var(--yd-yellow-light); color: var(--yd-yellow-dark); }
+.jn-mark--off  { background: var(--yd-soft);         color: var(--yd-text-muted); }
+
+/* ── the agreed trial, now dates only ───────────────────────────────── */
+.jn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 20px;
+  padding: 9px 17px;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-border);
+  border-radius: var(--yd-radius-full);
+  box-shadow: var(--yd-shadow-sm);
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+.jn-chip i {
+  width: 7px; height: 7px; flex: none;
+  border-radius: 50%;
+  background: var(--yd-yellow);
+}
+.jn-chip span { color: var(--yd-text-soft); }
+.jn-chip b { font-weight: 700; color: var(--yd-charcoal); }
+.jn-paynote {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--yd-text-muted);
+  white-space: pre-wrap;
+}
+
+/* ── the three steps of joining ─────────────────────────────────────── */
+.jn-steps {
+  display: flex;
+  margin: 26px 0 24px;
+  list-style: none;
+  padding: 0;
+}
+.jn-step { flex: 1; position: relative; text-align: center; }
+.jn-step::before {                       /* the rail between two steps */
+  content: "";
+  position: absolute;
+  top: 13px; right: 50%;
+  width: 100%; height: 2px;
+  background: var(--yd-border);
+}
+.jn-step:first-child::before { display: none; }
+.jn-step--done::before, .jn-step--now::before { background: var(--yd-charcoal); }
+
+.jn-step b {
+  position: relative;
+  z-index: 1;
+  width: 28px; height: 28px;
+  margin: 0 auto 9px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--yd-border);
+  background: var(--yd-surface);
+  color: var(--yd-text-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+.jn-step--now b  { background: var(--yd-yellow);   border-color: var(--yd-yellow);   color: var(--yd-charcoal); }
+.jn-step--done b { background: var(--yd-charcoal); border-color: var(--yd-charcoal); color: #FFFFFF; }
+
+.jn-step span {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--yd-text-muted);
+}
+.jn-step--now span { color: var(--yd-charcoal); }
+
+/* ── cards ──────────────────────────────────────────────────────────── */
+.jn-card {
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-border);
+  border-radius: 18px;
+  padding: 24px 22px;
+  box-shadow: var(--yd-shadow-sm);
+}
+.jn-card + .jn-card { margin-top: 16px; }
+.jn-card h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.jn-card h2 + p {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--yd-text-soft);
+}
+.jn-rule {
+  height: 1px;
+  margin: 24px -22px;
+  background: var(--yd-border-light);
+}
+
+/* ── fields: bigger and calmer than the admin screens ───────────────── */
+.jn-fields { margin-top: 22px; }
+.jn-fields .yd-field + .yd-field { margin-top: 18px; }
+.jn-fields .yd-label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--yd-charcoal);
+}
+.jn-fields .yd-input,
+.jn-fields .jn-textarea {
+  width: 100%;
+  padding: 13px 14px;
+  font-family: var(--yd-font);
+  font-size: 16px;                       /* 16px keeps iOS from zooming in */
+  line-height: 1.45;
+  color: var(--yd-charcoal);
+  background: var(--yd-surface);
+  border: 1.5px solid var(--yd-border);
+  border-radius: 12px;
+  outline: none;
+  transition: var(--yd-transition);
+}
+.jn-fields .jn-textarea { display: block; resize: vertical; min-height: 76px; }
+.jn-fields .yd-input:hover,
+.jn-fields .jn-textarea:hover { border-color: var(--yd-border-warm); }
+.jn-fields .yd-input:focus,
+.jn-fields .jn-textarea:focus {
+  border-color: var(--yd-yellow);
+  box-shadow: 0 0 0 4px var(--yd-yellow-glow);
+}
+.jn-fields .yd-hint-text {
+  display: block;
+  margin-top: 7px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--yd-text-soft);
+}
+
+/* ── logo ───────────────────────────────────────────────────────────── */
+.jn-logo { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.jn-logo-add,
+.jn-logo-img {
+  width: 86px; height: 86px; flex: none;
+  border-radius: 16px;
+}
+.jn-logo-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  background: var(--yd-yellow-pale);
+  border: 1.5px dashed var(--yd-border-warm);
+  color: var(--yd-text-soft);
+  font-family: var(--yd-font);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--yd-transition);
+}
+.jn-logo-add em { font-size: 21px; font-style: normal; line-height: 1; }
+.jn-logo-add:hover { border-color: var(--yd-yellow); background: var(--yd-yellow-light); }
+.jn-logo-add:focus-visible { outline: 3px solid var(--yd-yellow-glow); outline-offset: 2px; }
+.jn-logo-img {
+  object-fit: contain;
+  padding: 8px;
+  background: var(--yd-surface);
+  border: 1px solid var(--yd-border);
+}
+.jn-logo-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.jn-logo-note { margin: 0; max-width: 20ch; font-size: 12.5px; line-height: 1.45; color: var(--yd-text-soft); }
+.jn-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--yd-font);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--yd-charcoal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.jn-link:hover { color: var(--yd-yellow-dark); }
+
+/* ── agreement and the one button ───────────────────────────────────── */
+.jn-agree {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  background: var(--yd-yellow-pale);
+  border: 1px solid var(--yd-yellow-light);
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.jn-agree input {
+  width: 20px; height: 20px; flex: none;
+  margin: 1px 0 0;
+  accent-color: var(--yd-yellow);
+  cursor: pointer;
+}
+.jn-agree a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.jn-go {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 16px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--yd-yellow);
+  color: var(--yd-charcoal);
+  font-family: var(--yd-font);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 6px 18px var(--yd-yellow-shadow);
+  transition: var(--yd-transition);
+}
+.jn-go:hover:not(:disabled) { background: var(--yd-yellow-dark); }
+.jn-go:disabled {
+  background: var(--yd-soft);
+  color: var(--yd-text-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.jn-go--hero { max-width: 280px; margin: 24px auto 0; }
+
+.jn-spin {
+  width: 17px; height: 17px;
+  border: 2.5px solid rgba(15, 23, 42, 0.25);
+  border-top-color: var(--yd-charcoal);
+  border-radius: 50%;
+  animation: jn-spin 0.7s linear infinite;
+}
+@keyframes jn-spin { to { transform: rotate(360deg); } }
+
+/* ── notes ──────────────────────────────────────────────────────────── */
+.jn-note {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.jn-note b { display: block; margin-bottom: 4px; }
+.jn-note--ask { background: var(--yd-yellow-light); border: 1px solid var(--yd-yellow); }
+.jn-note--bad {
+  margin: 16px 0 0;
+  background: var(--yd-danger-soft, #FEF2F2);
+  border: 1px solid var(--yd-danger);
+  color: #B91C1C;
+}
+
+.jn-foot {
+  margin: 28px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--yd-text-muted);
+}
+
+@media (max-width: 480px) {
+  .jn-card { padding: 20px 17px; border-radius: 16px; }
+  .jn-rule { margin: 22px -17px; }
+  .jn-step span { font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-spin { animation-duration: 2s; }
+}
