@@ -19,6 +19,7 @@ import {
 import { getStudents } from "../services/studentService";
 import { currentAcademicYear } from "../utils/academicYear";
 import ChildFace from "../components/ui/ChildFace";
+import { buildItems, mediaOf } from "../utils/journeyItems";
 
 const C = {
   ink: "var(--yd-charcoal)", soft: "var(--yd-text-soft)", muted: "var(--yd-text-muted)",
@@ -34,10 +35,6 @@ const TABS = [
   { key: "milestones",   label: "Milestones",      emoji: "⭐" },
 ];
 
-const KIND_TAB = {
-  photo: "memories", video: "memories", "event-highlight": "memories",
-  observation: "observations", artwork: "artwork", milestone: "milestones", achievement: "milestones",
-};
 
 const KIND_META = {
   observation:      { emoji: "📝", label: "Observation",    bg: "#EEF2FF", text: "#3730A3" },
@@ -103,38 +100,8 @@ function KindTag({ kind, children }) {
 }
 
 /** Entries → feed items. A group upload becomes one item with its files and children. */
-function buildItems(entries) {
-  const batches = new Map();
-  const items = [];
-  for (const e of entries) {
-    if (e.mediaBatchId && (e.kind === "photo" || e.kind === "video")) {
-      let b = batches.get(e.mediaBatchId);
-      if (!b) {
-        b = { type: "batch", id: e.mediaBatchId, tab: "memories", date: e.date, createdAt: e.createdAt,
-              caption: e.caption, visibility: e.visibility, entries: [], files: [], studentIds: [] };
-        batches.set(e.mediaBatchId, b);
-        items.push(b);
-      }
-      b.entries.push(e);
-      if (!b.files.some(f => f.mediaUrl === e.mediaUrl)) {
-        b.files.push({ kind: e.kind, mediaUrl: e.mediaUrl, thumbnailUrl: e.thumbnailUrl, durationSec: e.durationSec });
-      }
-      if (!b.studentIds.includes(e.studentId)) b.studentIds.push(e.studentId);
-    } else {
-      items.push({ type: "entry", id: e.id, tab: KIND_TAB[e.kind] || "observations", date: e.date,
-                   createdAt: e.createdAt, entry: e, studentIds: [e.studentId] });
-    }
-  }
-  items.sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || ""));
-  return items;
-}
 
 /** Media of an item, for the viewer: batch files, or a single photo/video/artwork. */
-function mediaOf(item) {
-  if (item.type === "batch") return item.files;
-  const e = item.entry;
-  return e.mediaUrl ? [{ kind: e.kind === "video" ? "video" : "photo", mediaUrl: e.mediaUrl, thumbnailUrl: e.thumbnailUrl }] : [];
-}
 
 const fmtSec = n => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, "0")}`;
 
