@@ -141,7 +141,7 @@ function Signup({ s, onChange }) {
   const copy = () => navigator.clipboard.writeText(link)
     .then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })
     .catch(() => window.prompt("Copy this link:", link));
-  const approve = () => window.confirm(`Create ${d.schoolName} and give ${d.ownerEmail} the owner's login?`) && run("approve", () => signups.approve(s.id));
+  const approve = () => window.confirm(`Create ${d.schoolName} and give ${d.email} the owner's login?`) && run("approve", () => signups.approve(s.id));
   const cancel  = () => window.confirm(`Cancel ${s.schoolName}'s link? It will stop working.`) && run("cancel", () => signups.cancel(s.id));
 
   return (
@@ -156,12 +156,10 @@ function Signup({ s, onChange }) {
 
       {d && s.status !== "cancelled" && (
         <dl style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "10px 20px", margin: "14px 0 0", fontSize: 14 }}>
-          <Item name="Owner">{d.ownerName}, {d.ownerPhone}</Item>
-          <Item name="Owner's Google email">{d.ownerEmail}</Item>
-          <Item name="School contact">{[d.phone, d.email].filter(Boolean).join(", ")}</Item>
-          <Item name="Address">{[d.address, d.city, d.pincode].filter(Boolean).join(", ")}</Item>
-          <Item name="Size">{[d.students != null && `${d.students} children`, d.staff != null && `${d.staff} staff`].filter(Boolean).join(", ") || "Not given"}</Item>
-          <Item name="GST number">{d.gstin || "Not given"}</Item>
+          <Item name="Google email (signs in with this)">{d.email}</Item>
+          <Item name="Contact number">{d.phone}</Item>
+          <Item name="Address">{d.address}</Item>
+          <Item name="Logo">{d.logoUrl ? <img src={d.logoUrl} alt={`${d.schoolName} logo`} style={{ width: 64, height: 64, objectFit: "contain" }} /> : "Not given"}</Item>
         </dl>
       )}
 

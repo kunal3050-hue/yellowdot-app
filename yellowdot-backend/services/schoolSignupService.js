@@ -9,7 +9,7 @@
  * schoolSignups/{token}: the id is the secret in the link.
  *   status      open → submitted → approved, or changes (sent back) / cancelled
  *   offer       { plan, startsOn, endsOn, price, priceBasis: month|total, payNote }
- *   details     what the school typed
+ *   details     { schoolName, email, phone, address, logoUrl, logoPath }
  *   schoolId    set when approval starts, so a failed approval resumes on the
  *               same school instead of making a second one
  *
@@ -23,6 +23,7 @@ const userSvc       = require("./userService");
 const roleSvc       = require("./roleService");
 const settingsSvc   = require("./settingsService");
 const packages      = require("./packageService");
+const images        = require("./publicImageStore");
 const { PLAN_ORDER, planById } = require("../platform/features/plans");
 const { schoolToday } = require("../utils/schoolDate");
 
@@ -59,41 +60,37 @@ function cleanOffer(o = {}) {
   return { plan: o.plan, startsOn: o.startsOn, endsOn: o.endsOn, price: o.price, priceBasis: o.priceBasis, payNote: clip(o.payNote, 500) };
 }
 
-function wholeNumber(v, label) {
-  if (v === "" || v == null) return null;
-  const n = Number(v);
-  if (!Number.isInteger(n) || n < 0 || n > 10_000) throw new SignupError(`${label} must be a whole number.`);
-  return n;
-}
-
+/** The four things a school is asked for. The email is also the owner's Google sign-in. */
 function cleanDetails(d = {}) {
   const out = {
     schoolName: clip(d.schoolName, 100),
-    address:    clip(d.address, 300),
-    city:       clip(d.city, 80),
-    pincode:    clip(d.pincode, 6),
-    phone:      clip(d.phone, 20),
     email:      clip(d.email, 120).toLowerCase(),
-    ownerName:  clip(d.ownerName, 80),
-    ownerPhone: clip(d.ownerPhone, 20),
-    ownerEmail: clip(d.ownerEmail, 120).toLowerCase(),
-    gstin:      clip(d.gstin, 15).toUpperCase(),
-    students:   wholeNumber(d.students, "Number of children"),
-    staff:      wholeNumber(d.staff, "Number of staff"),
+    phone:      clip(d.phone, 20),
+    address:    clip(d.address, 400),
   };
-  const need = { schoolName: "the school's name", address: "the address", city: "the city", phone: "the school's phone number", ownerName: "the owner's name", ownerPhone: "the owner's phone number", ownerEmail: "the owner's Google email" };
+  const need = { schoolName: "your preschool's name", email: "your email", phone: "your contact number", address: "the address" };
   for (const [key, words] of Object.entries(need)) if (!out[key]) throw new SignupError(`Please fill in ${words}.`);
-
-  for (const [key, words] of [["phone", "school's"], ["ownerPhone", "owner's"]]) {
-    const digits = out[key].replace(/\D/g, "").length;
-    if (digits < 8 || digits > 15) throw new SignupError(`Please check the ${words} phone number.`);
-  }
-  for (const [key, words] of [["email", "school's"], ["ownerEmail", "owner's"]]) {
-    if (out[key] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out[key])) throw new SignupError(`Please check the ${words} email address.`);
-  }
-  if (out.pincode && !/^\d{6}$/.test(out.pincode)) throw new SignupError("The PIN code must have 6 digits.");
-  if (out.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(out.gstin)) throw new SignupError("Please check the GST number, or leave it empty.");
+  const digits = out.phone.replace(/\D/g, "").length;
+  if (digits < 8 || digits > 15) throw new SignupError("Please check the contact number.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) throw new SignupError("Please check the email address.");
   return out;
+}
+
+/** A new logo as an image, or null when none was sent. */
+function cleanLogo(value) {
+  if (!value) return null;
+  const image = images.readDataUrl(value);
+  if (!image) throw new SignupError("The logo must be a PNG or JPG picture.");
+  if (image.buffer.length > images.MAX_BYTES) throw new SignupError("The logo is too large. Please choose a smaller picture.");
+  return image;
+}
+
+const dropLogo = path => path && images.remove(path).catch(e => console.error("[school-signup] logo not removed:", e?.message));
+
+/** Details sent on the first, longer form, read as today's four fields. */
+function asDetails(d) {
+  if (!d?.ownerEmail) return d;
+  return { schoolName: d.schoolName, email: d.ownerEmail, phone: d.phone, address: [d.address, d.city, d.pincode].filter(Boolean).join(", "), ownerName: d.ownerName };
 }
 
 /**
@@ -102,7 +99,7 @@ function cleanDetails(d = {}) {
  * `schoolId` is set when resuming, so the owner made last time is not a clash.
  */
 async function assertOwnerEmailFree(email, schoolId = "") {
-  const taken = () => new SignupError("The owner's email is already used in KUE BOXS Care. Please give a different Google email.", 409, "EMAIL_TAKEN");
+  const taken = () => new SignupError("This email is already used in KUE BOXS Care. Please give a different Google email.", 409, "EMAIL_TAKEN");
   const mine = schoolId ? (await userSvc.getAll({ schoolId })).find(u => u.email === email) : null;
   try { await userSvc.assertEmailNotTaken(email, { excludeUserId: mine?.userId || null }); }
   catch (e) { if (e.code === "DUPLICATE") throw taken(); throw e; }
@@ -117,7 +114,8 @@ const expired = s => ["open", "changes"].includes(s.status) && s.expiresAt < now
 async function load(token) {
   const snap = /^[A-Za-z0-9_-]{32}$/.test(token || "") ? await col().doc(token).get() : null;
   if (!snap?.exists) throw new SignupError("This link is not valid. Please ask for a new one.", 404, "NOT_FOUND");
-  return { ...snap.data(), id: token };
+  const s = snap.data();
+  return { ...s, details: asDetails(s.details), id: token };
 }
 
 function offerForSchool({ plan, payNote, ...rest }) {
@@ -130,12 +128,13 @@ async function publicView(token) {
   const s = await load(token);
   await packages.refresh();
   if (s.status === "cancelled" || expired(s)) return { status: "closed" };
+  const { logoPath, ...shown } = s.details || {};
   return {
     status: s.status,
     schoolName: s.details?.schoolName || s.schoolName,
     offer: offerForSchool(s.offer),
-    ...(s.status === "changes" ? { note: s.note || "", details: s.details } : {}),
-    ...(s.status === "approved" ? { ownerEmail: s.details.ownerEmail } : {}),
+    ...(s.status === "changes" ? { note: s.note || "", details: shown } : {}),
+    ...(s.status === "approved" ? { ownerEmail: s.details.email } : {}),
   };
 }
 
@@ -144,14 +143,22 @@ async function submit(token, body) {
   if (s.status === "cancelled" || expired(s)) throw new SignupError("This link is closed. Please ask for a new one.", 410, "CLOSED");
   if (body?.agree !== true) throw new SignupError("Please tick the box to agree to the trial.");
   const details = cleanDetails(body);
-  await assertOwnerEmailFree(details.ownerEmail);
+  const newLogo = cleanLogo(body.logo);
+  await assertOwnerEmailFree(details.email);
+
+  // Sent back for changes: the logo from last time stays unless replaced or removed.
+  const { logoUrl = "", logoPath = "" } = s.details || {};
+  const saved = newLogo ? await images.save("school-logos", newLogo) : null;
+  if (saved) Object.assign(details, { logoUrl: saved.url, logoPath: saved.path });
+  else if (!body.removeLogo) Object.assign(details, { logoUrl, logoPath });
   // Checked again as it is written: two people may have the link open.
   await db.runTransaction(async tx => {
     const ref = col().doc(token);
     const live = (await tx.get(ref)).data();
     if (!["open", "changes"].includes(live.status)) throw new SignupError("These details have already been sent.", 409, "ALREADY_SENT");
     tx.update(ref, { status: "submitted", details, note: "", agreedAt: now(), submittedAt: now(), updatedAt: now() });
-  });
+  }).catch(async e => { await dropLogo(saved?.path); throw e; });
+  if (logoPath && logoPath !== details.logoPath) await dropLogo(logoPath);
   return { ...s, status: "submitted", details };
 }
 
@@ -162,7 +169,7 @@ const forOperator = s => ({ ...s, expired: expired(s), packageName: planById(s.o
 async function list() {
   await packages.refresh();
   const snap = await col().orderBy("createdAt", "desc").get();
-  return snap.docs.map(d => forOperator({ ...d.data(), id: d.id }));
+  return snap.docs.map(d => forOperator({ ...d.data(), details: asDetails(d.data().details), id: d.id }));
 }
 
 async function create({ schoolName, offer } = {}, actor) {
@@ -201,28 +208,34 @@ async function askForChanges(id, note) {
 }
 
 async function cancel(id) {
-  await load(id);
-  return move(id, ["open", "changes", "submitted"], { status: "cancelled" });
+  const logoPath = (await load(id)).details?.logoPath;
+  const patch = logoPath ? { "details.logoUrl": "", "details.logoPath": "" } : {};
+  const done = await move(id, ["open", "changes", "submitted"], { status: "cancelled", ...patch });
+  await dropLogo(logoPath);
+  return done;
 }
 
-/** An unused school id: sunrise-kids, then sunrise-kids-pune, then sunrise-kids-2… */
-async function freeSchoolId({ schoolName, city }) {
+/** An unused school id: sunrise-kids, then sunrise-kids-2… */
+async function freeSchoolId({ schoolName }) {
   const base = tenantSvc.slugify(schoolName) || "school";
-  const place = tenantSvc.slugify(city);
-  const tries = [base, ...(place ? [`${base}-${place}`] : []), ...Array.from({ length: 50 }, (_, i) => `${base}-${i + 2}`)];
+  const tries = [base, ...Array.from({ length: 50 }, (_, i) => `${base}-${i + 2}`)];
   for (const id of tries) if (!(await tenantSvc.getById(id)) && !(await tenantSvc.getBySlug(id))) return id;
   throw new SignupError("Could not find a free ID for this school.", 409);
 }
 
-/** The owner signs in with Google; the login holds no password. */
+/**
+ * The owner signs in with Google; the login holds no password. The form does
+ * not ask for a person's name, so the login carries the school's until changed.
+ */
 async function makeOwner(schoolId, d, actor) {
+  const name = d.ownerName || d.schoolName;
   let login;
-  try { login = await auth.getUserByEmail(d.ownerEmail); }
+  try { login = await auth.getUserByEmail(d.email); }
   catch (e) {
     if (e.code !== "auth/user-not-found") throw e;
-    login = await auth.createUser({ email: d.ownerEmail, displayName: d.ownerName, emailVerified: false });
+    login = await auth.createUser({ email: d.email, displayName: name, emailVerified: false });
   }
-  await userSvc.create({ uid: login.uid, name: d.ownerName, email: d.ownerEmail, phone: d.ownerPhone, role: "center_owner", schoolId }, actor.actorUserId);
+  await userSvc.create({ uid: login.uid, name, email: d.email, phone: d.phone, role: "center_owner", schoolId }, actor.actorUserId);
 }
 
 /**
@@ -234,7 +247,7 @@ async function approve(id, actor) {
   if (s.status !== "submitted") throw new SignupError("Only details the school has sent can be approved.", 409, "WRONG_STATE");
   const d = s.details;
   if (s.offer.endsOn < schoolToday()) throw new SignupError("This trial's last day has passed. Cancel it and send a new link.", 409);
-  await assertOwnerEmailFree(d.ownerEmail, s.schoolId);
+  await assertOwnerEmailFree(d.email, s.schoolId);
   const candidate = s.schoolId || await freeSchoolId(d);
 
   const ref = col().doc(id);
@@ -258,7 +271,7 @@ async function approve(id, actor) {
     if (!existing) {
       await tenantSvc.create({
         schoolName: d.schoolName, tenantId: schoolId, slug: schoolId, subscriptionPlan: plan,
-        contactEmail: d.email || d.ownerEmail, contactPhone: d.phone, address: d.address, city: d.city,
+        contactEmail: d.email, contactPhone: d.phone, address: d.address, logo: d.logoUrl || "",
         // The whole of the last day at the school belongs to the trial.
         trialEndsAt: new Date(`${endsOn}T23:59:59+05:30`).toISOString(),
         trialTerms: { startsOn, endsOn, price, priceBasis },
@@ -267,8 +280,7 @@ async function approve(id, actor) {
     }
     await roleSvc.seedDefaultRoles(schoolId);
     await settingsSvc.saveSection(schoolId, "school", {
-      name: d.schoolName, phone: d.phone, email: d.email || d.ownerEmail,
-      address: [d.address, d.city, d.pincode].filter(Boolean).join(", "),
+      name: d.schoolName, phone: d.phone, email: d.email, address: d.address, logoUrl: d.logoUrl || "",
     });
     await makeOwner(schoolId, d, actor);
     await ref.update({ status: "approved", approvedAt: now(), approvedBy: actor, approvingAt: "", updatedAt: now() });

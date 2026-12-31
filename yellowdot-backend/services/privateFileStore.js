@@ -35,4 +35,4 @@ async function remove(path) {
   await bucket().file(path).delete({ ignoreNotFound: true });
 }
 
-module.exports = { save, read, remove };
+module.exports = { bucket, save, read, remove };
