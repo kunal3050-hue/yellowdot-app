@@ -1,0 +1,164 @@
+/* Expense & Profit. Every colour is a token except the two chart series, the
+   amber of a missing thing and the green of money left over, each stepped for
+   dark. Checked for colour-blind separation and contrast on both surfaces. */
+.ep {
+  --ep-in: #2563EB; --ep-out: #D97706; --ep-amber: #B45309; --ep-red: #B91C1C;
+  --ep-up: #166534; --ep-up-bg: #F0FDF4; --ep-down-bg: #FEF2F2; --ep-wait: #FFFBEB;
+  max-width: 1560px; margin: 0 auto; padding: 0 4px 32px; color: var(--yd-text); font-size: 14px;
+}
+.dark .ep {
+  --ep-in: #3B82F6; --ep-amber: #FBBF24; --ep-red: #F87171;
+  --ep-up: #86EFAC; --ep-up-bg: rgba(34, 197, 94, 0.10); --ep-down-bg: rgba(239, 68, 68, 0.12); --ep-wait: rgba(251, 191, 36, 0.08);
+}
+.ep-quiet { padding: 26px 6px; margin: 0; color: var(--yd-text-soft); }
+.ep-warn { color: var(--ep-amber); }
+
+/* ── Heading: which month, and the two things to do ───────────────────── */
+.ep-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
+.ep-head h1 { margin: 0 12px 0 0; font-size: 26px; font-weight: 750; letter-spacing: -0.03em; color: var(--yd-charcoal); }
+.ep-gap { flex: 1; }
+.ep-month { position: relative; display: flex; align-items: center; height: 40px; border: 1px solid var(--yd-border-warm); border-radius: 11px; background: var(--yd-surface); }
+.ep-month button { display: grid; place-items: center; width: 38px; height: 100%; border: none; border-radius: 10px; background: none; color: var(--yd-text-soft); cursor: pointer; }
+.ep-month button:hover:not(:disabled) { background: var(--yd-soft); color: var(--yd-charcoal); }
+.ep-month button:disabled { opacity: 0.35; cursor: default; }
+.ep-month .ep-month__name { width: auto; min-width: 140px; padding: 0 8px; color: var(--yd-charcoal); font: 650 14px var(--yd-font); white-space: nowrap; }
+/* Only its picker is used; the button above shows the month. */
+.ep-month input { position: absolute; left: 38px; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.ep-seg { display: flex; padding: 3px; border-radius: 11px; background: var(--yd-neutral-soft); }
+.ep-seg button { height: 34px; padding: 0 14px; border: none; border-radius: 9px; background: none; color: var(--yd-text-soft); font: 650 13.5px var(--yd-font); cursor: pointer; }
+.ep-seg button[aria-pressed="true"] { background: var(--yd-surface); color: var(--yd-charcoal); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
+
+/* ── The sum, read as one line ─────────────────────────────────────────── */
+.ep-sum { display: flex; align-items: stretch; border: 1px solid var(--yd-border); border-radius: 18px; background: var(--yd-surface); overflow: hidden; }
+.ep-fig { flex: 1; min-width: 0; padding: 17px 22px; }
+.ep-fig > span { display: block; font-size: 13.5px; font-weight: 600; color: var(--yd-text-soft); }
+.ep-fig strong { display: block; margin: 2px 0; font-size: 25px; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--yd-charcoal); white-space: nowrap; }
+.ep-fig em { font-size: 18px; font-style: normal; font-weight: 600; color: var(--yd-text-soft); letter-spacing: 0; }
+.ep-fig small { display: block; font-size: 12.5px; color: var(--yd-text-soft); }
+.ep-fig small span { display: block; }
+.ep-fig small a { color: var(--yd-charcoal); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.ep-op { align-self: center; color: var(--yd-text-muted); font-size: 23px; }
+.ep-fig--big { flex: 1.35; margin-left: 18px; background: var(--yd-soft); }
+.ep-fig--big strong { font-size: 30px; line-height: 1.2; }
+.ep-fig--up { background: var(--ep-up-bg); } .ep-fig--up strong { color: var(--ep-up); }
+.ep-fig--down { background: var(--ep-down-bg); } .ep-fig--down strong { color: var(--ep-red); }
+
+/* ── The list, and what sits beside it ─────────────────────────────────── */
+.ep-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 36px; align-items: start; margin-top: 18px; }
+.ep-views { display: flex; align-items: center; gap: 18px; border-bottom: 1px solid var(--yd-border); }
+.ep-views__tabs { display: flex; gap: 22px; }
+.ep-views__tabs button { min-height: 44px; padding: 0; border: none; border-bottom: 3px solid transparent; background: none; color: var(--yd-text-soft); font: 650 14px var(--yd-font); white-space: nowrap; cursor: pointer; }
+.ep-views__tabs button:hover { color: var(--yd-charcoal); }
+.ep-views__tabs button[aria-pressed="true"] { border-bottom-color: var(--yd-yellow); color: var(--yd-charcoal); }
+.ep-search { display: flex; align-items: center; gap: 7px; height: 34px; margin-left: auto; padding: 0 11px; border: 1px solid var(--yd-border-warm); border-radius: 9px; color: var(--yd-text-soft); }
+.ep-search input { width: 150px; min-width: 0; border: none; background: none; color: var(--yd-text); font: 400 13.5px var(--yd-font); outline: none; }
+.ep-search:focus-within { border-color: var(--yd-yellow-dark); }
+
+.ep-list { margin: 0; padding: 0; list-style: none; }
+.ep-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) 92px 104px 168px 30px; align-items: center; gap: 12px; min-height: 62px; padding: 8px 6px; border-bottom: 1px solid var(--yd-border-light); }
+.ep-row--wait { background: var(--ep-wait); }
+.ep-row--bill { grid-template-columns: minmax(0, 1fr) 110px 150px; }
+.ep-row--bill > button { justify-self: end; }
+.ep-day { text-align: center; line-height: 1.15; }
+.ep-day b { display: block; font-size: 15px; font-weight: 700; color: var(--yd-charcoal); }
+.ep-day span { font-size: 11px; font-weight: 600; color: var(--yd-text-soft); }
+.ep-who { display: grid; gap: 2px; }
+.ep-who b { font-weight: 650; color: var(--yd-charcoal); overflow-wrap: anywhere; }
+.ep-who span { font-size: 12.5px; color: var(--yd-text-soft); overflow-wrap: anywhere; }
+.ep-who .ep-why { color: var(--ep-red); }
+.ep-receipt { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.ep-receipt button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: none; background: none; color: var(--yd-text-soft); font: inherit; cursor: pointer; }
+.ep-receipt button.ep-warn { color: var(--ep-amber); }
+.ep-receipt button:hover { text-decoration: underline; }
+.ep-amount { text-align: right; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--yd-charcoal); white-space: nowrap; }
+.ep-state { display: flex; justify-content: flex-end; gap: 7px; font-size: 13px; font-weight: 600; color: var(--yd-text-soft); }
+.ep-pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.ep-pill--no { background: var(--ep-down-bg); color: var(--ep-red); }
+.ep-pill--wait { background: var(--ep-wait); color: var(--ep-amber); }
+
+.ep-start { padding: 12px 0 8px; }
+.ep-start h2, .ep-say h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--yd-charcoal); }
+.ep-start p { max-width: 64ch; margin: 4px 0 0; color: var(--yd-text-soft); }
+.ep-start--more { padding-top: 30px; } .ep-start--more h2 { font-size: 15px; }
+.ep-other { margin-top: 16px; }
+
+.ep-cols aside { display: grid; gap: 26px; }
+.ep-box h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 8px; font-size: 15px; font-weight: 700; color: var(--yd-charcoal); }
+.ep-box + .ep-box h2 { margin-top: 0; }
+.ep-box h2 span { font-size: 13px; font-weight: 600; color: var(--yd-text-soft); font-variant-numeric: tabular-nums; }
+.ep-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; padding: 7px 0; font-size: 13.5px; }
+.ep-line b { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--yd-charcoal); }
+.ep-line small { font-size: inherit; color: var(--yd-text-soft); }
+.ep-line--total { margin-top: 5px; padding-top: 12px; border-top: 1px solid var(--yd-border); }
+.ep-line > i { flex-basis: 100%; height: 6px; border-radius: 3px; background: var(--yd-neutral-soft); overflow: hidden; }
+.ep-line > i > i { display: block; height: 100%; min-width: 3px; border-radius: 3px; background: var(--yd-yellow-dark); }
+.ep-nudge { display: grid; justify-items: start; gap: 3px; padding: 13px 15px; border: 1px solid var(--yd-warning-border); border-radius: 12px; background: var(--ep-wait); }
+.dark .ep-nudge { border-color: rgba(251, 191, 36, 0.3); }
+.ep-nudge b { font-weight: 650; color: var(--yd-charcoal); }
+.ep-nudge span { margin-bottom: 7px; font-size: 13px; color: var(--ep-amber); }
+
+/* ── Twelve months ─────────────────────────────────────────────────────── */
+.ep-say { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+.ep-say h2 { font-size: 20px; }
+.ep-say p { margin: 3px 0 0; color: var(--yd-text-soft); } .ep-say p.ep-warn { color: var(--ep-amber); }
+.ep-key { display: flex; gap: 20px; font-size: 13px; font-weight: 600; color: var(--yd-text-soft); white-space: nowrap; }
+.ep-key span { display: inline-flex; align-items: center; gap: 7px; }
+.ep-key i { width: 11px; height: 11px; border-radius: 3px; }
+.ep-in { background: var(--ep-in); } .ep-out { background: var(--ep-out); }
+.ep-chart { display: flex; gap: 12px; margin-bottom: 20px; padding-top: 8px; font-size: 12.5px; color: var(--yd-text-soft); }
+.ep-axis { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: 216px; margin-top: -8px; text-align: right; line-height: 16px; white-space: nowrap; }
+.ep-axis b { position: absolute; right: 0; top: 240px; font-weight: 500; }
+.ep-col > b { min-height: 18px; margin-top: -4px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--yd-charcoal); }
+.ep-col > b.ep-loss { color: var(--ep-red); }
+.ep-plot { position: relative; flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); }
+.ep-grid { position: absolute; inset: 0 0 auto; height: 200px; display: flex; flex-direction: column; justify-content: space-between; }
+.ep-grid i { height: 0; border-top: 1px solid var(--yd-border-light); }
+.ep-grid i:last-child { border-top-color: var(--yd-text-muted); }
+.ep-col { position: relative; display: grid; gap: 8px; text-align: center; }
+.ep-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 200px; }
+.ep-bars i { width: 20px; max-width: 34%; border-radius: 4px 4px 0 0; }
+.ep-col:hover .ep-bars { background: var(--yd-soft); }
+.ep-tip { position: absolute; left: 50%; bottom: calc(100% - 60px); z-index: 5; display: none; gap: 2px; padding: 10px 13px; transform: translateX(-50%); border: 1px solid var(--yd-border); border-radius: 10px; background: var(--yd-surface-raised); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); color: var(--yd-text); text-align: left; white-space: nowrap; pointer-events: none; }
+.ep-col:hover .ep-tip { display: grid; }
+.ep-col:last-child .ep-tip { left: auto; right: 0; transform: none; }
+.ep-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.ep-table th, .ep-table td { padding: 8px 12px; text-align: right; }
+.ep-table thead th { font-size: 12.5px; font-weight: 600; color: var(--yd-text-soft); }
+.ep-table th:first-child { text-align: left; font-weight: 500; }
+.ep-table tbody tr { border-top: 1px solid var(--yd-border-light); }
+.ep-table tbody tr:hover { background: var(--yd-soft); }
+.ep-table .ep-table__sum { background: var(--yd-soft); } .ep-table__sum :is(th, td), .ep-table .ep-table__sum th:first-child { font-weight: 700; }
+.ep-table button { padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; } .ep-table button:hover { text-decoration: underline; }
+.ep-loss { color: var(--ep-red); }
+
+/* ── Add or edit (the panel is drawn outside .ep) ──────────────────────── */
+.ep-drawer .yd-drawer-header h2 { font-size: 19px; letter-spacing: -0.02em; }
+.ep-drawer .yd-drawer-footer .btn { flex: 1; justify-content: center; }
+.ep-form { display: grid; gap: 15px; }
+.ep-form em { font-style: normal; font-weight: 500; color: var(--yd-text-soft); }
+.ep-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ep-big input.yd-input { height: 60px; padding-left: 44px; font-size: 27px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ep-big .yd-input-icon-left { font-size: 25px; font-weight: 700; }
+.ep-hint { margin: 6px 0 0; font-size: 12.5px; color: var(--yd-text-soft); }
+.ep-drop { display: grid; place-content: center; height: 96px; border: 1.5px dashed var(--yd-text-muted); border-radius: 12px; text-align: center; cursor: pointer; }
+.ep-drop:hover, .ep-drop--over { border-color: var(--yd-yellow-dark); background: var(--yd-soft); }
+.ep-drop b { font-weight: 650; color: var(--yd-charcoal); } .ep-drop span { font-size: 12.5px; color: var(--yd-text-soft); }
+.ep-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ep-file { display: flex; align-items: center; gap: 8px; padding: 9px 8px 9px 13px; border: 1px solid var(--yd-border-warm); border-radius: 11px; }
+.ep-file span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-file button { display: grid; place-items: center; width: 28px; height: 28px; border: none; border-radius: 8px; background: none; color: var(--yd-text-soft); cursor: pointer; } .ep-file button:hover { background: var(--yd-soft); }
+
+.ep :is(button, a):focus-visible, .ep-file button:focus-visible, .ep-drop:focus-within { outline: 2px solid var(--yd-yellow-dark); outline-offset: 1px; }
+
+.ep-phone { max-width: 420px; margin: 0 auto; padding: 48px 24px; text-align: center; color: var(--yd-text-soft); }
+.ep-phone h1 { margin: 16px 0 8px; font-size: 20px; color: var(--yd-charcoal); }
+
+@media (max-width: 1320px) {
+  .ep-cols { grid-template-columns: minmax(0, 1fr); }
+  .ep-fig { padding: 15px 16px; } .ep-fig strong { font-size: 21px; } .ep-fig--big { margin-left: 10px; } .ep-fig--big strong { font-size: 25px; }
+}
+@media (max-width: 1000px) {
+  .ep-sum { flex-wrap: wrap; } .ep-fig { flex-basis: 40%; } .ep-op { display: none; } .ep-fig--big { flex-basis: 100%; margin: 0; }
+  .ep-row { grid-template-columns: 38px minmax(0, 1fr) 84px 92px 30px; } .ep-row > .ep-state { grid-column: 2 / 5; grid-row: 2; justify-content: flex-start; } .ep-row > .so-more { grid-column: 5; grid-row: 1; }
+  .ep-row--bill { grid-template-columns: minmax(0, 1fr) 90px 150px; }
+}
