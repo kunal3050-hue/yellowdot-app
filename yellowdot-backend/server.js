@@ -300,7 +300,7 @@ app.use(journeyRoutes);        // /api/journey/*   (Child Journey — staff CRUD
 app.use(releaseRoutes);        // /api/releases/*  (Staged Release Dashboard — developer only)
 app.use(parentRoutes);         // /api/parent/*    (Parent Module V1 — parent-scoped)
 const { resolveContext } = require("./middleware/requestScope");
-const { checkMedicalAccess, checkNotesAccess } = require("./middleware/studentRecordAccess");
+const { isStaffRole, checkMedicalAccess, checkNotesAccess } = require("./middleware/studentRecordAccess");
 const { checkStudentAccess } = require("./middleware/studentAccess");
 const { text } = require("./services/notificationText");
 
@@ -451,6 +451,21 @@ app.delete("/delete-student/:id", authenticate, authorize("admin","super_admin",
 // ============================================================
 // STUDENT MEDICAL
 // ============================================================
+
+// Every child's allergy answer at once, for the Students list. The same children
+// GET /students returns, to the same staff who may open each medical record.
+app.get("/api/student-allergies", authenticate, async (req, res) => {
+  try {
+    if (!isStaffRole(req.user?.role)) return res.status(403).json({ success: false, error: "You do not have access to this resource." });
+    const { schoolId, centerId } = resolveContext(req);
+    const bypassAll = ["developer", "super_admin", "admin"].includes(req.user.role);
+    const students  = await studentSvc.getAll(bypassAll ? { schoolId } : { schoolId, centerId: centerId || req.user.centerId });
+    res.json({ success: true, allergies: await studentMedicalSvc.allergyAnswers(students.map(s => s.studentId)) });
+  } catch (e) {
+    console.error("[GET /api/student-allergies]", e.message);
+    res.status(500).json({ success: false, error: "Could not load allergies." });
+  }
+});
 
 app.get("/api/student-medical/:studentId", authenticate, async (req, res) => {
   try {
