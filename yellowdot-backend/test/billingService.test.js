@@ -994,9 +994,16 @@ test("generation skips inactive children and only uses monthly, in-date, active 
     // These two bounds move with the period as well. "Next year" was pinned to
     // 2027-04-01, which stops being next year in April 2027 - the plan starts,
     // bills, and puts the extra line back.
+    //
+    // "Expired" names BOTH its dates. Deriving only the end date and leaving
+    // the start on the shared PLAN_FROM of 2026-01-01 is how the first attempt
+    // at this broke: on a UTC clock in late December the end date landed in
+    // December 2025, before its own start, and createPlan rightly refused the
+    // plan. A window has to move as a window.
     const stale = await createPlan(
       { name: "Expired", feeType: "other", amount: 400,
-        effectiveTo: `${monthsFromNow(-12)}-28` }, CTX);
+        effectiveFrom: `${monthsFromNow(-13)}-01`,
+        effectiveTo:   `${monthsFromNow(-12)}-28` }, CTX);
     const future = await createPlan(
       { name: "Next year", feeType: "other", amount: 400,
         effectiveFrom: `${monthsFromNow(3)}-01` }, CTX);
