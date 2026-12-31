@@ -27,6 +27,7 @@
 
 const { db }      = require("../firebaseAdmin");
 const shiftSvc    = require("./staffShiftService");
+const { schoolToday } = require("../utils/schoolDate");
 
 const SCHOOL_ID = process.env.SCHOOL_ID || "yd-main";
 const col       = () => db.collection("staffAttendance");
@@ -40,7 +41,7 @@ const SOURCES = new Set(["qr", "self", "manual", "auto"]);
 // ── Helpers ─────────────────────────────────────────────────────────
 
 function _today() {
-  return new Date().toISOString().slice(0, 10);
+  return schoolToday();
 }
 
 function _parseHHMM(hhmm) {
@@ -170,9 +171,10 @@ async function _findRecord(schoolId, staffId, date) {
     .where("schoolId", "==", schoolId)
     .where("staffId", "==", staffId)
     .where("date", "==", date)
-    .limit(1).get();
-  if (q.empty) return null;
-  return { ref: q.docs[0].ref, data: docToAttendance(q.docs[0]) };
+    .get();
+  // A deleted record stays deleted: writing to it would save a check-in nobody can see.
+  const doc = q.docs.find(d => !d.data().deletedAt);
+  return doc ? { ref: doc.ref, data: docToAttendance(doc) } : null;
 }
 
 // ── Read ────────────────────────────────────────────────────────────
@@ -324,7 +326,7 @@ async function checkIn({ staffId, date, checkInISO, source = "manual", location 
     throw err;
   }
   const staff = await _getStaff(staffId);
-  if (!staff) {
+  if (!staff || (staff.schoolId && staff.schoolId !== schoolId)) {
     const err = new Error("Staff member not found.");
     err.code = "VALIDATION";
     throw err;
@@ -340,7 +342,7 @@ async function checkIn({ staffId, date, checkInISO, source = "manual", location 
 
 async function checkOut({ staffId, date, checkOutISO, source = "manual", actorUserId = "system", schoolId = SCHOOL_ID, tenantId, centerId }) {
   const staff = await _getStaff(staffId);
-  if (!staff) {
+  if (!staff || (staff.schoolId && staff.schoolId !== schoolId)) {
     const err = new Error("Staff member not found.");
     err.code = "VALIDATION";
     throw err;
@@ -361,7 +363,7 @@ async function markStatus({ staffId, date, status, notes = "", actorUserId = "sy
     throw err;
   }
   const staff = await _getStaff(staffId);
-  if (!staff) {
+  if (!staff || (staff.schoolId && staff.schoolId !== schoolId)) {
     const err = new Error("Staff member not found.");
     err.code  = "VALIDATION";
     throw err;

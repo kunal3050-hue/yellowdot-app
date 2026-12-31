@@ -22,16 +22,13 @@ const staffService = {
     return api.get("/api/staff/count").then(r => r.data);
   },
 
-  dashboard(params = {}) {
-    return api.get("/api/staff/dashboard", { params }).then(r => r.data);
-  },
-
-  recentActivity(limit = 20) {
-    return api.get("/api/staff/recent-activity", { params: { limit } }).then(r => r.data);
+  // Everything the Staff Overview page shows, in one read.
+  overview() {
+    return api.get("/api/staff/overview").then(r => r.data);
   },
 
   // Name + calendar day of each active staff member's birthday. Unlike
-  // dashboard() this is open to any signed-in staff member, so widgets can
+  // overview() this is open to any signed-in staff member, so widgets can
   // show whose birthday is next without needing "staff-dashboard".
   birthdays() {
     return api.get("/api/staff/birthdays").then(r => r.data);
