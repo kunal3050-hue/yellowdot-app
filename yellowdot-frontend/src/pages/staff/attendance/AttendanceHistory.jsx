@@ -7,7 +7,6 @@
  * from DataTable itself instead of hand-rolled controls.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import staffAttendanceService, { ATTENDANCE_STATUSES } from "../../../services/staffAttendanceService";
 import staffService from "../../../services/staffService";
 import { PageShell, PageHeader, DataTable } from "../../../components/ui";
@@ -19,8 +18,6 @@ function isoDaysAgo(n) {
 }
 
 export default function AttendanceHistory() {
-  const navigate = useNavigate();
-
   const [rows, setRows]       = useState([]);
   const [allStaff, setAllStaff] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -79,7 +76,6 @@ export default function AttendanceHistory() {
           title="History"
           tag="Staff Attendance"
           subtitle={`${rows.length} record${rows.length === 1 ? "" : "s"}`}
-          primaryAction={{ label: "Mark Attendance", onClick: () => navigate("/staff/attendance/today") }}
         />
       }
     >

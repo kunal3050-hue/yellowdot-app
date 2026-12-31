@@ -178,13 +178,15 @@ function _daysBetween(fromDate, toDate, halfStart, halfEnd) {
   return Math.max(0.5, total);
 }
 
+// In UTC throughout: midnight in India is still the day before in UTC, so a
+// local date turned to ISO came out one day early.
 function _enumerateDates(fromDate, toDate) {
   const out = [];
-  const cur = new Date(fromDate + "T00:00:00");
-  const end = new Date(toDate   + "T00:00:00");
+  const cur = new Date(fromDate + "T00:00:00Z");
+  const end = new Date(toDate   + "T00:00:00Z");
   while (cur <= end) {
     out.push(cur.toISOString().slice(0, 10));
-    cur.setDate(cur.getDate() + 1);
+    cur.setUTCDate(cur.getUTCDate() + 1);
   }
   return out;
 }

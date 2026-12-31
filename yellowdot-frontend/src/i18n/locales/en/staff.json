@@ -52,7 +52,7 @@
     "staff_checkout": "Staff Checkout",
     "parent_checkin": "Parent Check-In",
     "cctv": "CCTV",
-    "staff_dashboard": "Staff Dashboard",
+    "staff_dashboard": "Staff",
     "staff_management": "Employees",
     "staff_attendance": "Staff Attendance",
     "staff_shifts": "Shifts",
@@ -106,7 +106,9 @@
     "transport": "Transport",
     "home-activities": "Home Activities",
     "staff_training": "Training",
-    "staff_hiring": "Hiring"
+    "staff_hiring": "Hiring",
+    "attendance_leave": "Attendance & Leave",
+    "training_reviews": "Training & Reviews"
   },
   "areas": {
     "overview": "Overview",

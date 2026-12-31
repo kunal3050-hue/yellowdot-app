@@ -73,7 +73,7 @@ function HiringDesktop() {
   return (
     <PageShell header={<PageHeader title="Hiring" tag="Staff" subtitle="Openings, applicants and interviews" />}>
       <div style={{ marginBottom: 16 }}>
-        <Tabs tabs={[{ id: "applicants", label: "Applicants" }, { id: "openings", label: "Openings" }, { id: "interviews", label: "Interviews" }]}
+        <Tabs variant="pill" tabs={[{ id: "applicants", label: "Applicants" }, { id: "openings", label: "Openings" }, { id: "interviews", label: "Interviews" }]}
           activeTab={tab} onChange={t => setParam("tab", t === "applicants" ? "" : t)} />
       </div>
       {error && <div style={errorBox}>{error} <Button size="xs" variant="ghost" onClick={load}>Try again</Button></div>}

@@ -25,6 +25,9 @@ test("the first request of a year is saved against that year's real entitlement"
   assert.equal(b.pending, first.days);
 
   await svc.decideRequest(first.requestId, { decision: "approved", approverId: "x", approverName: "X" });
+  // Attendance is marked on the days asked for, not a day early.
+  const marked = await db.collection("staffAttendance").where("staffId", "==", staffId).get();
+  assert.deepEqual(marked.docs.map(d => d.data().date).sort(), ["2031-01-06", "2031-01-07"]);
   const second = await ask("2031-02-03", "2031-02-03");
   b = await balance();
   assert.equal(b.used, first.days);

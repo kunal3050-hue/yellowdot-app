@@ -52,7 +52,7 @@
     "staff_checkout": "સ્ટાફ ચેકઆઉટ",
     "parent_checkin": "વાલી ચેક-ઇન",
     "cctv": "સીસીટીવી",
-    "staff_dashboard": "સ્ટાફ ડેશબોર્ડ",
+    "staff_dashboard": "સ્ટાફ",
     "staff_management": "કર્મચારીઓ",
     "staff_attendance": "સ્ટાફ હાજરી",
     "staff_shifts": "શિફ્ટ",
@@ -106,7 +106,9 @@
     "transport": "પરિવહન",
     "home-activities": "ઘરની પ્રવૃત્તિઓ",
     "staff_training": "તાલીમ",
-    "staff_hiring": "ભરતી"
+    "staff_hiring": "ભરતી",
+    "attendance_leave": "હાજરી અને રજા",
+    "training_reviews": "તાલીમ અને સમીક્ષા"
   },
   "areas": {
     "overview": "ઝાંખી",

@@ -3,24 +3,30 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import performanceService, { REVIEW_STATUS_META } from "../../../services/performanceService";
 import staffService from "../../../services/staffService";
 import { useAuth } from "../../../contexts/AuthContext";
 import { ROUTES } from "../../../config/permissions";
+import SectionHead from "../../../components/SectionHead";
 import { T, pillStyle } from "./_shared";
+
+const blankReview = staffId => ({ staffId, period: defaultPeriod(), kpiScores: {}, rating: 0, strengths: "", improvements: "", comment: "", status: "draft" });
 
 export default function PerformanceReviews() {
   // Without the manager key the API returns only this person's own records
   // (and no drafts), and refuses every write — so the page is read-only.
   const { can } = useAuth();
   const mine = !can(ROUTES.STAFF_PERFORMANCE_MANAGE);
+  // "Add" and "Their …" on the Everyone tab link here with ?new=1 and ?staffId=.
+  const [sp] = useSearchParams();
   const [reviews, setReviews]   = useState([]);
   const [staff, setStaff]       = useState([]);
   const [kpis, setKpis]         = useState([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState("");
-  const [filter, setFilter]     = useState({ period: "", status: "", staffId: "" });
-  const [editor, setEditor]     = useState(null); // { mode: "edit"|"create", data }
+  const [filter, setFilter]     = useState({ period: "", status: "", staffId: sp.get("staffId") || "" });
+  const [editor, setEditor]     = useState(!mine && sp.get("new") ? { mode: "create", data: blankReview(sp.get("staffId") || "") } : null); // { mode: "edit"|"create", data }
   const [saving, setSaving]     = useState(false);
 
   const load = useCallback(async () => {
@@ -50,7 +56,7 @@ export default function PerformanceReviews() {
   }, [reviews, filter]);
 
   function openCreate() {
-    setEditor({ mode: "create", data: { staffId: "", period: defaultPeriod(), kpiScores: {}, rating: 0, strengths: "", improvements: "", comment: "", status: "draft" } });
+    setEditor({ mode: "create", data: blankReview(filter.staffId) });
   }
   function openEdit(r) {
     setEditor({ mode: "edit", data: { ...r, kpiScores: { ...(r.kpiScores || {}) } } });
@@ -73,14 +79,10 @@ export default function PerformanceReviews() {
   }
 
   return (
-    <div style={{ background: T.bg, minHeight: "100%", padding: "24px 28px 48px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>{mine ? "My Reviews" : "Reviews"} ({filtered.length})</h1>
-        </div>
+    <div>
+      <SectionHead sub={`${filtered.length} ${mine ? "of my " : ""}${filtered.length === 1 ? "review" : "reviews"}`}>
         {!mine && <button onClick={openCreate} style={btn(T.gold, "#1E1E1E")}>+ New Review</button>}
-      </div>
+      </SectionHead>
 
       {error && <div style={errorBox}>{error}</div>}
 

@@ -5,6 +5,7 @@
 const svc       = require("../services/staffAttendanceService");
 const shiftSvc  = require("../services/staffShiftService");
 const staffSvc  = require("../services/staffService");
+const overviewSvc = require("../services/staffOverviewService");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 const { isBypassRole } = require("../config/permissionsBackend");
 
@@ -59,6 +60,17 @@ async function today(req, res) {
     const snap = await svc.todaySnapshot({ schoolId, centerId });
     res.json({ success: true, ...snap });
   } catch (err) { _err(res, "GET /api/staff-attendance/today", err); }
+}
+
+/** The Attendance & Leave page: everyone's day, as the Staff page shows it (nobody dropped over a wrong centre). */
+async function board(req, res) {
+  try {
+    const { schoolId, centerId } = _ctx(req);
+    const { date, people, failed } = await overviewSvc.overview({
+      schoolId, centerId, centres: [req.user.centerId, ...(req.user.centers || [])], can: { attendance: true },
+    });
+    res.json({ success: true, date, people, failed });
+  } catch (err) { _err(res, "GET /api/staff-attendance/board", err); }
 }
 
 async function dashboard(req, res) {
@@ -245,7 +257,7 @@ async function removeShift(req, res) {
 }
 
 module.exports = {
-  list, today, dashboard, staffMonth,
+  list, today, board, dashboard, staffMonth,
   checkIn, checkOut, markStatus, selfCheckIn, selfCheckOut, qrCheckIn,
   updateRecord, removeRecord,
   dailyReport, monthlyReport,

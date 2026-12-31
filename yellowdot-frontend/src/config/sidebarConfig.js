@@ -19,7 +19,7 @@
  */
 
 import { ROUTES } from "./permissions";
-import { PAGE_SECTIONS, sectionMatchPaths } from "./pageSections";
+import { PAGE_SECTIONS, firstPage, sectionMatchPaths } from "./pageSections";
 
 // ── Badge types ───────────────────────────────────────────────────────────────
 // Items can carry a static badge or a dynamic badge key resolved at runtime.
@@ -432,15 +432,12 @@ export const SIDEBAR_GROUPS = [
     collapsible: true,
     defaultOpen: false,
     items: [
-      { id: "staff_dashboard",      label: "Staff Overview", path: "/staff/dashboard",   routeKey: ROUTES.STAFF_DASHBOARD,   icon: "Home" },
-      { id: "staff_employees",      label: "Employees",      path: "/staff/employees",   routeKey: ROUTES.STAFF_MANAGEMENT,  icon: "UserCheck",    matchPaths: sectionMatchPaths("employees") },
-      { id: "attendance_dashboard", label: "Attendance",     path: "/staff/attendance",  routeKey: ROUTES.STAFF_ATTENDANCE,  icon: "CheckSquare",  matchPaths: sectionMatchPaths("attendance") },
-      { id: "leave_dashboard",      label: "Leave",          path: "/staff/leave",       routeKey: ROUTES.STAFF_LEAVE,       icon: "CalendarDays", matchPaths: sectionMatchPaths("leave") },
-      { id: "staff_checklists",     label: "Checklists",     path: "/staff/checklists",  routeKey: ROUTES.STAFF_CHECKLISTS,  icon: "ListChecks" },
-      { id: "staff_training",       label: "Training",       path: "/staff/training",    routeKey: ROUTES.STAFF_TRAINING,    icon: "GraduationCap" },
-      { id: "staff_hiring",         label: "Hiring",         path: "/staff/hiring",      routeKey: ROUTES.STAFF_HIRING,      icon: "UserPlus", desktopOnly: true },
-      { id: "payroll_dashboard",    label: "Payroll",        path: "/staff/payroll",     routeKey: ROUTES.STAFF_PAYROLL,     icon: "CreditCard",   matchPaths: sectionMatchPaths("payroll") },
-      { id: "perf_dashboard",       label: "Performance",    path: "/staff/performance", routeKey: ROUTES.STAFF_PERFORMANCE, icon: "BarChart2",    matchPaths: sectionMatchPaths("performance") },
+      // Nine links joined into five (docs/staff-menu-merge); pageSections.js has the tabs.
+      { id: "staff_dashboard",   label: "Staff",              path: "/staff/dashboard",  routeKey: ROUTES.STAFF_DASHBOARD,  icon: "Users",         section: "staff",      matchPaths: sectionMatchPaths("staff") },
+      { id: "attendance_leave",  label: "Attendance & Leave", path: "/staff/attendance", routeKey: ROUTES.STAFF_ATTENDANCE, icon: "CalendarDays",  section: "attendance", matchPaths: sectionMatchPaths("attendance") },
+      { id: "staff_checklists",  label: "Checklists",         path: "/staff/checklists", routeKey: ROUTES.STAFF_CHECKLISTS, icon: "ListChecks" },
+      { id: "training_reviews",  label: "Training & Reviews", path: "/staff/training",   routeKey: ROUTES.STAFF_TRAINING,   icon: "GraduationCap", section: "training",   matchPaths: sectionMatchPaths("training") },
+      { id: "payroll_dashboard", label: "Payroll",            path: "/staff/payroll",    routeKey: ROUTES.STAFF_PAYROLL,    icon: "CreditCard",    matchPaths: sectionMatchPaths("payroll") },
     ],
   },
 
@@ -631,7 +628,7 @@ export function resolveInitialOpen(group, linkCount = Infinity) {
  */
 export function accessibleItem(item, canOpen) {
   if (!item.section) return !item.routeKey || canOpen(item.routeKey) ? item : null;
-  const tab = PAGE_SECTIONS.find(s => s.id === item.section).tabs.find(t => canOpen(t.routeKey));
+  const tab = firstPage(PAGE_SECTIONS.find(s => s.id === item.section), canOpen);
   return tab ? { ...item, path: tab.path, routeKey: tab.routeKey } : null;
 }
 

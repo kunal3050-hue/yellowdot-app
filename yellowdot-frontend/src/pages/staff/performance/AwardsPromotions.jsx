@@ -3,24 +3,29 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import performanceService from "../../../services/performanceService";
 import staffService from "../../../services/staffService";
 import { useAuth } from "../../../contexts/AuthContext";
 import { ROUTES } from "../../../config/permissions";
+import SectionHead from "../../../components/SectionHead";
 import { T } from "./_shared";
+
+const blankAward = () => ({ staffId: "", title: "", category: "recognition", awardedOn: new Date().toISOString().slice(0, 10), citation: "" });
 
 export default function AwardsPromotions() {
   // Without the manager key the API returns only this person's own records
   // and refuses every write, so the page is read-only.
   const { can } = useAuth();
   const mine = !can(ROUTES.STAFF_PERFORMANCE_MANAGE);
+  const [sp] = useSearchParams();   // ?new=1 opens the form
   const [tab, setTab]         = useState("awards");
   const [awards, setAwards]   = useState([]);
   const [promotions, setProm] = useState([]);
   const [staff, setStaff]     = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState("");
-  const [modal, setModal]     = useState(null);
+  const [modal, setModal]     = useState(!mine && sp.get("new") ? { type: "award", data: blankAward() } : null);
   const [saving, setSaving]   = useState(false);
 
   const load = useCallback(async () => {
@@ -56,19 +61,15 @@ export default function AwardsPromotions() {
   }
 
   return (
-    <div style={{ background: T.bg, minHeight: "100%", padding: "24px 28px 48px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>{mine ? "My Awards & Promotions" : "Awards & Promotions"}</h1>
-        </div>
+    <div>
+      <SectionHead sub={mine ? "Mine" : ""}>
         {!mine && <button
           onClick={() => setModal(tab === "awards"
-            ? { type: "award",     data: { staffId: "", title: "", category: "recognition", awardedOn: new Date().toISOString().slice(0,10), citation: "" } }
+            ? { type: "award",     data: blankAward() }
             : { type: "promotion", data: { staffId: "", effectiveDate: new Date().toISOString().slice(0,10), toDesignation: "", salaryChange: 0, citation: "" } })}
           style={btn(T.gold, "#1E1E1E")}
         >+ Add {tab === "awards" ? "Award" : "Promotion"}</button>}
-      </div>
+      </SectionHead>
 
       {error && <div style={errorBox}>{error}</div>}
 

@@ -1,6 +1,8 @@
+import { createPortal } from "react-dom";
 import { ArrowLeft, ChevronRight, Download, RotateCw, HelpCircle } from "lucide-react";
 import Button from "./Button";
 import { useMobileFrame } from "../../staffMobile/mobileFrame";
+import { useSection } from "../sectionFrame";
 
 /**
  * PageHeader — top of a page: breadcrumbs, title, subtitle, actions
@@ -44,6 +46,8 @@ export default function PageHeader({
 }) {
   // On a phone the app bar already shows the module's name.
   const repeatsBar = useMobileFrame()?.title === title;
+  // Inside a joined page the shared heading has the title; this adds to it.
+  const section = useSection();
 
   const assembledActions = !actions && (primaryAction || secondaryActions?.length || onExport || onRefresh || onHelp)
     ? (
@@ -76,6 +80,15 @@ export default function PageHeader({
       </div>
     )
     : actions;
+
+  if (section && !onBack && !backLabel) {
+    return (
+      <>
+        {subtitle && section.sub && createPortal(subtitle, section.sub)}
+        {assembledActions && section.actions && createPortal(assembledActions, section.actions)}
+      </>
+    );
+  }
 
   return (
     <div className={`yd-ph ${className}`}>

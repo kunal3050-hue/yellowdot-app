@@ -1,157 +1,159 @@
 /**
- * AttendanceToday.jsx — Mark today's attendance for every staff member.
- * Design System v2 / Platform Layout Standard retrofit: PageShell +
- * PageHeader + DataTable (search/filter/sort/pagination free) +
- * StatusBadge. Same staffAttendanceService calls/semantics.
+ * AttendanceToday.jsx — Attendance & Leave › Today (/staff/attendance/today)
+ *
+ * Everyone's day, and beside it the leave requests waiting for an answer
+ * (docs/staff-menu-merge). The counts are the views. One read,
+ * /api/staff-attendance/board, which lists staff exactly as the Staff page does.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../../contexts/AuthContext";
-import staffAttendanceService, { ATTENDANCE_STATUSES } from "../../../services/staffAttendanceService";
-import { PageShell, PageHeader, DataTable, Button } from "../../../components/ui";
-import { fmtTime, fmtMins } from "./_shared";
+import { useCallback, useEffect, useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import staffAttendanceService from "../../../services/staffAttendanceService";
+import SectionHead from "../../../components/SectionHead";
+import { refreshLeaveCount } from "../../../components/sectionFrame";
+import useCanRoute from "../../../hooks/useCanRoute";
+import { ROUTES } from "../../../config/permissions";
+import { DropMenu, MoreMenu, NoticeBar, TodayPill, Views } from "../overview/ListParts";
+import { useNotice, useRefreshing, useStaffDay } from "../overview/useStaffDay";
+import { Face, errorText, longDate, plural } from "../overview/overviewFormat";
+import LeaveToAnswer from "../leave/LeaveToAnswer";
+import { fmtMins, fmtTime } from "./_shared";
+import "../overview/staffOverview.css";
+
+/** /staff/attendance: managers start on today, everyone else on their own calendar. */
+export function AttendanceHome() {
+  const manager = useCanRoute(ROUTES.STAFF_ATTENDANCE_MANAGE);
+  return <Navigate to={`/staff/attendance/${manager ? "today" : "calendar"}`} replace />;
+}
+
+const time = iso => (iso ? fmtTime(iso) : "–");
+function hours(day, now) {
+  if (!day.checkIn) return "–";
+  return fmtMins(Math.max(1, Math.round(((day.checkOut ? new Date(day.checkOut) : now) - new Date(day.checkIn)) / 60_000)));
+}
 
 export default function AttendanceToday() {
   const navigate = useNavigate();
-  const { role } = useAuth();
-  const canManage = ["developer","super_admin","admin","center_owner","center_admin","reception"].includes(role);
+  const approver = useCanRoute(ROUTES.STAFF_LEAVE_APPROVE);
+  const mayApply = useCanRoute(ROUTES.STAFF_LEAVE);
+  const [data, setData]           = useState(null);   // { date, people, failed, at }
+  const [loadError, setLoadError] = useState("");
+  const [view, setView]           = useState("all");
+  const [search, setSearch]       = useState("");
+  const [saving, setSaving]       = useState(false);
 
-  const [snapshot, setSnapshot] = useState(null);
-  const [loading, setLoading]   = useState(true);
-  const [error, setError]       = useState("");
-  const [busy, setBusy]         = useState(null); // staffId currently being mutated
-
-  const load = useCallback(async () => {
-    setLoading(true); setError("");
+  const load = useCallback(async ({ quiet = false } = {}) => {
     try {
-      const res = await staffAttendanceService.today();
-      if (res?.success) setSnapshot(res);
-    } catch (err) {
-      setError(err.response?.data?.error || err.message);
-    } finally { setLoading(false); }
+      setData({ ...(await staffAttendanceService.board()), at: new Date() });
+      setLoadError("");
+    } catch (e) {
+      if (!quiet) setLoadError(errorText(e, "Could not load today’s attendance."));
+    }
   }, []);
+  useRefreshing(load);
+  const { notice, show, undoable } = useNotice(load);
+  const { busyId, run, dayAction } = useStaffDay({ load, show, undoable });
+  useEffect(() => { if (approver) refreshLeaveCount(); }, [approver]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { load(); }, [load]);
+  const people = data?.people || [];
+  const inState = (...states) => people.filter(p => states.includes(p.today?.state));
+  const waiting = inState("not_in");
+  const views = [
+    { id: "all", label: "All staff", list: people, empty: "No employees yet." },
+    { id: "in", label: "In now", list: inState("in", "wfh"), empty: "Nobody is in yet." },
+    { id: "not_in", label: "Not in yet", list: inState("not_in", "absent"), empty: "Everyone is in, or has been." },
+    { id: "leave", label: "On leave", list: inState("leave"), empty: "Nobody is on leave today." },
+    { id: "late", label: "Late today", list: people.filter(p => p.today?.late), warn: true, empty: "Nobody was late." },
+  ];
+  const current = views.find(v => v.id === view);
+  const q = search.trim().toLowerCase();
+  const rows = current.list.filter(p => !q || [p.name, p.roleName, ...p.classrooms].some(t => (t || "").toLowerCase().includes(q)));
 
-  async function doAction(fn, staffId, payload = {}) {
-    setBusy(staffId);
-    try {
-      await fn({ staffId, ...payload });
-      await load();
-    } catch (err) {
-      alert(err.response?.data?.error || err.message);
-    } finally { setBusy(null); }
-  }
+  const menuFor = p => {
+    const d = p.today;
+    return [
+      ...(["absent", "leave", "off"].includes(d.state) ? [["Check in", () => run.checkIn(p)]] : []),
+      ...(d.state === "not_in" ? [["Mark absent", () => run.mark(p, "absent", "absent")]] : []),
+      ...(["not_in", "absent"].includes(d.state) ? [["Mark on leave", () => run.mark(p, "leave", "on leave")]] : []),
+      ...(d.status !== "half_day" && d.state !== "leave" ? [["Mark half day", () => run.mark(p, "half_day", "half day")]] : []),
+      ["Their calendar", () => navigate(`/staff/attendance/calendar?staffId=${encodeURIComponent(p.staffId)}`)],
+    ];
+  };
 
-  async function selfCheckIn() {
-    setBusy("__self_in__");
-    try {
-      const res = await staffAttendanceService.selfCheckIn();
-      if (res?.success) await load();
-    } catch (err) { alert(err.response?.data?.error || err.message); }
-    finally { setBusy(null); }
-  }
-  async function selfCheckOut() {
-    setBusy("__self_out__");
-    try {
-      const res = await staffAttendanceService.selfCheckOut();
-      if (res?.success) await load();
-    } catch (err) { alert(err.response?.data?.error || err.message); }
-    finally { setBusy(null); }
-  }
-
-  async function bulkMarkAbsent() {
-    if (!snapshot) return;
-    const targets = (snapshot.rows || []).filter(r => r._unmarked);
-    if (!targets.length) { alert("Nothing to mark — every staff record is already touched today."); return; }
-    if (!window.confirm(`Mark ${targets.length} unmarked employee${targets.length === 1 ? "" : "s"} as absent for today?`)) return;
-    setBusy("__bulk__");
-    try {
-      await Promise.all(targets.map(t => staffAttendanceService.markStatus({ staffId: t.staffId, status: "absent" })));
-      await load();
-    } catch (err) { alert(err.response?.data?.error || err.message); }
-    finally { setBusy(null); }
-  }
-
-  async function qrPromptAndToggle() {
-    const id = window.prompt("Enter staff ID from QR (e.g. STF000001). For camera QR scans, use QR Management.");
-    if (!id) return;
-    setBusy("__qr__");
-    try {
-      const res = await staffAttendanceService.qrToggle({ staffId: id.trim() });
-      if (res?.success) await load();
-    } catch (err) { alert(err.response?.data?.error || err.message); }
-    finally { setBusy(null); }
-  }
-
-  const columns = useMemo(() => [
-    {
-      key: "displayName", label: "Employee", type: "avatar", sortable: true, filterable: true, width: 200,
-      avatarName: r => r.displayName, avatarPhoto: r => r.photoUrl,
-      render: (v, row) => (
-        <div>
-          <div style={{ fontWeight: 600 }}>{v}</div>
-          <div style={{ fontSize: 11, color: "var(--yd-text-muted)", fontFamily: "ui-monospace, Cascadia Code, monospace" }}>{row.employeeCode}</div>
-        </div>
-      ),
-    },
-    {
-      key: "status", label: "Status", type: "badge", sortable: true, filterable: true,
-      filterType: "select", filterOptions: ATTENDANCE_STATUSES, width: 120,
-    },
-    { key: "checkIn", label: "Check-In", width: 100, render: (v) => fmtTime(v) },
-    { key: "checkOut", label: "Check-Out", width: 100, render: (v) => fmtTime(v) },
-    { key: "hoursWorked", label: "Hours", width: 90, render: (v) => v ? `${v}h` : "—" },
-    { key: "lateBy", label: "Late", width: 90, render: (v, row) => row.isLate ? <span style={{ color: "var(--yd-danger)", fontWeight: 600 }}>{fmtMins(v)}</span> : "—" },
-    { key: "overtimeMinutes", label: "OT", width: 90, render: (v) => v ? <span style={{ color: "var(--yd-success)", fontWeight: 600 }}>{fmtMins(v)}</span> : "—" },
-    {
-      key: "actions", label: "", type: "actions", width: 220, hideable: false,
-      actions: (row) => canManage ? (
-        <div style={{ display: "flex", gap: 4 }} onClick={e => e.stopPropagation()}>
-          <Button size="xs" variant="ghost" disabled={busy === row.staffId} onClick={() => doAction(staffAttendanceService.checkIn, row.staffId)}>In</Button>
-          <Button size="xs" variant="ghost" disabled={busy === row.staffId} onClick={() => doAction(staffAttendanceService.checkOut, row.staffId)}>Out</Button>
-          <Button size="xs" variant="ghost" disabled={busy === row.staffId} onClick={() => doAction(staffAttendanceService.markStatus, row.staffId, { status: "absent" })}>Abs</Button>
-          <Button size="xs" variant="ghost" disabled={busy === row.staffId} onClick={() => doAction(staffAttendanceService.markStatus, row.staffId, { status: "leave" })}>Lv</Button>
-          <Button size="xs" variant="ghost" disabled={busy === row.staffId} onClick={() => doAction(staffAttendanceService.markStatus, row.staffId, { status: "half_day" })}>½</Button>
-        </div>
-      ) : null,
-    },
-  ], [canManage, busy]);
+  const self = async (call, words) => {
+    try { await call(); await load({ quiet: true }); show(words); }
+    catch (e) { show(errorText(e), { bad: true }); }
+  };
+  const restAbsent = async () => {
+    if (!window.confirm(`Mark ${plural(waiting.length, "person", "people")} who ${waiting.length === 1 ? "has" : "have"} not come in as absent today?`)) return;
+    setSaving(true);
+    const results = await Promise.allSettled(waiting.map(p => staffAttendanceService.markStatus({ staffId: p.staffId, status: "absent" })));
+    const ids = results.filter(r => r.status === "fulfilled").map(r => r.value.attendance.attendanceId || r.value.attendance.id);
+    await load({ quiet: true });
+    if (ids.length < results.length) show(`${ids.length} of ${results.length} saved. Please try the rest again.`, { bad: true });
+    else show(`${plural(ids.length, "person is", "people are")} marked absent.`, { undo: undoable(() => Promise.all(ids.map(id => staffAttendanceService.remove(id)))) });
+    setSaving(false);
+  };
+  const byNumber = () => {
+    const id = window.prompt("Staff ID from their QR card, for example STF000001. This checks them in, or out if they are already in.");
+    if (id?.trim()) self(() => staffAttendanceService.qrToggle({ staffId: id.trim() }), "Saved.");
+  };
 
   return (
-    <PageShell
-      header={
-        <PageHeader
-          title={`Today · ${snapshot?.date || ""}`}
-          tag="Staff Attendance"
-          secondaryActions={[
-            { key: "in", label: busy === "__self_in__" ? "…" : "I'm In", onClick: selfCheckIn, disabled: busy === "__self_in__" },
-            { key: "out", label: busy === "__self_out__" ? "…" : "I'm Out", onClick: selfCheckOut, disabled: busy === "__self_out__" },
-            ...(canManage ? [
-              { key: "qr", label: "QR Toggle", onClick: qrPromptAndToggle, disabled: busy === "__qr__" },
-              { key: "bulk", label: "Mark unmarked absent", onClick: bulkMarkAbsent, disabled: busy === "__bulk__" },
-              { key: "history", label: "History", onClick: () => navigate("/staff/attendance/history") },
-            ] : []),
-          ]}
-        />
-      }
-    >
-      {error && (
-        <div style={{ background: "var(--yd-danger-soft)", color: "var(--yd-danger)", border: "1px solid var(--yd-danger-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 13 }}>
-          {error}
-        </div>
-      )}
+    <div className="so">
+      <SectionHead sub={data ? longDate(data.date) : ""}>
+        <DropMenu label="More" items={[
+          { label: "I’m in", go: () => self(staffAttendanceService.selfCheckIn, "You are checked in.") },
+          { label: "I’m out", go: () => self(staffAttendanceService.selfCheckOut, "You are checked out.") },
+          { label: "Mark the rest absent", disabled: !waiting.length || saving, go: restAbsent },
+          { label: "Type a staff ID", go: byNumber },
+        ]} />
+        {mayApply && <button type="button" className="so-btn" onClick={() => navigate("/staff/leave/apply")}>Apply for leave</button>}
+      </SectionHead>
 
-      <DataTable
-        tableId="staff-attendance-today"
-        columns={columns}
-        data={snapshot?.rows || []}
-        loading={loading}
-        entityLabel="staff"
-        searchPlaceholder="Search name / employee ID…"
-        empty={{ title: "No staff match the current filters" }}
-      />
-    </PageShell>
+      {loadError && <div className="so-error" role="alert">{loadError}<button type="button" className="so-btn so-btn--sm" onClick={() => load()}>Try again</button></div>}
+      {data?.failed.length > 0 && <div className="so-error" role="alert">Some of today could not be read, so people may show as not in.<button type="button" className="so-btn so-btn--sm" onClick={() => load()}>Try again</button></div>}
+      {!data && !loadError && <div className="so-card so-empty">Loading today…</div>}
+
+      {data && (
+        <>
+          <Views views={views} current={view} onPick={setView} />
+          <div className={approver ? "so-cols" : ""}>
+            <div>
+              {people.length > 8 && <div className="so-tools"><input className="so-search" type="search" placeholder="Find an employee" aria-label="Find an employee" value={search} onChange={e => setSearch(e.target.value)} /></div>}
+              <div className="so-card so-list--day">
+                <div className="so-th" aria-hidden="true">
+                  <span className="so-th-name">Employee</span><span>Today</span><span>In</span><span>Out</span><span>Hours</span><span /><span />
+                </div>
+                {rows.length === 0 && <div className="so-empty">{q ? "Nobody matches." : current.empty}</div>}
+                {rows.map(p => {
+                  const d = p.today;
+                  const action = dayAction(p);
+                  return (
+                    <div key={p.staffId} className="so-row so-row--still">
+                      <Face name={p.name} photoUrl={p.photoUrl} />
+                      <div className="so-who"><b className="so-name">{p.name}</b><span className="so-soft">{p.roleName || "No role set"}</span></div>
+                      <div className="so-today">
+                        <TodayPill day={d} short />
+                        {d.late && <span className="so-pill so-pill--warn">Late {d.lateBy >= 60 ? fmtMins(d.lateBy) : d.lateBy ? `${d.lateBy} min` : ""}</span>}
+                        {d.checkIn && <span className="so-soft so-narrow">{time(d.checkIn)}{d.checkOut ? ` to ${time(d.checkOut)}` : ""} · {hours(d, data.at)}</span>}
+                      </div>
+                      <span className="so-time">{time(d.checkIn)}</span>
+                      <span className="so-time">{time(d.checkOut)}</span>
+                      <span className="so-time so-time--soft">{hours(d, data.at)}</span>
+                      <div className="so-act">
+                        {action && <button type="button" className="so-btn so-btn--sm" disabled={busyId === p.staffId} onClick={() => run[action.does](p)}>{action.label}</button>}
+                      </div>
+                      <MoreMenu name={p.name} items={menuFor(p)} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            {approver && <div className="so-side"><LeaveToAnswer show={show} onAnswered={() => load({ quiet: true })} /></div>}
+          </div>
+        </>
+      )}
+      <NoticeBar notice={notice} />
+    </div>
   );
 }

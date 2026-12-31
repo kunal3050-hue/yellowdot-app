@@ -35,6 +35,7 @@ const canSeeDash  = [authenticate, staffOnly, authorizeRoute(DASH_KEY)];
 // Order matters: literal paths before the `:staffId` parameter route.
 router.get("/api/staff/dashboard",        ...canSeeDash, ctrl.dashboard);
 router.get("/api/staff/overview",         ...canSeeDash, ctrl.overview);
+router.get("/api/staff/development",      authenticate, staffOnly, ctrl.development);   // either manager key; checked in the controller
 router.get("/api/staff/recent-activity",  ...canSeeDash, ctrl.recentActivity);
 router.get("/api/staff/count",            ...canSeeDash, ctrl.count);
 router.get("/api/staff/me",               authenticate, staffOnly, ctrl.getSelf);

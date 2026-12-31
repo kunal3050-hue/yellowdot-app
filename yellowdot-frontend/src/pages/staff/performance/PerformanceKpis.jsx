@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import performanceService from "../../../services/performanceService";
+import SectionHead from "../../../components/SectionHead";
 import { T } from "./_shared";
 
 const EMPTY = { code: "", name: "", type: "score", target: 0, weight: 0, lowerIsBetter: false, active: true, sortOrder: 0 };
@@ -52,15 +53,10 @@ export default function PerformanceKpis() {
   }
 
   return (
-    <div style={{ background: T.bg, minHeight: "100%", padding: "24px 28px 48px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>KPIs</h1>
-          <div style={{ fontSize: 13, color: T.textSoft, marginTop: 4 }}>Key performance indicators used in review forms.</div>
-        </div>
+    <div>
+      <SectionHead sub="Measures used in review forms">
         <button onClick={() => setModal({ mode: "create", data: { ...EMPTY } })} style={btn(T.gold, "#1E1E1E")}>+ Add KPI</button>
-      </div>
+      </SectionHead>
 
       {error && <div style={errorBox}>{error}</div>}
 

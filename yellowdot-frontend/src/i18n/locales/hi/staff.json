@@ -52,7 +52,7 @@
     "staff_checkout": "स्टाफ़ चेकआउट",
     "parent_checkin": "अभिभावक चेक-इन",
     "cctv": "सीसीटीवी",
-    "staff_dashboard": "स्टाफ़ डैशबोर्ड",
+    "staff_dashboard": "स्टाफ़",
     "staff_management": "कर्मचारी",
     "staff_attendance": "स्टाफ़ उपस्थिति",
     "staff_shifts": "शिफ़्ट",
@@ -106,7 +106,9 @@
     "transport": "परिवहन",
     "home-activities": "घर की गतिविधियाँ",
     "staff_training": "ट्रेनिंग",
-    "staff_hiring": "भर्ती"
+    "staff_hiring": "भर्ती",
+    "attendance_leave": "उपस्थिति और छुट्टी",
+    "training_reviews": "ट्रेनिंग और समीक्षा"
   },
   "areas": {
     "overview": "अवलोकन",

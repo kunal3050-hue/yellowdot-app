@@ -332,10 +332,13 @@ async function checkIn({ staffId, date, checkInISO, source = "manual", location 
     throw err;
   }
   const d = date || _today();
+  // Someone marked absent or on leave who came in after all is counted by their hours.
+  const marked = (await _findRecord(schoolId, staff.staffId, d))?.data.status;
+  const cameAnyway = marked === "absent" || marked === "leave";
   return _upsert({
     schoolId, tenantId, centerId,
     staff, date: d,
-    patch: { checkIn: checkInISO || nowISO(), checkInBy: actorUserId, location },
+    patch: { checkIn: checkInISO || nowISO(), checkInBy: actorUserId, location, ...(cameAnyway && { status: "auto" }) },
     actorUserId, source,
   });
 }

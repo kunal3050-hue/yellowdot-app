@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Download } from "lucide-react";
-import staffAttendanceService, { STATUS_META } from "../../../services/staffAttendanceService";
+import staffAttendanceService from "../../../services/staffAttendanceService";
 import { PageShell, PageHeader, Tabs, KpiRow, KpiCard, StatusBadge, Select, SkeletonTable } from "../../../components/ui";
 import { csvTime, fmtMins, fmtTime } from "./_shared";
 
