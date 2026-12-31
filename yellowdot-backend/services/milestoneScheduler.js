@@ -22,6 +22,7 @@ const { db } = require("../firebaseAdmin");
 const { schoolToday } = require("../utils/schoolDate");
 const { schoolHHMM } = require("./medicationReminders");
 const milestones = require("./milestoneService");
+const { jobFailed } = require("./errorMonitor");
 
 const TICK_MS    = 15 * 60 * 1000;
 const SEND_FROM  = "08:00";
@@ -60,7 +61,7 @@ async function runOnce({ now = new Date(), check = milestones.checkBirthday, for
       created.push(...await check({ studentId: doc.id, schoolId: d.schoolId, date: today, student }));
     } catch (err) {
       // One child's failure must not cost every later child their birthday.
-      console.error(`[milestone-scheduler] birthday for ${doc.id} failed: ${err.message}`);
+      console.error(`[milestone-scheduler] birthday for ${doc.id} failed: ${err.message}`); jobFailed("milestone-scheduler", err);
     }
   }
   lastDone = today;
@@ -71,7 +72,7 @@ async function runOnce({ now = new Date(), check = milestones.checkBirthday, for
 async function tick() {
   try { return await runOnce(); }
   catch (err) {
-    console.error("[milestone-scheduler] pass failed:", err.message);
+    console.error("[milestone-scheduler] pass failed:", err.message); jobFailed("milestone-scheduler", err);
     return [];
   }
 }

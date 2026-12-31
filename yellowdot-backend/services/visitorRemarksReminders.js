@@ -14,6 +14,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { jobFailed } = require("./errorMonitor");
 const { schoolToday } = require("../utils/schoolDate");
 const { schoolHHMM } = require("./medicationReminders");
 const staffNotif = require("./staffNotificationService");
@@ -59,7 +60,7 @@ async function runOnce({ now = new Date(), notify = staffNotif.visitorRemarksRem
 async function tick() {
   try { return await runOnce(); }
   catch (err) {
-    console.error("[visitor-remarks] pass failed:", err.message);
+    console.error("[visitor-remarks] pass failed:", err.message); jobFailed("visitor-remarks", err);
     return [];
   }
 }

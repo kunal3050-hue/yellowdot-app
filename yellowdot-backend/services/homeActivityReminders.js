@@ -13,6 +13,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { jobFailed } = require("./errorMonitor");
 const { schoolToday } = require("../utils/schoolDate");
 const { schoolHHMM } = require("./medicationReminders");
 const lessons = require("./lessonPlanService");
@@ -84,11 +85,11 @@ async function runOnce({ now = new Date(), send = defaultSend, force = false } =
           sent.push({ studentId: child.studentId, count: cls.count });
         } catch (err) {
           // One child's failure must not cost every later child their reminder.
-          console.error(`[home-activities] ${child.studentId} failed: ${err.message}`);
+          console.error(`[home-activities] ${child.studentId} failed: ${err.message}`); jobFailed("home-activities", err);
         }
       }
     } catch (err) {
-      console.error(`[home-activities] class ${cls.id} skipped: ${err.message}`);
+      console.error(`[home-activities] class ${cls.id} skipped: ${err.message}`); jobFailed("home-activities", err);
     }
   }
   lastDone = today;
@@ -98,7 +99,7 @@ async function runOnce({ now = new Date(), send = defaultSend, force = false } =
 
 async function tick() {
   try { return await runOnce(); }
-  catch (err) { console.error("[home-activities] pass failed:", err.message); return []; }
+  catch (err) { console.error("[home-activities] pass failed:", err.message); jobFailed("home-activities", err); return []; }
 }
 
 function start() {

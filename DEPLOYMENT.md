@@ -90,6 +90,27 @@ NODE_ENV=production SCHOOL_ID=<school>   GOOGLE_APPLICATION_CREDENTIALS=/opt/yd/
 
 ---
 
+## Error and downtime alerts
+
+| What happened | Who notices | How you hear |
+|---|---|---|
+| A request failed, a timed job failed, the server crashed, or a screen broke on a device | The backend (`services/errorMonitor.js`) | Phone alert and bell for `developer` and `super_admin`; listed at `/platform/health` |
+| The server was down for 3 minutes or more | The backend, once it is back (`services/downtimeMonitor.js`) | Phone alert with how long; listed at `/platform/health` |
+| The server, database, app or cameras are down **now** | Google Cloud Monitoring, from outside | Email, and another when it is back |
+
+The first two need no setup: they run when `APP_ENV` or `NODE_ENV` is
+`production`. `ERROR_ALERTS=off` in `/opt/yd/backend.env` turns them off.
+
+The email needs setting up once, **after** a backend with `/api/health` is live:
+
+```bash
+curl https://api.kueboxs.com/api/health                                   # {"status":"ok",...}
+node scripts/setup-uptime-alerts.mjs --email <you>                        # shows what it would do
+node scripts/setup-uptime-alerts.mjs --email <you> --confirm
+```
+
+---
+
 ## Architecture (as wired today)
 
 | Layer | Host | Notes |

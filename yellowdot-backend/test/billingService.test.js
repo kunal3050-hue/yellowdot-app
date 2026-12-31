@@ -971,7 +971,10 @@ test("generation skips inactive children and only uses monthly, in-date, active 
 
     await createPlan({ name: "Monthly",  feeType: "tuition", amount: 5000 }, CTX);
     await createPlan({ name: "One-off",  feeType: "admission", amount: 9000, cadence: "one_time" }, CTX);
-    await createPlan({ name: "Termly",   feeType: "activity",  amount: 1200, cadence: "termly" }, CTX);
+    // Started last month, so its next bill is never this month. With no start
+    // date it follows the calendar, and this test failed every January.
+    const lastMonth = `${new Date(NOW.getFullYear(), NOW.getMonth(), 0).toLocaleDateString("en-CA").slice(0, 7)}-01`;
+    await createPlan({ name: "Termly",   feeType: "activity",  amount: 1200, cadence: "termly", effectiveFrom: lastMonth }, CTX);
     const stale = await createPlan(
       { name: "Expired", feeType: "other", amount: 400, effectiveTo: "2026-01-31" }, CTX);
     const future = await createPlan(

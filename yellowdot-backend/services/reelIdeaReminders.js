@@ -22,6 +22,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { jobFailed } = require("./errorMonitor");
 const { schoolToday } = require("../utils/schoolDate");
 const { schoolHHMM } = require("./medicationReminders");
 const ideas = require("./reelSuggestionService");
@@ -115,7 +116,7 @@ async function runOnce({ now = new Date(), notify = staffNotif, force = false } 
       sent.push({ schoolId, ideaId: idea.id, to });
     } catch (err) {
       // One school's failure must not silence every later school.
-      console.error(`[reel-ideas] ${schoolId} failed: ${err.message}`);
+      console.error(`[reel-ideas] ${schoolId} failed: ${err.message}`); jobFailed("reel-ideas", err);
     }
   }
   if (sent.length) console.log(`[reel-ideas] ${today}: reminded ${sent.length} school(s)`);
@@ -125,7 +126,7 @@ async function runOnce({ now = new Date(), notify = staffNotif, force = false } 
 async function tick() {
   try { return await runOnce(); }
   catch (err) {
-    console.error("[reel-ideas] pass failed:", err.message);
+    console.error("[reel-ideas] pass failed:", err.message); jobFailed("reel-ideas", err);
     return [];
   }
 }

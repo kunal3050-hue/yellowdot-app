@@ -34,6 +34,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { jobFailed } = require("./errorMonitor");
 const billing = require("./billingService");
 const audit   = require("./billingAuditService");
 const { today } = require("./billingMoney");
@@ -153,7 +154,7 @@ async function _schoolsToCheck(asOf) {
       if (schoolId && doc.id === `billing_${schoolId}`) schools.add(schoolId);
     }
   } catch (err) {
-    console.error("[billing-scheduler] could not list schools:", err.message);
+    console.error("[billing-scheduler] could not list schools:", err.message); jobFailed("billing-scheduler", err);
   }
   return [...schools];
 }
@@ -174,7 +175,7 @@ async function tick({ asOf = today() } = {}) {
       const run = await runIfDue({ schoolId, asOf });
       if (run.ran) runs.push({ schoolId, ...run });
     } catch (err) {
-      console.error(`[billing-scheduler] ${schoolId}: run failed:`, err.message);
+      console.error(`[billing-scheduler] ${schoolId}: run failed:`, err.message); jobFailed("billing-scheduler", err);
     }
   }
   await _lateFees(asOf);
@@ -194,7 +195,7 @@ async function _lateFees(asOf) {
     schools = snap.docs.map(d => d.id).filter(id => id.startsWith(FEE_RULES_PREFIX))
       .map(id => id.slice(FEE_RULES_PREFIX.length)).filter(Boolean);
   } catch (err) {
-    console.error("[billing-scheduler] could not list schools with late fees:", err.message);
+    console.error("[billing-scheduler] could not list schools with late fees:", err.message); jobFailed("billing-scheduler", err);
   }
   for (const schoolId of schools) {
     try {
@@ -206,7 +207,7 @@ async function _lateFees(asOf) {
         console.log(`[billing-scheduler] ${schoolId}: late fee charged or raised on ${late.charged.length} invoice(s)`);
       }
     } catch (err) {
-      console.error(`[billing-scheduler] ${schoolId}: late fees failed:`, err.message);
+      console.error(`[billing-scheduler] ${schoolId}: late fees failed:`, err.message); jobFailed("billing-scheduler", err);
     }
   }
 }

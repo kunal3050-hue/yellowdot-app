@@ -27,6 +27,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { jobFailed } = require("./errorMonitor");
 const { schoolToday, SCHOOL_TIMEZONE } = require("../utils/schoolDate");
 const medication = require("./medicationService");
 const staffNotif = require("./staffNotificationService");
@@ -103,7 +104,7 @@ async function tick() {
   try { return await runOnce(); }
   catch (err) {
     // A failed pass must not take the timer with it.
-    console.error("[medication-reminders] pass failed:", err.message);
+    console.error("[medication-reminders] pass failed:", err.message); jobFailed("medication-reminders", err);
     return [];
   }
 }

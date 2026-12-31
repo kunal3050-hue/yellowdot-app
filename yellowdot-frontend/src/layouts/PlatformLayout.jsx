@@ -28,6 +28,7 @@ const NAV = [
   { to: "/platform/packages",  label: "Packages",        icon: "📦", requires: canManageTenants },
   { to: "/platform/analytics", label: "Analytics",       icon: "📈" },
   { to: "/platform/audit",     label: "Audit Log",       icon: "📋" },
+  { to: "/platform/health",    label: "Health",          icon: "🩺", requires: canViewReleases },
   { to: "/platform/releases",  label: "Staged Releases", icon: "🚀", requires: canViewReleases },
   { to: "/platform/build",     label: "Release & Build", icon: "🔖", requires: canViewReleases },
 ];
