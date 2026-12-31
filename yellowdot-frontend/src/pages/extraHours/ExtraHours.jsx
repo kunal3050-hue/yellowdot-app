@@ -9,6 +9,8 @@
  *                      waive with a reason, reopen. Approved ones
  *                      go on the child's next monthly invoice as one line.
  *   Children's hours — each child's own hours where they differ from the class.
+ *                      Hours are set as a timing (9:00–18:00) or as total hours
+ *                      a day, for the default, a class or one child.
  *   Rule             — on/off, classes, hours, grace, block, rate, early drop-off.
  *
  * Desktop only, like Discounts & GST. URL: ?tab=charges|hours|rule
@@ -18,7 +20,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { Monitor, Check, RotateCcw, Download, RefreshCw, Save } from "lucide-react";
 import { PageShell, PageHeader, Tabs, Button, Badge, Modal, Input, Select, Switch, useToast } from "../../components/ui";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import extraHoursService, { extraHoursError, fmtMinutes } from "../../services/extraHoursService";
+import extraHoursService, { extraHoursError, fmtMinutes, fmtHours, minutesBetween } from "../../services/extraHoursService";
 import { ErrorLine, RangePicker } from "../reportCenter/reportKit";
 import { muted, th, td, inr, num, fmtDate, rangeFor } from "../reportCenter/reportUtils";
 import { Section } from "../feeAdjustments/kit";
@@ -30,6 +32,55 @@ const TABS = [
   { id: "hours",   label: "Children's hours" },
   { id: "rule",    label: "Rule" },
 ];
+
+const SET_BY = [{ value: "timing", label: "Timing" }, { value: "total", label: "Total hours" }];
+const selectStyle = {
+  appearance: "none", width: 138, height: 36, padding: "0 30px 0 10px", fontSize: 14, cursor: "pointer",
+  backgroundRepeat: "no-repeat", backgroundPosition: "right 10px center",
+  backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\")",
+};
+const timeInput = { ...numInput, width: 120 };
+
+/** Switch hours between the two ways, carrying the length of the day across. */
+function switchMode(h, mode, fallback) {
+  if (mode === "total") return { ...h, mode, minutes: minutesBetween(h.start, h.end) || h.minutes || 540 };
+  return { ...h, mode, start: h.start || fallback.defaultStart, end: h.end || fallback.defaultEnd };
+}
+
+/** Total hours a day, in half-hour steps (an odd length from a timing stays listed). */
+function TotalHoursSelect({ value, onChange, disabled, label }) {
+  const steps = Array.from({ length: 27 }, (_, i) => 60 + i * 30);
+  const all = steps.includes(value) || !value ? steps : [...steps, value].sort((a, b) => a - b);
+  return (
+    <Select aria-label={label} value={String(value)} disabled={disabled} style={selectStyle} onChange={e => onChange(Number(e.target.value))}
+      options={all.map(m => ({ value: String(m), label: fmtHours(m) }))} />
+  );
+}
+
+/** One set of hours on the Rule tab: how it is set, then the times or the total. */
+function HoursFields({ value, onChange, disabled, name, fallback }) {
+  return (
+    <>
+      <Select aria-label={`${name} set by`} value={value.mode} disabled={disabled} options={SET_BY} style={selectStyle}
+        onChange={e => onChange(switchMode(value, e.target.value, fallback))} />
+      {value.mode === "total" ? (
+        <>
+          <TotalHoursSelect value={value.minutes} disabled={disabled} label={`${name} total hours a day`} onChange={minutes => onChange({ ...value, minutes })} />
+          <span style={muted}>a day</span>
+        </>
+      ) : (
+        <>
+          <input type="time" style={timeInput} value={value.start} disabled={disabled} onChange={e => onChange({ ...value, start: e.target.value })} aria-label={`${name} from`} />
+          <span>to</span>
+          <input type="time" style={timeInput} value={value.end} disabled={disabled} onChange={e => onChange({ ...value, end: e.target.value })} aria-label={`${name} to`} />
+          <span style={{ ...muted, whiteSpace: "nowrap" }}>{fmtHours(minutesBetween(value.start, value.end))}</span>
+        </>
+      )}
+    </>
+  );
+}
+
+const chargeHours = c => (c.hoursMode === "total" ? `${fmtHours(c.scheduledMinutes)} a day` : `${c.scheduledStart}–${c.scheduledEnd}`);
 
 export default function ExtraHours() {
   const isPhone = useIsMobile();
@@ -220,7 +271,7 @@ function ChargesTab({ meta }) {
                         )}
                         <td style={{ ...td, whiteSpace: "nowrap" }}>{fmtDate(r.date)}</td>
                         <td style={{ ...td, whiteSpace: "nowrap" }}>{r.studentName}<div style={muted}>{r.class}</div></td>
-                        <td style={{ ...td, whiteSpace: "nowrap" }}>{r.scheduledStart}–{r.scheduledEnd}</td>
+                        <td style={{ ...td, whiteSpace: "nowrap" }}>{chargeHours(r)}</td>
                         <td style={{ ...td, whiteSpace: "nowrap" }}>{r.inTime} – {r.outTime}</td>
                         <td style={{ ...td, whiteSpace: "nowrap" }}>
                           {fmtMinutes(r.extraMinutes)}
@@ -298,7 +349,7 @@ function ReviewDialog({ kind, charge, onClose, onDone }) {
         </>
       )}>
       <p style={{ marginTop: 0 }}>
-        {charge.studentName}, {fmtDate(charge.date)}: in {charge.inTime}, out {charge.outTime} against hours {charge.scheduledStart}–{charge.scheduledEnd}
+        {charge.studentName}, {fmtDate(charge.date)}: in {charge.inTime}, out {charge.outTime} against {charge.hoursMode === "total" ? "" : "hours "}{chargeHours(charge)}
         {" "}— {fmtMinutes(charge.extraMinutes)} extra, {charge.blocks} × {inr(charge.ratePerBlock)} = <b>{inr(charge.computedAmount)}</b>.
       </p>
       {kind === "approve" && (
@@ -327,21 +378,28 @@ function HoursTab({ meta }) {
 
   const load = useCallback(async () => {
     setError("");
-    try { setList(await extraHoursService.children()); setEdits({}); }
+    try { setList(await extraHoursService.children()); }
     catch (e) { setError(await extraHoursError(e, "Could not load children.")); }
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
   useEffect(() => { load(); }, [load]);
 
-  const val = (c, k) => edits[c.studentId]?.[k] ?? c[k];
-  const set = (c, k, v) => setEdits(e => ({ ...e, [c.studentId]: { ...e[c.studentId], [k]: v } }));
+  const hoursNow = c => edits[c.studentId] || { mode: c.mode, start: c.start, end: c.end, minutes: c.minutes };
+  const set = (c, h) => setEdits(e => ({ ...e, [c.studentId]: h }));
+  const cell = { ...td, verticalAlign: "middle" };
+  const isDirty = c => {
+    const h = hoursNow(c);
+    return h.mode !== c.mode || (h.mode === "total" ? h.minutes !== c.minutes : h.start !== c.start || h.end !== c.end);
+  };
 
   async function save(c, reset = false) {
     setSaving(c.studentId);
     try {
-      await extraHoursService.setHours(c.studentId, reset ? { reset: true } : { start: val(c, "start"), end: val(c, "end") });
+      await extraHoursService.setHours(c.studentId, reset ? { reset: true } : hoursNow(c));
       toast(reset ? `${c.studentName} is back on the class hours.` : `Saved ${c.studentName}'s hours.`, "success");
       await load();
+      // Only this child: changes waiting on other rows stay.
+      setEdits(e => { const n = { ...e }; delete n[c.studentId]; return n; });
     } catch (e) { toast(await extraHoursError(e), "error"); }
     finally { setSaving(""); }
   }
@@ -352,7 +410,7 @@ function HoursTab({ meta }) {
       <ErrorLine error={error} onRetry={load} />
       <Section
         title="Each child's daycare hours"
-        subtitle="Each child follows their class's hours from the Rule tab. Set a child's own hours when their plan is different (half day, late shift). Changes apply to days not yet reviewed."
+        subtitle="Each child follows their class's hours from the Rule tab. Set a child's own hours when their plan is different. Timing: time before or after the set times is extra. Total hours: they can come at any time, and only time past the total is extra."
         pad={false}
       >
         {!list ? <p style={{ ...muted, padding: 14, margin: 0 }}>{error ? "" : "Loading…"}</p>
@@ -360,18 +418,31 @@ function HoursTab({ meta }) {
             : (
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead><tr style={{ color: "var(--yd-text-muted)", fontSize: 12, textAlign: "left" }}>
-                  <th style={th}>Child</th><th style={th}>From</th><th style={th}>To</th><th style={th} /><th style={th} />
+                  <th style={th}>Child</th><th style={th}>Set by</th><th style={th}>From</th><th style={th}>To</th><th style={th}>Total hours</th><th style={th} /><th style={th} />
                 </tr></thead>
                 <tbody>
                   {list.map(c => {
-                    const dirty = edits[c.studentId] && (val(c, "start") !== c.start || val(c, "end") !== c.end);
+                    const h = hoursNow(c), dirty = isDirty(c), total = h.mode === "total";
                     return (
                       <tr key={c.studentId} style={{ borderTop: "1px solid var(--yd-border)" }}>
-                        <td style={td}>{c.studentName}<div style={muted}>{c.class}</div></td>
-                        <td style={td}><input type="time" style={{ ...numInput, width: 120 }} value={val(c, "start")} disabled={!canEdit} onChange={e => set(c, "start", e.target.value)} aria-label={`${c.studentName} from`} /></td>
-                        <td style={td}><input type="time" style={{ ...numInput, width: 120 }} value={val(c, "end")} disabled={!canEdit} onChange={e => set(c, "end", e.target.value)} aria-label={`${c.studentName} to`} /></td>
-                        <td style={td}>{c.custom ? <Badge variant="info">Own hours</Badge> : <span style={muted}>Class hours</span>}</td>
-                        <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
+                        <td style={cell}>{c.studentName}<div style={muted}>{c.class}</div></td>
+                        <td style={cell}>
+                          <Select aria-label={`${c.studentName} hours set by`} value={h.mode} disabled={!canEdit} options={SET_BY} style={selectStyle}
+                            onChange={e => set(c, switchMode(h, e.target.value, s))} />
+                        </td>
+                        {total ? <td style={{ ...cell, ...muted }} colSpan={2}>Any time</td> : (
+                          <>
+                            <td style={cell}><input type="time" style={timeInput} value={h.start} disabled={!canEdit} onChange={e => set(c, { ...h, start: e.target.value })} aria-label={`${c.studentName} from`} /></td>
+                            <td style={cell}><input type="time" style={timeInput} value={h.end} disabled={!canEdit} onChange={e => set(c, { ...h, end: e.target.value })} aria-label={`${c.studentName} to`} /></td>
+                          </>
+                        )}
+                        <td style={{ ...cell, whiteSpace: "nowrap" }}>
+                          {total
+                            ? <TotalHoursSelect value={h.minutes} disabled={!canEdit} label={`${c.studentName} total hours a day`} onChange={minutes => set(c, { ...h, minutes })} />
+                            : fmtHours(minutesBetween(h.start, h.end))}
+                        </td>
+                        <td style={cell}>{c.custom ? <Badge variant="info">Own hours</Badge> : <span style={muted}>Class hours</span>}</td>
+                        <td style={{ ...cell, textAlign: "right", whiteSpace: "nowrap" }}>
                           {canEdit && dirty && <Button size="xs" variant="primary" disabled={saving === c.studentId} onClick={() => save(c)}>Save</Button>}
                           {canEdit && c.custom && !dirty && <Button size="xs" variant="ghost" disabled={saving === c.studentId} onClick={() => save(c, true)}>Use class hours</Button>}
                         </td>
@@ -396,13 +467,16 @@ function RuleTab({ meta, onSettings }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const classes = [...new Set([...(meta.classes || []), ...form.classes])];
   const hoursOf = c => (form.classHours || []).find(h => h.class === c);
-  const setHours = (c, h) => set("classHours", [...(form.classHours || []).filter(x => x.class !== c), ...(h ? [{ class: c, start: h.start, end: h.end }] : [])]);
+  const setHours = (c, h) => set("classHours", [...(form.classHours || []).filter(x => x.class !== c), ...(h ? [{ ...h, class: c }] : [])]);
+  const defaultHours = { mode: form.defaultMode, start: form.defaultStart, end: form.defaultEnd, minutes: form.defaultMinutes };
 
   async function save() {
     setSaving(true);
     try {
       const s = await extraHoursService.saveSettings({
-        enabled: form.enabled, classes: form.classes, defaultStart: form.defaultStart, defaultEnd: form.defaultEnd, classHours: form.classHours || [],
+        enabled: form.enabled, classes: form.classes, classHours: form.classHours || [],
+        defaultMode: form.defaultMode,
+        ...(form.defaultMode === "total" ? { defaultMinutes: form.defaultMinutes } : { defaultStart: form.defaultStart, defaultEnd: form.defaultEnd }),
         graceMinutes: Number(form.graceMinutes), blockMinutes: Number(form.blockMinutes),
         ratePerBlock: Number(form.ratePerBlock), chargeEarly: form.chargeEarly,
       });
@@ -426,7 +500,7 @@ function RuleTab({ meta, onSettings }) {
           {form.enabled ? `On — ${g} min grace, then ₹${r} per started ${b} min` : "Off — nothing is recorded"}
         </span>
       </div>
-      <div style={{ display: "grid", gap: 12, maxWidth: 640 }}>
+      <div style={{ display: "grid", gap: 12, maxWidth: 760 }}>
         <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
           <span style={rowLabel}>Classes</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px" }}>
@@ -441,9 +515,8 @@ function RuleTab({ meta, onSettings }) {
         </div>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <span style={rowLabel}>Default hours</span>
-          <input type="time" style={{ ...numInput, width: 120 }} value={form.defaultStart} disabled={!canEdit} onChange={e => set("defaultStart", e.target.value)} aria-label="Default from" />
-          <span>to</span>
-          <input type="time" style={{ ...numInput, width: 120 }} value={form.defaultEnd} disabled={!canEdit} onChange={e => set("defaultEnd", e.target.value)} aria-label="Default to" />
+          <HoursFields name="Default" value={defaultHours} disabled={!canEdit} fallback={form}
+            onChange={h => setForm(f => ({ ...f, defaultMode: h.mode, defaultStart: h.start, defaultEnd: h.end, defaultMinutes: h.minutes }))} />
         </div>
         {form.classes.length > 0 && (
           <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
@@ -456,15 +529,13 @@ function RuleTab({ meta, onSettings }) {
                     <span style={{ minWidth: 110 }}>{c}</span>
                     {h ? (
                       <>
-                        <input type="time" style={{ ...numInput, width: 120 }} value={h.start} disabled={!canEdit} onChange={e => setHours(c, { ...h, start: e.target.value })} aria-label={`${c} from`} />
-                        <span>to</span>
-                        <input type="time" style={{ ...numInput, width: 120 }} value={h.end} disabled={!canEdit} onChange={e => setHours(c, { ...h, end: e.target.value })} aria-label={`${c} to`} />
+                        <HoursFields name={c} value={h} disabled={!canEdit} fallback={form} onChange={next => setHours(c, next)} />
                         {canEdit && <Button size="xs" variant="ghost" onClick={() => setHours(c, null)}>Use default</Button>}
                       </>
                     ) : (
                       <>
                         <span style={muted}>Default hours</span>
-                        {canEdit && <Button size="xs" variant="ghost" onClick={() => setHours(c, { start: form.defaultStart, end: form.defaultEnd })}>Set own hours</Button>}
+                        {canEdit && <Button size="xs" variant="ghost" onClick={() => setHours(c, defaultHours)}>Set own hours</Button>}
                       </>
                     )}
                   </div>
@@ -491,9 +562,10 @@ function RuleTab({ meta, onSettings }) {
           <span style={rowLabel}>Early drop-off</span>
           <Select aria-label="Early drop-off" value={form.chargeEarly ? "yes" : "no"} disabled={!canEdit} onChange={e => set("chargeEarly", e.target.value === "yes")}
             options={[{ value: "yes", label: "Counts as extra time" }, { value: "no", label: "Free — only late pick-up counts" }]} />
+          <span style={muted}>For timings only. Total hours count the whole day, drop-off to pick-up.</span>
         </div>
         <p style={{ ...muted, margin: 0 }}>
-          Example: picked up 45 min late → {Math.max(0, ex - g)} min after grace → {blocks} block{blocks === 1 ? "" : "s"} → <b>{inr(blocks * r)}</b>.
+          Example: 45 min extra → {Math.max(0, ex - g)} min after grace → {blocks} block{blocks === 1 ? "" : "s"} → <b>{inr(blocks * r)}</b>.
           Parents see each day on their phone and get a notification when it is recorded.
         </p>
       </div>

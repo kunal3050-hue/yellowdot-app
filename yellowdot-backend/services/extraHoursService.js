@@ -11,7 +11,9 @@
  *   1. A daycare child is checked out (attendanceService.checkOut calls
  *      onCheckOut), or the scheduler sweeps the day. Either way scanDay()
  *      compares the attendance check-in / check-out times with the child's
- *      hours: time before the start and after the end is extra.
+ *      hours. Hours are set one of two ways (default, class or child):
+ *        timing  09:00–18:00: time before the start and after the end is extra
+ *        total   9 hours a day, whenever they arrive: time past that is extra
  *   2. Grace is taken off the day's total extra; what is left is charged per
  *      STARTED block (10 min grace, ₹100 per started 30 min: 45 min extra → 35
  *      chargeable → 2 blocks → ₹200).
@@ -48,7 +50,9 @@ const DEFAULTS = Object.freeze({
   classes:       ["Daycare"],   // students.class values the rule applies to
   defaultStart:  "09:00",
   defaultEnd:    "18:00",
-  classHours:    [],            // [{ class, start, end }] where a class differs from the default
+  defaultMode:   "timing",      // "timing" (start–end) | "total" (hours a day)
+  defaultMinutes: 540,          // the day's total when defaultMode is "total"
+  classHours:    [],            // [{ class, mode, start, end, minutes }] where a class differs from the default
   graceMinutes:  10,
   blockMinutes:  30,
   ratePerBlock:  100,
@@ -71,6 +75,8 @@ const isHHMM = s => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s || ""));
 const toMin = hhmm => { const [h, m] = String(hhmm).split(":").map(Number); return h * 60 + m; };
 const fromMin = n => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 const money = n => Math.round(Number(n || 0) * 100) / 100;
+const MODES = Object.freeze(["timing", "total"]);
+const isTotal = n => Number.isInteger(n) && n >= 30 && n <= 1440;
 const norm = s => String(s || "").trim().toLowerCase();
 
 /** The school-local "HH:MM" of an ISO instant (attendance stores UTC). */
@@ -89,15 +95,15 @@ function localHHMM(iso, timeZone = SCHOOL_TIMEZONE) {
 /**
  * The rule itself, with no Firestore: minutes in, money out.
  *   inTime/outTime        school-local "HH:MM" of check-in / check-out
- *   start/end             the child's hours
+ *   mode/start/end/minutes  the child's hours: a start and end, or a day's total
  */
-function computeCharge({ inTime, outTime, start, end, settings }) {
+function computeCharge({ inTime, outTime, mode = "timing", start, end, minutes, settings }) {
   const s = { ...DEFAULTS, ...settings };
   const inM = toMin(inTime), outM = toMin(outTime);
-  const startM = toMin(start), endM = toMin(end);
-  const earlyMinutes = s.chargeEarly ? Math.max(0, startM - inM) : 0;
-  const lateMinutes  = Math.max(0, outM - endM);
-  const extraMinutes = earlyMinutes + lateMinutes;
+  const total = mode === "total";                 // no early or late: only the length of the day counts
+  const earlyMinutes = !total && s.chargeEarly ? Math.max(0, toMin(start) - inM) : 0;
+  const lateMinutes  = total ? 0 : Math.max(0, outM - toMin(end));
+  const extraMinutes = total ? Math.max(0, outM - inM - minutes) : earlyMinutes + lateMinutes;
   const chargeable   = Math.max(0, extraMinutes - Number(s.graceMinutes || 0));
   const blocks       = chargeable > 0 ? Math.ceil(chargeable / Number(s.blockMinutes)) : 0;
   return {
@@ -106,6 +112,30 @@ function computeCharge({ inTime, outTime, start, end, settings }) {
     blocks,
     amount: money(blocks * Number(s.ratePerBlock || 0)),
   };
+}
+
+// ── Hours: a start and end, or a total for the day ───────────────
+
+const timing = (start, end) => ({ mode: "timing", start, end, minutes: toMin(end) - toMin(start) });
+const total  = minutes => ({ mode: "total", start: "", end: "", minutes });
+
+/** Hours as stored, or null when unusable. Saved before "total" existed: no mode, so timing. */
+function storedHours(h) {
+  if (!h) return null;
+  if (h.mode === "total") return isTotal(h.minutes) ? total(h.minutes) : null;
+  return isHHMM(h.start) && isHHMM(h.end) ? timing(h.start, h.end) : null;
+}
+
+/** Hours as entered; throws a message for the person. `who` starts it ("Daycare: "). */
+function cleanHours({ mode = "timing", start, end, minutes } = {}, who = "") {
+  if (!MODES.includes(mode)) throw invalid(`${who}Choose timing or total hours.`);
+  if (mode === "total") {
+    if (!isTotal(Number(minutes))) throw invalid(`${who}Total hours must be between half an hour and 24 hours.`);
+    return total(Number(minutes));
+  }
+  if (!isHHMM(start) || !isHHMM(end)) throw invalid(`${who}Enter a start and end time.`);
+  if (toMin(end) <= toMin(start)) throw invalid(`${who}The end time must be after the start time.`);
+  return timing(start, end);
 }
 
 // ── Settings ──────────────────────────────────────────────────────
@@ -118,7 +148,10 @@ async function getSettings(schoolId = SCHOOL_ID) {
     classes:      Array.isArray(d.classes) ? d.classes : [...DEFAULTS.classes],
     defaultStart: isHHMM(d.defaultStart) ? d.defaultStart : DEFAULTS.defaultStart,
     defaultEnd:   isHHMM(d.defaultEnd)   ? d.defaultEnd   : DEFAULTS.defaultEnd,
-    classHours:   (Array.isArray(d.classHours) ? d.classHours : []).filter(h => h && h.class && isHHMM(h.start) && isHHMM(h.end)),
+    defaultMode:  MODES.includes(d.defaultMode) ? d.defaultMode : DEFAULTS.defaultMode,
+    defaultMinutes: isTotal(d.defaultMinutes) ? d.defaultMinutes : DEFAULTS.defaultMinutes,
+    classHours:   (Array.isArray(d.classHours) ? d.classHours : [])
+      .filter(h => h && h.class && storedHours(h)).map(h => ({ class: h.class, ...storedHours(h) })),
     graceMinutes: Number.isFinite(d.graceMinutes) ? d.graceMinutes : DEFAULTS.graceMinutes,
     blockMinutes: Number.isFinite(d.blockMinutes) ? d.blockMinutes : DEFAULTS.blockMinutes,
     ratePerBlock: Number.isFinite(d.ratePerBlock) ? d.ratePerBlock : DEFAULTS.ratePerBlock,
@@ -150,13 +183,17 @@ async function saveSettings(schoolId, input = {}, actor = {}) {
     }
   }
   if (toMin(next.defaultEnd) <= toMin(next.defaultStart)) throw invalid("The end time must be after the start time.");
+  if (input.defaultMode !== undefined) next.defaultMode = cleanHours({
+    mode: input.defaultMode, start: next.defaultStart, end: next.defaultEnd,
+    minutes: input.defaultMinutes ?? next.defaultMinutes,
+  }).mode;
+  if (input.defaultMinutes !== undefined) next.defaultMinutes = cleanHours({ mode: "total", minutes: input.defaultMinutes }).minutes;
   if (input.classHours !== undefined) {
     if (!Array.isArray(input.classHours)) throw invalid("classHours must be a list.");
     next.classHours = input.classHours.slice(0, 30).map(h => {
       const cls = String(h?.class || "").trim();
-      if (!cls || !isHHMM(h.start) || !isHHMM(h.end)) throw invalid("Each class needs a start and end time.");
-      if (toMin(h.end) <= toMin(h.start)) throw invalid(`${cls}: the end time must be after the start time.`);
-      return { class: cls, start: h.start, end: h.end };
+      if (!cls) throw invalid("Each set of hours needs a class.");
+      return { class: cls, ...cleanHours(h, `${cls}: `) };
     });
   }
   // Hours of a class that is no longer ticked are dropped with it.
@@ -172,7 +209,8 @@ async function saveSettings(schoolId, input = {}, actor = {}) {
 
   const doc = {
     enabled: next.enabled, classes: next.classes,
-    defaultStart: next.defaultStart, defaultEnd: next.defaultEnd, classHours: next.classHours,
+    defaultStart: next.defaultStart, defaultEnd: next.defaultEnd,
+    defaultMode: next.defaultMode, defaultMinutes: next.defaultMinutes, classHours: next.classHours,
     graceMinutes: next.graceMinutes, blockMinutes: next.blockMinutes,
     ratePerBlock: next.ratePerBlock, chargeEarly: next.chargeEarly,
     schoolId, updatedAt: nowISO(), updatedBy: actor.id || "system",
@@ -188,8 +226,8 @@ const inClasses = (settings, cls) => settings.classes.map(norm).includes(norm(cl
 /** The hours that apply to a child: their own, else the class's, else the default. */
 function hoursFor(settings, cls, own) {
   const byClass = settings.classHours.find(h => norm(h.class) === norm(cls));
-  const base = byClass || { start: settings.defaultStart, end: settings.defaultEnd };
-  return { start: own?.start || base.start, end: own?.end || base.end };
+  return storedHours(own) || storedHours(byClass)
+    || (settings.defaultMode === "total" ? total(settings.defaultMinutes) : timing(settings.defaultStart, settings.defaultEnd));
 }
 
 async function _hoursMap(schoolId) {
@@ -222,24 +260,23 @@ async function listChildren(schoolId = SCHOOL_ID, { studentId = "" } = {}) {
         class: d.class || d.Class || "",
         familyId: d.familyId || "",
         ...hoursFor(settings, d.class || d.Class, own),
-        custom: !!own,
+        custom: !!storedHours(own),
       };
     })
     .sort((a, b) => a.studentName.localeCompare(b.studentName));
 }
 
-async function setChildHours(schoolId, studentId, { start, end, reset } = {}, actor = {}) {
+async function setChildHours(schoolId, studentId, { reset, ...input } = {}, actor = {}) {
   const stu = await db.collection("students").doc(String(studentId || "")).get();
   if (!stu.exists || (stu.data().schoolId || SCHOOL_ID) !== schoolId) throw notFound("Child not found.");
   const ref = hoursCol().doc(`${schoolId}_${stu.data().studentId || stu.id}`);
   if (reset) { await ref.delete(); return { ok: true, reset: true }; }
-  if (!isHHMM(start) || !isHHMM(end)) throw invalid("Start and end must be HH:MM.");
-  if (toMin(end) <= toMin(start)) throw invalid("The end time must be after the start time.");
+  const hours = cleanHours(input);
   await ref.set({
-    schoolId, studentId: stu.data().studentId || stu.id, start, end,
+    schoolId, studentId: stu.data().studentId || stu.id, ...hours,
     updatedAt: nowISO(), updatedBy: actor.id || "system",
   });
-  return { ok: true, start, end };
+  return { ok: true, ...hours };
 }
 
 // ── Charges ───────────────────────────────────────────────────────
@@ -250,7 +287,10 @@ function toCharge(snap) {
     chargeId: d.chargeId || snap.id,
     date: d.date, studentId: d.studentId, studentName: d.studentName || "",
     class: d.class || "", familyId: d.familyId || "",
+    hoursMode: d.hoursMode || "timing",
     scheduledStart: d.scheduledStart, scheduledEnd: d.scheduledEnd,
+    scheduledMinutes: d.scheduledMinutes
+      ?? (isHHMM(d.scheduledStart) && isHHMM(d.scheduledEnd) ? toMin(d.scheduledEnd) - toMin(d.scheduledStart) : 0),
     inTime: d.inTime, outTime: d.outTime,
     earlyMinutes: d.earlyMinutes || 0, lateMinutes: d.lateMinutes || 0,
     extraMinutes: d.extraMinutes || 0, chargeableMinutes: d.chargeableMinutes || 0,
@@ -295,7 +335,7 @@ async function scanDay(schoolId, date, { studentId = "" } = {}) {
     const absent = String(a.status || "").toLowerCase() === "absent";
     const inTime = absent ? "" : localHHMM(a.checkInAt), outTime = absent ? "" : localHHMM(a.checkOutAt);
     const calc = inTime && outTime
-      ? computeCharge({ inTime, outTime, start: child.start, end: child.end, settings })
+      ? computeCharge({ inTime, outTime, mode: child.mode, start: child.start, end: child.end, minutes: child.minutes, settings })
       : { amount: 0 };
 
     const ref = chargeCol().doc(chargeId(schoolId, date, child.studentId));
@@ -314,7 +354,7 @@ async function scanDay(schoolId, date, { studentId = "" } = {}) {
         chargeId: ref.id, schoolId, date,
         studentId: child.studentId, studentName: child.studentName, class: child.class,
         familyId: child.familyId,
-        scheduledStart: child.start, scheduledEnd: child.end, inTime, outTime,
+        hoursMode: child.mode, scheduledStart: child.start, scheduledEnd: child.end, scheduledMinutes: child.minutes, inTime, outTime,
         ...calc,
         computedAmount: calc.amount,
         graceMinutes: settings.graceMinutes, blockMinutes: settings.blockMinutes,

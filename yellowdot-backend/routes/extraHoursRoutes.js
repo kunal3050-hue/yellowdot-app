@@ -4,7 +4,7 @@
  *   GET  /api/extra-hours/meta                     rule, classes to pick from, abilities
  *   PUT  /api/extra-hours/settings                 save the rule                          (edit)
  *   GET  /api/extra-hours/children                 daycare children and their hours
- *   PUT  /api/extra-hours/children/:studentId      { start, end } or { reset: true }      (edit)
+ *   PUT  /api/extra-hours/children/:studentId      { mode: "timing", start, end } | { mode: "total", minutes } | { reset: true }  (edit)
  *   GET  /api/extra-hours/charges                  ?from&to&status&studentId → rows + totals
  *   POST /api/extra-hours/charges/:id/approve      { amount?, note? }                     (approve)
  *   POST /api/extra-hours/charges/:id/waive        { note }                               (approve)
@@ -86,10 +86,12 @@ const filters = req => ({
 // Before /charges/:id so "export" is never read as an id.
 router.get(`${BASE}/charges/export`, handle("GET extra-hours/export", async (req, res) => {
   need(req, "export");
-  const rows = await svc.listCharges(schoolOf(req), filters(req));
+  const rows = (await svc.listCharges(schoolOf(req), filters(req))).map(r => ({
+    ...r, setBy: r.hoursMode === "total" ? "Total hours" : "Timing", hoursADay: Math.round(r.scheduledMinutes / 0.6) / 100,
+  }));
   const csv = toCsv(rows, [
     ["date", "Date"], ["studentName", "Child"], ["class", "Class"],
-    ["scheduledStart", "Hours from"], ["scheduledEnd", "Hours to"],
+    ["setBy", "Hours set by"], ["scheduledStart", "Hours from"], ["scheduledEnd", "Hours to"], ["hoursADay", "Hours a day"],
     ["inTime", "Checked in"], ["outTime", "Checked out"],
     ["extraMinutes", "Extra (min)"], ["blocks", "Blocks"], ["computedAmount", "Computed"],
     ["amount", "Charged"], ["status", "Status"], ["invoiceNumber", "Invoice"], ["reviewNote", "Note"],

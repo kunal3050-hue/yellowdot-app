@@ -987,6 +987,8 @@
     "subtitle": "Time {{name}} spent outside daycare hours",
     "hours": "Daycare hours",
     "rule": "After {{grace}} min grace, ₹{{rate}} for every started {{block}} min.",
+    "totalHours": "{{hours}} hours a day",
+    "ruleTotal": "Counted from drop-off to pick-up, whatever time {{name}} arrives.",
     "ruleEarly": "Early drop-off counts too.",
     "loadFailed": "Could not load extra hours.",
     "off": "Extra daycare hours do not apply to {{name}}.",

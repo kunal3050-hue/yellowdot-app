@@ -68,6 +68,9 @@ const SEQ = PERIOD.replace("-", "");
  * the tests that care about the rule itself call billing.createPlan directly.
  */
 const PLAN_FROM = "2026-01-01";
+// Relative, so a termly plan is never due and a future plan never started, in any month.
+const LAST_MONTH = (() => { const d = new Date(NOW.getFullYear(), NOW.getMonth() - 1, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; })();
+const NEXT_YEAR = `${NOW.getFullYear() + 1}-04-01`;
 const createPlan = (data, ctx = CTX) =>
   billing.createPlan({ effectiveFrom: PLAN_FROM, ...data }, ctx);
 
@@ -971,11 +974,11 @@ test("generation skips inactive children and only uses monthly, in-date, active 
 
     await createPlan({ name: "Monthly",  feeType: "tuition", amount: 5000 }, CTX);
     await createPlan({ name: "One-off",  feeType: "admission", amount: 9000, cadence: "one_time" }, CTX);
-    await createPlan({ name: "Termly",   feeType: "activity",  amount: 1200, cadence: "termly" }, CTX);
+    await createPlan({ name: "Termly",   feeType: "activity",  amount: 1200, cadence: "termly", effectiveFrom: LAST_MONTH }, CTX);
     const stale = await createPlan(
       { name: "Expired", feeType: "other", amount: 400, effectiveTo: "2026-01-31" }, CTX);
     const future = await createPlan(
-      { name: "Next year", feeType: "other", amount: 400, effectiveFrom: "2027-04-01" }, CTX);
+      { name: "Next year", feeType: "other", amount: 400, effectiveFrom: NEXT_YEAR }, CTX);
     const off = await createPlan({ name: "Retired", feeType: "other", amount: 400 }, CTX);
     await billing.deactivatePlan(off.planId, CTX);
     void stale; void future;
@@ -1079,7 +1082,7 @@ test("a run reports the active plans that are NOT billing, and why",
     await createPlan({ name: "Tuition",   feeType: "tuition",   amount: 5000, effectiveFrom: "2026-01-01" });
     await createPlan({ name: "Transport", feeType: "transport", amount: 900,
       cadence: "quarterly", effectiveFrom: "2026-02-01" });
-    await createPlan({ name: "Next year", feeType: "other", amount: 400, effectiveFrom: "2027-04-01" });
+    await createPlan({ name: "Next year", feeType: "other", amount: 400, effectiveFrom: NEXT_YEAR });
 
     const run = await billing.generateForPeriod({ ...CTX, period: "2026-06", dueDate: "2026-06-30", dryRun: true });
 

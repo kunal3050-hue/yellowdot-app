@@ -265,7 +265,7 @@ test("parents see only their own child's log", async () => {
   const mine = await call("parent", "GET", "/api/parent/extra-hours?studentId=D1");
   assert.equal(mine.status, 200, JSON.stringify(mine.body));
   assert.equal(mine.body.enabled, true);
-  assert.deepEqual(mine.body.hours, { start: "09:00", end: "18:00" });
+  assert.deepEqual(mine.body.hours, { mode: "timing", start: "09:00", end: "18:00", minutes: 540 });
   assert.deepEqual(mine.body.charges.map(c => [c.date, c.status, c.amount]).sort(),
     [[DAY1, "billed", 150], [DAY2, "billed", 100]]);
   assert.equal((await call("parent", "GET", "/api/parent/extra-hours?studentId=D2")).status, 404);
@@ -312,6 +312,50 @@ test("a class can have its own hours; a child's own hours still win", async () =
   for (const k of kids.filter(x => x.custom)) assert.notDeepEqual([k.start, k.end], ["07:30", "13:30"]);
   await assert.rejects(svc.saveSettings(S, { classHours: [{ class: "Daycare", start: "14:00", end: "08:00" }] }), /after the start/);
   await svc.saveSettings(S, { classHours: before.classHours });
+});
+
+test("total hours: only the length of the day counts, whenever the child arrives", () => {
+  const settings = { graceMinutes: 10, blockMinutes: 30, ratePerBlock: 100, chargeEarly: true };
+  const c = (inTime, outTime) => svc.computeCharge({ inTime, outTime, mode: "total", minutes: 540, settings });
+  assert.equal(c("07:30", "16:30").amount, 0, "an early day of nine hours");
+  assert.equal(c("10:30", "19:30").amount, 0, "a late day of nine hours");
+  assert.equal(c("09:00", "18:10").amount, 0, "inside grace");
+  const over = c("08:00", "17:45");
+  assert.deepEqual([over.extraMinutes, over.earlyMinutes, over.lateMinutes, over.amount], [45, 0, 0, 200]);
+  assert.equal(c("09:00", "12:00").extraMinutes, 0, "a short day is not negative");
+});
+
+test("total hours can be the default, a class's or one child's, and reach the charge, CSV and parent", async () => {
+  const day = "2026-12-07";
+  const before = await svc.getSettings(S);
+  const of = async id => { const k = (await svc.listChildren(S)).find(x => x.studentId === id); return [k.mode, k.start, k.end, k.minutes, k.custom]; };
+
+  let r = await call("admin", "PUT", "/api/extra-hours/settings", { defaultMode: "total", defaultMinutes: 480 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(await of("R1"), ["total", "", "", 480, false]);
+  await svc.saveSettings(S, { classHours: [{ class: "Daycare", mode: "total", minutes: 600 }] });
+  assert.deepEqual(await of("R1"), ["total", "", "", 600, false], "the class wins over the default");
+  r = await call("admin", "PUT", "/api/extra-hours/children/R1", { mode: "total", minutes: 270 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(await of("R1"), ["total", "", "", 270, true], "the child wins over the class");
+  assert.equal((await of("D2"))[0], "timing", "hours saved as timing stay timing");
+
+  for (const bad of [{ mode: "total", minutes: 0 }, { mode: "total" }, { mode: "total", minutes: 1500 }, { mode: "weekly", minutes: 60 }]) {
+    assert.equal((await call("admin", "PUT", "/api/extra-hours/children/R1", bad)).status, 400, JSON.stringify(bad));
+  }
+  await assert.rejects(svc.saveSettings(S, { defaultMode: "total", defaultMinutes: 5 }), /half an hour/);
+
+  seedAtt(day, "R1", "Riya Sen", "Daycare", "11:00", "16:15");   // 5 h 15 against 4 h 30: 45 → ₹200
+  const made = (await svc.scanDay(S, day)).created.find(c => c.studentId === "R1");
+  assert.deepEqual([made.hoursMode, made.scheduledMinutes, made.extraMinutes, made.computedAmount], ["total", 270, 45, 200]);
+  const csv = await call("admin", "GET", `/api/extra-hours/charges/export?from=${day}&to=${day}`);
+  assert.match(String(csv.body), /Total hours/);
+  assert.match(String(csv.body), /4\.5/);
+  assert.deepEqual((await svc.parentView(S, "R1", { className: "Daycare" })).hours, { mode: "total", start: "", end: "", minutes: 270 });
+
+  await svc.setChildHours(S, "R1", { reset: true });
+  await svc.saveSettings(S, { defaultMode: before.defaultMode, classHours: before.classHours });
+  assert.deepEqual(await of("R1"), ["timing", "09:00", "18:00", 540, false]);
 });
 
 test("a child outside the rule's classes has no daycare hours on the parent page", async () => {

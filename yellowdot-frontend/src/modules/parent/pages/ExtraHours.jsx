@@ -111,10 +111,11 @@ export default function ExtraHours() {
         <>
           <Card style={{ background: colors.yellow100 }}>
             <div style={{ ...typography.caption, color: colors.text.muted }}>{t("extraHours.hours")}</div>
-            <div style={{ fontWeight: 800, fontSize: 22, color: colors.text.onYellow }}>{data.hours.start} – {data.hours.end}</div>
+            <div style={{ fontWeight: 800, fontSize: 22, color: colors.text.onYellow }}>{data.hours.mode === "total" ? t("extraHours.totalHours", { hours: Math.round(data.hours.minutes / 0.6) / 100 }) : `${data.hours.start} – ${data.hours.end}`}
+            </div>
             <div style={{ ...typography.caption, color: colors.text.secondary, marginTop: spacing.xs }}>
               {t("extraHours.rule", { grace: data.rule.graceMinutes, rate: data.rule.ratePerBlock, block: data.rule.blockMinutes })}
-              {data.rule.chargeEarly ? ` ${t("extraHours.ruleEarly")}` : ""}
+              {data.hours.mode === "total" ? ` ${t("extraHours.ruleTotal", { name: first })}` : data.rule.chargeEarly ? ` ${t("extraHours.ruleEarly")}` : ""}
             </div>
           </Card>
 

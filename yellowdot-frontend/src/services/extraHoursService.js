@@ -48,4 +48,17 @@ export function fmtMinutes(m) {
   return `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, "0")} min`;
 }
 
+/** "9 h" / "4 h 30 min" — the length of a day */
+export function fmtHours(m) {
+  const n = Number(m || 0);
+  if (!(n > 0)) return "—";
+  return [n >= 60 ? `${Math.floor(n / 60)} h` : "", n % 60 ? `${n % 60} min` : ""].filter(Boolean).join(" ");
+}
+
+/** Minutes from "09:00" to "18:00"; 0 when a time is missing or the order is wrong. */
+export function minutesBetween(start, end) {
+  const [a, b] = [start, end].map(t => { const [h, x] = String(t || "").split(":").map(Number); return h * 60 + x; });
+  return b > a ? b - a : 0;
+}
+
 export default extraHoursService;

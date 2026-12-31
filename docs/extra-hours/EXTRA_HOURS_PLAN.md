@@ -4,6 +4,7 @@ Scope agreed with the owner on 2026-12-23.
 
 ## What it does
 - **Extra time** = time a child in an extra-hours class spends outside their hours (the child's own hours, else the class's, else the default), read from the attendance check-in / check-out (`checkInAt` / `checkOutAt`, read in school time).
+- **Hours are set one of two ways**, at every level (default, class, child): **Timing** (09:00–18:00; time before and after is extra) or **Total hours** (for example 9 h a day; the child can come at any time, and only time past the total is extra). Early drop-off applies to timings only. Hours saved before this choice existed are timings.
 - **Price** = grace minutes come off the day's total; every *started* block after that is charged at the rate. Early drop-off can be counted or not.
 - **Review**: each day's charge starts as *pending*. The counts on the page are the views. Owners/admins approve in one tap, change the amount (lower only, with a reason), waive (reason required) or reopen it on `/extra-hours`.
 - **Billing**: approved charges dated before the run go on the child's next generated monthly invoice as one line, "Extra daycare hours · N days (…)", fee type `daycare`. It is added after discounts, so sibling discounts and concessions never reduce it; GST applies at the daycare rate. The charges are marked *billed* in the same transaction that writes the invoice. Voiding that invoice puts them back to *approved*. A charge waived or changed while invoices are being raised is re-read inside that transaction, so it is never billed at the old amount.
@@ -18,8 +19,8 @@ Scope agreed with the owner on 2026-12-23.
 ## Data
 | Collection | Holds |
 |---|---|
-| `settings/extraHours_{schoolId}` | on/off, classes, default hours, hours by class, grace, block, rate, chargeEarly |
-| `daycareHours/{schoolId}_{studentId}` | a child's own hours |
+| `settings/extraHours_{schoolId}` | on/off, classes, default hours (`defaultMode` timing/total, `defaultStart`/`defaultEnd`, `defaultMinutes`), hours by class, grace, block, rate, chargeEarly |
+| `daycareHours/{schoolId}_{studentId}` | a child's own hours: `mode`, `start`/`end` or `minutes` |
 | `extraHoursCharges/{schoolId}_{date}_{studentId}` | one child's extra time on one day: times, minutes, blocks, computed/charged amount, status, review, invoice |
 
 ## Roles
