@@ -13,8 +13,10 @@ const medicationService = {
   /** The school's requests; status "active" | "cancelled" | undefined (all). */
   getRequests:     (status) => get("/api/medication/requests", status ? { status } : undefined),
   getPrescription: (id) => get(`/api/medication/requests/${encodeURIComponent(id)}/prescription`),
-  /** { requestId, date, time, status: "given" | "skipped", note } */
+  /** { requestId, date, time, status: "given" | "skipped", note, givenAt?: "HH:mm" } */
   recordDose:      (dose) => post("/api/medication/doses", dose),
+  /** Take back a dose recorded a moment ago; refused with 409 after a few seconds. */
+  undoNow:         (doseId) => post(`/api/medication/doses/${encodeURIComponent(doseId)}/undo-now`),
   cancelRequest:   (id, reason) => post(`/api/medication/requests/${encodeURIComponent(id)}/cancel`, { reason }),
   /** Withdraw today's record of a dose made by mistake; the dose is due again. */
   undoDose:        (doseId, reason) => post(`/api/medication/doses/${encodeURIComponent(doseId)}/undo`, { reason }),
@@ -56,10 +58,6 @@ export function doseState(row, { today, now }) {
   return "upcoming";
 }
 
-export const STATE_LABEL = {
-  given: "Given", skipped: "Not given", overdue: "Overdue", due: "Due now", upcoming: "Upcoming",
-};
-
 /** "19 Dec" or "19 – 21 Dec" */
 export function fmtDateRange(from, to) {
   const f = d => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -70,16 +68,4 @@ export function fmtDateRange(from, to) {
 export function fmtClock(iso) {
   if (!iso) return "";
   return new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
-}
-
-/**
- * "Recorded as given by Priya at 9:02 PM, withdrawn by Principal: wrong child"
- * for a record that staff withdrew. Shown on the dose so nobody gives a
- * withdrawn "given" dose again without knowing.
- */
-export function fmtUndo(u) {
-  const was = u.previousStatus === "given" ? "given" : "not given";
-  const by  = u.recordedByName ? ` by ${u.recordedByName}` : "";
-  const at  = u.recordedAt ? ` at ${fmtClock(u.recordedAt)}` : "";
-  return `Recorded as ${was}${by}${at}, withdrawn${u.undoneByName ? ` by ${u.undoneByName}` : ""}: ${u.reason}`;
 }

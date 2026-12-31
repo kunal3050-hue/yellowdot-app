@@ -24,6 +24,7 @@
  *     failure this module exists to prevent.
  *     requestId, schoolId, studentId, studentName, medicineName, dosage,
  *     date, time, status ("given" | "skipped"), note,
+ *     givenAt          when staff say it was given; "" if skipped or not said
  *     recordedAt, recordedBy, recordedByName
  *
  *   medicationDoseUndos/{doseId}__{epochMs}
@@ -56,6 +57,14 @@ const nowISO = () => new Date().toISOString();
 const MAX_TIMES      = 6;
 const MAX_SPAN_DAYS  = 31;
 const DOSE_STATUSES  = ["given", "skipped"];
+
+/**
+ * How long a dose just recorded can be taken back without a reason. The parent
+ * is told only after this, so a wrong tap never reaches them. The screen offers
+ * Undo for less time than this, to leave room for a slow connection.
+ */
+const undoWindow = { ms: 15_000 };
+const justRecorded = d => Date.now() - Date.parse(d.recordedAt) <= undoWindow.ms;
 
 class MedicationError extends Error {
   constructor(message, status = 400, code = "INVALID") {
@@ -138,6 +147,7 @@ function shapeDose(snap) {
     time:           d.time || "",
     status:         d.status || "",
     note:           d.note || "",
+    givenAt:        d.givenAt || "",
     recordedAt:     d.recordedAt || "",
     recordedByName: d.recordedByName || "",
   };
@@ -330,13 +340,21 @@ async function dueOn(schoolId, date) {
  * Record one scheduled dose as given or skipped. Refuses a dose that is
  * not scheduled, a day in the future, and a dose already recorded.
  */
-async function recordDose({ requestId, date, time, status, note }, { schoolId, actor, today = schoolToday() }) {
+async function recordDose({ requestId, date, time, status, note, givenAt }, { schoolId, actor, today = schoolToday() }) {
   if (!DOSE_STATUSES.includes(status)) throw new MedicationError("Choose given or skipped.");
   if (!isRealDate(date)) throw new MedicationError("Choose a valid date.");
   if (date > today) throw new MedicationError("A dose cannot be recorded for a future day.");
   const cleanNote = text(note, 200);
   if (status === "skipped" && !cleanNote) {
     throw new MedicationError("Say why the dose was not given.", 400, "REASON_REQUIRED");
+  }
+
+  let gave = "";
+  if (status === "given" && givenAt) {
+    if (!TIME_RE.test(givenAt)) throw new MedicationError("Enter the time it was given.", 400, "BAD_TIME");
+    // The school's clock; India keeps one offset all year.
+    gave = new Date(`${date}T${givenAt}:00+05:30`).toISOString();
+    if (gave > nowISO()) throw new MedicationError("That time has not come yet.", 400, "FUTURE_TIME");
   }
 
   const req = await getRequest(requestId);
@@ -354,6 +372,7 @@ async function recordDose({ requestId, date, time, status, note }, { schoolId, a
     dosage:         req.dosage,
     date, time, status,
     note:           cleanNote,
+    givenAt:        gave,
     recordedAt:     nowISO(),
     recordedBy:     actor?.userId || "",
     recordedByName: actor?.name || "",
@@ -375,6 +394,25 @@ async function recordDose({ requestId, date, time, status, note }, { schoolId, a
     throw err;
   }
   return { dose: shapeDose({ id: ref.id, data: () => written }), request: req };
+}
+
+/** Is this very record still there? False once it was taken back or withdrawn. */
+async function isStillRecorded(id, recordedAt) {
+  const snap = await doses().doc(id).get();
+  return snap.exists && snap.data().recordedAt === recordedAt;
+}
+
+/** Take back a dose this person recorded a moment ago. False when it is too late. */
+async function undoJustNow(id, { schoolId, actor }) {
+  const ref = doses().doc(String(id || ""));
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return false;
+    const d = snap.data();
+    if (d.schoolId !== schoolId || d.recordedBy !== (actor?.userId || "") || !justRecorded(d)) return false;
+    tx.delete(ref);
+    return true;
+  });
 }
 
 // ── Staff: withdraw a dose recorded by mistake ────────────────────────
@@ -422,12 +460,13 @@ async function undoDose(id, { schoolId, actor, reason, canUndoAny = false, today
     tx.delete(ref);
     return record;
   });
-  return { undo: shapeUndo({ id: `${ref.id}__${Date.parse(undoneAt)}`, data: () => undo }), studentId: undo.studentId };
+  return { undo: shapeUndo({ id: `${ref.id}__${Date.parse(undoneAt)}`, data: () => undo }), studentId: undo.studentId,
+    parentKnows: !justRecorded(undo) };
 }
 
 module.exports = {
-  MedicationError, MAX_TIMES, MAX_SPAN_DAYS,
+  MedicationError, MAX_TIMES, MAX_SPAN_DAYS, undoWindow,
   createRequest, getRequest, cancelRequest, getPrescription,
-  listForStudent, listForSchool, dosesForStudent, undosForStudent, dueOn, recordDose, undoDose,
+  listForStudent, listForSchool, dosesForStudent, undosForStudent, dueOn, recordDose, undoDose, undoJustNow, isStillRecorded,
   doseId, coversDate,
 };
