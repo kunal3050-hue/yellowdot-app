@@ -10,7 +10,7 @@ import { useNavigate } from "react-router-dom";
 import signups, { signupError, signupLink } from "../../services/schoolSignupService";
 import { usePlans } from "../../hooks/usePlans";
 import { longDay, trialDates, trialPrice } from "../../config/trialOffer";
-import { PLATFORM_NAME } from "../../config/environment";
+import { signupMessage } from "../../config/signupMessage";
 
 const S = {
   page: { padding: "28px 32px", maxWidth: 1000, margin: "0 auto" },
@@ -78,7 +78,7 @@ function nextTrial() {
 
 function NewLink({ onCancel, onMade }) {
   const plans = (usePlans()?.plans || []).filter(p => p.id !== "trial");
-  const [f, setF] = useState({ schoolName: "", plan: "professional", ...nextTrial(), price: null, priceBasis: "month", payNote: "" });
+  const [f, setF] = useState({ schoolName: "", whatsapp: "", plan: "professional", ...nextTrial(), price: null, priceBasis: "month", payNote: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = key => e => { const { value } = e.target; setF(x => ({ ...x, [key]: value })); };
@@ -89,8 +89,8 @@ function NewLink({ onCancel, onMade }) {
   async function save(e) {
     e.preventDefault();
     setSaving(true); setError("");
-    const { schoolName, plan, startsOn, endsOn, priceBasis, payNote } = f;
-    try { onMade(await signups.create({ schoolName, offer: { plan, startsOn, endsOn, priceBasis, payNote, price: price === "" ? null : Number(price) } })); }
+    const { schoolName, whatsapp, plan, startsOn, endsOn, priceBasis, payNote } = f;
+    try { onMade(await signups.create({ schoolName, whatsapp, offer: { plan, startsOn, endsOn, priceBasis, payNote, price: price === "" ? null : Number(price) } })); }
     catch (err) { setError(signupError(err, "Could not make the link.")); setSaving(false); }
   }
 
@@ -98,7 +98,8 @@ function NewLink({ onCancel, onMade }) {
     <form onSubmit={save} style={S.card}>
       {error && <div style={S.error} role="alert">{error}</div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
-        <label style={{ ...S.label, gridColumn: "1 / -1" }}>School name<input required autoFocus maxLength={100} value={f.schoolName} onChange={set("schoolName")} style={S.input} /></label>
+        <label style={S.label}>School name<input required autoFocus maxLength={100} value={f.schoolName} onChange={set("schoolName")} style={S.input} /></label>
+        <label style={S.label}>School's WhatsApp number<input required type="tel" maxLength={20} placeholder="98765 43210" value={f.whatsapp} onChange={set("whatsapp")} style={S.input} /></label>
         <label style={S.label}>Trial starts<input required type="date" value={f.startsOn} onChange={set("startsOn")} style={S.input} /></label>
         <label style={S.label}>Last day of trial<input required type="date" value={f.endsOn} onChange={set("endsOn")} style={S.input} /></label>
         <label style={S.label}>Package
@@ -128,9 +129,8 @@ function Signup({ s, onChange }) {
   const [label, bg, color] = STATES[stateOf(s)];
   const link = signupLink(s.id);
   const live = !s.expired && s.status !== "cancelled";
-  const message = s.status === "approved"
-    ? `${d.schoolName} is ready on ${PLATFORM_NAME}. Open this link to sign in: ${link}`
-    : `Please fill in your school's details to join ${PLATFORM_NAME}: ${link}`;
+  // Links made before the number was asked for let WhatsApp ask who to send to.
+  const chat = `https://wa.me/${s.whatsapp || ""}?text=${encodeURIComponent(signupMessage(s, link))}`;
 
   async function run(what, call) {
     setBusy(what); setError("");
@@ -151,6 +151,7 @@ function Signup({ s, onChange }) {
         <span style={{ background: bg, color, borderRadius: 20, padding: "2px 10px", fontSize: 12, fontWeight: 600 }}>{label}</span>
       </div>
       <p style={{ ...S.muted, margin: "6px 0 0" }}>{s.packageName} · {trialDates(s.offer)} · {trialPrice(s.offer)}</p>
+      {s.whatsapp && s.status !== "cancelled" && <p style={{ ...S.muted, margin: "4px 0 0" }}>WhatsApp +{s.whatsapp}</p>}
       {["open", "changes"].includes(s.status) && live && <p style={{ ...S.muted, margin: "4px 0 0" }}>Link works until {longDay(s.expiresAt.slice(0, 10))}</p>}
       {s.status === "changes" && <p style={{ ...S.muted, margin: "4px 0 0" }}>You asked: {s.note}</p>}
 
@@ -181,7 +182,7 @@ function Signup({ s, onChange }) {
           </>}
           {s.status === "approved" && <button style={S.ghost} onClick={() => navigate(`/platform/tenants/${s.schoolId}`)}>Open school</button>}
           {s.status !== "submitted" && <>
-            <a style={s.status === "approved" ? S.ghost : { ...S.ghost, ...S.primary }} href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+            <a style={s.status === "approved" ? S.ghost : { ...S.ghost, ...S.primary }} href={chat} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
             <button style={S.ghost} onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
           </>}
           {s.status !== "approved" && <button style={S.danger} onClick={cancel} disabled={!!busy}>Cancel link</button>}

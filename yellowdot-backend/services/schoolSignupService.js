@@ -8,6 +8,7 @@
  *
  * schoolSignups/{token}: the id is the secret in the link.
  *   status      open → submitted → approved, or changes (sent back) / cancelled
+ *   whatsapp    the school's number, digits with country code; opens the chat the link goes to
  *   offer       { plan, startsOn, endsOn, price, priceBasis: month|total, payNote }
  *   details     { schoolName, email, phone, address, logoUrl, logoPath }
  *   schoolId    set when approval starts, so a failed approval resumes on the
@@ -24,6 +25,7 @@ const roleSvc       = require("./roleService");
 const settingsSvc   = require("./settingsService");
 const packages      = require("./packageService");
 const images        = require("./publicImageStore");
+const { normalisePhone } = require("./parentMessageService");
 const { PLAN_ORDER, planById } = require("../platform/features/plans");
 const { schoolToday } = require("../utils/schoolDate");
 
@@ -172,12 +174,14 @@ async function list() {
   return snap.docs.map(d => forOperator({ ...d.data(), details: asDetails(d.data().details), id: d.id }));
 }
 
-async function create({ schoolName, offer } = {}, actor) {
+async function create({ schoolName, whatsapp, offer } = {}, actor) {
   const name = clip(schoolName, 100);
   if (!name) throw new SignupError("Type the school's name.");
+  const number = normalisePhone(whatsapp);
+  if (!number) throw new SignupError("Type the school's 10-digit WhatsApp number. For a number outside India, start with + and the country code.");
   const id  = crypto.randomBytes(24).toString("base64url");
   const doc = {
-    schoolName: name, offer: cleanOffer(offer), status: "open", details: null, note: "", schoolId: "",
+    schoolName: name, whatsapp: number, offer: cleanOffer(offer), status: "open", details: null, note: "", schoolId: "",
     createdAt: now(), updatedAt: now(), createdBy: actor,
     expiresAt: new Date(Date.now() + LINK_DAYS * 86400000).toISOString(),
   };

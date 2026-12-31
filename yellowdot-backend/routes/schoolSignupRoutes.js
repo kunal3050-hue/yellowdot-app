@@ -7,7 +7,7 @@
  *
  * Operators who may create schools (super_admin / developer):
  *   GET  /api/school-signups
- *   POST /api/school-signups                    — { schoolName, offer }
+ *   POST /api/school-signups                    — { schoolName, whatsapp, offer }
  *   POST /api/school-signups/:id/approve        — creates the school and the owner's login
  *   POST /api/school-signups/:id/changes        — { note } back to the school
  *   POST /api/school-signups/:id/cancel

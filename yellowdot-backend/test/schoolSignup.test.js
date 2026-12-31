@@ -53,7 +53,7 @@ const OFFER = { plan: "professional", startsOn: "2099-04-01", endsOn: "2099-06-3
 const FORM  = { schoolName: "Sunrise Kids", email: "Asha@Gmail.com", phone: "98765 43210", address: "1 Hill Road, Pune", agree: true };
 const pub = id => `/api/public/school-signup/${id}`;
 const op  = (id, what) => `/api/school-signups/${id}/${what}`;
-const newLink = async (offer = {}) => (await call("dev", "POST", "/api/school-signups", { schoolName: "Sunrise", offer: { ...OFFER, ...offer } })).body.signup;
+const newLink = async (offer = {}) => (await call("dev", "POST", "/api/school-signups", { schoolName: "Sunrise", whatsapp: "98765 43210", offer: { ...OFFER, ...offer } })).body.signup;
 const sent = async (form = {}) => { const s = await newLink(); assert.equal((await call("", "POST", pub(s.id), { ...FORM, ...form })).status, 200); return s; };
 const schools = () => fake.all("tenants").length;
 
@@ -68,7 +68,15 @@ test("only an operator who may create schools can use the console side", async (
 
 test("an offer that makes no sense is refused", async () => {
   for (const bad of [{ plan: "trial" }, { plan: "gold" }, { endsOn: "2099-03-01" }, { startsOn: "2020-01-01", endsOn: "2020-02-01" }, { endsOn: "2099-06-31" }, { price: 1.5 }, { price: null }, { priceBasis: "week" }]) {
-    assert.equal((await call("dev", "POST", "/api/school-signups", { schoolName: "X", offer: { ...OFFER, ...bad } })).status, 400, JSON.stringify(bad));
+    assert.equal((await call("dev", "POST", "/api/school-signups", { schoolName: "X", whatsapp: "9876543210", offer: { ...OFFER, ...bad } })).status, 400, JSON.stringify(bad));
+  }
+});
+
+test("the WhatsApp number is needed, and kept in the form a chat link opens", async () => {
+  const make = whatsapp => call("dev", "POST", "/api/school-signups", { schoolName: "X", whatsapp, offer: OFFER });
+  for (const bad of ["", undefined, "12345", "98765"]) assert.equal((await make(bad)).status, 400, String(bad));
+  for (const [typed, kept] of [["98765 43210", "919876543210"], ["098765-43210", "919876543210"], ["+91 98765 43210", "919876543210"], ["+971 50 123 4567", "971501234567"]]) {
+    assert.equal((await make(typed)).body.signup.whatsapp, kept, typed);
   }
 });
 
