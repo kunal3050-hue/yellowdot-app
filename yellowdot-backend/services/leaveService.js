@@ -36,8 +36,17 @@ const DEFAULT_TYPES = [
 ];
 
 const _seededTypes = new Set();
-async function _seedTypes(schoolId, tenantId) {
-  if (_seededTypes.has(schoolId)) return;
+const _seeding = new Map();   // schoolId -> the seed in progress
+/** Once per school: two first reads at the same moment share one seed, or every type is created twice. */
+function _seedTypes(schoolId, tenantId) {
+  if (_seededTypes.has(schoolId)) return Promise.resolve();
+  if (!_seeding.has(schoolId)) {
+    _seeding.set(schoolId, _writeDefaultTypes(schoolId, tenantId).finally(() => _seeding.delete(schoolId)));
+  }
+  return _seeding.get(schoolId);
+}
+
+async function _writeDefaultTypes(schoolId, tenantId) {
   const snap = await types().where("schoolId", "==", schoolId).limit(1).get();
   if (!snap.empty) { _seededTypes.add(schoolId); return; }
   const batch = db.batch();

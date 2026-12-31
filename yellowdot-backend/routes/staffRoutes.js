@@ -2,6 +2,7 @@
  * staffRoutes.js — Staff Management REST API
  * ────────────────────────────────────────────
  * GET    /api/staff/dashboard          Dashboard aggregates (cards, birthdays, anniversaries)
+ * GET    /api/staff/overview           Staff Overview page: today, missing details, needs you, coming up
  * GET    /api/staff/recent-activity    Recent timeline events across all staff
  * GET    /api/staff/count              Total staff (active)
  * GET    /api/staff/me                 Current logged-in user's own staff record (if linked)
@@ -33,6 +34,7 @@ const canSeeDash  = [authenticate, staffOnly, authorizeRoute(DASH_KEY)];
 
 // Order matters: literal paths before the `:staffId` parameter route.
 router.get("/api/staff/dashboard",        ...canSeeDash, ctrl.dashboard);
+router.get("/api/staff/overview",         ...canSeeDash, ctrl.overview);
 router.get("/api/staff/recent-activity",  ...canSeeDash, ctrl.recentActivity);
 router.get("/api/staff/count",            ...canSeeDash, ctrl.count);
 router.get("/api/staff/me",               authenticate, staffOnly, ctrl.getSelf);

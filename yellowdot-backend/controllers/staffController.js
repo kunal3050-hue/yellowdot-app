@@ -16,7 +16,9 @@ const { auth, db } = require("../firebaseAdmin");
 const { checkTenantAccess } = require("../middleware/tenantRecordAccess");
 const { _resolveAssignableRole, ASSIGNABLE_ROLES, assertEmailNotTaken } = require("../services/userService");
 const roleSvc = require("../services/roleService");
-const { BYPASS_ROLES } = require("../config/permissionsBackend");
+const { BYPASS_ROLES, isBypassRole } = require("../config/permissionsBackend");
+const overviewSvc = require("../services/staffOverviewService");
+const { planLocks } = require("../platform/features/planAccess");
 
 function _ctx(req) {
   return {
@@ -78,6 +80,35 @@ async function dashboard(req, res) {
     res.json({ success: true, ...stats });
   } catch (err) {
     _err(res, "GET /api/staff/dashboard", err);
+  }
+}
+
+/**
+ * The Staff Overview page. Opened by "staff-dashboard"; each part also needs
+ * the page it comes from, and that page's place in the school's plan.
+ */
+async function overview(req, res) {
+  try {
+    const { schoolId, centerId } = _ctx(req);
+    const bypass = isBypassRole(req.user.role) || req.user.roleMatrix?._bypass === true;
+    const perms  = req.user.permissions || [];
+    const locked = new Set(bypass ? [] : planLocks(req.tenant).flatMap(l => l.routeKeys));
+    const may    = key => bypass || (!locked.has(key) && (perms.includes("*") || perms.includes(key)));
+    const data = await overviewSvc.overview({
+      schoolId, centerId,
+      centres: [req.user.centerId, ...(req.user.centers || [])],
+      can: {
+        attendance: may("staff-attendance-manage"),
+        leave:      may("staff-leave-approve"),
+        records:    may("staff-management"),
+        checklists: may("staff-checklists-manage"),
+        training:   may("staff-training-manage"),
+        hiring:     may("staff-hiring"),
+      },
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    _err(res, "GET /api/staff/overview", err);
   }
 }
 
@@ -597,7 +628,7 @@ async function restoreStaff(req, res) {
 }
 
 module.exports = {
-  list, count, dashboard, recentActivity, birthdays,
+  list, count, dashboard, overview, recentActivity, birthdays,
   getSelf, getOne, getTimeline,
   create, update, remove,
   invite, linkUser, unlinkUser, setUserDisabled, linkableLogins, assignableRoles,
