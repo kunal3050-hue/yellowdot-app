@@ -87,7 +87,7 @@ export const rolesPermissionsModule = defineModule({
  */
 export const admissionsModule = defineModule({
   id: "admissions",
-  label: "Admissions",
+  label: "Enquiries",
   icon: "UserPlus",
   category: "people",
   capability: "admissions.view",
@@ -95,7 +95,7 @@ export const admissionsModule = defineModule({
   keywords: ["admissions", "enquiry", "enquiries", "inquiry", "lead", "prospective", "follow up", "tour", "funnel", "pipeline", "waitlist"],
   routes: [
     {
-      path: "/admissions", routeKey: "admissions", label: "Admissions", icon: "UserPlus",
+      path: "/admissions", routeKey: "admissions", label: "Enquiries", icon: "UserPlus",
       nav: [{ category: "people", order: 12 }],
       grid: { section: "admissions", label: "Enquiries", icon: "UserPlus",
               description: "Log calls and walk-ins, follow up, and turn enquiries into admissions." },

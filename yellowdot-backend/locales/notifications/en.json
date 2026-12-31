@@ -264,7 +264,7 @@
       "title_one": "1 enquiry to follow up today",
       "title_other": "{{count}} enquiries to follow up today",
       "message": "Including {{overdue}} overdue.",
-      "message_ontime": "Open Admissions to see who to call."
+      "message_ontime": "Open Enquiries to see who to call."
     },
     "staffDocumentReceived": {
       "title": "{{docType}} received for {{child|aChild}}",
