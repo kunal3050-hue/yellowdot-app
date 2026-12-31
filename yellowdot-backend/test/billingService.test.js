@@ -59,6 +59,19 @@ const DUE    = (() => {
 const SEQ = PERIOD.replace("-", "");
 
 /**
+ * The month `n` away from PERIOD, as "YYYY-MM". Negative goes back.
+ *
+ * Effective dates in these fixtures are written relative to the period under
+ * test, never to a fixed year. A fixed year drifts: a plan dated "next year"
+ * eventually starts, and an anchor eventually lands a whole number of cadence
+ * intervals from the period and begins to bill.
+ */
+function monthsFromNow(n) {
+  const d = new Date(Date.UTC(NOW.getFullYear(), NOW.getMonth() + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
  * createPlan with the required start date filled in.
  *
  * A fee plan must carry an effectiveFrom, but almost every test here is about
@@ -971,14 +984,29 @@ test("generation skips inactive children and only uses monthly, in-date, active 
 
     await createPlan({ name: "Monthly",  feeType: "tuition", amount: 5000 }, CTX);
     await createPlan({ name: "One-off",  feeType: "admission", amount: 9000, cadence: "one_time" }, CTX);
-    // Started last month, so its next bill is never this month. With no start
-    // date it follows the calendar, and this test failed every January.
-    const lastMonth = `${new Date(NOW.getFullYear(), NOW.getMonth(), 0).toLocaleDateString("en-CA").slice(0, 7)}-01`;
+    // Started last month, so its next bill is never this month: one month is
+    // never a whole multiple of termly's four. Left on the shared PLAN_FROM of
+    // 2026-01-01 it was twelve months from the period in January 2027, which IS
+    // a multiple of four, so the plan became genuinely due and this test found
+    // a second line on the invoice.
+    const lastMonth = `${monthsFromNow(-1)}-01`;
     await createPlan({ name: "Termly",   feeType: "activity",  amount: 1200, cadence: "termly", effectiveFrom: lastMonth }, CTX);
+    // These two bounds move with the period as well. "Next year" was pinned to
+    // 2027-04-01, which stops being next year in April 2027 - the plan starts,
+    // bills, and puts the extra line back.
+    //
+    // "Expired" names BOTH its dates. Deriving only the end date and leaving
+    // the start on the shared PLAN_FROM of 2026-01-01 is how the first attempt
+    // at this broke: on a UTC clock in late December the end date landed in
+    // December 2025, before its own start, and createPlan rightly refused the
+    // plan. A window has to move as a window.
     const stale = await createPlan(
-      { name: "Expired", feeType: "other", amount: 400, effectiveTo: "2026-01-31" }, CTX);
+      { name: "Expired", feeType: "other", amount: 400,
+        effectiveFrom: `${monthsFromNow(-13)}-01`,
+        effectiveTo:   `${monthsFromNow(-12)}-28` }, CTX);
     const future = await createPlan(
-      { name: "Next year", feeType: "other", amount: 400, effectiveFrom: "2027-04-01" }, CTX);
+      { name: "Next year", feeType: "other", amount: 400,
+        effectiveFrom: `${monthsFromNow(3)}-01` }, CTX);
     const off = await createPlan({ name: "Retired", feeType: "other", amount: 400 }, CTX);
     await billing.deactivatePlan(off.planId, CTX);
     void stale; void future;
