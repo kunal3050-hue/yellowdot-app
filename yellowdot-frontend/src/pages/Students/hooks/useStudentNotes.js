@@ -35,7 +35,7 @@ export default function useStudentNotes(studentId, toast) {
 
   async function deleteNote(noteId) {
     try {
-      const r = await del(`/api/student-notes/${noteId}`);
+      const r = await del(`/api/student-notes/${encodeURIComponent(studentId)}/${noteId}`);
       if (r.success) { toast?.success("Note deleted."); load(); }
       else toast?.error(r.error || "Failed.");
     } catch { toast?.error("Error deleting."); }

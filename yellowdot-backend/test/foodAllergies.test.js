@@ -6,6 +6,8 @@ const assert = require("node:assert");
 
 const db = require("../firebaseAdmin").db;
 const { getAllergies } = require("../controllers/foodConsumptionController");
+const medical = require("../services/studentMedicalService");
+const { allergyAnswers } = medical;
 
 const STUDENTS = {
   YD1: { schoolId: "school-a", centerId: "c1", allergies: " Peanuts, egg " },
@@ -57,4 +59,14 @@ test("ways of writing no allergy are not warnings, real ones are", async () => {
   for (const real of ["Nuts", "No nuts", "None except milk", "Nil by mouth: egg", "Natto"]) {
     assert.equal(await seen(real), real);
   }
+});
+
+test("the Students list tells 'no allergies' apart from 'nobody has answered'", async () => {
+  const saved = db.collection;
+  db.collection = fakeCollection;
+  try {
+    assert.deepEqual(await allergyAnswers(["YD1", "YD2", "YD3"]), { YD1: "Peanuts, egg", YD2: "" });
+    assert.equal((await medical.get("YD2")).noAllergies, true);
+    assert.equal((await medical.get("YD1")).noAllergies, false);
+  } finally { db.collection = saved; }
 });

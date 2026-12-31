@@ -1,18 +1,13 @@
 /**
  * Students/index.jsx — main page
  * ─────────────────────────────────────────────────────────────────
- * Same route (/students), same data-fetching/handlers as the original
- * monolithic Students.jsx. Presentation restructured: a full-width List
- * view (KPI cards + DataTable v2) toggles to a full-width Profile view
- * on row click, both under this one component -- no new routes.
- *
- * This also replaces the old "desktop two-panel + separate mobile
- * drawer" duality with one unified list⇄profile toggle that works the
- * same way at every breakpoint (a deliberate simplification -- the same
- * capability, less special-casing).
+ * Owns the children, the filters and every action. A desktop shows the list
+ * with a quick view beside it (StudentList); a phone shows PhoneStudents. Both
+ * open the same full profile, under this one route.
  * ─────────────────────────────────────────────────────────────────
  */
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import PhoneStudents from "../../staffMobile/screens/PhoneStudents";
@@ -22,9 +17,17 @@ import { get, put, del } from "./shared";
 import StudentList from "./StudentList";
 import StudentProfile from "./StudentProfile";
 import StudentModal from "./StudentModal";
+import useStudentSignals from "./hooks/useStudentSignals";
+import { classesOf } from "../../staffMobile/components/PhoneUI";
+import { firstName, idOf, pick } from "./studentView";
+import "../naps/naps.css";
+import "./students.css";
 import { Modal, Button } from "../../components/ui";
 
+const UNDO_MS = 10_000;
+
 function StudentsInner() {
+  const { t } = useTranslation("staff");
   const rawToast = useToast();
   // Thin adapter: every tab component in this module calls the ergonomic
   // toast.success(msg)/toast.error(msg) shape. The shared useToast() only
@@ -50,6 +53,11 @@ function StudentsInner() {
   const [loading,    setLoading   ] = useState(true);
   const [failed,     setFailed    ] = useState(false);
   const [deskId,     setDeskId    ] = useState(null);
+  const [deskTab,    setDeskTab   ] = useState("");
+  const [peekId,     setPeekId    ] = useState(null);
+  // Kept here so the list is as it was left when a profile closes.
+  const [filters,    setFilters   ] = useState({ view: "active", cls: "", search: "" });
+  const { allergies, register, reload: reloadSignals } = useStudentSignals();
 
   // On a phone the open child is in the address (?student=…), so the title
   // bar's Back returns to the list instead of leaving Students.
@@ -60,10 +68,14 @@ function StudentsInner() {
     if (isMobile) setParams(id ? { student: id } : {}, { replace: !id });
     else setDeskId(id);
   }
+  function openProfile(id, tab = "") {
+    if (isMobile) setParams(tab ? { student: id, tab } : { student: id });
+    else { setDeskTab(tab); setDeskId(id); }
+  }
 
   const [editStudent,   setEditStudent  ] = useState(null);
   const [deleteStudent, setDeleteStudent] = useState(null);
-  const [bulkDeleteRows, setBulkDeleteRows] = useState(null);
+  const [undo, setUndo] = useState(null);   // { student, name } just marked as left
   const [saving,  setSaving ] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -78,6 +90,7 @@ function StudentsInner() {
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
+    reloadSignals();
     try {
       const data = await get("/students");
       if (!mountedRef.current) return;
@@ -86,6 +99,32 @@ function StudentsInner() {
     } catch { setFailed(true); toast.error("Failed to load students."); }
     finally { if (mountedRef.current) setLoading(false); }
   }, []); // eslint-disable-line
+
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [undo]);
+
+  // Everything recorded stays; the child only leaves the day's lists.
+  async function setStatus(student, status) {
+    try {
+      const res = await put(`/update-student/${idOf(student)}`, { status });
+      if (!res.success) throw new Error(res.message);
+      await loadStudents();
+      return true;
+    } catch { toast.error(t("students.notChanged")); return false; }
+  }
+  async function markLeft(student) {
+    if (await setStatus(student, "Alumni")) { setPeekId(null); setUndo({ student, name: firstName(student) }); }
+  }
+  async function undoLeft() {
+    setUndo(null);
+    await setStatus(undo.student, "Active");
+  }
+  async function bringBack(student) {
+    if (await setStatus(student, "Active")) { setPeekId(null); toast.success(t("students.isBack", { name: firstName(student) })); }
+  }
 
   useEffect(() => { loadStudents(); }, []); // eslint-disable-line
 
@@ -115,29 +154,20 @@ function StudentsInner() {
     finally { if (mountedRef.current) setDeleting(false); }
   };
 
-  // Bulk delete loops the same single-student delete endpoint used above --
-  // no new backend behavior, just client-side orchestration of an existing call.
-  const handleBulkDelete = async () => {
-    if (!bulkDeleteRows?.length) return;
-    setDeleting(true);
-    let okCount = 0;
-    for (const row of bulkDeleteRows) {
-      try {
-        const res = await del(`/delete-student/${row.Student_ID}`);
-        if (res.success) okCount++;
-      } catch { /* continue with remaining rows */ }
-    }
-    setDeleting(false);
-    setBulkDeleteRows(null);
-    if (okCount > 0) toast.success(`${okCount} student${okCount === 1 ? "" : "s"} removed.`);
-    if (okCount < bulkDeleteRows.length) toast.error(`${bulkDeleteRows.length - okCount} could not be removed.`);
-    await loadStudents();
+  const selectedStudentObj = students.find(s => idOf(s) === selectedId);
+  const { rows, counts } = useMemo(() => pick(students, allergies, filters), [students, allergies, filters]);
+  const changeFilters = patch => { setFilters(f => ({ ...f, ...patch })); setPeekId(null); };
+  const list = {
+    loading, failed, onRetry: loadStudents, rows, counts, classes: classesOf(students), filters, onFilters: changeFilters,
+    allergies, register, onAdd: perm.create ? () => navigate("/students/new") : null,
+  };
+  const actions = {
+    onEdit: perm.edit ? setEditStudent : null, onDelete: perm.delete ? setDeleteStudent : null,
+    onMarkLeft: markLeft, onBringBack: bringBack,
   };
 
-  const selectedStudentObj = students.find(s => (s.Student_ID || s.id) === selectedId);
-
   return (
-    <div style={isMobile ? undefined : { display: "flex", height: "100%", minHeight: 0, background: "var(--yd-bg-sunken)", overflow: "hidden" }}>
+    <div style={isMobile || !selectedId ? undefined : { display: "flex", height: "100%", minHeight: 0, background: "var(--yd-bg-sunken)", overflow: "hidden" }}>
 
       {editStudent && (
         <StudentModal student={editStudent} onSave={handleEdit} onClose={() => setEditStudent(null)} saving={saving} />
@@ -147,45 +177,29 @@ function StudentsInner() {
         <Modal
           isOpen
           onClose={() => setDeleteStudent(null)}
-          title="Remove Student?"
+          title={t("students.deleteTitle", { name: deleteStudent.Student_Name })}
           size="default"
           footer={
             <>
-              <Button variant="outline" onClick={() => setDeleteStudent(null)}>Cancel</Button>
-              <Button variant="danger" onClick={handleDelete} loading={deleting}>Delete</Button>
+              <Button variant="outline" onClick={() => setDeleteStudent(null)}>{t("common:actions.cancel")}</Button>
+              <Button variant="danger" onClick={handleDelete} loading={deleting}>{t("students.deleteNow")}</Button>
             </>
           }
         >
-          <p style={{ fontSize: 13, color: "var(--yd-text-soft)" }}>{deleteStudent.Student_Name}</p>
-          <p style={{ fontSize: 12, color: "var(--yd-text-muted)" }}>{deleteStudent.Student_ID}</p>
+          <p style={{ fontSize: 14, color: "var(--yd-text)" }}>{t("students.deleteWarning")}</p>
         </Modal>
       )}
 
-      {bulkDeleteRows && (
-        <Modal
-          isOpen
-          onClose={() => setBulkDeleteRows(null)}
-          title={`Remove ${bulkDeleteRows.length} Students?`}
-          size="default"
-          footer={
-            <>
-              <Button variant="outline" onClick={() => setBulkDeleteRows(null)}>Cancel</Button>
-              <Button variant="danger" onClick={handleBulkDelete} loading={deleting}>Delete All</Button>
-            </>
-          }
-        >
-          <p style={{ fontSize: 13, color: "var(--yd-text-soft)" }}>
-            This will remove {bulkDeleteRows.length} student record{bulkDeleteRows.length === 1 ? "" : "s"}. This cannot be undone.
-          </p>
-        </Modal>
+      {undo && (
+        <div className="nt-undo st-float" role="status">
+          <span>{t("students.markedLeft", { name: undo.name })}</span>
+          <button onClick={undoLeft}>{t("naps.undo")}</button>
+        </div>
       )}
 
-      <div className={isMobile && selectedStudentObj ? "pu" : undefined} style={isMobile ? undefined : { flex: 1, minWidth: 0, overflow: "hidden" }}>
+      <div className={isMobile && selectedStudentObj ? "pu" : undefined} style={isMobile || !selectedId ? undefined : { flex: 1, minWidth: 0, overflow: "hidden" }}>
         {isMobile && (!selectedId || !selectedStudentObj) ? (
-          <PhoneStudents
-            loading={loading} failed={failed} onRetry={loadStudents} students={students}
-            onOpen={setSelectedId} onAdd={perm.create ? () => navigate("/students/new") : null}
-          />
+          <PhoneStudents {...list} onOpen={openProfile} />
         ) : selectedId ? (
           <StudentProfile
             studentId={selectedId}
@@ -196,20 +210,15 @@ function StudentsInner() {
             toast={toast}
             canEdit={perm.edit}
             canDelete={perm.delete}
+            onMarkLeft={perm.edit ? markLeft : null}
+            onBringBack={perm.edit ? bringBack : null}
+            initialTab={deskTab}
             onBack={isMobile ? null : () => setSelectedId(null)}
           />
         ) : (
           <StudentList
-            students={students}
-            loading={loading}
-            onSelect={setSelectedId}
-            onAdd={() => navigate("/students/new")}
-            onEdit={setEditStudent}
-            onDelete={setDeleteStudent}
-            onBulkDelete={setBulkDeleteRows}
-            canAdd={perm.create}
-            canEdit={perm.edit}
-            canDelete={perm.delete}
+            {...list} {...actions}
+            peek={students.find(s => idOf(s) === peekId) || null} onPeek={setPeekId} onOpen={openProfile}
           />
         )}
       </div>
