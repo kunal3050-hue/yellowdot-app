@@ -17,7 +17,9 @@
  *   features:         { FEATURE_KEY: boolean }  (true = an extra module on top of the plan)
  *   camerasNeedingConversion: number (of those, how many cannot send H.264)
  *   status:           "trial" | "active" | "suspended" | "cancelled"
- *   trialEndsAt:      ISO string (null for paid plans)
+ *   trialEndsAt:      ISO string (null when not on a trial)
+ *   trialTerms:       { startsOn, endsOn, price, priceBasis } | null  (an agreed, charged trial)
+ *   signupId:         the sign-up link this school came through, or ""
  *   branches:         [{ branchId, name, address, phone, centerId }]
  *   adminUsers:       [{ userId, email, name, role }]
  *   academicYears:    [{ yearId, label, startDate, endDate, current }]
@@ -159,12 +161,14 @@ async function create(data, { actorUserId, actorEmail } = {}) {
     branches    = [],
     adminUsers  = [],
     academicYears = [],
+    trialTerms    = null,
+    signupId      = "",
   } = data;
 
   if (!schoolName) throw new Error("schoolName is required");
   _checkPlanFields(data);
 
-  const slug     = slugify(schoolName);
+  const slug     = data.slug || slugify(schoolName);
   const tenantId = providedId || slug;
 
   // Prevent duplicates
@@ -177,9 +181,10 @@ async function create(data, { actorUserId, actorEmail } = {}) {
   }
 
   const now = new Date().toISOString();
-  const trialEndsAt = subscriptionPlan === "trial"
+  // A trial can also be of a named package, with its own last day.
+  const trialEndsAt = data.trialEndsAt || (subscriptionPlan === "trial"
     ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-    : null;
+    : null);
 
   const doc = {
     tenantId,
@@ -190,8 +195,10 @@ async function create(data, { actorUserId, actorEmail } = {}) {
     planVersion,
     cameraAllowance,
     camerasNeedingConversion,
-    status:       subscriptionPlan === "trial" ? "trial" : "active",
+    status:       trialEndsAt ? "trial" : "active",
     trialEndsAt,
+    trialTerms,
+    signupId,
     branches,
     adminUsers,
     academicYears,
@@ -368,6 +375,7 @@ async function logImpersonation(tenantId, { actorUserId, actorEmail, targetSchoo
 }
 
 module.exports = {
+  slugify,
   getAll,
   getById,
   getBySlug,

@@ -187,6 +187,7 @@ const familyRoutes           = require("./routes/familyRoutes");
 const journeyRoutes          = require("./routes/journeyRoutes");
 const releaseRoutes          = require("./routes/releaseRoutes");
 const tenantRoutes           = require("./routes/tenantRoutes");
+const schoolSignupRoutes     = require("./routes/schoolSignupRoutes");
 const staffRoutes            = require("./routes/staffRoutes");
 const departmentRoutes       = require("./routes/departmentRoutes");
 const designationRoutes      = require("./routes/designationRoutes");
@@ -230,6 +231,7 @@ const { isBypassRole } = require("./config/permissionsBackend");
 // ── Mount route modules ────────────────────────────────────────────
 // Tenant management (super_admin only — no tenant enforcement needed here)
 app.use(tenantRoutes);
+app.use(schoolSignupRoutes);   // /api/school-signups (operators), /api/public/school-signup/:token (the link a new school fills in)
 
 // The tenant status gate now runs inside authenticate() (authMiddleware.js),
 // because authenticate is per-route: an app-level gate here could only ever

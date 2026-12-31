@@ -42,7 +42,7 @@ const REASONS = {
   TRIAL_EXPIRED: {
     icon: "⏳",
     title: "Your trial has ended",
-    body: "The free trial for your school has finished. Everything you added during the trial is still here.",
+    body: "The trial for your school has finished. Everything you added during the trial is still here.",
     action: "Choose a plan to pick up where you left off.",
   },
   NO_TENANT_CONTEXT: {

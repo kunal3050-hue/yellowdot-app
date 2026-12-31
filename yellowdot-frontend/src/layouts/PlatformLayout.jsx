@@ -22,6 +22,7 @@ import { canViewReleases, canManageTenants } from "../config/permissions";
 // the route (PlatformRoute requires=…) anyway.
 const NAV = [
   { to: "/platform/tenants",   label: "Preschools",      icon: "🏫" },
+  { to: "/platform/signups",   label: "Sign-ups",        icon: "📨", requires: canManageTenants },
   { to: "/platform/centre-groups", label: "Centre Groups", icon: "🔗", requires: canManageTenants },
   { to: "/platform/head-offices", label: "Head Offices", icon: "🏢", requires: canManageTenants },
   { to: "/platform/packages",  label: "Packages",        icon: "📦", requires: canManageTenants },
