@@ -222,11 +222,11 @@ function WizardInner() {
           description: isEdit ? "The student's details have been saved."
             : unsaved.length ? `The student is enrolled, but these documents were not saved: ${unsaved.join(", ")}. Add them from the student's Documents tab.`
             : enquiry ? (linkFailed
-              ? "The new student has been enrolled, but the enquiry could not be marked Admitted. Open it in Admissions and admit it there."
+              ? "The new student has been enrolled, but the enquiry could not be marked Admitted. Open it in Enquiries and admit it there."
               : "The new student has been enrolled and the enquiry is marked Admitted.")
             : "The new student has been enrolled successfully.",
           action: enquiry
-            ? { label: "Back to Admissions", onClick: () => navigate(`/admissions?open=${encodeURIComponent(enquiry.id)}`) }
+            ? { label: "Back to Enquiries", onClick: () => navigate(`/admissions?open=${encodeURIComponent(enquiry.id)}`) }
             : { label: "Back to Students", onClick: () => navigate("/students", isEdit ? undefined : { state: { admissionSuccess: completedName } }) },
         }}
       />

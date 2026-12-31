@@ -64,7 +64,7 @@ const FEATURES = [
   { key: "LESSON_PLANS",       label: "Lesson Plans & Curriculum", stage: "ga", defaultByEnv: ALL, minPlan: "professional" },
   { key: "TIMETABLE",          label: "Timetable",           stage: "ga", defaultByEnv: ALL,      minPlan: "professional" },
   { key: "ASSESSMENTS",        label: "Assessments & Progress Reports", stage: "ga", defaultByEnv: ALL, minPlan: "professional" },
-  { key: "ADMISSIONS",         label: "Admissions & Enquiries", stage: "ga", defaultByEnv: ALL, minPlan: "professional" },
+  { key: "ADMISSIONS",         label: "Enquiries", stage: "ga", defaultByEnv: ALL, minPlan: "professional" },
   { key: "PTM",                label: "Parent-Teacher Meetings", stage: "ga", defaultByEnv: ALL,  minPlan: "professional" },
   { key: "STAFF_TIME",         label: "Staff Attendance & Leave", stage: "ga", defaultByEnv: ALL, minPlan: "professional" },
   { key: "PARENT_CHAT",        label: "Parent Chat",         stage: "ga", defaultByEnv: ALL,      minPlan: "professional" },

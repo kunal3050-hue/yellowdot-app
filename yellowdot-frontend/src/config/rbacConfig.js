@@ -84,7 +84,7 @@ export const PERMISSION_CATEGORIES = [
     icon:  "👥",
     modules: [
       { id: "students",          label: "Students",          actions: ["view", "create", "edit", "delete", "export"] },
-      { id: "admissions",        label: "Admissions",        actions: ["view", "create", "edit", "approve"] },
+      { id: "admissions",        label: "Enquiries",        actions: ["view", "create", "edit", "approve"] },
       { id: "family_management", label: "Family Management", actions: ["view", "create", "edit", "delete"] },
       { id: "attendance",        label: "Attendance",        actions: ["view", "mark", "edit", "export"] },
     ],
@@ -532,7 +532,7 @@ export const PERMISSION_DESCRIPTIONS = {
     export:  "Download expenses and the profit table as spreadsheets (CSV)",
   },
   admissions: {
-    view:    "Open Admissions: enquiries, follow-ups, the board and the numbers",
+    view:    "Open Enquiries: families who asked, follow-ups, the board and the numbers",
     create:  "Log a new enquiry from a call, walk-in or visit",
     edit:    "Update enquiries, log calls and notes, move stages, set follow-ups",
     approve: "Admit a child from an enquiry, mark one lost, or reopen it",

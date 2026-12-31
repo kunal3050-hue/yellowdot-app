@@ -254,7 +254,7 @@ export const SIDEBAR_GROUPS = [
       },
       {
         id:       "admissions",
-        label:    "Admissions",
+        label:    "Enquiries",
         path:     "/admissions",
         routeKey: ROUTES.ADMISSIONS,
         icon:     "UserPlus",

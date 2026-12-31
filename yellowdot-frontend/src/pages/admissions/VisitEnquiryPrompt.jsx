@@ -48,7 +48,7 @@ export default function VisitEnquiryPrompt({ visit, canCreate, onClose }) {
 
   return (
     <Modal
-      isOpen onClose={() => !busy && onClose()} title="Add this visit to Admissions?"
+      isOpen onClose={() => !busy && onClose()} title="Add this visit to Enquiries?"
       footer={<div style={{ display: "flex", justifyContent: "flex-end", width: "100%" }}><Button variant="outline" size="sm" onClick={onClose} disabled={!!busy}>Skip</Button></div>}
     >
       <p style={{ marginTop: 0, fontSize: 13, color: "var(--yd-charcoal)" }}>

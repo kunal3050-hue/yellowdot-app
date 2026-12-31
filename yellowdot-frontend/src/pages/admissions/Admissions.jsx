@@ -1,5 +1,5 @@
 /**
- * Admissions.jsx — Admissions & Enquiries (module 37)
+ * Admissions.jsx — Enquiries (module 37; the page was called Admissions until 2026-12-31)
  * ─────────────────────────────────────────────────────────────────────
  * Every family who asks about the school and what to do next with each.
  *
@@ -232,7 +232,7 @@ export default function Admissions() {
   return (
     <div className="ad">
       <PageHeader
-        title="Admissions"
+        title="Enquiries"
         subtitle={subtitle}
         actions={meta && (
           <>

@@ -264,5 +264,5 @@ test("the follow-up alert reads well in English", () => {
   assert.equal(render("en", "staffEnquiryFollowUps", { count: 3, overdue: 1 }).title, "3 enquiries to follow up today");
   assert.equal(render("en", "staffEnquiryFollowUps", { count: 3, overdue: 1 }).message, "Including 1 overdue.");
   assert.equal(render("en", "staffEnquiryFollowUps", { count: 1, overdue: 0, _variant: "ontime" }).title, "1 enquiry to follow up today");
-  assert.equal(render("en", "staffEnquiryFollowUps", { count: 1, overdue: 0, _variant: "ontime" }).message, "Open Admissions to see who to call.");
+  assert.equal(render("en", "staffEnquiryFollowUps", { count: 1, overdue: 0, _variant: "ontime" }).message, "Open Enquiries to see who to call.");
 });
