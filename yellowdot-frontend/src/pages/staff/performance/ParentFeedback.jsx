@@ -3,18 +3,21 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import performanceService from "../../../services/performanceService";
 import staffService from "../../../services/staffService";
+import SectionHead from "../../../components/SectionHead";
 import { T } from "./_shared";
 
 const EMPTY = { staffId: "", parentName: "", studentName: "", rating: 5, comment: "", periodKey: new Date().toISOString().slice(0, 7), source: "manual_entry" };
 
 export default function ParentFeedback() {
+  const [sp] = useSearchParams();   // ?new=1 opens the form
   const [rows, setRows]       = useState([]);
   const [staff, setStaff]     = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState("");
-  const [modal, setModal]     = useState(null);
+  const [modal, setModal]     = useState(sp.get("new") ? { mode: "create", data: { ...EMPTY } } : null);
   const [saving, setSaving]   = useState(false);
   const [filter, setFilter]   = useState({ staffId: "", periodKey: "" });
 
@@ -44,14 +47,10 @@ export default function ParentFeedback() {
   }
 
   return (
-    <div style={{ background: T.bg, minHeight: "100%", padding: "24px 28px 48px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>Parent Feedback ({rows.length})</h1>
-        </div>
+    <div>
+      <SectionHead sub={`${rows.length} received`}>
         <button onClick={() => setModal({ mode: "create", data: { ...EMPTY } })} style={btn(T.gold, "#1E1E1E")}>+ Add Feedback</button>
-      </div>
+      </SectionHead>
 
       {error && <div style={errorBox}>{error}</div>}
 

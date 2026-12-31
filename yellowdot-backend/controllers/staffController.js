@@ -18,6 +18,7 @@ const { _resolveAssignableRole, ASSIGNABLE_ROLES, assertEmailNotTaken } = requir
 const roleSvc = require("../services/roleService");
 const { BYPASS_ROLES, isBypassRole } = require("../config/permissionsBackend");
 const overviewSvc = require("../services/staffOverviewService");
+const developmentSvc = require("../services/staffDevelopmentOverviewService");
 const { planLocks } = require("../platform/features/planAccess");
 
 function _ctx(req) {
@@ -27,6 +28,14 @@ function _ctx(req) {
     centerId:    req.query?.centerId || req.user?.centerId || "",
     actorUserId: req.user?.userId   || "system",
   };
+}
+
+/** key => may the caller open the page behind it: their permissions, and the school's plan. */
+function _may(req) {
+  const bypass = isBypassRole(req.user.role) || req.user.roleMatrix?._bypass === true;
+  const perms  = req.user.permissions || [];
+  const locked = new Set(bypass ? [] : planLocks(req.tenant).flatMap(l => l.routeKeys));
+  return key => bypass || (!locked.has(key) && (perms.includes("*") || perms.includes(key)));
 }
 
 function _err(res, route, err) {
@@ -90,10 +99,7 @@ async function dashboard(req, res) {
 async function overview(req, res) {
   try {
     const { schoolId, centerId } = _ctx(req);
-    const bypass = isBypassRole(req.user.role) || req.user.roleMatrix?._bypass === true;
-    const perms  = req.user.permissions || [];
-    const locked = new Set(bypass ? [] : planLocks(req.tenant).flatMap(l => l.routeKeys));
-    const may    = key => bypass || (!locked.has(key) && (perms.includes("*") || perms.includes(key)));
+    const may = _may(req);
     const data = await overviewSvc.overview({
       schoolId, centerId,
       centres: [req.user.centerId, ...(req.user.centers || [])],
@@ -109,6 +115,21 @@ async function overview(req, res) {
     res.json({ success: true, ...data });
   } catch (err) {
     _err(res, "GET /api/staff/overview", err);
+  }
+}
+
+/**
+ * GET /api/staff/development — Training & Reviews, one row per person.
+ * Opened by either manager key; the other half is left out if not held.
+ */
+async function development(req, res) {
+  try {
+    const may = _may(req);
+    const can = { training: may("staff-training-manage"), reviews: may("staff-performance-manage") };
+    if (!can.training && !can.reviews) return res.status(403).json({ success: false, error: "You do not have access to this page." });
+    res.json({ success: true, ...(await developmentSvc.development({ schoolId: _ctx(req).schoolId, can })) });
+  } catch (err) {
+    _err(res, "GET /api/staff/development", err);
   }
 }
 
@@ -628,7 +649,7 @@ async function restoreStaff(req, res) {
 }
 
 module.exports = {
-  list, count, dashboard, overview, recentActivity, birthdays,
+  list, count, dashboard, overview, development, recentActivity, birthdays,
   getSelf, getOne, getTimeline,
   create, update, remove,
   invite, linkUser, unlinkUser, setUserDisabled, linkableLogins, assignableRoles,

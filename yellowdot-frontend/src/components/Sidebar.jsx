@@ -13,6 +13,7 @@
  *   ✓ Zero hardcoded colors — 100% CSS design token usage
  */
 
+import { useLeaveCount, useSectionCounts } from "./sectionFrame";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -337,7 +338,8 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   const isParent       = effectiveRole === "parent";
 
   // Badge counts — wire to live data when available
-  const badgeCounts = {};
+  useLeaveCount();
+  const badgeCounts = { attendance_leave: useSectionCounts().leave };
 
   // Handle dev panel action from the Role Switcher item
   function handleAction(action) {

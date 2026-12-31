@@ -60,6 +60,11 @@ const staffService = {
     return api.put(`/api/staff/${staffId}`, data).then(r => r.data);
   },
 
+  /** Training & Reviews: { can, people: [{training, review, goals}], toCheck }. */
+  development() {
+    return api.get("/api/staff/development").then(r => r.data);
+  },
+
   remove(staffId) {                            // soft delete
     return api.delete(`/api/staff/${staffId}`).then(r => r.data);
   },

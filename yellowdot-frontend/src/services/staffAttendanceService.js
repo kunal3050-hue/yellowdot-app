@@ -11,6 +11,10 @@ const staffAttendanceService = {
   today(params = {}) {
     return api.get("/api/staff-attendance/today", { params }).then(r => r.data);
   },
+  /** Everyone's day as the Staff page lists them: { date, people, failed }. */
+  board() {
+    return api.get("/api/staff-attendance/board").then(r => r.data);
+  },
   dashboard(params = {}) {
     return api.get("/api/staff-attendance/dashboard", { params }).then(r => r.data);
   },

@@ -8,6 +8,7 @@
  * Managed endpoints (admin / center-owner / center-admin / reception):
  *   GET    /api/staff-attendance               list (?staffId&date&fromDate&toDate&status&centerId)
  *   GET    /api/staff-attendance/today         today snapshot grid
+ *   GET    /api/staff-attendance/board         everyone's day (Attendance & Leave page)
  *   GET    /api/staff-attendance/dashboard     KPIs for dashboard cards
  *   GET    /api/staff-attendance/staff/:id/month?year&month
  *   POST   /api/staff-attendance/check-in      manual check-in (any staff)
@@ -43,6 +44,7 @@ const canShifts = [authenticate, staffOnly, authorizeRoute(SHIFTS)];
 // School-wide views: managers only. list and staffMonth below are open to
 // staff-attendance but the controller pins non-managers to their own record.
 router.get ("/api/staff-attendance/today",     ...canManage, ctrl.today);
+router.get ("/api/staff-attendance/board",     ...canManage, ctrl.board);
 router.get ("/api/staff-attendance/dashboard", ...canManage, ctrl.dashboard);
 router.get ("/api/staff-attendance/reports/daily",   ...canManage, ctrl.dailyReport);
 router.get ("/api/staff-attendance/reports/monthly", ...canManage, ctrl.monthlyReport);

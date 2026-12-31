@@ -1787,6 +1787,19 @@
 /* Staff area tab strip (components/PageSectionTabs.jsx) */
 .yd-staff-tabs { margin-bottom: var(--yd-space-4); }
 
+/* ── Joined pages: one heading above the tabs (PageSectionTabs.jsx) ── */
+.yd-section { max-width: 1440px; margin: 0 auto; }
+.yd-section-head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; min-height: 40px; margin-bottom: 8px; }
+.yd-section-head h1 { margin: 0; font-size: 26px; font-weight: 750; letter-spacing: -0.03em; color: var(--yd-charcoal); }
+.yd-section-sub { flex: 1; min-width: 160px; padding-top: 4px; color: var(--yd-text-soft); font-weight: 600; font-size: 14px; }
+.yd-section-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.yd-section .yd-staff-tabs .yd-tab-count { background: var(--yd-yellow-light); color: #92400E; }
+.dark .yd-section .yd-staff-tabs .yd-tab-count { background: rgba(244, 196, 0, 0.16); color: #FBBF24; }
+.yd-section .yd-shell-top:empty { display: none; }
+/* The joined pages already sit on the page: their inner shell adds no grey block and no side gap. */
+.yd-section .yd-shell { background: none; }
+.yd-section .yd-shell-top, .yd-section .yd-shell-content { padding-left: 0; padding-right: 0; }
+
 /* ── Switch (canonical on/off control — components/ui/Switch.jsx) ──── */
 /* Switch pill */
 .yd-switch {

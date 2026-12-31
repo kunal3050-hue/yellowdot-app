@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import performanceService from "../../../services/performanceService";
 import staffService from "../../../services/staffService";
+import SectionHead from "../../../components/SectionHead";
 import { T } from "./_shared";
 
 export default function PerformanceTimeline() {
@@ -57,12 +58,8 @@ export default function PerformanceTimeline() {
   }
 
   return (
-    <div style={{ background: T.bg, minHeight: "100%", padding: "24px 28px 48px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: T.goldMid }}>Performance</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: T.text, margin: "4px 0 0" }}>Timeline & AI</h1>
-        </div>
+    <div>
+      <SectionHead sub="Timeline and AI summary">
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <select value={staffId} onChange={(e) => selectStaff(e.target.value)} style={inp}>
             <option value="">Select employee…</option>
@@ -70,7 +67,7 @@ export default function PerformanceTimeline() {
           </select>
           <button onClick={downloadSummary} disabled={!summary} style={btn(T.surface, T.text, T.border)}>Download AI Summary JSON</button>
         </div>
-      </div>
+      </SectionHead>
 
       {error && <div style={errorBox}>{error}</div>}
       {!staffId && (

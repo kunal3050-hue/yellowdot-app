@@ -36,7 +36,7 @@ export const staffDashboardModule = defineModule({
   routes: [
     {
       path: "/staff/dashboard", routeKey: "staff-dashboard", label: "Staff Overview", icon: "Home",
-      nav: [{ category: "staff_management", order: 10 }],
+      nav: [{ category: "staff_management", order: 10, label: "Staff", icon: "Users", matchPaths: sectionMatchPaths("staff") }],
       grid: { section: "staff", label: "Staff", icon: "Briefcase",
               description: "Team directory, roles and staff management." },
     },
@@ -54,8 +54,7 @@ export const staffEmployeesModule = defineModule({
   surfaces: { care: { order: 92, minLevel: "team", roles: { admin: 12 } } },
   routes: [
     {
-      path: "/staff/employees", routeKey: "staff-management", label: "Employees", icon: "UserCheck",
-      nav: [{ category: "staff_management", order: 20, matchPaths: sectionMatchPaths("employees") }],
+      path: "/staff/employees", routeKey: "staff-management", label: "Employees", icon: "UserCheck",   // the list is on /staff/dashboard; this address leads there
     },
     { path: "/staff/employees/new",       routeKey: "staff-management", capability: "staff_management.create" },
     { path: "/staff/employees/:staffId",  routeKey: "staff-management" },
@@ -73,7 +72,7 @@ export const staffAttendanceModule = defineModule({
   surfaces: { care: { order: 80, capability: "staff_attendance.view", roles: { admin: 14 } } },
   routes: [
     { path: "/staff/attendance",          routeKey: "staff-attendance", label: "Attendance", icon: "CheckSquare",
-      nav: [{ category: "staff_management", order: 50, matchPaths: sectionMatchPaths("attendance") }],
+      nav: [{ category: "staff_management", order: 50, label: "Attendance & Leave", icon: "CalendarDays", matchPaths: sectionMatchPaths("attendance") }],
       grid: { section: "staff", label: "Staff Attendance", icon: "UserCheck",
               description: "Staff check-in, check-out and shift tracking." } },
     { path: "/staff/attendance/today",    routeKey: "staff-attendance-manage", label: "Today", icon: "UserCheck" },
@@ -106,8 +105,7 @@ export const staffLeaveModule = defineModule({
   keywords: ["leave", "absence", "holiday request", "time off", "approval"],
   surfaces: { care: { order: 82, capability: "staff_leave.view", roles: { admin: 16 } } },
   routes: [
-    { path: "/staff/leave",           routeKey: "staff-leave", label: "Leave", icon: "CalendarDays",
-      nav: [{ category: "staff_management", order: 110, matchPaths: sectionMatchPaths("leave") }] },
+    { path: "/staff/leave",           routeKey: "staff-leave", label: "Leave", icon: "CalendarDays" },
     { path: "/staff/leave/apply",     routeKey: "staff-leave", label: "Apply Leave", icon: "CheckSquare",
       capability: "staff_management.create" },
     { path: "/staff/leave/approvals", routeKey: "staff-leave", label: "Leave Requests", icon: "UserCheck",
@@ -170,7 +168,7 @@ export const staffTrainingModule = defineModule({
   surfaces: { care: { order: 85, roles: { teacher: 27, admin: 19 } } },
   routes: [
     { path: "/staff/training", routeKey: "staff-training", label: "Training", icon: "GraduationCap",
-      nav: [{ category: "staff_management", order: 131 }],
+      nav: [{ category: "staff_management", order: 131, label: "Training & Reviews", matchPaths: sectionMatchPaths("training") }],
       grid: { section: "staff", label: "Training", icon: "GraduationCap",
               description: "Certificates, required training, sessions and short courses for staff." } },
     { path: "/staff/training/manage", routeKey: "staff-training-manage", label: "Who is missing what", icon: "GraduationCap" },
@@ -189,7 +187,6 @@ export const staffHiringModule = defineModule({
   desktopOnly: true,
   routes: [
     { path: "/staff/hiring", routeKey: "staff-hiring", label: "Hiring", icon: "UserPlus",
-      nav: [{ category: "staff_management", order: 132 }],
       grid: { section: "staff", label: "Hiring", icon: "UserPlus",
               description: "Job openings with an apply link, applicants by stage and interviews." } },
   ],
@@ -240,8 +237,7 @@ export const staffPerformanceModule = defineModule({
   keywords: ["performance", "review", "goal", "appraisal", "feedback", "award"],
   surfaces: { care: { order: 88, capability: "staff_performance.view", roles: { admin: 20 } } },
   routes: [
-    { path: "/staff/performance",          routeKey: "staff-performance", label: "Performance", icon: "BarChart2",
-      nav: [{ category: "staff_management", order: 240, matchPaths: sectionMatchPaths("performance") }] },
+    { path: "/staff/performance",          routeKey: "staff-performance", label: "Performance", icon: "BarChart2" },
     { path: "/staff/performance/reviews",  routeKey: "staff-performance", label: "Reviews", icon: "FileText" },
     { path: "/staff/performance/goals",    routeKey: "staff-performance", label: "Goals", icon: "CheckSquare" },
     { path: "/staff/performance/feedback", routeKey: "staff-performance", label: "Parent Feedback", icon: "Megaphone",

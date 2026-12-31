@@ -105,8 +105,7 @@ export default function LeaveApply() {
     <PageShell
       header={
         <PageHeader
-          title="Apply Leave"
-          tag="Leave Management"
+          title="Apply for leave"
           backLabel="Back to Leave"
           onBack={() => navigate("/staff/leave")}
         />

@@ -1,6 +1,8 @@
 /**
  * StaffTraining.jsx — Staff Training
  * ─────────────────────────────────────────────────────────────────────
+ * Training & Reviews › Courses & sessions (one row per person is on the
+ * Everyone tab, pages/staff/development/StaffDevelopment.jsx).
  * Tabs: My training (everyone) · Who is missing what · Records · Sessions ·
  * Trainings (managers: holders of staff-training-manage). Expiry and session
  * reminders are sent by the server (staffDevelopmentReminders.js).
@@ -52,11 +54,11 @@ function TrainingDesktop() {
   const picked = meta?.can.manage ? MANAGE_TABS.find(t => t.id === params.get("tab")) : null;
   const Tab = picked?.Tab;
   return (
-    <PageShell header={<PageHeader title="Training" tag="Staff" subtitle="Certificates, required training, sessions and short courses" />}>
+    <PageShell header={<PageHeader title="Training" tag="Staff" subtitle={meta?.can.manage ? "Sessions, records and short courses" : "Certificates, sessions and short courses"} />}>
       {error && <div style={errorBox}>{error} <Button size="xs" variant="ghost" onClick={load}>Try again</Button></div>}
       {meta?.can.manage && (
         <div style={{ marginBottom: 16 }}>
-          <Tabs tabs={[{ id: "mine", label: "My training" }, ...MANAGE_TABS.map(({ id, label }) => ({ id, label }))]} activeTab={picked?.id || "mine"}
+          <Tabs variant="pill" tabs={[{ id: "mine", label: "My training" }, ...MANAGE_TABS.map(({ id, label }) => ({ id, label }))]} activeTab={picked?.id || "mine"}
             onChange={t => setParams(t === "mine" ? {} : { tab: t }, { replace: true })} />
         </div>
       )}

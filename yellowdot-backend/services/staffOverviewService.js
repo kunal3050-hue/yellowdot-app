@@ -59,7 +59,7 @@ function nextOccurrence(stored, today) {
  * who came in anyway is in.
  */
 function dayOf(record, onLeave) {
-  const base = { attendanceId: record?.attendanceId || "", checkIn: record?.checkIn || "", checkOut: record?.checkOut || "", late: !!record?.isLate };
+  const base = { attendanceId: record?.attendanceId || "", checkIn: record?.checkIn || "", checkOut: record?.checkOut || "", late: !!record?.isLate, lateBy: record?.lateBy || 0, status: record?.status || "" };
   if (record?.checkOut) return { ...base, state: "left" };
   if (record?.checkIn)  return { ...base, state: "in" };
   if (record?.status === "leave" || onLeave) return { ...base, state: "leave" };
@@ -71,6 +71,12 @@ function dayOf(record, onLeave) {
 
 /** "super_admin" → "Super admin", for a role with no name of its own. */
 const humanise = id => { const t = String(id).replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
+
+/** id => the role's name in this school. */
+function roleNamer(roles) {
+  const names = new Map(roles.map(r => [r.roleId, r.name]));
+  return id => (id ? names.get(id) || ROLE_NAMES[id] || humanise(id) : "");
+}
 
 const has = v => !!String(v || "").trim();
 
@@ -103,7 +109,7 @@ async function overview({ schoolId, centerId = "", centres = [], can = {}, today
     : Promise.resolve(fallback));
 
   const [all, records, leaves, roles, events, checklists, training, interviews] = await Promise.all([
-    staffSvc.getAll({ schoolId }),
+    staffSvc.getAll({ schoolId, includeDeleted: !!can.records }),
     part("attendance", can.attendance, () => attendanceSvc.getAll({ schoolId, date: today }), []),
     part("leave", can.attendance || can.leave, () => leaveSvc.listRequests({ schoolId, fromDate: today }), []),
     part("roles", true, () => roleSvc.getAll(schoolId), []),
@@ -113,19 +119,19 @@ async function overview({ schoolId, centerId = "", centres = [], can = {}, today
     part("interviews", can.hiring, () => hiringSvc.upcomingInterviews(schoolId, today, today), []),
   ]);
 
-  const team = all.filter(s => s.active && !LEFT.has(s.employmentStatus));
+  const works = s => s.active && !s.deletedAt && !LEFT.has(s.employmentStatus);
+  const team = all.filter(works);
 
   // ── Whose centre is this ──
   const mine = [...new Set([centerId, ...centres].filter(Boolean))];
   const known = new Set([...mine, `${schoolId}-main`]);
   const checkCentres = mine.length > 0;           // a caller with no centre sees the whole school, unflagged
-  if (checkCentres && team.some(s => s.centerId && !known.has(s.centerId))) {
+  if (checkCentres && (can.records ? all : team).some(s => s.centerId && !known.has(s.centerId))) {
     (await part("centres", true, () => studentCentres(schoolId), [])).filter(Boolean).forEach(c => known.add(c));
   }
   const issueOf = s => (!checkCentres ? "" : !has(s.centerId) ? "none" : known.has(s.centerId) ? "" : "unknown");
 
-  const names = new Map(roles.map(r => [r.roleId, r.name]));
-  const roleName = id => (id ? names.get(id) || ROLE_NAMES[id] || humanise(id) : "");
+  const roleName = roleNamer(roles);
 
   // Newest record wins if a day was ever written twice.
   const byStaff = new Map([...records].sort((a, b) => (a.updatedAt || "").localeCompare(b.updatedAt || "")).map(r => [r.staffId, r]));
@@ -146,12 +152,23 @@ async function overview({ schoolId, centerId = "", centres = [], can = {}, today
         centreIssue,
         missing: missingFrom(s, centreIssue),
         record: {
-          centerId: s.centerId, mobile: s.mobile, dob: s.dob, joiningDate: s.joiningDate,
-          emergencyContact: s.emergencyContact, loginStatus: s.loginStatus,
+          employeeCode: s.employeeCode, email: s.email, centerId: s.centerId, mobile: s.mobile, dob: s.dob, joiningDate: s.joiningDate,
+          emergencyContact: s.emergencyContact, loginStatus: s.loginStatus, employmentStatus: s.employmentStatus,
         },
       }),
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
+
+  // People who no longer work here: found and brought back from the same list.
+  const left = !can.records ? [] : all.filter(s => !works(s) && (!centerId || !has(s.centerId) || s.centerId === centerId || !known.has(s.centerId)))
+    .map(s => ({
+      staffId: s.staffId,
+      name: s.displayName || `${s.firstName} ${s.lastName}`.trim() || s.employeeCode,
+      photoUrl: s.photoUrl, role: s.role, roleName: roleName(s.role), classrooms: [],
+      status: LEFT.has(s.employmentStatus) ? s.employmentStatus : "inactive",
+      since: s.deletedAt || s.updatedAt || "",
+      record: { employeeCode: s.employeeCode, email: s.email, mobile: s.mobile, joiningDate: s.joiningDate, loginStatus: s.loginStatus },
+    })).sort((a, b) => a.name.localeCompare(b.name));
 
   const inView = new Set(people.map(p => p.staffId));
   const nameOf = new Map(people.map(p => [p.staffId, p.name]));
@@ -205,9 +222,9 @@ async function overview({ schoolId, centerId = "", centres = [], can = {}, today
     date: today,
     can: { attendance: !!can.attendance, records: !!can.records, leave: !!can.leave },
     centres: mine,
-    people, needs, comingUp, failed,
+    people, left, needs, comingUp, failed,
     changes: events,
   };
 }
 
-module.exports = { overview, dayOf, missingFrom, nextOccurrence };
+module.exports = { LEFT, roleNamer, overview, dayOf, missingFrom, nextOccurrence };

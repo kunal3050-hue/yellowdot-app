@@ -52,6 +52,15 @@ test("a wrong or blank centre is shown and flagged; another real centre is not s
   assert.deepEqual(o.failed, []);
 });
 
+test("people who left are listed for those who manage records, and only them", async () => {
+  await staff("removed", { active: false, employmentStatus: "inactive", deletedAt: "2026-01-02T00:00:00Z", centerId: "Seawoods" });
+  await staff("goneNorth", { active: false, employmentStatus: "resigned", centerId: NORTH });
+  const o = await read();
+  assert.deepEqual(o.left.map(p => p.name), ["gone", "removed"]);
+  assert.ok(!o.people.some(p => p.name === "removed"));
+  assert.deepEqual((await read({ can: { attendance: true } })).left, []);
+});
+
 test("missing details are listed per person", async () => {
   const o = await read();
   assert.deepEqual(person(o, "blank").missing, ["centre", "role", "birthday"]);
@@ -81,6 +90,14 @@ test("the day: not in, in, left, on leave — and check-in after an undo is seen
   assert.equal(person(await read(), "full").today.state, "left");
   await attendance.update(out.attendanceId, { checkOut: "" });      // Undo
   assert.equal(person(await read(), "full").today.state, "in");
+});
+
+test("someone marked absent who comes in is no longer counted absent", async () => {
+  await attendance.markStatus({ schoolId: S1, staffId: id("blank"), status: "absent" });
+  assert.equal(person(await read(), "blank").today.state, "absent");
+  const r = await attendance.checkIn({ schoolId: S1, staffId: id("blank") });
+  assert.equal(r.status, "present");
+  await attendance.remove(r.attendanceId);
 });
 
 test("nobody can check in another school's employee", async () => {

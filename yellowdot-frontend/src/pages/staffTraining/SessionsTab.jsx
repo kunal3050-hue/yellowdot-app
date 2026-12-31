@@ -1,5 +1,6 @@
 /** SessionsTab.jsx — training sessions: plan one, invite staff, mark who came. */
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { Badge, Button, Input, Modal, Select } from "../../components/ui";
 import trainingService, { trainingError } from "../../services/trainingService";
@@ -10,7 +11,11 @@ export default function SessionsTab({ meta, options, toast }) {
   const [sessions, setSessions] = useState(null);
   const [trainings, setTrainings] = useState([]);
   const [error, setError] = useState("");
-  const [form, setForm] = useState(null);
+  // The Everyone tab links here with ?book=<trainingId or 1>&staffId=.
+  const [params, setParams] = useSearchParams();
+  const booking = params.get("book");
+  const [form, setForm] = useState(booking ? {} : null);
+  const closeForm = () => { setForm(null); if (booking) setParams({ tab: "sessions" }, { replace: true }); };
   const [marking, setMarking] = useState(null);
 
   const load = useCallback(async () => {
@@ -56,14 +61,15 @@ export default function SessionsTab({ meta, options, toast }) {
       {!sessions.length && <div style={empty}>{trainings.length ? "No sessions yet. Plan one and staff are told on their phones." : "Add your trainings first, on the Trainings tab."}</div>}
       {planned.length > 0 && <section style={{ marginBottom: 20 }}><h3 style={h3}>Planned</h3><div style={{ display: "grid", gap: 8 }}>{planned.map(card)}</div></section>}
       {past.length > 0 && <section><h3 style={h3}>Past</h3><div style={{ display: "grid", gap: 8 }}>{past.map(card)}</div></section>}
-      {form && <SessionForm session={form.id ? form : null} trainings={trainings} options={options} toast={toast} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />}
+      {form && <SessionForm session={form.id ? form : null} start={booking && !form.id ? { trainingId: trainings.some(t => t.id === booking) ? booking : "", staffIds: params.get("staffId") ? [params.get("staffId")] : [] } : null}
+        trainings={trainings} options={options} toast={toast} onClose={closeForm} onSaved={() => { closeForm(); load(); }} />}
       {marking && <Attendance session={marking} options={options} toast={toast} onClose={() => setMarking(null)} onSaved={() => { setMarking(null); load(); }} />}
     </>
   );
 }
 
-function SessionForm({ session, trainings, options, toast, onClose, onSaved }) {
-  const [f, setF] = useState(() => ({ trainingId: "", date: "", startTime: "15:00", endTime: "", place: "", trainer: "", notes: "", staffIds: [], ...session }));
+function SessionForm({ session, start, trainings, options, toast, onClose, onSaved }) {
+  const [f, setF] = useState(() => ({ trainingId: "", date: "", startTime: "15:00", endTime: "", place: "", trainer: "", notes: "", staffIds: [], ...start, ...session }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = key => e => { const { value } = e.target; setF(x => ({ ...x, [key]: value })); };

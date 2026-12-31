@@ -1,220 +1,175 @@
 /**
- * AttendanceCalendar.jsx — Per-staff month calendar view
- * URL: /staff/attendance/calendar?staffId=STF000001
- * Design System v2 / Platform Layout Standard retrofit: PageShell +
- * PageHeader + KpiRow for the month totals + StatusBadge legend. The
- * calendar grid itself is a bespoke layout (not a DataTable fit) reskinned
- * onto design tokens. Same staffAttendanceService/staffService calls.
+ * AttendanceCalendar.jsx — Attendance & Leave › Calendar
+ *
+ * One month, attendance and leave together (docs/staff-menu-merge). Managers
+ * start on everyone and can pick one person; everyone else sees their own.
+ * Leave and school holidays of the whole team come from /api/leave-calendar,
+ * which is for those who answer leave.
+ *
+ * URL: ?staffId=STF000001&year=2026&month=12
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import staffAttendanceService, { STATUS_META, ATTENDANCE_STATUSES } from "../../../services/staffAttendanceService";
+import staffAttendanceService, { STATUS_META } from "../../../services/staffAttendanceService";
+import leaveService from "../../../services/leaveService";
 import staffService from "../../../services/staffService";
-import { PageShell, PageHeader, KpiRow, KpiCard, StatusBadge, Select } from "../../../components/ui";
+import SectionHead from "../../../components/SectionHead";
+import { KpiRow, KpiCard, Select, StatusBadge } from "../../../components/ui";
+import { schoolToday } from "../../../utils/schoolDate";
+import { errorText } from "../overview/overviewFormat";
 import { fmtTime, fmtMins } from "./_shared";
 import useCanRoute from "../../../hooks/useCanRoute";
 import { ROUTES } from "../../../config/permissions";
+import "../overview/staffOverview.css";
 
-const WEEK_LABELS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-
-function daysInMonth(y, m) {
-  return new Date(y, m, 0).getDate();
-}
+const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const pad = n => String(n).padStart(2, "0");
+const IN = new Set(["present", "half_day", "wfh"]);
 
 export default function AttendanceCalendar() {
-  const [sp, setSp]    = useSearchParams();
-  const navigate       = useNavigate();
-  const staffId        = sp.get("staffId") || "";
-  const now            = new Date();
-  const [year, setYear]   = useState(Number(sp.get("year"))  || now.getFullYear());
-  const [month, setMonth] = useState(Number(sp.get("month")) || (now.getMonth() + 1));
+  const [sp, setSp] = useSearchParams();
+  const navigate    = useNavigate();
+  const manager     = useCanRoute(ROUTES.STAFF_ATTENDANCE_MANAGE);
+  const approver    = useCanRoute(ROUTES.STAFF_LEAVE_APPROVE);
+  const mayApply    = useCanRoute(ROUTES.STAFF_LEAVE);
+  const today = schoolToday();
+  const year  = Number(sp.get("year")) || Number(today.slice(0, 4));
+  const month = Number(sp.get("month")) || Number(today.slice(5, 7));
+  const lastDay = new Date(year, month, 0).getDate();
+  const from = `${year}-${pad(month)}-01`, to = `${year}-${pad(month)}-${pad(lastDay)}`;
 
-  const [rows, setRows]     = useState([]);
-  const [staff, setStaff]   = useState(null);
-  const [allStaff, setAllStaff] = useState([]);
-  const [loading, setLoading]   = useState(false);
-  const [error, setError]       = useState("");
+  const team = manager || approver;
+  const [selfId, setSelfId] = useState("");
+  const staffId = team ? sp.get("staffId") || "" : selfId;
+  const [staff, setStaff] = useState([]);
+  const [data, setData]   = useState(null);     // { key, rows, leaves, holidays }
+  const [error, setError] = useState("");
+  const key = `${staffId}|${from}`;
 
-  // Managers pick anyone; everyone else sees their own month only.
-  const manager = useCanRoute(ROUTES.STAFF_ATTENDANCE_MANAGE);
   useEffect(() => {
-    if (!manager) return;
-    staffService.getAll().then(r => { if (r?.success) setAllStaff(r.staff || []); }).catch(() => {});
-  }, [manager]);
-  useEffect(() => {
-    if (manager || staffId) return;
-    staffService.getSelf()
-      .then(r => { const id = r?.staff?.staffId; if (id) { const next = new URLSearchParams(sp); next.set("staffId", id); setSp(next, { replace: true }); } })
-      .catch(err => setError(err.response?.data?.error || "No staff record linked to your login."));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manager, staffId]);
+    if (manager) staffAttendanceService.board().then(r => setStaff(r.people)).catch(() => {});
+    if (!manager && !approver) {
+      staffService.getSelf().then(r => setSelfId(r.staff.staffId)).catch(e => setError(errorText(e, "No staff record is linked to your login.")));
+    }
+  }, [manager, approver]);
 
   const load = useCallback(async () => {
-    if (!staffId) return;
-    setLoading(true); setError("");
+    if (!team && !staffId) return;
     try {
-      const [m, s] = await Promise.all([
-        staffAttendanceService.staffMonth(staffId, { year, month }),
-        staffService.getOne(staffId),
+      const own = l => !staffId || l.staffId === staffId;
+      const [a, l] = await Promise.all([
+        staffId ? (manager || !approver ? staffAttendanceService.staffMonth(staffId, { year, month }) : { rows: [] })
+          : manager ? staffAttendanceService.list({ fromDate: from, toDate: to }) : { rows: [] },
+        approver ? leaveService.calendar(from, to)
+          : mayApply && !manager ? leaveService.listRequests({ fromDate: from, toDate: to }).then(r => ({ leaves: r.requests, holidays: [] })) : { leaves: [], holidays: [] },
       ]);
-      if (m?.success) setRows(m.rows || []);
-      if (s?.success) setStaff(s.staff);
-    } catch (err) {
-      setError(err.response?.data?.error || err.message);
-    } finally { setLoading(false); }
-  }, [staffId, year, month]);
-
-  // eslint-disable-next-line react-hooks/set-state-in-effect
+      setData({ key, rows: a.rows, leaves: l.leaves.filter(x => own(x) && ["approved", "pending"].includes(x.status)), holidays: l.holidays });
+      setError("");
+    } catch (e) { setError(errorText(e, "Could not load the calendar.")); }
+  }, [team, staffId, manager, approver, mayApply, year, month, from, to, key]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
   useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
-    const next = new URLSearchParams(sp);
-    next.set("year", String(year));
-    next.set("month", String(month));
-    if (staffId) next.set("staffId", staffId);
-    setSp(next, { replace: true });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [year, month, staffId]);
-
-  const byDay = useMemo(() => {
-    const m = new Map();
-    rows.forEach(r => m.set(r.date, r));
-    return m;
-  }, [rows]);
-
-  const totalDays   = daysInMonth(year, month);
-  const firstWeekday= new Date(year, month - 1, 1).getDay();
-  const cells       = [];
-  for (let i = 0; i < firstWeekday; i++) cells.push(null);
-  for (let d = 1; d <= totalDays; d++) cells.push(d);
+  const shown = data?.key === key ? data : null;    // never last month's marks under this month's name
+  const days = useMemo(() => {
+    const map = new Map();
+    for (let d = 1; d <= lastDay; d++) map.set(`${from.slice(0, 8)}${pad(d)}`, { rows: [], leaves: [], holiday: null });
+    shown?.rows.forEach(r => map.get(r.date)?.rows.push(r));
+    shown?.leaves.forEach(l => map.forEach((slot, date) => { if (l.fromDate <= date && l.toDate >= date) slot.leaves.push(l); }));
+    shown?.holidays.forEach(h => { const slot = map.get(h.date); if (slot) slot.holiday = h; });
+    return map;
+  }, [shown, from, lastDay]);
 
   const totals = useMemo(() => {
-    const t = { present: 0, absent: 0, halfDay: 0, leave: 0, late: 0, otMins: 0, hours: 0 };
-    rows.forEach(r => {
-      if (r.status === "present")  t.present++;
-      if (r.status === "absent")   t.absent++;
-      if (r.status === "half_day") t.halfDay++;
-      if (r.status === "leave")    t.leave++;
-      if (r.isLate)                t.late++;
-      t.otMins += r.overtimeMinutes || 0;
-      t.hours  += r.hoursWorked     || 0;
-    });
-    t.hours = Math.round(t.hours * 10) / 10;
-    return t;
-  }, [rows]);
+    const rows = shown?.rows || [];
+    const count = s => rows.filter(r => r.status === s).length;
+    const sum = k => rows.reduce((n, r) => n + (r[k] || 0), 0);
+    return { present: count("present"), absent: count("absent"), half: count("half_day"), leave: count("leave"), late: rows.filter(r => r.isLate).length, overtime: sum("overtimeMinutes"), hours: Math.round(sum("hoursWorked") * 10) / 10 };
+  }, [shown]);
 
-  function prevMonth() {
-    if (month === 1) { setMonth(12); setYear(y => y - 1); } else setMonth(m => m - 1);
-  }
-  function nextMonth() {
-    if (month === 12) { setMonth(1); setYear(y => y + 1); } else setMonth(m => m + 1);
-  }
+  const go = changes => setSp(p => {
+    const next = new URLSearchParams(p);
+    Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, String(v)) : next.delete(k)));
+    return next;
+  }, { replace: true });
+  const move = n => { const d = new Date(year, month - 1 + n, 1); go({ year: d.getFullYear(), month: d.getMonth() + 1 }); };
 
-  const staffOptions = useMemo(() => allStaff.map(s => ({ value: s.staffId, label: `${s.displayName} (${s.employeeCode})` })), [allStaff]);
+  // Managers pick from everyone; someone who only answers leave, from whoever has leave this month.
+  const names = new Map([...staff.map(s => [s.staffId, s.name]), ...(shown?.leaves || []).map(l => [l.staffId, l.displayName])]);
+  const people = [...names].sort((a, b) => a[1].localeCompare(b[1]));
 
   return (
-    <PageShell
-      header={
-        <PageHeader
-          title="Calendar"
-          tag="Staff Attendance"
-          subtitle={staff && (
-            <span>{staff.displayName} · <span style={{ fontFamily: "ui-monospace, Cascadia Code, monospace", fontSize: 12 }}>{staff.employeeCode}</span></span>
-          )}
-          secondaryActions={manager ? [{ key: "back", label: "← Back to Today", onClick: () => navigate("/staff/attendance/today") }] : []}
-        />
-      }
-    >
-      {error && (
-        <div style={{ background: "var(--yd-danger-soft)", color: "var(--yd-danger)", border: "1px solid var(--yd-danger-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 13 }}>
-          {error}
-        </div>
-      )}
+    <div className="so">
+      <SectionHead sub={staffId ? names.get(staffId) || "" : team ? "Everyone" : ""}>
+        {mayApply && <button type="button" className="so-btn" onClick={() => navigate("/staff/leave/apply")}>Apply for leave</button>}
+      </SectionHead>
+      {error && <div className="so-error" role="alert">{error}<button type="button" className="so-btn so-btn--sm" onClick={load}>Try again</button></div>}
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginBottom: 18 }}>
-        {manager && <div style={{ minWidth: 240 }}>
-          <Select value={staffId} onChange={(e) => { const next = new URLSearchParams(sp); next.set("staffId", e.target.value); setSp(next); }} options={staffOptions} placeholder="Select employee…" />
-        </div>}
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button onClick={prevMonth} className="yd-close-btn" aria-label="Previous month"><ChevronLeft size={16} strokeWidth={2} /></button>
-          <div style={{ fontWeight: 700, color: "var(--yd-charcoal)", minWidth: 140, textAlign: "center" }}>
-            {new Date(year, month - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
+      <div className="so-tools" style={{ alignItems: "center" }}>
+        {team && (
+          <div style={{ width: 240 }}>
+            <Select aria-label="Whose calendar" value={staffId} onChange={e => go({ staffId: e.target.value })} options={[{ value: "", label: "Everyone" }, ...people.map(([value, label]) => ({ value, label }))]} />
           </div>
-          <button onClick={nextMonth} className="yd-close-btn" aria-label="Next month"><ChevronRight size={16} strokeWidth={2} /></button>
-        </div>
+        )}
+        <span className="so-monthnav">
+          <button type="button" onClick={() => move(-1)} className="yd-close-btn" aria-label="Previous month"><ChevronLeft size={16} strokeWidth={2} /></button>
+          <b className="so-month">{new Date(year, month - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</b>
+          <button type="button" onClick={() => move(1)} className="yd-close-btn" aria-label="Next month"><ChevronRight size={16} strokeWidth={2} /></button>
+        </span>
+        {from.slice(0, 7) !== today.slice(0, 7) && <button type="button" className="so-link" onClick={() => go({ year: "", month: "" })}>This month</button>}
       </div>
 
-      {!staffId ? (
-        <div className="yd-card" style={{ padding: 40, textAlign: "center", color: "var(--yd-text-muted)" }}>
-          Select an employee to see their month-by-month attendance.
+      {staffId && (manager || !approver) && (
+        <div style={{ marginBottom: 16 }}>
+          <KpiRow>
+            <KpiCard label="Present" value={totals.present} loading={!shown} />
+            <KpiCard label="Absent" value={totals.absent} loading={!shown} />
+            <KpiCard label="Half days" value={totals.half} loading={!shown} />
+            <KpiCard label="Leave" value={totals.leave} loading={!shown} />
+            <KpiCard label="Late" value={totals.late} loading={!shown} />
+            <KpiCard label="Overtime" value={fmtMins(totals.overtime)} loading={!shown} />
+            <KpiCard label="Hours" value={totals.hours} loading={!shown} />
+          </KpiRow>
         </div>
-      ) : (
-        <>
-          <div style={{ marginBottom: 16 }}>
-            <KpiRow>
-              <KpiCard label="Present" value={totals.present} />
-              <KpiCard label="Absent" value={totals.absent} />
-              <KpiCard label="Half Day" value={totals.halfDay} />
-              <KpiCard label="Leave" value={totals.leave} />
-              <KpiCard label="Late Days" value={totals.late} />
-              <KpiCard label="OT" value={fmtMins(totals.otMins)} />
-              <KpiCard label="Total Hrs" value={`${totals.hours}h`} />
-            </KpiRow>
-          </div>
-
-          <div className="yd-card" style={{ padding: 18 }}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6, fontSize: 11, fontWeight: 700, color: "var(--yd-text-muted)", textTransform: "uppercase", marginBottom: 8 }}>
-              {WEEK_LABELS.map(w => <div key={w} style={{ textAlign: "center" }}>{w}</div>)}
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6 }}>
-              {loading
-                ? cells.map((_, i) => <div key={i} style={{ background: "var(--yd-soft)", border: "1px dashed var(--yd-border)", borderRadius: 8, minHeight: 72 }} />)
-                : cells.map((d, i) => {
-                    if (!d) return <div key={i} />;
-                    const date = `${year}-${String(month).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
-                    const r    = byDay.get(date);
-                    return <DayCell key={i} day={d} record={r} date={date} />;
-                  })
-              }
-            </div>
-          </div>
-
-          <div style={{ marginTop: 16, display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {ATTENDANCE_STATUSES.filter(s => s.value !== "weekend").map(s => (
-              <StatusBadge key={s.value} status={s.value} />
-            ))}
-          </div>
-        </>
       )}
-    </PageShell>
+
+      <div className={`so-card so-cal ${shown ? "" : "so-cal--busy"}`} aria-busy={!shown}>
+        {WEEK.map(w => <div key={w} className="so-cal-h">{w}</div>)}
+        {Array.from({ length: new Date(year, month - 1, 1).getDay() }, (_, i) => <div key={`gap${i}`} />)}
+        {[...days].map(([date, slot]) => <Day key={date} date={date} slot={slot} one={!!staffId} isToday={date === today} />)}
+      </div>
+
+      <div className="so-tools" style={{ marginTop: 14 }}>
+        {["present", "half_day", "absent", "leave"].map(s => <StatusBadge key={s} status={s} />)}
+        <span className="so-soft">A dashed outline is leave still waiting for an answer.</span>
+      </div>
+    </div>
   );
 }
 
-function DayCell({ day, record, date }) {
-  const meta = record ? (STATUS_META[record.status] || STATUS_META.absent) : null;
-  const hasRecord = !!record;
+const Tag = ({ meta, children, title, asked = false }) => <span className={`so-tag ${asked ? "so-tag--asked" : ""}`} title={title} style={{ color: meta.color, background: meta.bg, borderColor: meta.border }}>{children}</span>;
+
+function Day({ date, slot, one, isToday }) {
+  const { rows, leaves, holiday } = slot;
+  const record = one ? rows[rows.length - 1] : null;
+  // Approved leave also writes an attendance entry; show it once.
+  const shownLeaves = one && record?.status === "leave" ? leaves.filter(l => l.status === "pending") : leaves;
+  const inCount = rows.filter(r => IN.has(r.status)).length;
+  const absent = rows.filter(r => r.status === "absent").length;
+  const late = rows.filter(r => r.isLate).length;
   return (
-    <div title={record ? `${date}\n${record.status}${record.checkIn ? `\nIn: ${fmtTime(record.checkIn)}` : ""}${record.checkOut ? `\nOut: ${fmtTime(record.checkOut)}` : ""}` : date}
-      style={{
-        background: hasRecord ? meta.bg : "var(--yd-soft)",
-        border: `1px solid ${hasRecord ? meta.border : "var(--yd-border)"}`,
-        borderRadius: 8, padding: "10px 8px", minHeight: 72,
-      }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontWeight: 700, color: hasRecord ? meta.color : "var(--yd-text)" }}>{day}</span>
-        {hasRecord && record.isLate && <span style={{ fontSize: 9, color: "var(--yd-danger)", fontWeight: 700 }}>LATE</span>}
-      </div>
-      {hasRecord && (
-        <div style={{ marginTop: 4, fontSize: 10, color: meta.color, fontWeight: 600 }}>
-          {meta.label}
-        </div>
-      )}
-      {hasRecord && record.checkIn && (
-        <div style={{ marginTop: 2, fontSize: 10, color: "var(--yd-text-soft)" }}>
-          {fmtTime(record.checkIn)}{record.checkOut ? `–${fmtTime(record.checkOut)}` : ""}
-        </div>
-      )}
+    <div className={`so-cal-d ${isToday ? "so-cal-d--today" : ""} ${holiday ? "so-cal-d--off" : ""}`}>
+      <b>{Number(date.slice(8))}</b>
+      {holiday && <Tag meta={STATUS_META.holiday} title={holiday.name || holiday.title}>{holiday.name || holiday.title || "Holiday"}</Tag>}
+      {record && <Tag meta={STATUS_META[record.status] || STATUS_META.absent}>{STATUS_META[record.status]?.label || record.status}</Tag>}
+      {record?.checkIn && <span className="so-soft">{fmtTime(record.checkIn)}{record.checkOut ? ` – ${fmtTime(record.checkOut)}` : ""}</span>}
+      {record?.isLate && <span className="so-soft">Late {fmtMins(record.lateBy)}</span>}
+      {!one && rows.length > 0 && <span className="so-soft">{[inCount && `${inCount} in`, absent && `${absent} absent`, late && `${late} late`].filter(Boolean).join(" · ")}</span>}
+      {shownLeaves.slice(0, 3).map(l => (
+        <Tag key={l.requestId} asked={l.status === "pending"} meta={STATUS_META.leave} title={`${l.displayName}: ${l.leaveName}${l.status === "pending" ? ", waiting for an answer" : ""}`}>{one ? l.leaveName : l.displayName}</Tag>
+      ))}
+      {shownLeaves.length > 3 && <span className="so-soft">+{shownLeaves.length - 3} more</span>}
     </div>
   );
 }
