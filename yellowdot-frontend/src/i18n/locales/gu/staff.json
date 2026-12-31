@@ -1548,7 +1548,39 @@
     "record": "નોંધો",
     "givenOn": "આપ્યાની તારીખ",
     "recordedVerified": "નોંધાઈ અને પુષ્ટિ થઈ",
-    "recordedWaiting": "નોંધાઈ — પુષ્ટિ બાકી"
+    "recordedWaiting": "નોંધાઈ — પુષ્ટિ બાકી",
+    "views": {
+      "todo": "કરવાનું",
+      "verify": "તપાસવાનું",
+      "overdue": "મોડું",
+      "due": "બાકી",
+      "nocard": "કાર્ડ નથી"
+    },
+    "noneInView": "અત્યારે અહીં કોઈ નથી.",
+    "cardNotEntered": "કાર્ડ દાખલ નથી",
+    "rowOverdue": "{{name}} માં મોડું",
+    "rowDue": "{{name}} બાકી",
+    "rowVerify": "વાલી: {{name}} અપાઈ",
+    "rowVerifyMany_one": "વાલીએ 1 રસી ઉમેરી",
+    "rowVerifyMany_other": "વાલીએ {{count}} રસી ઉમેરી",
+    "enterCard": "કાર્ડ દાખલ કરો",
+    "enterCardOf": "{{name}} નું કાર્ડ દાખલ કરો",
+    "verifyAll": "બધી તપાસો ({{count}})",
+    "card": {
+      "hint": "કાર્ડ પરની દરેક રસી પર નિશાન કરો",
+      "hintSub": "તારીખ નિયત તારીખથી શરૂ થાય છે; જુદી હોય તો બદલો",
+      "tickAll": "બધા પર નિશાન",
+      "notOnCard": "કાર્ડ પર નથી",
+      "optional": "વૈકલ્પિક",
+      "ticked_one": "1 રસી પર નિશાન",
+      "ticked_other": "{{count}} રસી પર નિશાન",
+      "save": "કાર્ડ સાચવો",
+      "none": "દાખલ કરવાનું કંઈ નથી: અત્યાર સુધીની બધી રસી નોંધાયેલી છે.",
+      "footVerified": "તપાસેલું સચવાશે",
+      "footWaiting": "તપાસની રાહ જોશે",
+      "savedVerified": "કાર્ડ સાચવ્યું અને તપાસ્યું",
+      "savedWaiting": "કાર્ડ સાચવ્યું — તપાસની રાહ"
+    }
   },
   "homeAct": {
     "class": "વર્ગ",

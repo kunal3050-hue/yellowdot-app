@@ -332,6 +332,11 @@ export async function reportVaccine(studentId, body) {
   const { data } = await api.post("/api/parent/health/doses", { studentId, ...body });
   return data.record;
 }
+/** Several doses from the card at once: [{ code, givenOn }] → { saved, skipped }. The school checks them. */
+export async function addVaccineCard(studentId, doses, skipped = []) {
+  const { data } = await api.post("/api/parent/health/card", { studentId, doses, skipped });
+  return data;
+}
 /** Choose not to give an optional dose; its reminders stop. */
 export async function skipVaccine(studentId, code, reason) {
   const { data } = await api.post(`/api/parent/health/doses/${encodeURIComponent(code)}/skip`, { studentId, reason });

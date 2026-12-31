@@ -1,231 +1,268 @@
 /**
  * VaccinationGrowth.jsx — Vaccination & growth (roadmap module 51)
  * ─────────────────────────────────────────────────────────────────────
- * Tabs:
- *   Children   every child: overdue / due doses, reports to verify, last
- *              height and weight with the WHO growth flag; opens a drawer
- *   To verify  parent reports waiting for the school, with the card photo
- *   Measure    a class's height and weight for one date
- *   Schedule   IAP doses switched on or off, and the school's own
+ * One list of children. The counts at the top are the lists: To verify,
+ * Overdue, Due now, Card not entered, Growth flags, All children. Each row
+ * says one thing (the most pressing) and has one button: Verify, Record,
+ * Enter card or Open.
  *
- * Owners and admins do everything; reception records and verifies doses;
- * teachers record doses (which then wait to be verified) and measure.
- * On a phone this renders staffMobile/screens/PhoneGrowth.jsx.
+ * A child with nothing on record shows "Card not entered", never "43
+ * overdue": a school starting out has its cards on paper. Enter card ticks a
+ * whole card at once; Ask parents pushes their parents to add it on the phone.
+ *
+ * Measure a class and Schedule open as their own views (?tab=measure,
+ * ?tab=schedule). On a phone this renders staffMobile/screens/PhoneGrowth.jsx.
  * Saved on the server (/api/vaccination).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Search, X, ArrowLeft } from "lucide-react";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { PageShell, PageHeader, KpiRow, KpiCard, Tabs, Button, Badge, useToast } from "../../components/ui";
+import { PageHeader, Button, Badge, Drawer, useToast } from "../../components/ui";
+import ChildFace from "../../components/ui/ChildFace";
 import vaccinationService, { vaccinationError } from "../../services/vaccinationService";
 import PhoneGrowth from "../../staffMobile/screens/PhoneGrowth";
+import { avatarGradient, initials } from "../gateRegister/helpers";
 import ChildHealthDrawer from "./ChildHealthDrawer";
 import ScheduleTab from "./ScheduleTab";
-import { FLAG_LABEL, fmtAge, fmtDate, muted, errorBox, empty, field, th, td } from "./vaccinationMeta";
+import CardEntry from "./CardEntry";
+import { FLAG_LABEL, agoText, childState, fmtAge, fmtDate, statusLine, muted, errorBox, empty, field, th, td } from "./vaccinationMeta";
+import "../gateRegister/desktopRegister.css";
+import "./vaccination.css";
+
+const VIEWS = [
+  { id: "verify",  label: "To verify",        test: k => k.toVerify?.length > 0 },
+  { id: "overdue", label: "Overdue",          test: k => k.overdue.length > 0, tone: "late" },
+  { id: "due",     label: "Due now",          test: k => k.dueNow.length > 0 },
+  { id: "nocard",  label: "Card not entered", test: k => !k.cardEntered },
+  { id: "flag",    label: "Growth flags",     test: k => !!k.lastGrowth?.flag },
+  { id: "all",     label: "All children",     test: () => true },
+];
+const ORDER = { verify: 0, overdue: 1, due: 2, nodob: 3, nocard: 4, ok: 5 };
 
 export default function VaccinationGrowth() {
   const isMobile = useIsMobile();
   const { show: toast } = useToast();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") || "children";
-  const setTab = id => setParams(p => { p.set("tab", id); return p; }, { replace: true });
+  const tab = params.get("tab") || "";
+  const view = VIEWS.some(v => v.id === params.get("view")) ? params.get("view") : "all";
+  const setParam = (k, v) => setParams(p => { if (v) p.set(k, v); else p.delete(k); return p; }, { replace: true });
 
   const [meta, setMeta] = useState(null);
   const [overview, setOverview] = useState(null);
-  const [pending, setPending] = useState(null);
   const [error, setError] = useState("");
   const [openId, setOpenId] = useState("");
+  const [cardFor, setCardFor] = useState(null);     // a child row: Enter card panel
+  const [classId, setClassId] = useState("");
+  const [q, setQ] = useState("");
+  const [asking, setAsking] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const [m, o, p] = await Promise.all([vaccinationService.meta(), vaccinationService.overview(), vaccinationService.pending()]);
-      setMeta(m); setOverview(o); setPending(p);
+      const [m, o] = await Promise.all([vaccinationService.meta(), vaccinationService.overview()]);
+      setMeta(m); setOverview(o);
     } catch (e) { setError(vaccinationError(e, "Could not open Vaccination & growth.")); }
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
   useEffect(() => { load(); }, [load]);
 
+  const kids = useMemo(() => overview?.children || [], [overview]);
+  const today = overview?.today || meta?.today || "";
+  const can = meta?.can || {};
+  const className = meta?.classes?.find(c => c.id === classId)?.name || "";
+  const inClass = useMemo(() => kids.filter(k => !classId || k.classId === classId || (!k.classId && k.className === className)), [kids, classId, className]);
+  const countOf = useMemo(() => Object.fromEntries(VIEWS.map(v => [v.id, inClass.filter(v.test).length])), [inClass]);
+  const noCard = useMemo(() => inClass.filter(k => !k.cardEntered), [inClass]);
+  const rows = useMemo(() => {
+    const t = VIEWS.find(v => v.id === view).test;
+    const needle = q.trim().toLowerCase();
+    return inClass.filter(t).filter(k => !needle || k.studentName.toLowerCase().includes(needle))
+      .sort((a, b) => ORDER[childState(a)] - ORDER[childState(b)] || a.studentName.localeCompare(b.studentName));
+  }, [inClass, view, q]);
+
   if (isMobile) return <PhoneGrowth meta={meta} overview={overview} error={error} onRetry={load} onChanged={load} />;
 
-  const header = <PageHeader title="Vaccination & growth" tag="Daily Ops" subtitle="Vaccines due by the IAP schedule, and height and weight against the WHO standards" onRefresh={load} />;
-  if (error && !meta) {
-    return <PageShell header={header}><div style={errorBox}>{error} <Button size="xs" variant="ghost" onClick={load}>Try again</Button></div></PageShell>;
-  }
-
-  const kids = overview?.children || [];
-  const can = meta?.can || {};
-  const tabs = [
-    { id: "children", label: "Children" },
-    { id: "verify", label: `To verify${pending?.length ? ` (${pending.length})` : ""}` },
-    { id: "measure", label: "Measure" },
-    { id: "schedule", label: "Schedule" },
-  ];
-
-  return (
-    <PageShell
-      header={header}
-      kpis={(
-        <KpiRow maxWidth={1000}>
-          <KpiCard label="Children" value={overview ? kids.length : "—"} loading={!overview} />
-          <KpiCard label="With overdue vaccines" value={overview ? kids.filter(k => k.overdue.length).length : "—"} loading={!overview} />
-          <KpiCard label="Reports to verify" value={pending ? pending.length : "—"} loading={!pending} />
-          <KpiCard label="Growth flags" value={overview ? kids.filter(k => k.lastGrowth?.flag).length : "—"} loading={!overview} />
-        </KpiRow>
-      )}
-    >
-      <div style={{ marginBottom: 16 }}><Tabs tabs={tabs} activeTab={tab} onChange={setTab} /></div>
-
-      {tab === "children" && <ChildrenTab meta={meta} kids={overview ? kids : null} today={overview?.today} onOpen={setOpenId} />}
-      {tab === "verify" && <VerifyTab pending={pending} can={can} toast={toast} onChanged={load} onOpen={setOpenId} />}
-      {tab === "measure" && <MeasureTab meta={meta} can={can} toast={toast} onChanged={load} />}
-      {tab === "schedule" && <ScheduleTab can={can} toast={toast} onChanged={load} />}
-
-      {openId && <ChildHealthDrawer studentId={openId} can={can} toast={toast} onClose={() => setOpenId("")} onChanged={load} />}
-    </PageShell>
-  );
-}
-
-// ── Children ────────────────────────────────────────────────────────────────
-
-const SHOW = [
-  { id: "all", label: "All" },
-  { id: "overdue", label: "Overdue" },
-  { id: "due", label: "Due now" },
-  { id: "flag", label: "Growth flag" },
-  { id: "nodob", label: "Missing details" },
-];
-
-function ChildrenTab({ meta, kids, today, onOpen }) {
-  const [classId, setClassId] = useState("");
-  const [show, setShow] = useState("all");
-  const [q, setQ] = useState("");
-  const className = meta?.classes?.find(c => c.id === classId)?.name || "";
-
-  const rows = useMemo(() => (kids || [])
-    .filter(k => !classId || k.classId === classId || (!k.classId && k.className === className))
-    .filter(k => !q || k.studentName.toLowerCase().includes(q.toLowerCase()))
-    .filter(k => show === "all"
-      || (show === "overdue" && k.overdue.length)
-      || (show === "due" && k.dueNow.length)
-      || (show === "flag" && k.lastGrowth?.flag)
-      || (show === "nodob" && (!k.dob || !k.sex))), [kids, classId, className, q, show]);
-
-  if (!kids) return <p style={muted}>Loading…</p>;
-  return (
-    <>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
-        <select style={field} value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">
-          <option value="">All classes</option>
-          {(meta?.classes || []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <input style={{ ...field, width: 200 }} placeholder="Search a child" value={q} onChange={e => setQ(e.target.value)} />
-        <div style={{ display: "flex", gap: 6 }}>
-          {SHOW.map(s => (
-            <button key={s.id} type="button" aria-pressed={show === s.id} onClick={() => setShow(s.id)} style={{ ...chip, ...(show === s.id ? chipOn : null) }}>{s.label}</button>
-          ))}
-        </div>
-      </div>
-      {!rows.length ? <div style={empty}>No children match.</div> : (
-        <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--yd-surface)", borderRadius: 12 }}>
-          <thead><tr>
-            <th style={th}>Child</th><th style={th}>Class</th><th style={th}>Age</th><th style={th}>Vaccines</th>
-            <th style={th}>Last height / weight</th><th style={th} />
-          </tr></thead>
-          <tbody>
-            {rows.map(k => (
-              <tr key={k.studentId} onClick={() => onOpen(k.studentId)} style={{ cursor: "pointer" }}>
-                <td style={{ ...td, fontWeight: 600 }}>{k.studentName}</td>
-                <td style={td}>{k.className || "—"}</td>
-                <td style={td}>{k.dob ? fmtAge(k.dob, today) : <span style={muted}>No date of birth</span>}</td>
-                <td style={td}>
-                  <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                    {k.overdue.length > 0 && <Badge variant="danger">{k.overdue.length} overdue</Badge>}
-                    {k.dueNow.length > 0 && <Badge variant="warn">{k.dueNow.length} due</Badge>}
-                    {k.counts.reported > 0 && <Badge variant="info">{k.counts.reported} to verify</Badge>}
-                    {!k.overdue.length && !k.dueNow.length && !k.counts.reported && k.dob && <Badge variant="success">Up to date</Badge>}
-                  </div>
-                </td>
-                <td style={td}>
-                  {k.lastGrowth ? (
-                    <span>
-                      {k.lastGrowth.heightCm != null ? `${k.lastGrowth.heightCm} cm` : "—"} / {k.lastGrowth.weightKg != null ? `${k.lastGrowth.weightKg} kg` : "—"}
-                      <span style={muted}> · {fmtDate(k.lastGrowth.date)}</span>
-                      {k.lastGrowth.flag && <> <Badge variant="danger">{FLAG_LABEL[k.lastGrowth.flag]}</Badge></>}
-                    </span>
-                  ) : <span style={muted}>Not measured</span>}
-                </td>
-                <td style={{ ...td, textAlign: "right" }}><Button size="xs" variant="ghost">Open</Button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </>
-  );
-}
-
-// ── To verify ───────────────────────────────────────────────────────────────
-
-function VerifyTab({ pending, can, toast, onChanged, onOpen }) {
-  const [busy, setBusy] = useState("");
-  const [photo, setPhoto] = useState(null);
-
-  const act = async (id, fn, done) => {
-    setBusy(id);
-    try { await fn(); toast(done, "success"); onChanged(); }
-    catch (e) { toast(vaccinationError(e), "error"); }
-    finally { setBusy(""); }
+  const askParents = async () => {
+    if (!window.confirm(`Send a notification to the parents of ${noCard.length} ${noCard.length === 1 ? "child" : "children"} asking them to add the vaccination card on their phone?`)) return;
+    setAsking(true);
+    try {
+      const r = await vaccinationService.askParents(noCard.map(k => k.studentId));
+      toast(r.sent ? `Asked ${r.sent} ${r.sent === 1 ? "parent" : "parents"}${r.already ? ` · ${r.already} already asked today` : ""}` : "These parents were already asked today", r.sent ? "success" : "info");
+    } catch (e) { toast(vaccinationError(e), "error"); }
+    finally { setAsking(false); }
   };
 
-  if (!pending) return <p style={muted}>Loading…</p>;
-  if (!pending.length) return <div style={empty}>Nothing to verify. Parents' reports appear here when they mark a dose given.</div>;
-  return (
-    <>
-      {!can.approve && <p style={{ ...muted, marginBottom: 8 }}>Your role can see these but not verify them.</p>}
-      <table style={{ width: "100%", borderCollapse: "collapse", background: "var(--yd-surface)" }}>
-        <thead><tr>
-          <th style={th}>Child</th><th style={th}>Vaccine</th><th style={th}>Given on</th><th style={th}>Reported</th><th style={th}>Card</th><th style={th} />
-        </tr></thead>
-        <tbody>
-          {pending.map(r => (
-            <tr key={r.id}>
-              <td style={td}><button type="button" style={linkBtn} onClick={() => onOpen(r.studentId)}>{r.studentName}</button></td>
-              <td style={td}>{r.name}{r.note && <div style={muted}>{r.note}</div>}</td>
-              <td style={td}>{fmtDate(r.givenOn)}</td>
-              <td style={td}>{r.reportedByName || "Parent"}<div style={muted}>{fmtDate(r.reportedAt)}</div></td>
-              <td style={td}>
-                {r.hasPhoto ? (
-                  <Button size="xs" variant="ghost" onClick={async () => {
-                    setPhoto({ name: r.name, src: null });
-                    try { setPhoto({ name: r.name, src: (await vaccinationService.photo(r.id)) || "" }); } catch { setPhoto({ name: r.name, src: "" }); }
-                  }}>View</Button>
-                ) : <span style={muted}>None</span>}
-              </td>
-              <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
-                {can.approve && (
-                  <>
-                    <Button size="xs" variant="success" disabled={!!busy} onClick={() => act(r.id, () => vaccinationService.verify(r.id), `${r.name} verified`)}>Verify</Button>{" "}
-                    <Button size="xs" variant="ghost" disabled={!!busy} onClick={() => {
-                      const reason = window.prompt(`Why can't ${r.name} be confirmed? The parent will see this.`);
-                      if (reason && reason.trim()) act(r.id, () => vaccinationService.reject(r.id, reason.trim()), "Sent back to the parent");
-                    }}>Send back</Button>
-                  </>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {photo && (
-        <div role="dialog" aria-label={`${photo.name} card`} onClick={() => setPhoto(null)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2000, padding: 24 }}>
-          {photo.src === null ? <span style={{ color: "#fff" }}>Loading…</span>
-            : photo.src ? <img src={photo.src} alt={`${photo.name} vaccination card`} style={{ maxWidth: "100%", maxHeight: "90vh", borderRadius: 12 }} />
-            : <span style={{ color: "#fff" }}>No photo</span>}
+  const saveCard = async (doses, skipped) => {
+    const child = cardFor;
+    try {
+      const r = await vaccinationService.saveCard(child.studentId, doses, skipped);
+      toast(`${child.studentName}: ${r.saved} ${r.saved === 1 ? "dose" : "doses"} saved${can.approve ? "" : " · waiting to be verified"}`, "success");
+      setCardFor(null);
+      load();
+    } catch (e) { toast(vaccinationError(e), "error"); throw e; }
+  };
+
+  const sub = tab === "measure" ? "Measure a class" : tab === "schedule" ? "Schedule" : "";
+  const header = (
+    <PageHeader
+      title={sub ? `Vaccination & growth · ${sub}` : "Vaccination & growth"}
+      subtitle="Vaccines by the IAP schedule, and height and weight against WHO standards"
+      actions={!sub && (
+        <div style={{ display: "flex", gap: 10 }}>
+          <button type="button" className="vg-btn" onClick={() => setParam("tab", "schedule")}>Schedule</button>
+          {can.mark && <button type="button" className="vg-btn vg-btn--y" onClick={() => setParam("tab", "measure")}>Measure a class</button>}
         </div>
       )}
-    </>
+    />
+  );
+
+  if (error && !meta) {
+    return <div className="vg">{header}<div style={errorBox}>{error} <Button size="xs" variant="ghost" onClick={load}>Try again</Button></div></div>;
+  }
+
+  if (sub) {
+    return (
+      <div className="vg">
+        {header}
+        <button type="button" className="vg-btn vg-back" onClick={() => setParam("tab", "")}><ArrowLeft size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Back to children</button>
+        {tab === "measure" && <MeasureTab meta={meta} can={can} toast={toast} onChanged={load} />}
+        {tab === "schedule" && <ScheduleTab can={can} toast={toast} onChanged={load} />}
+      </div>
+    );
+  }
+
+  const title = VIEWS.find(v => v.id === view).label;
+  return (
+    <div className="vg">
+      {header}
+
+      <div className="vg-views" role="group" aria-label="Show children">
+        {VIEWS.map(v => (
+          <button key={v.id} type="button" aria-pressed={view === v.id}
+            className={`vg-view${v.tone ? ` vg-view--${v.tone}` : ""}${countOf[v.id] ? " vg-view--some" : ""}`}
+            onClick={() => setParam("view", v.id === "all" ? "" : v.id)}>
+            <b>{overview ? countOf[v.id] : "–"}</b>{v.label}
+          </button>
+        ))}
+      </div>
+
+      {overview && noCard.length > 0 && (view === "all" || view === "nocard") && (
+        <div className="vg-hint">
+          <span style={{ fontSize: 22 }} aria-hidden="true">📋</span>
+          <div>
+            <b>{noCard.length} {noCard.length === 1 ? "child has" : "children have"} no vaccination card entered yet</b>
+            <span>They are not counted as overdue until their card is entered. Enter it from the card, or ask parents to add it on their phone.</span>
+          </div>
+          {can.approve && <button type="button" className="vg-btn" disabled={asking} onClick={askParents}>{asking ? "Sending…" : `Ask parents (${noCard.length})`}</button>}
+        </div>
+      )}
+
+      <section className="vg-card">
+        <div className="vg-tools">
+          <h2>{title} <span>· {overview ? rows.length : "–"}</span></h2>
+          <div className="gd-search">
+            <Search size={16} aria-hidden="true" />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search children" aria-label="Search children" />
+            {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search"><X size={14} /></button>}
+          </div>
+          {(meta?.classes?.length || 0) > 1 && (
+            <select value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">
+              <option value="">All classes</option>
+              {meta.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          )}
+        </div>
+        {!overview ? <div aria-busy="true">{[0, 1, 2, 3].map(i => <div key={i} className="vg-ghost" />)}</div>
+          : !rows.length ? <EmptyView view={view} searching={!!q.trim()} />
+          : (
+            <ul className="vg-rows">
+              {rows.map(k => <ChildRow key={k.studentId} k={k} today={today} can={can} onOpen={() => setOpenId(k.studentId)} onCard={() => setCardFor(k)} />)}
+            </ul>
+          )}
+      </section>
+
+      {openId && <ChildHealthDrawer studentId={openId} can={can} toast={toast} onClose={() => setOpenId("")} onChanged={load} />}
+      {cardFor && <CardPanel child={cardFor} today={today} can={can} onClose={() => setCardFor(null)} onSave={saveCard} />}
+    </div>
+  );
+}
+
+function Face({ name }) {
+  return <span className="gd-ava" style={{ background: avatarGradient(name) }} aria-hidden="true"><ChildFace>{initials(name)}</ChildFace></span>;
+}
+
+function ChildRow({ k, today, can, onOpen, onCard }) {
+  const st = statusLine(k, today);
+  const state = childState(k);
+  const g = k.lastGrowth;
+  const action =
+    state === "verify" && can.approve ? { label: "Verify", yellow: true, go: onOpen }
+    : (state === "overdue" || state === "due") && can.mark ? { label: "Record", go: onOpen }
+    : state === "nocard" && can.mark ? { label: "Enter card", yellow: true, go: onCard }
+    : { label: "Open", go: onOpen };
+  return (
+    <li className="vg-row" onClick={onOpen}>
+      <div className="vg-who">
+        <Face name={k.studentName} />
+        <div style={{ minWidth: 0 }}><b>{k.studentName}</b><small>{[k.className, k.dob ? fmtAge(k.dob, today) : ""].filter(Boolean).join(" · ") || "—"}</small></div>
+      </div>
+      <div className="vg-st"><b className={st.tone ? `vg-${st.tone}` : ""}>{st.text}</b>{st.sub && <small>{st.sub}</small>}</div>
+      <div className="vg-gw">
+        {g ? (
+          <>
+            <b>{[g.heightCm != null ? `${g.heightCm} cm` : "", g.weightKg != null ? `${g.weightKg} kg` : ""].filter(Boolean).join(" · ")}</b>
+            <small className={g.flag ? "vg-late" : ""} style={g.flag ? { fontWeight: 650 } : undefined}>{g.flag ? FLAG_LABEL[g.flag] : agoText(g.date, today)}</small>
+          </>
+        ) : <b className="vg-none">Not measured</b>}
+      </div>
+      <button type="button" className={`vg-btn${action.yellow ? " vg-btn--y" : ""}`}
+        onClick={e => { e.stopPropagation(); action.go(); }} aria-label={`${action.label}: ${k.studentName}`}>{action.label}</button>
+    </li>
+  );
+}
+
+const EMPTY = {
+  verify:  ["Nothing to verify", "Doses parents add on their phone appear here for you to check."],
+  overdue: ["Nobody is overdue", "Children whose card is entered and who have missed a dose appear here."],
+  due:     ["Nothing due now", "Doses due in the coming week, or in the last four, appear here."],
+  nocard:  ["Every card is entered", "Children with nothing recorded yet appear here."],
+  flag:    ["No growth flags", "Children whose weight-for-age is outside the WHO 3rd–97th percentile appear here."],
+  all:     ["No children", "Active children of the school appear here."],
+};
+
+function EmptyView({ view, searching }) {
+  const [b, s] = searching ? ["No children match", "Try another name, or clear the search."] : EMPTY[view];
+  return <div className="vg-empty"><b>{b}</b><span>{s}</span></div>;
+}
+
+/** Enter a whole card, from the child's due doses with nothing recorded. */
+function CardPanel({ child, today, can, onClose, onSave }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let live = true;
+    vaccinationService.child(child.studentId)
+      .then(d => { if (live) setData(d); })
+      .catch(e => { if (live) setError(vaccinationError(e, "Could not load this child.")); });
+    return () => { live = false; };
+  }, [child.studentId]);
+  const first = child.studentName.split(" ")[0];
+  const save = async (doses, skipped) => {
+    setSaving(true);
+    try { await onSave(doses, skipped); } catch { /* the toast says why */ } finally { setSaving(false); }
+  };
+  return (
+    <Drawer isOpen onClose={onClose} width={560} title={`Enter ${first}'s vaccination card`}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, height: "100%" }}>
+        <div style={{ ...muted, fontSize: 13 }}>{child.className || "No class"}{child.dob ? ` · born ${fmtDate(child.dob)}` : ""}</div>
+        {error ? <div style={errorBox}>{error}</div>
+          : !data ? <p style={muted}>Loading…</p>
+          : <CardEntry vaccines={data.vaccines} dob={data.child.dob} today={today} saving={saving} onSave={save} onCancel={onClose}
+              footNote={can.approve ? "saved as verified" : "waits to be verified"} />}
+      </div>
+    </Drawer>
   );
 }
 
@@ -322,6 +359,3 @@ function MeasureTab({ meta, can, toast, onChanged }) {
   );
 }
 
-const chip = { padding: "5px 12px", borderRadius: 999, border: "1px solid var(--yd-border)", background: "var(--yd-surface)", cursor: "pointer", font: "inherit", fontSize: 12 };
-const chipOn = { borderColor: "var(--yd-yellow)", background: "var(--yd-yellow-50, #FFF9E6)", fontWeight: 700 };
-const linkBtn = { background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 600, color: "var(--yd-charcoal)", cursor: "pointer", textDecoration: "underline" };

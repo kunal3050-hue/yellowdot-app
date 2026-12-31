@@ -935,7 +935,22 @@
     "measuredOn": "Measured on {{date}}",
     "noMeasurements": "The school has not measured {{name}} yet.",
     "chartNote": "The shaded area is the WHO range most healthy children fall in; the dashed line is the WHO average. Every child grows at their own pace.",
-    "noBands": "The WHO range cannot be drawn until the school has the date of birth and gender."
+    "noBands": "The WHO range cannot be drawn until the school has the date of birth and gender.",
+    "card": {
+      "title": "Add {{name}}'s vaccination card",
+      "titleSome": "{{count}} doses not added yet",
+      "body": "Tick the doses on the card in one go. The school checks them.",
+      "add": "Add from the card",
+      "sheetTitle": "{{name}}'s vaccination card",
+      "hint": "Tick every dose the card shows",
+      "hintSub": "Dates start at the due date; change any that differ",
+      "tickAll": "Tick all",
+      "notOnCard": "Not on card",
+      "ticked_one": "1 dose ticked",
+      "ticked_other": "{{count}} doses ticked",
+      "foot": "the school will check",
+      "none": "Nothing to add: every dose due so far is recorded."
+    }
   },
   "homeAct": {
     "title": "Home activities",

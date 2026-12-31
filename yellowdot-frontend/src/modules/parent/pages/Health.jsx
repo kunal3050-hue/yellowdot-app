@@ -3,6 +3,8 @@
  * ────────────────────────────────────────────────────────────────────────────
  * Vaccines: what is due or overdue now, then every dose by age. A parent marks
  * a dose given (date, optional photo of the card) and the school verifies it;
+ * with several doses missing (always, before any card is entered) "Add from
+ * the card" ticks them all at once;
  * an optional vaccine can be skipped. A dose the school sent back shows why.
  * Growth: the child's weight and height against the WHO lines, from the
  * school's measurements. No percentile or flag is shown here.
@@ -12,7 +14,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import useParentProfile from "../hooks/useParentProfile";
-import { getHealth, reportVaccine, skipVaccine, withdrawVaccine } from "../services/parentService";
+import { addVaccineCard, getHealth, reportVaccine, skipVaccine, withdrawVaccine } from "../services/parentService";
+import CardEntry from "../../../pages/vaccination/CardEntry";
+import { cardDoses } from "../../../pages/vaccination/vaccinationMeta";
 import { colors, spacing, radius, shadows, typography } from "../theme";
 import GrowthChart from "../../../components/growth/GrowthChart";
 import { shrinkPhoto } from "../../../utils/shrinkPhoto";
@@ -78,6 +82,7 @@ export default function Health() {
   const [marking, setMarking] = useState(null);   // the dose row being marked
   const [showAll, setShowAll] = useState(false);
   const [chart, setChart] = useState("weight");
+  const [addingCard, setAddingCard] = useState(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- picks the first child once the profile has loaded
@@ -99,6 +104,8 @@ export default function Health() {
   const vaccines = data?.vaccines || [];
   const now = vaccines.filter(v => v.status === "overdue" || v.status === "due");
   const growth = data?.growth;
+  const missing = cardDoses(vaccines);
+  const noCard = data ? data.cardEntered === false && missing.length > 0 : false;
 
   const groups = [];
   for (const v of vaccines) {
@@ -150,7 +157,19 @@ export default function Health() {
           {!data.child.dob && (
             <Card><p style={{ margin: 0, color: colors.text.secondary }}>{t("health.noDob")}</p></Card>
           )}
-          {data.child.dob && (
+          {data.child.dob && (noCard || missing.length >= 3) && (
+            <Card style={{ background: colors.yellow100, borderColor: colors.yellow500 }}>
+              <div style={{ fontWeight: 700, color: colors.text.primary, fontSize: 16 }}>
+                {noCard ? t("health.card.title", { name: first }) : t("health.card.titleSome", { count: missing.length })}
+              </div>
+              <div style={{ ...typography.caption, color: colors.text.secondary, margin: "4px 0 10px" }}>{t("health.card.body")}</div>
+              <SmallButton primary onClick={() => setAddingCard(true)}>{t("health.card.add")}</SmallButton>
+              {data.counts.reported > 0 && (
+                <div style={{ ...typography.caption, color: colors.text.secondary, marginTop: 8 }}>{t("health.waitingSchool", { count: data.counts.reported })}</div>
+              )}
+            </Card>
+          )}
+          {data.child.dob && !noCard && missing.length < 3 && (
             <Card style={{ background: now.length ? colors.warningSoft : colors.successSoft, borderColor: "transparent" }}>
               <div style={{ fontWeight: 700, color: now.length ? colors.warningStrong : colors.successStrong, fontSize: 16 }}>
                 {now.length ? t("health.needAttention", { count: now.length }) : t("health.allDone", { name: first })}
@@ -250,6 +269,25 @@ export default function Health() {
         </>
       )}
 
+      {addingCard && data && (
+        <SheetFrame label={t("health.card.sheetTitle", { name: first })} onClose={() => setAddingCard(false)}>
+          <h2 style={{ ...typography.h2, margin: 0, color: colors.text.primary }}>{t("health.card.sheetTitle", { name: first })}</h2>
+          <CardEntry
+            vaccines={vaccines} dob={data.child.dob} today={data.today} saving={false} onCancel={() => setAddingCard(false)}
+            footNote={t("health.card.foot")}
+            labels={{
+              hint: t("health.card.hint"), hintSub: t("health.card.hintSub"), tickAll: t("health.card.tickAll"),
+              notOnCard: t("health.card.notOnCard"), optional: t("health.optional"), ticked: n => t("health.card.ticked", { count: n }),
+              save: t("health.save"), saving: "…", cancel: t("common:actions.cancel"), none: t("health.card.none"),
+            }}
+            onSave={async (doses, skipped) => {
+              try { await addVaccineCard(activeId, doses, skipped); setAddingCard(false); load(); }
+              catch (e) { setAddingCard(false); setError(errorText(e, t("health.saveFailed"))); }
+            }}
+          />
+        </SheetFrame>
+      )}
+
       {marking && (
         <MarkGiven
           dose={marking} childId={activeId} today={data?.today} dob={data?.child?.dob} t={t}
@@ -275,6 +313,17 @@ function LatestCard({ point, t }) {
       ))}
       <div style={{ gridColumn: "1 / -1", ...typography.caption, color: colors.text.muted }}>{t("health.measuredOn", { date: fmtDate(point.date) })}</div>
     </Card>
+  );
+}
+
+function SheetFrame({ label, onClose, children }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={label} onClick={onClose}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 1000 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: colors.surface.card, width: "100%", maxWidth: 520, borderRadius: `${radius.card}px ${radius.card}px 0 0`, padding: spacing.lg, display: "flex", flexDirection: "column", gap: spacing.md, maxHeight: "88vh", boxSizing: "border-box" }}>
+        {children}
+      </div>
+    </div>
   );
 }
 

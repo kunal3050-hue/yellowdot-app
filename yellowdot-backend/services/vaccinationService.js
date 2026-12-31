@@ -194,6 +194,16 @@ function vaccineRows(student, schedule, recs, today) {
   });
 }
 
+/**
+ * A child's card counts as entered once anything is on record for them
+ * (given, reported by a parent, or skipped). Until then their past doses are
+ * unknown rather than overdue: a school opening this module has cards on
+ * paper, and calling every child "43 overdue" says nothing.
+ */
+function hasCard(recs) {
+  return recs.some(r => r.status !== "rejected");
+}
+
 function counts(rows) {
   const c = { due: 0, overdue: 0, reported: 0, verified: 0, declined: 0, upcoming: 0, unknown: 0 };
   for (const r of rows) c[r.status] = (c[r.status] || 0) + 1;
@@ -307,6 +317,82 @@ async function staffRecordDose({ student, code, givenOn, note }, { schoolId, act
   };
   await ref.set(doc);
   return shapeRecord({ id, ...doc });
+}
+
+const CARD_MAX = 80;
+
+/**
+ * Several doses from one vaccination card at once: [{ code, givenOn }], and
+ * `skipped`: optional doses the card does not show, recorded as not given.
+ * Staff (`actor`) record them, verified when `verify`; a parent's go in as
+ * reports for the school to check. Every entry is checked before anything is
+ * written, so a bad date saves nothing. Doses the school already verified are
+ * left alone.
+ */
+async function saveCard({ student, doses, skipped = [] }, { schoolId, actor = null, parent = null, verify = false }) {
+  if (!Array.isArray(doses)) doses = [];
+  if (!Array.isArray(skipped)) skipped = [];
+  if (!doses.length && !skipped.length) throw new VaccinationError("Tick at least one dose.");
+  if (doses.length > CARD_MAX) throw new VaccinationError(`At most ${CARD_MAX} doses at a time.`);
+  const today = schoolToday();
+  const schedule = await scheduleFor(schoolId);
+  const byCode = new Map(schedule.map(d => [d.code, d]));
+  const seen = new Set();
+  const clean = [];
+  for (const e of doses) {
+    const code = String(e?.code || "");
+    const dose = byCode.get(code);
+    if (!dose) throw new VaccinationError("A ticked vaccine is not on the school's schedule.", 404, "NOT_FOUND");
+    if (seen.has(code)) continue;
+    seen.add(code);
+    const givenOn = String(e?.givenOn || "");
+    try { checkGivenOn(givenOn, student, today); }
+    catch (err) { throw new VaccinationError(`${dose.name}: ${err.message}`); }
+    clean.push({ code, givenOn });
+  }
+  // Optional doses the card does not show: recorded as not given, so they stop counting as overdue.
+  const notGiven = [];
+  for (const raw of skipped) {
+    const code = String(raw || "");
+    const dose = byCode.get(code);
+    if (!dose || seen.has(code)) continue;
+    if (!dose.optional && !dose.custom) continue;   // a required dose left off stays due: that is a real gap
+    seen.add(code);
+    notGiven.push(dose);
+  }
+  const existing = new Map((await recordsOfStudent(student.studentId, schoolId)).map(r => [r.code, r]));
+  const saved = [];
+  let left = 0;
+  for (const dose of notGiven) {
+    if (existing.get(dose.code) && existing.get(dose.code).status !== "rejected") continue;
+    const id = recordId(student.studentId, dose.code);
+    const who = parent ? { id: parent.userId, name: parent.name || "" } : { id: actor.id, name: actor.name || "" };
+    const doc = {
+      schoolId, studentId: student.studentId, studentName: student.studentName,
+      code: dose.code, name: dose.name, givenOn: "", note: "",
+      status: "declined", side: parent ? "parent" : "school", hasPhoto: false, declineReason: "Not on the vaccination card",
+      reportedAt: nowISO(), reportedBy: who.id, reportedByName: who.name,
+      verifiedAt: "", verifiedBy: "", verifiedByName: "",
+      rejectedAt: "", rejectedByName: "", rejectReason: "",
+    };
+    await records().doc(id).set(doc);
+    await photos().doc(id).delete();
+  }
+  for (const { code, givenOn } of clean) {
+    if (existing.get(code)?.status === "verified") { left++; continue; }
+    saved.push(parent
+      ? await reportDose({ student, code, givenOn, note: "From the vaccination card" }, { schoolId, parent })
+      : await staffRecordDose({ student, code, givenOn, note: "" }, { schoolId, actor, verify }));
+  }
+  return { saved: saved.length, skipped: left, notGiven: notGiven.length, records: saved };
+}
+
+/** Every parent report for one child confirmed at once. */
+async function verifyAllOfChild(student, { schoolId, actor }) {
+  const recs = (await recordsOfStudent(student.studentId, schoolId)).filter(r => r.status === "reported");
+  const out = [];
+  for (const r of recs) out.push(await verifyRecord(r.id, { schoolId, actor }));
+  return { verified: out.length, records: out };
 }
 
 async function ownRecord(id, schoolId) {
@@ -505,7 +591,7 @@ async function childHealth(student, schoolId, { staff = false } = {}) {
   return {
     today,
     child: { studentId: student.studentId, studentName: student.studentName, className: student.className, dob: student.dob, sex: student.sex },
-    vaccines, counts: counts(vaccines),
+    vaccines, counts: counts(vaccines), cardEntered: hasCard(recs),
     growth: growthChart(student, list, today, { withFlags: staff }),
   };
 }
@@ -526,14 +612,23 @@ async function overview(schoolId, { classId, className } = {}) {
     if (!cur || m.date > cur.date) lastBy.set(m.studentId, m);
   }
   return kids.map(s => {
-    const rows = vaccineRows(s, schedule, recsBy.get(s.studentId) || [], today);
+    const mine = recsBy.get(s.studentId) || [];
+    const rows = vaccineRows(s, schedule, mine, today);
     const c = counts(rows);
     const last = lastBy.get(s.studentId);
+    const cardEntered = hasCard(mine);
+    const pick = st => (cardEntered ? rows.filter(r => r.status === st) : [])
+      .map(r => ({ code: r.code, name: r.name, dueDate: r.dueDate }));
+    const next = rows.find(r => r.status === "upcoming");
     return {
       studentId: s.studentId, studentName: s.studentName, className: s.className, classId: s.classId,
-      dob: s.dob, sex: s.sex, counts: c,
-      overdue: rows.filter(r => r.status === "overdue").map(r => ({ code: r.code, name: r.name, dueDate: r.dueDate })),
-      dueNow: rows.filter(r => r.status === "due").map(r => ({ code: r.code, name: r.name, dueDate: r.dueDate })),
+      dob: s.dob, sex: s.sex, counts: c, cardEntered,
+      // Until the card is entered, past doses are unknown: nothing is overdue or due.
+      overdue: pick("overdue"),
+      dueNow: pick("due"),
+      toVerify: rows.filter(r => r.status === "reported" && r.record?.side === "parent")
+        .map(r => ({ code: r.code, name: r.name, givenOn: r.record.givenOn, hasPhoto: r.record.hasPhoto })),
+      next: next ? { code: next.code, name: next.name, dueDate: next.dueDate } : null,
       lastGrowth: last ? assess(s, last) : null,
     };
   });
@@ -550,8 +645,8 @@ module.exports = {
   VaccinationError, FLAG_LOW, FLAG_HIGH, HEIGHT_RANGE, WEIGHT_RANGE,
   getStudent, activeStudents,
   getSettings, saveSettings, scheduleFor,
-  recordsOfStudent, recordsOfSchool, vaccineRows, counts,
-  reportDose, declineDose, withdrawByParent, staffRecordDose,
+  recordsOfStudent, recordsOfSchool, vaccineRows, counts, hasCard,
+  reportDose, declineDose, withdrawByParent, staffRecordDose, saveCard, verifyAllOfChild, CARD_MAX,
   verifyRecord, rejectRecord, removeRecord, getRecord, getPhoto,
   saveMeasurements, removeMeasurement, classSheet, measurementsOfStudent, assess, growthChart,
   childHealth, overview, pendingReports,

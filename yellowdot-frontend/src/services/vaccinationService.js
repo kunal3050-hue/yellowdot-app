@@ -17,6 +17,11 @@ const vaccinationService = {
   /** { today, child, vaccines, counts, growth: { points, bands, sex, ageMonths } } */
   child:        (studentId)            => api.get(`${BASE}/children/${enc(studentId)}`).then(r => r.data),
   recordDose:   (studentId, data)      => api.post(`${BASE}/children/${enc(studentId)}/doses`, data).then(r => r.data.record),
+  /** A whole card: [{ code, givenOn }] → { saved, skipped } */
+  saveCard:     (studentId, doses, skipped = []) => api.post(`${BASE}/children/${enc(studentId)}/card`, { doses, skipped }).then(r => r.data),
+  verifyAll:    (studentId)            => api.post(`${BASE}/children/${enc(studentId)}/verify-all`).then(r => r.data),
+  /** Push parents of children with no card; { sent, already } */
+  askParents:   (studentIds)           => api.post(`${BASE}/ask-parents`, studentIds ? { studentIds } : {}).then(r => r.data),
   verify:       (id)                   => api.post(`${BASE}/records/${enc(id)}/verify`).then(r => r.data.record),
   reject:       (id, reason)           => api.post(`${BASE}/records/${enc(id)}/reject`, { reason }).then(r => r.data.record),
   removeRecord: (id)                   => api.delete(`${BASE}/records/${enc(id)}`).then(r => r.data),

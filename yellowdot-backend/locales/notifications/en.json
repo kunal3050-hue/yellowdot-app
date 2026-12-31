@@ -430,6 +430,10 @@
       "title": "💉 Please check {{vaccine}} for {{name}}",
       "message": "The school could not confirm it: {{reason}}"
     },
+    "vaccineCardAsk": {
+      "title": "💉 Please add {{name}}'s vaccination card",
+      "message": "Open Vaccines & growth and tick the doses on the card. It takes about a minute."
+    },
     "staffFranchiseAudit": {
       "title": "New audit from head office",
       "message_one": "You scored {{score}}%. There is 1 thing to fix. Open My Franchise to see it.",

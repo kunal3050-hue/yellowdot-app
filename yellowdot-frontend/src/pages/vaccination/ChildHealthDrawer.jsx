@@ -9,7 +9,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Drawer, Badge, Button } from "../../components/ui";
 import GrowthChart from "../../components/growth/GrowthChart";
 import vaccinationService, { vaccinationError } from "../../services/vaccinationService";
-import { DOSE_STATUS, FLAG_LABEL, byGroup, fmtAge, fmtDate, muted, errorBox, field, th, td } from "./vaccinationMeta";
+import CardEntry from "./CardEntry";
+import { cardDoses, DOSE_STATUS, FLAG_LABEL, byGroup, fmtAge, fmtDate, muted, errorBox, field, th, td } from "./vaccinationMeta";
 
 export default function ChildHealthDrawer({ studentId, can, onClose, onChanged, toast }) {
   const [data, setData] = useState(null);
@@ -18,6 +19,7 @@ export default function ChildHealthDrawer({ studentId, can, onClose, onChanged, 
   const [busy, setBusy] = useState("");
   const [photo, setPhoto] = useState(null);           // { name, src }
   const [chart, setChart] = useState("weight");
+  const [entering, setEntering] = useState(false);    // the whole-card list in place of the doses
 
   const load = useCallback(async () => {
     setError("");
@@ -54,6 +56,8 @@ export default function ChildHealthDrawer({ studentId, can, onClose, onChanged, 
   const child = data?.child;
   const growth = data?.growth;
   const points = growth?.points || [];
+  const toVerify = (data?.vaccines || []).filter(v => v.status === "reported");
+  const missing = cardDoses(data?.vaccines);
 
   return (
     <Drawer isOpen onClose={onClose} width={720} title={child ? child.studentName : "Child"}>
@@ -65,58 +69,26 @@ export default function ChildHealthDrawer({ studentId, can, onClose, onChanged, 
             {!child.sex && " · No gender on file — WHO lines cannot be drawn"}
           </div>
 
-          {/* ── Growth ── */}
-          <section>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <h3 style={h3}>Growth</h3>
-              <div style={{ display: "flex", gap: 6 }}>
-                {["weight", "height"].map(k => (
-                  <button key={k} type="button" onClick={() => setChart(k)} aria-pressed={chart === k} style={{ ...seg, ...(chart === k ? segOn : null) }}>
-                    {k === "weight" ? "Weight" : "Height"}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {points.length ? (
-              <>
-                <GrowthChart indicator={chart} bands={growth.bands?.[chart]} points={points} />
-                <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
-                  <thead><tr>
-                    <th style={th}>Date</th><th style={th}>Age</th><th style={{ ...th, textAlign: "right" }}>Height</th>
-                    <th style={{ ...th, textAlign: "right" }}>Weight</th><th style={{ ...th, textAlign: "right" }}>BMI</th>
-                    <th style={{ ...th, textAlign: "right" }}>Weight %ile</th><th style={{ ...th, textAlign: "right" }}>Height %ile</th><th style={th} />
-                  </tr></thead>
-                  <tbody>
-                    {[...points].reverse().map(p => (
-                      <tr key={p.id}>
-                        <td style={td}>{fmtDate(p.date)}</td>
-                        <td style={td}>{p.ageMonths != null ? `${Math.floor(p.ageMonths)} m` : "—"}</td>
-                        <td style={{ ...td, textAlign: "right" }}>{p.heightCm != null ? `${p.heightCm} cm` : "—"}</td>
-                        <td style={{ ...td, textAlign: "right" }}>{p.weightKg != null ? `${p.weightKg} kg` : "—"}</td>
-                        <td style={{ ...td, textAlign: "right" }}>{p.bmi ?? "—"}</td>
-                        <td style={{ ...td, textAlign: "right" }}>{p.weightPercentile ?? "—"}</td>
-                        <td style={{ ...td, textAlign: "right" }}>{p.heightPercentile ?? "—"}</td>
-                        <td style={{ ...td, whiteSpace: "nowrap" }}>
-                          {p.flag && <Badge variant="danger">{FLAG_LABEL[p.flag]}</Badge>}
-                          {can.delete && (
-                            <Button size="xs" variant="ghost" disabled={busy === `g-${p.id}`}
-                              onClick={() => window.confirm(`Remove the measurement of ${fmtDate(p.date)}?`) && act(`g-${p.id}`, () => vaccinationService.removeGrowth(p.id), "Measurement removed")}>
-                              Remove
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p style={{ ...muted, marginTop: 6 }}>Percentiles from the WHO growth standards. The flag is for staff only; parents see the chart without it.</p>
-              </>
-            ) : <p style={muted}>No height or weight recorded yet. Use the Measure tab.</p>}
-          </section>
-
           {/* ── Vaccines ── */}
           <section>
-            <h3 style={{ ...h3, marginBottom: 8 }}>Vaccines</h3>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+              <h3 style={{ ...h3, flex: 1 }}>Vaccines</h3>
+              {!entering && can.approve && toVerify.length > 0 && (
+                <Button size="sm" variant="primary" disabled={!!busy}
+                  onClick={() => act("verify-all", () => vaccinationService.verifyAll(studentId), `${toVerify.length} ${toVerify.length === 1 ? "dose" : "doses"} verified`)}>
+                  Verify all ({toVerify.length})
+                </Button>
+              )}
+              {!entering && can.mark && missing.length > 1 && (
+                <Button size="sm" variant="outline" onClick={() => setEntering(true)}>Enter card ({missing.length})</Button>
+              )}
+            </div>
+            {entering ? (
+              <CardEntry vaccines={data.vaccines} dob={child.dob} today={data.today} saving={busy === "card"} onCancel={() => setEntering(false)}
+                footNote={can.approve ? "saved as verified" : "waits to be verified"}
+                onSave={(doses, skipped) => act("card", async () => { await vaccinationService.saveCard(studentId, doses, skipped); setEntering(false); },
+                  can.approve ? "Card saved and verified" : "Card saved — waiting to be verified")} />
+            ) : <>
             {byGroup(data.vaccines).map(g => (
               <div key={g.group} style={{ marginBottom: 12 }}>
                 <div style={{ ...muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 4 }}>{g.group}</div>
@@ -173,7 +145,58 @@ export default function ChildHealthDrawer({ studentId, can, onClose, onChanged, 
               </div>
             ))}
             <p style={muted}>Schedule based on the Indian Academy of Pediatrics (IAP). Parents should confirm timing with their paediatrician.</p>
+            </>}
           </section>
+
+          {/* ── Growth ── */}
+          <section>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <h3 style={h3}>Growth</h3>
+              <div style={{ display: "flex", gap: 6 }}>
+                {["weight", "height"].map(k => (
+                  <button key={k} type="button" onClick={() => setChart(k)} aria-pressed={chart === k} style={{ ...seg, ...(chart === k ? segOn : null) }}>
+                    {k === "weight" ? "Weight" : "Height"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {points.length ? (
+              <>
+                <GrowthChart indicator={chart} bands={growth.bands?.[chart]} points={points} />
+                <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
+                  <thead><tr>
+                    <th style={th}>Date</th><th style={th}>Age</th><th style={{ ...th, textAlign: "right" }}>Height</th>
+                    <th style={{ ...th, textAlign: "right" }}>Weight</th><th style={{ ...th, textAlign: "right" }}>BMI</th>
+                    <th style={{ ...th, textAlign: "right" }}>Weight %ile</th><th style={{ ...th, textAlign: "right" }}>Height %ile</th><th style={th} />
+                  </tr></thead>
+                  <tbody>
+                    {[...points].reverse().map(p => (
+                      <tr key={p.id}>
+                        <td style={td}>{fmtDate(p.date)}</td>
+                        <td style={td}>{p.ageMonths != null ? `${Math.floor(p.ageMonths)} m` : "—"}</td>
+                        <td style={{ ...td, textAlign: "right" }}>{p.heightCm != null ? `${p.heightCm} cm` : "—"}</td>
+                        <td style={{ ...td, textAlign: "right" }}>{p.weightKg != null ? `${p.weightKg} kg` : "—"}</td>
+                        <td style={{ ...td, textAlign: "right" }}>{p.bmi ?? "—"}</td>
+                        <td style={{ ...td, textAlign: "right" }}>{p.weightPercentile ?? "—"}</td>
+                        <td style={{ ...td, textAlign: "right" }}>{p.heightPercentile ?? "—"}</td>
+                        <td style={{ ...td, whiteSpace: "nowrap" }}>
+                          {p.flag && <Badge variant="danger">{FLAG_LABEL[p.flag]}</Badge>}
+                          {can.delete && (
+                            <Button size="xs" variant="ghost" disabled={busy === `g-${p.id}`}
+                              onClick={() => window.confirm(`Remove the measurement of ${fmtDate(p.date)}?`) && act(`g-${p.id}`, () => vaccinationService.removeGrowth(p.id), "Measurement removed")}>
+                              Remove
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p style={{ ...muted, marginTop: 6 }}>Percentiles from the WHO growth standards. The flag is for staff only; parents see the chart without it.</p>
+              </>
+            ) : <p style={muted}>No height or weight recorded yet. Use the Measure tab.</p>}
+          </section>
+
         </div>
       )}
 

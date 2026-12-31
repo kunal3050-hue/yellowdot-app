@@ -110,6 +110,7 @@ const TYPES = {
   VACCINE_DUE:             "vaccine_due",
   VACCINE_OVERDUE:         "vaccine_overdue",
   VACCINE_RECORD_RETURNED: "vaccine_record_returned",
+  VACCINE_CARD_REQUEST:    "vaccine_card_request",
   // Home activities
   HOME_ACTIVITIES_SENT:   "home_activities_sent",
   HOME_ACTIVITY_REMINDER: "home_activity_reminder",
@@ -176,6 +177,7 @@ const TYPE_META = {
   [TYPES.VACCINE_DUE]:             { priority: PRIORITY.HIGH },
   [TYPES.VACCINE_OVERDUE]:         { priority: PRIORITY.HIGH },
   [TYPES.VACCINE_RECORD_RETURNED]: { priority: PRIORITY.MEDIUM },
+  [TYPES.VACCINE_CARD_REQUEST]:    { priority: PRIORITY.MEDIUM },
   [TYPES.HOME_ACTIVITIES_SENT]:   { priority: PRIORITY.MEDIUM },
   [TYPES.HOME_ACTIVITY_REMINDER]: { priority: PRIORITY.LOW },
 };

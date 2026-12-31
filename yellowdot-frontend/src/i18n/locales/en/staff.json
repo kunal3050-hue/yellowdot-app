@@ -1548,7 +1548,39 @@
     "record": "Record",
     "givenOn": "Given on",
     "recordedVerified": "Recorded and verified",
-    "recordedWaiting": "Recorded — waiting to be verified"
+    "recordedWaiting": "Recorded — waiting to be verified",
+    "views": {
+      "todo": "To do",
+      "verify": "To verify",
+      "overdue": "Overdue",
+      "due": "Due",
+      "nocard": "No card"
+    },
+    "noneInView": "Nobody here right now.",
+    "cardNotEntered": "Card not entered",
+    "rowOverdue": "{{name}} overdue",
+    "rowDue": "{{name}} due",
+    "rowVerify": "Parent says {{name}} given",
+    "rowVerifyMany_one": "Parent added 1 dose",
+    "rowVerifyMany_other": "Parent added {{count}} doses",
+    "enterCard": "Enter card",
+    "enterCardOf": "Enter {{name}}'s card",
+    "verifyAll": "Verify all ({{count}})",
+    "card": {
+      "hint": "Tick every dose the card shows",
+      "hintSub": "Dates start at the due date; change any that differ",
+      "tickAll": "Tick all",
+      "notOnCard": "Not on card",
+      "optional": "optional",
+      "ticked_one": "1 dose ticked",
+      "ticked_other": "{{count}} doses ticked",
+      "save": "Save card",
+      "none": "Nothing to enter: every dose due so far is recorded.",
+      "footVerified": "saved as verified",
+      "footWaiting": "waits to be verified",
+      "savedVerified": "Card saved and verified",
+      "savedWaiting": "Card saved — waiting to be verified"
+    }
   },
   "homeAct": {
     "class": "Class",
