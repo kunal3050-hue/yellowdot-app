@@ -501,12 +501,15 @@ test("the mail body never carries the other parent's address or a payment link",
 // ── From the platform, replies to the school ─────────────────────────────────
 
 /**
- * Give the school a contact address. `getLetterhead` reads it from
- * `settings/school`, the same place the Settings screen writes it, so this
- * seeds what a real school would have filled in.
+ * Give the school a contact address. `getLetterhead` reads it through
+ * schoolSettingsStore, which keys every section by school —
+ * `settings/school_{schoolId}` — so that is what the Settings screen writes
+ * and what this seeds. The old unkeyed `settings/school` is a fallback for one
+ * school only (SCHOOL_ID), so seeding it here would pass for the deployment's
+ * own school and quietly fail for every other one.
  */
 function seedSchoolContact(fake, over = {}) {
-  fake.seed("settings", "school", {
+  fake.seed("settings", `school_${CTX.schoolId}`, {
     name: "Yellow Dot", email: "office@yellowdot.example", ...over,
   });
 }
