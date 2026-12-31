@@ -101,3 +101,94 @@ export const errorBox = {
   background: "var(--yd-danger-soft)", color: "var(--yd-danger)", border: "1px solid var(--yd-danger-border)",
   borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 13,
 };
+
+// ── Redesign helpers (the list rows, the family panel's Next box) ──────
+
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const OPEN_FLOW = ["new", "contacted", "tour_booked", "toured", "form_given"];
+
+/** "today", "tomorrow", "Sat 2 Jan" (within a week ahead), else "2 Jan". */
+export function dayText(iso, today = schoolToday()) {
+  if (!iso) return "";
+  const days = daysBetween(today, iso);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days === -1) return "yesterday";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  // Within about six months the year goes without saying, even across New Year.
+  const short = Math.abs(days) < 180 ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : fmtDate(iso);
+  return days > 1 && days < 7 ? `${DAY_NAMES[d.getUTCDay()]} ${short}` : short;
+}
+
+export function daysBetween(fromIso, toIso) {
+  return Math.round((Date.parse(`${toIso.slice(0, 10)}T00:00:00Z`) - Date.parse(`${fromIso.slice(0, 10)}T00:00:00Z`)) / 86400000);
+}
+
+/** "18 mths", "3 yrs"; "" without a date of birth. */
+export function ageText(dob, today = schoolToday()) {
+  if (!dob) return "";
+  const [y, m, d] = dob.split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  const months = (ty - y) * 12 + (tm - m) - (td < d ? 1 : 0);
+  if (months < 0) return "";
+  if (months < 24) return `${months} mth${months === 1 ? "" : "s"}`;
+  return `${Math.floor(months / 12)} yrs`;
+}
+
+/** Initials and a steady colour for a name (the round faces in the list). */
+const FACE = ["#B45309", "#0E7490", "#4338CA", "#047857", "#9A3412", "#7C3AED"];
+export function faceOf(name = "") {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const initials = (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || "?").slice(0, 2)).toUpperCase();
+  const sum = [...name].reduce((n, c) => n + c.charCodeAt(0), 0);
+  return { initials, color: FACE[sum % FACE.length] };
+}
+
+/** wa.me link for an Indian mobile, or "" when the number is too short. */
+export function whatsappLink(phone = "") {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 10) return "";
+  return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}`;
+}
+
+/**
+ * What to do next with a family, for the list row and the Next box.
+ * tone: late (red) · due (amber) · calm (grey).
+ * action.kind: call (open the family to log it) · tour (ask the tour date) ·
+ * move (straight to action.stage, call back in 2 days) · admit.
+ */
+export function nextStep(e, today = schoolToday()) {
+  const f = e.nextFollowUpAt;
+  const late = f && f < today;
+  const dueToday = f === today;
+  const tone = late ? "late" : dueToday ? "due" : "calm";
+  const callBack = !f ? "No call-back date set"
+    : late ? `Call was due ${dayText(f, today)}`
+    : dueToday ? "Call back today" : `Call back ${dayText(f, today)}`;
+  switch (e.stage) {
+    case "new":
+      return { title: "First call", sub: f ? callBack : `Enquired ${dayText(e.createdAt, today)}`, tone: f ? tone : "due", action: { kind: "call", label: "Call" } };
+    case "contacted":
+      return { title: "Book a school tour", sub: callBack, tone, action: { kind: "tour", label: "Book tour" } };
+    case "tour_booked":
+      return {
+        title: f ? (late ? `Tour was ${dayText(f, today)}` : `Tour ${dayText(f, today)}`) : "Tour booked",
+        sub: late ? "Did they come? Mark it toured" : f ? "Mark toured once they visit" : "No tour date set",
+        tone, action: { kind: "move", stage: "toured", label: "Toured" },
+      };
+    case "toured":
+      return { title: "Give the admission form", sub: callBack, tone, action: { kind: "move", stage: "form_given", label: "Form given" } };
+    case "form_given":
+      return { title: "Ready to admit", sub: callBack, tone, action: { kind: "admit", label: "Admit" } };
+    case "admitted":
+      return { title: e.studentId ? `Student ${e.studentId}` : "Admitted", sub: `Admitted ${dayText(e.admittedAt, today)}`, tone: "calm", action: null };
+    default:
+      return { title: "Lost", sub: e.lostAt ? `Closed ${dayText(e.lostAt, today)}` : "", tone: "calm", action: null };
+  }
+}
+
+/** Most urgent first: late, due today, then by call-back date; none last. */
+export function byUrgency(a, b) {
+  const rank = e => (e.followUp === "overdue" ? 0 : e.followUp === "today" || (e.stage === "new" && !e.nextFollowUpAt) ? 1 : e.nextFollowUpAt ? 2 : 3);
+  return rank(a) - rank(b) || (a.nextFollowUpAt || "9").localeCompare(b.nextFollowUpAt || "9") || (b.createdAt || "").localeCompare(a.createdAt || "");
+}
