@@ -6,6 +6,7 @@
  *   GET  /api/medication/requests/:id/prescription — the prescription photo
  *   POST /api/medication/doses                    — record a dose given / skipped
  *   POST /api/medication/doses/:doseId/undo       — withdraw today's record of a dose
+ *   POST /api/medication/doses/:doseId/undo-now   — take back a dose recorded a moment ago
  *   POST /api/medication/requests/:id/cancel      — stop a request (admin tier)
  *
  * Parents ask for medicine through /api/parent/medication* in parentRoutes.js,
@@ -20,6 +21,7 @@
 const express = require("express");
 const router  = express.Router();
 const svc     = require("../services/medicationService");
+const medical = require("../services/studentMedicalService");
 const notif   = require("../services/notificationService");
 const { authenticate, authorize, authorizeRoute, blockUnknown, staffOnly } = require("../middleware/authMiddleware");
 const { schoolToday } = require("../utils/schoolDate");
@@ -48,6 +50,27 @@ function fmt12(time) {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
+// { studentId: "penicillin" }. A failed read fails the page: a missing warning
+// would look the same as a child with no allergy.
+const allergiesOf = requests => medical.allergiesFor([...new Set(requests.map(r => r.studentId).filter(Boolean))]);
+
+// The parent hears once the dose can no longer be taken back, and only if it still stands.
+function tellDose(dose, request) {
+  const given = dose.status === "given";
+  setTimeout(() => notif.notifyAsync(async () => {
+    if (!(await svc.isStillRecorded(dose.id, dose.recordedAt))) return;
+    await notif.fireForStudent(request.studentId, request.schoolId, {
+      type:     given ? notif.TYPES.MEDICATION_GIVEN : notif.TYPES.MEDICATION_SKIPPED,
+      childId:  request.studentId,
+      ...text(given ? "medGiven" : "medSkipped", {
+        medicine: request.medicineName, name: request.studentName || "", dosage: request.dosage,
+        time: fmt12(dose.time), note: dose.note, _variant: given && dose.note ? "note" : undefined,
+      }),
+      deepLink: "/parent-medication",
+    });
+  }), svc.undoWindow.ms).unref();
+}
+
 router.get("/api/medication/today", async (req, res) => {
   try {
     const date = req.query.date || schoolToday();
@@ -59,7 +82,7 @@ router.get("/api/medication/today", async (req, res) => {
       const { recordedBy, ...shown } = dose;
       return { ...row, dose: shown, canUndo: dose.date === today && (undoAny || recordedBy === me) };
     });
-    res.json({ date, today, rows });
+    res.json({ date, today, rows, allergies: await allergiesOf(rows.map(r => r.request)) });
   } catch (e) { sendError(res, e, "GET /api/medication/today"); }
 });
 
@@ -67,7 +90,9 @@ router.get("/api/medication/requests", async (req, res) => {
   try {
     const status = ["active", "cancelled"].includes(req.query.status) ? req.query.status : undefined;
     const requests = await svc.listForSchool(req.user.schoolId, { status });
-    res.json({ requests });
+    const today = schoolToday();
+    const current = requests.filter(r => r.status === "active" && r.endDate >= today);
+    res.json({ requests, allergies: await allergiesOf(current) });
   } catch (e) { sendError(res, e, "GET /api/medication/requests"); }
 });
 
@@ -81,36 +106,34 @@ router.get("/api/medication/requests/:id/prescription", async (req, res) => {
 
 router.post("/api/medication/doses", async (req, res) => {
   try {
-    const { requestId, date, time, status, note } = req.body || {};
+    const { requestId, date, time, status, note, givenAt } = req.body || {};
     const { dose, request } = await svc.recordDose(
-      { requestId, date: date || schoolToday(), time, status, note },
+      { requestId, date: date || schoolToday(), time, status, note, givenAt },
       { schoolId: req.user.schoolId, actor: actorOf(req) },
     );
-
-    const given = dose.status === "given";
-    notif.notifyAsync(() => notif.fireForStudent(request.studentId, req.user.schoolId, {
-      type:     given ? notif.TYPES.MEDICATION_GIVEN : notif.TYPES.MEDICATION_SKIPPED,
-      childId:  request.studentId,
-      ...text(given ? "medGiven" : "medSkipped", {
-        medicine: request.medicineName, name: request.studentName || "", dosage: request.dosage,
-        time: fmt12(dose.time), note: dose.note, _variant: given && dose.note ? "note" : undefined,
-      }),
-      deepLink: "/parent-medication",
-    }));
-
+    tellDose(dose, request);
     res.status(201).json({ dose });
   } catch (e) { sendError(res, e, "POST /api/medication/doses"); }
 });
 
+router.post("/api/medication/doses/:doseId/undo-now", async (req, res) => {
+  try {
+    const undone = await svc.undoJustNow(req.params.doseId, { schoolId: req.user.schoolId, actor: actorOf(req) });
+    if (!undone) return res.status(409).json({ error: "It is too late to undo.", code: "TOO_LATE" });
+    res.json({ undone });
+  } catch (e) { sendError(res, e, "POST /api/medication/doses/:doseId/undo-now"); }
+});
+
 router.post("/api/medication/doses/:doseId/undo", async (req, res) => {
   try {
-    const { undo, studentId } = await svc.undoDose(req.params.doseId, {
+    const { undo, studentId, parentKnows } = await svc.undoDose(req.params.doseId, {
       schoolId:   req.user.schoolId,
       actor:      actorOf(req),
       reason:     req.body?.reason,
       canUndoAny: canUndoAny(req),
     });
-    notif.notifyAsync(() => notif.fireForStudent(studentId, req.user.schoolId, {
+    // Withdrawn before they heard of it: a correction would only puzzle them.
+    if (parentKnows) notif.notifyAsync(() => notif.fireForStudent(studentId, req.user.schoolId, {
       type:     notif.TYPES.MEDICATION_CORRECTED,
       childId:  studentId,
       ...text("medCorrected", {

@@ -51,6 +51,7 @@ stub("middleware/authMiddleware.js", {
   authenticate: (req, _res, next) => { req.user = { ...USERS[req.headers["x-test-user"]] }; next(); },
 });
 stub("services/parentProfileService.js", { getOrCreateParent: async user => PARENTS[user.userId] || null });
+stub("services/studentMedicalService.js", { allergiesFor: async ids => (ids.includes("YD001") ? { YD001: "penicillin" } : {}) });
 stub("services/studentService.js", { getOne: async id => STUDENTS[id] || null });
 const sent = [];
 stub("services/notificationService.js", {
@@ -66,6 +67,9 @@ stub("services/staffNotificationService.js", {
 
 const { schoolToday } = require("../utils/schoolDate");
 const TODAY = schoolToday();
+const { undoWindow } = require("../services/medicationService");
+undoWindow.ms = 40;
+const settle = () => new Promise(r => setTimeout(r, 120));
 
 const app = express();
 app.use(express.json({ limit: "5mb" }));
@@ -122,6 +126,8 @@ test("a teacher sees today's dose and records it once; the parent is told", asyn
   const dose = { requestId, date: TODAY, time: "23:59", status: "given" };
   const first = await call("teacher", "POST", "/api/medication/doses", dose);
   assert.equal(first.status, 201, JSON.stringify(first.body));
+  assert.equal(sent.length, 0, "the parent waits until it can no longer be taken back");
+  await settle();
   assert.equal(sent.at(-1).type, "medication_given");
   assert.equal(sent.at(-1).studentId, "YD001");
 
@@ -176,6 +182,44 @@ test("a record is withdrawn by its recorder or the admin tier only; staff see it
   assert.equal((await call("teacher", "POST", `/api/medication/doses/${doseId}/undo`, reason)).status, 403);
   assert.equal((await call("admin", "POST", `/api/medication/doses/${doseId}/undo`, reason)).status, 200);
   assert.equal((await call("teacher", "POST", "/api/medication/doses", dose)).status, 201);
+  await settle();
+});
+
+test("a dose just recorded is taken back without a reason, by its recorder only, and the parent never hears", async () => {
+  const made = await call("parent", "POST", "/api/parent/medication", { ...ASK, times: ["10:00"] });
+  const dose = { requestId: made.body.request.id, date: TODAY, time: "10:00", status: "skipped", note: "asleep" };
+  const doseId = `${dose.requestId}__${TODAY}__1000`;
+  undoWindow.ms = 300;
+  try {
+    sent.length = 0;
+    assert.equal((await call("teacher", "POST", "/api/medication/doses", dose)).status, 201);
+    assert.equal((await call("admin", "POST", `/api/medication/doses/${doseId}/undo-now`)).status, 409);
+    assert.equal((await call("otherSchl", "POST", `/api/medication/doses/${doseId}/undo-now`)).status, 409);
+    assert.equal((await call("teacher", "POST", `/api/medication/doses/${doseId}/undo-now`)).status, 200);
+    const row = (await call("teacher", "GET", "/api/medication/today")).body.rows.find(r => r.doseId === doseId);
+    assert.deepEqual([row.dose, row.undos], [null, []]);
+
+    // Recorded again at once: only the record that stands is told, and once.
+    assert.equal((await call("teacher", "POST", "/api/medication/doses", { ...dose, note: "still asleep" })).status, 201);
+    await new Promise(r => setTimeout(r, 500));
+    assert.deepEqual(sent.map(s => s.type), ["medication_skipped"]);
+    assert.equal((await call("teacher", "POST", `/api/medication/doses/${doseId}/undo-now`)).body.code, "TOO_LATE");
+
+    // Withdrawn with a reason inside the window: neither the dose nor a correction is sent.
+    await call("admin", "POST", `/api/medication/doses/${doseId}/undo`, { reason: "wrong child" });
+    sent.length = 0;
+    await call("teacher", "POST", "/api/medication/doses", dose);
+    assert.equal((await call("teacher", "POST", `/api/medication/doses/${doseId}/undo`, { reason: "wrong child" })).status, 200);
+    await new Promise(r => setTimeout(r, 500));
+    assert.deepEqual(sent, []);
+  } finally { undoWindow.ms = 40; }
+  await call("parent", "POST", `/api/parent/medication/${dose.requestId}/cancel`);
+});
+
+test("staff see a child's allergies with the day and with the current medicines", async () => {
+  assert.deepEqual((await call("teacher", "GET", "/api/medication/today")).body.allergies, { YD001: "penicillin" });
+  assert.deepEqual((await call("teacher", "GET", "/api/medication/requests")).body.allergies, { YD001: "penicillin" });
+  assert.deepEqual((await call("otherSchl", "GET", "/api/medication/requests")).body.allergies, {});
 });
 
 test("only the admin tier stops a request from the staff side", async () => {

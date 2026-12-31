@@ -103,6 +103,19 @@ test("only scheduled doses on today or earlier can be recorded; a skip needs a r
   await rejects(svc.recordDose({ requestId: r.id, date: TODAY, time: "11:00", status: "maybe" }, ctx));
 }));
 
+test("the time a dose was given is kept on the school's clock, and cannot be in the future", () => withFakeDb(async () => {
+  const r = await create();
+  const ctx = { schoolId: "school-a", actor: TEACHER, today: TODAY };
+  const dose = over => svc.recordDose({ requestId: r.id, date: TODAY, time: "11:00", status: "given", ...over }, ctx);
+  await rejects(dose({ givenAt: "25:00" }), "BAD_TIME");
+  assert.equal((await dose({ givenAt: "11:20" })).dose.givenAt, "2026-12-19T05:50:00.000Z");
+  assert.equal((await dose({ time: "14:00", status: "skipped", note: "asleep", givenAt: "14:05" })).dose.givenAt, "");
+
+  const day = "2099-01-05";
+  const later = await svc.createRequest({ ...BASE, startDate: day, endDate: day }, { student: STUDENT, parent: PARENT, today: day });
+  await rejects(svc.recordDose({ requestId: later.id, date: day, time: "11:00", status: "given", givenAt: "11:00" }, { ...ctx, today: day }), "FUTURE_TIME");
+}));
+
 test("a stopped request is no longer due, but a dose already given stays on the day", () => withFakeDb(async () => {
   const r = await create();
   const ctx = { schoolId: "school-a", actor: TEACHER, today: TODAY };
