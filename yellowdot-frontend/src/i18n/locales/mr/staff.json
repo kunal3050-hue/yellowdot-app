@@ -1548,7 +1548,39 @@
     "record": "नोंदवा",
     "givenOn": "दिल्याची तारीख",
     "recordedVerified": "नोंदवली आणि खात्री झाली",
-    "recordedWaiting": "नोंदवली — खात्री बाकी"
+    "recordedWaiting": "नोंदवली — खात्री बाकी",
+    "views": {
+      "todo": "करायचे",
+      "verify": "तपासायचे",
+      "overdue": "उशीर झालेले",
+      "due": "देय",
+      "nocard": "कार्ड नाही"
+    },
+    "noneInView": "सध्या इथे कोणी नाही.",
+    "cardNotEntered": "कार्ड भरलेले नाही",
+    "rowOverdue": "{{name}} ला उशीर",
+    "rowDue": "{{name}} देय",
+    "rowVerify": "पालक: {{name}} दिली",
+    "rowVerifyMany_one": "पालकांनी 1 लस जोडली",
+    "rowVerifyMany_other": "पालकांनी {{count}} लसी जोडल्या",
+    "enterCard": "कार्ड भरा",
+    "enterCardOf": "{{name}} चे कार्ड भरा",
+    "verifyAll": "सर्व तपासा ({{count}})",
+    "card": {
+      "hint": "कार्डवरील प्रत्येक लसीवर खूण करा",
+      "hintSub": "तारीख देय तारखेपासून सुरू होते; वेगळी असल्यास बदला",
+      "tickAll": "सर्वांवर खूण",
+      "notOnCard": "कार्डवर नाही",
+      "optional": "ऐच्छिक",
+      "ticked_one": "1 लसीवर खूण",
+      "ticked_other": "{{count}} लसींवर खूण",
+      "save": "कार्ड जतन करा",
+      "none": "भरण्यासारखे काही नाही: आतापर्यंतच्या सर्व लसी नोंदल्या आहेत.",
+      "footVerified": "तपासलेले म्हणून जतन होईल",
+      "footWaiting": "तपासणीची वाट पाहील",
+      "savedVerified": "कार्ड जतन व तपासले",
+      "savedWaiting": "कार्ड जतन — तपासणीची वाट"
+    }
   },
   "homeAct": {
     "class": "वर्ग",

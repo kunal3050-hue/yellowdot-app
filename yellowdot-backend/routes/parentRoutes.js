@@ -969,6 +969,19 @@ router.post("/api/parent/health/doses", loadParent, async (req, res) => {
   } catch (e) { sendHealthError(res, e, "POST /api/parent/health/doses"); }
 });
 
+// POST /api/parent/health/card { studentId, doses: [{ code, givenOn }] } — a whole card, for the school to check.
+router.post("/api/parent/health/card", loadParent, async (req, res) => {
+  try {
+    const child = await healthChild(req, String(req.body?.studentId || ""));
+    if (!child) return res.status(404).json(CHILD_NOT_FOUND);
+    const out = await vaccinationSvc.saveCard(
+      { student: child, doses: req.body?.doses, skipped: req.body?.skipped },
+      { schoolId: req.parent.schoolId, parent: parentActor(req) },
+    );
+    res.status(201).json(out);
+  } catch (e) { sendHealthError(res, e, "POST /api/parent/health/card"); }
+});
+
 // POST /api/parent/health/doses/:code/skip { studentId, reason } — optional doses only.
 router.post("/api/parent/health/doses/:code/skip", loadParent, async (req, res) => {
   try {

@@ -114,12 +114,17 @@ async function runOnce({ now = new Date(), send = defaultSend, force = false } =
 
     for (const kid of kids) {
       try {
-        const rows = svc.vaccineRows(kid, schedule, recsBy.get(kid.studentId) || [], today);
+        const mine = recsBy.get(kid.studentId) || [];
+        const rows = svc.vaccineRows(kid, schedule, mine, today);
+        // No card entered yet: past doses are unknown, so no "overdue" pushes
+        // (the school asks those parents for the card instead).
+        const cardEntered = svc.hasCard(mine);
         const groups = { soon: [], due: [], overdue: [] };
         for (const row of rows) {
           if (!["upcoming", "due", "overdue"].includes(row.status)) continue;
           const kind = kindFor(row.dueDate, today);
           if (!kind) continue;
+          if (!cardEntered && kind.startsWith("overdue")) continue;
           if (!(await claim(schoolId, kid.studentId, row.code, kind))) continue;
           groups[kind.startsWith("overdue") ? "overdue" : kind].push(row);
         }
@@ -156,4 +161,4 @@ function start() {
 function stop() { if (timer) { clearInterval(timer); timer = null; } }
 function _reset() { lastDone = ""; }
 
-module.exports = { start, stop, tick, runOnce, kindFor, _reset, SEND_FROM, SEND_UNTIL, OVERDUE_WEEKS };
+module.exports = { start, stop, tick, runOnce, kindFor, claim, _reset, SEND_FROM, SEND_UNTIL, OVERDUE_WEEKS };

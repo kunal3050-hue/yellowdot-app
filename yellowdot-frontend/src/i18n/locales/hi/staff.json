@@ -1548,7 +1548,39 @@
     "record": "दर्ज करें",
     "givenOn": "लगने की तारीख",
     "recordedVerified": "दर्ज और पुष्टि हुई",
-    "recordedWaiting": "दर्ज हुआ — पुष्टि बाकी"
+    "recordedWaiting": "दर्ज हुआ — पुष्टि बाकी",
+    "views": {
+      "todo": "करना है",
+      "verify": "जाँचना है",
+      "overdue": "देर हो चुकी",
+      "due": "देय",
+      "nocard": "कार्ड नहीं"
+    },
+    "noneInView": "अभी यहाँ कोई नहीं।",
+    "cardNotEntered": "कार्ड दर्ज नहीं",
+    "rowOverdue": "{{name}} में देर",
+    "rowDue": "{{name}} देय",
+    "rowVerify": "अभिभावक: {{name}} लग गया",
+    "rowVerifyMany_one": "अभिभावक ने 1 टीका जोड़ा",
+    "rowVerifyMany_other": "अभिभावक ने {{count}} टीके जोड़े",
+    "enterCard": "कार्ड दर्ज करें",
+    "enterCardOf": "{{name}} का कार्ड दर्ज करें",
+    "verifyAll": "सभी जाँचें ({{count}})",
+    "card": {
+      "hint": "कार्ड पर दर्ज हर टीके पर निशान लगाएँ",
+      "hintSub": "तारीख़ देय तारीख़ से शुरू होती है; अलग हो तो बदलें",
+      "tickAll": "सभी पर निशान",
+      "notOnCard": "कार्ड पर नहीं",
+      "optional": "वैकल्पिक",
+      "ticked_one": "1 टीके पर निशान",
+      "ticked_other": "{{count}} टीकों पर निशान",
+      "save": "कार्ड सहेजें",
+      "none": "दर्ज करने को कुछ नहीं: अब तक के सभी टीके दर्ज हैं।",
+      "footVerified": "जाँचा हुआ सहेजा जाएगा",
+      "footWaiting": "जाँच का इंतज़ार करेगा",
+      "savedVerified": "कार्ड सहेजा और जाँचा गया",
+      "savedWaiting": "कार्ड सहेजा — जाँच का इंतज़ार"
+    }
   },
   "homeAct": {
     "class": "कक्षा",

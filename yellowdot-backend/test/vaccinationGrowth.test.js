@@ -329,5 +329,91 @@ test("Report Center lists overdue doses, reports to verify and growth flags", as
   const csv = rc.toCsv(rc.TABLES.vaccination.overdue.pick(r), rc.TABLES.vaccination.overdue.cols);
   assert.match(csv, /Child,Class,Vaccine,Due date/);
   const s2 = await rc.vaccination("S2");
-  assert.ok(s2.overdue.length && s2.overdue.every(x => x.child === "Elsewhere"), "school-scoped");
+  // Elsewhere has no card entered: nothing counts as overdue, it shows as no card.
+  assert.equal(s2.overdue.length, 0, "school-scoped, and no card means nothing overdue");
+  assert.equal(s2.totals.noCard, 1);
+});
+
+// ── Card not entered, whole cards, asking parents ─────────────────────
+
+test("a child with no card shows as card not entered, not overdue; no overdue pushes", async () => {
+  fake.seed("students", "k4", { studentId: "k4", studentName: "Neel", class: "Playgroup", classId: "c1", schoolId: "S1", gender: "Male",
+    dob: sched.addMonths(TODAY, -40) });
+  const { status, body } = await call("owner", "GET", "/api/vaccination/overview");
+  assert.equal(status, 200);
+  const neel = body.children.find(k => k.studentId === "k4");
+  assert.equal(neel.cardEntered, false);
+  assert.deepEqual(neel.overdue, []);
+  assert.deepEqual(neel.dueNow, []);
+  const kiara = body.children.find(k => k.studentId === "k1");
+  assert.equal(kiara.cardEntered, true);
+  assert.ok(kiara.overdue.length > 0, "a child with a card still shows real overdue doses");
+
+  const rem = require("../services/vaccineReminders");
+  const sent = [];
+  rem._reset();
+  await rem.runOnce({ send: async (kid, _s, group) => { sent.push({ kid: kid.studentId, group }); }, force: true });
+  assert.ok(!sent.some(x => x.kid === "k4" && x.group === "overdue"), "no overdue push before the card is entered");
+});
+
+test("staff enter a whole card: every date checked first; admin's verified, teacher's reported", async () => {
+  const doses = [{ code: "bcg", givenOn: sched.addMonths(TODAY, -40) }, { code: "opv0", givenOn: sched.addMonths(TODAY, -40) }];
+  const bad = await call("owner", "POST", "/api/vaccination/children/k4/card", { doses: [...doses, { code: "hepb1", givenOn: sched.addDays(TODAY, 3) }] });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.error, /Hepatitis B 1/);
+  let h = await call("owner", "GET", "/api/vaccination/children/k4");
+  assert.equal(h.body.cardEntered, false, "a bad date saves nothing");
+
+  const ok = await call("teacher", "POST", "/api/vaccination/children/k4/card", { doses });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.body.saved, 2);
+  h = await call("owner", "GET", "/api/vaccination/children/k4");
+  assert.equal(h.body.cardEntered, true);
+  assert.equal(h.body.vaccines.find(v => v.code === "bcg").status, "reported");
+
+  const all = await call("teacher", "POST", "/api/vaccination/children/k4/verify-all");
+  assert.equal(all.status, 403, "a teacher cannot verify");
+  const v = await call("owner", "POST", "/api/vaccination/children/k4/verify-all");
+  assert.equal(v.body.verified, 2);
+  const again = await call("owner", "POST", "/api/vaccination/children/k4/card", { doses: [...doses, { code: "hepb1", givenOn: sched.addMonths(TODAY, -40) }] });
+  assert.equal(again.body.saved, 1);
+  assert.equal(again.body.skipped, 2, "verified doses are left alone");
+  h = await call("owner", "GET", "/api/vaccination/children/k4");
+  assert.equal(h.body.vaccines.find(v => v.code === "hepb1").status, "verified");
+  // Optional doses left off the card are recorded as not given; a required one stays due.
+  const skip = await call("owner", "POST", "/api/vaccination/children/k4/card", { doses: [], skipped: ["tcv", "hib1"] });
+  assert.equal(skip.status, 201);
+  assert.equal(skip.body.notGiven, 1);
+  h = await call("owner", "GET", "/api/vaccination/children/k4");
+  assert.equal(h.body.vaccines.find(v => v.code === "tcv").status, "declined");
+  assert.notEqual(h.body.vaccines.find(v => v.code === "hib1").status, "declined");
+  const other = await call("other", "POST", "/api/vaccination/children/k4/card", { doses });
+  assert.equal(other.status, 404);
+});
+
+test("a parent adds a whole card; it waits for the school", async () => {
+  const r = await call("parent", "POST", "/api/parent/health/card", { studentId: "k1", doses: [{ code: "pcvb", givenOn: sched.addMonths(TODAY, -7) }] });
+  assert.equal(r.status, 201);
+  const h = await call("parent", "GET", "/api/parent/health?studentId=k1");
+  assert.equal(h.body.vaccines.find(v => v.code === "pcvb").status, "reported");
+  const nope = await call("parent", "POST", "/api/parent/health/card", { studentId: "k2", doses: [{ code: "bcg", givenOn: TODAY }] });
+  assert.equal(nope.status, 404, "only their own child");
+});
+
+test("asking parents pushes only children with no card, once a day", async () => {
+  fake.seed("students", "k5", { studentId: "k5", studentName: "Rhea", class: "Playgroup", classId: "c1", schoolId: "S1", gender: "Female",
+    dob: sched.addMonths(TODAY, -30) });
+  pushes.length = 0;
+  const t = await call("teacher", "POST", "/api/vaccination/ask-parents", {});
+  assert.equal(t.status, 403);
+  const r = await call("owner", "POST", "/api/vaccination/ask-parents", {});
+  assert.equal(r.status, 200);
+  await new Promise(res => setTimeout(res, 20));
+  const asked = pushes.filter(p => p.payload.type === "vaccine_card_request").map(p => p.studentId);
+  assert.ok(asked.includes("k5"), "Rhea has no card");
+  assert.ok(!asked.includes("k1") && !asked.includes("k4"), "children with a card are not asked");
+  assert.ok(!asked.includes("k9"), "school-scoped");
+  const again = await call("owner", "POST", "/api/vaccination/ask-parents", {});
+  assert.equal(again.body.sent, 0);
+  assert.ok(again.body.already >= 1);
 });

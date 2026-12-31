@@ -6,6 +6,9 @@
  *   GET    /api/vaccination/pending                  — parent reports waiting to be verified
  *   GET    /api/vaccination/children/:studentId      — one child's doses and growth chart
  *   POST   /api/vaccination/children/:studentId/doses — staff record a dose { code, givenOn, note }
+ *   POST   /api/vaccination/children/:studentId/card — a whole card at once { doses: [{ code, givenOn }] }
+ *   POST   /api/vaccination/children/:studentId/verify-all — confirm every report for one child
+ *   POST   /api/vaccination/ask-parents             — push parents of children with no card { studentIds? }
  *   POST   /api/vaccination/records/:id/verify       — confirm a parent's report
  *   POST   /api/vaccination/records/:id/reject       — send it back { reason }
  *   DELETE /api/vaccination/records/:id              — remove a record
@@ -35,6 +38,7 @@ const sched = require("../services/vaccineSchedule");
 const lessonSvc = require("../services/lessonPlanService");
 const notif = require("../services/notificationService");
 const { text } = require("../services/notificationText");
+const reminders = require("../services/vaccineReminders");
 
 router.use("/api/vaccination", authenticate, blockUnknown, staffOnly, authorizeRoute("vaccination-growth"));
 
@@ -105,6 +109,45 @@ router.post("/api/vaccination/children/:studentId/doses", handle("POST /api/vacc
   );
   return { record };
 }, 201));
+
+router.post("/api/vaccination/children/:studentId/card", handle("POST /api/vaccination/children/:studentId/card", async req => {
+  need(req, "mark", "record vaccines");
+  const student = await childOr404(req);
+  return svc.saveCard(
+    { student, doses: req.body?.doses, skipped: req.body?.skipped },
+    { schoolId: req.user.schoolId, actor: actorOf(req), verify: can(req, "approve") },
+  );
+}, 201));
+
+router.post("/api/vaccination/children/:studentId/verify-all", handle("POST /api/vaccination/children/:studentId/verify-all", async req => {
+  need(req, "approve", "verify vaccines");
+  const student = await childOr404(req);
+  return svc.verifyAllOfChild(student, { schoolId: req.user.schoolId, actor: actorOf(req) });
+}));
+
+/**
+ * Asks the parents of children with no card entered to add it on their phone.
+ * At most once a day per child, however often the button is pressed.
+ */
+router.post("/api/vaccination/ask-parents", handle("POST /api/vaccination/ask-parents", async req => {
+  need(req, "approve", "ask parents for vaccination cards");
+  const schoolId = req.user.schoolId;
+  const wanted = Array.isArray(req.body?.studentIds) ? new Set(req.body.studentIds.map(String)) : null;
+  const kids = (await svc.overview(schoolId)).filter(k => !k.cardEntered && (!wanted || wanted.has(k.studentId)));
+  const today = schoolToday();
+  let sent = 0, already = 0;
+  for (const k of kids) {
+    if (!(await reminders.claim(schoolId, k.studentId, "card", `ask_${today}`))) { already++; continue; }
+    sent++;
+    notif.notifyAsync(() => notif.fireForStudent(k.studentId, schoolId, {
+      type: notif.TYPES.VACCINE_CARD_REQUEST,
+      childId: k.studentId,
+      ...text("vaccineCardAsk", { name: k.studentName }),
+      deepLink: "/parent-health",
+    }));
+  }
+  return { sent, already };
+}));
 
 router.post("/api/vaccination/records/:id/verify", handle("POST /api/vaccination/records/:id/verify", async req => {
   need(req, "approve", "verify vaccines");

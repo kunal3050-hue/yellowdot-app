@@ -365,6 +365,7 @@ async function vaccination(schoolId) {
     totals: {
       children: kids.length,
       childrenOverdue: kids.filter(k => k.overdue.length).length,
+      noCard: kids.filter(k => !k.cardEntered).length,
       overdueDoses: overdue.length,
       toVerify: pending.length,
       measured, flagged: flags.length,
