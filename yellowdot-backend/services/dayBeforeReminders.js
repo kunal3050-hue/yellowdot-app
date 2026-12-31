@@ -12,6 +12,7 @@
  * to another day is reminded again. Started from server.js, never by tests.
  */
 const { db } = require("../firebaseAdmin");
+const { jobFailed } = require("./errorMonitor");
 const { schoolToday } = require("../utils/schoolDate");
 const { schoolHHMM } = require("./medicationReminders");
 const notif = require("./notificationService");
@@ -64,7 +65,7 @@ async function runOnce({ now = new Date(), notify = notif.fireForStudent } = {})
       await notify(student.studentId, schoolId, { childId: student.studentId, ...payload });
       sent.push({ kind, id, studentId: student.studentId });
     } catch (err) {
-      console.error(`[day-before] ${kind} ${id} ${student.studentId}: ${err.message}`);
+      console.error(`[day-before] ${kind} ${id} ${student.studentId}: ${err.message}`); jobFailed("day-before", err);
     }
   };
 
@@ -108,7 +109,7 @@ async function runOnce({ now = new Date(), notify = notif.fireForStudent } = {})
 
 async function tick() {
   try { return await runOnce(); }
-  catch (err) { console.error("[day-before] pass failed:", err.message); return []; }
+  catch (err) { console.error("[day-before] pass failed:", err.message); jobFailed("day-before", err); return []; }
 }
 function start() {
   if (timer) return timer;

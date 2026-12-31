@@ -21,6 +21,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { jobFailed } = require("./errorMonitor");
 const { schoolToday } = require("../utils/schoolDate");
 const { schoolHHMM } = require("./medicationReminders");
 const training = require("./trainingService");
@@ -98,7 +99,7 @@ async function runOnce({ now = new Date(), notify = staffNotif } = {}) {
       }
     } catch (err) {
       // One school's failure must not silence every later school.
-      console.error(`[staff-development] ${schoolId} failed: ${err.message}`);
+      console.error(`[staff-development] ${schoolId} failed: ${err.message}`); jobFailed("staff-development", err);
     }
   }
   return sent;
@@ -107,7 +108,7 @@ async function runOnce({ now = new Date(), notify = staffNotif } = {}) {
 async function tick() {
   try { return await runOnce(); }
   catch (err) {
-    console.error("[staff-development] pass failed:", err.message);
+    console.error("[staff-development] pass failed:", err.message); jobFailed("staff-development", err);
     return [];
   }
 }

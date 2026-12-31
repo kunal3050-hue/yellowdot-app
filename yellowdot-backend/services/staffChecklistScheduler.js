@@ -24,6 +24,7 @@ const { schoolToday } = require("../utils/schoolDate");
 const svc = require("./staffChecklistService");
 const staffNotif = require("./staffNotificationService");
 const { moduleOpen } = require("./planGate");
+const { jobFailed } = require("./errorMonitor");
 
 const TICK_MS            = 5 * 60 * 1000;
 const OVERDUE_AFTER_MIN  = 15;
@@ -79,7 +80,7 @@ async function runOnce({ now = new Date(), notify = staffNotif } = {}) {
       }
     } catch (err) {
       // One school's failure must not silence every later school.
-      console.error(`[checklist-scheduler] ${schoolId} failed: ${err.message}`);
+      console.error(`[checklist-scheduler] ${schoolId} failed: ${err.message}`); jobFailed("checklist-scheduler", err);
     }
   }
   return sent;
@@ -88,7 +89,7 @@ async function runOnce({ now = new Date(), notify = staffNotif } = {}) {
 async function tick() {
   try { return await runOnce(); }
   catch (err) {
-    console.error("[checklist-scheduler] pass failed:", err.message);
+    console.error("[checklist-scheduler] pass failed:", err.message); jobFailed("checklist-scheduler", err);
     return [];
   }
 }

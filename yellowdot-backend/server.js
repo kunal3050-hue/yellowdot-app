@@ -9,6 +9,8 @@ const express = require("express");
 const cors    = require("cors");
 const helmet  = require("helmet");
 const { apiLimiter, streamAuthLimiter, credentialGuard } = require("./middleware/rateLimits");
+const errorMonitor    = require("./services/errorMonitor");
+const downtimeMonitor = require("./services/downtimeMonitor");
 const app     = express();
 
 // ── Trust proxy — what req.ip is allowed to believe ─────────────────
@@ -94,6 +96,7 @@ app.use(cors({
 // body parsing per request, and after cors(), so the 429 carries the CORS
 // headers a browser needs to read it. See middleware/rateLimits.js for why the
 // ceilings are sized for a building rather than a browser.
+app.use(errorMonitor.watchResponses);   // first, so it sees every 500 answered below
 app.use(apiLimiter);
 app.use(streamAuthLimiter);
 app.use(credentialGuard);
@@ -186,6 +189,7 @@ const academicsRoutes        = require("./routes/academicsRoutes");
 const familyRoutes           = require("./routes/familyRoutes");
 const journeyRoutes          = require("./routes/journeyRoutes");
 const releaseRoutes          = require("./routes/releaseRoutes");
+const platformHealthRoutes   = require("./routes/platformHealthRoutes");
 const tenantRoutes           = require("./routes/tenantRoutes");
 const schoolSignupRoutes     = require("./routes/schoolSignupRoutes");
 const staffRoutes            = require("./routes/staffRoutes");
@@ -230,6 +234,7 @@ const { isBypassRole } = require("./config/permissionsBackend");
 
 // ── Mount route modules ────────────────────────────────────────────
 // Tenant management (super_admin only — no tenant enforcement needed here)
+app.use(platformHealthRoutes); // /api/health, /api/client-errors (public), /api/platform/health/* (operators)
 app.use(tenantRoutes);
 app.use(schoolSignupRoutes);   // /api/school-signups (operators), /api/public/school-signup/:token (the link a new school fills in)
 
@@ -308,6 +313,11 @@ const { resolveContext } = require("./middleware/requestScope");
 const { isStaffRole, checkMedicalAccess, checkNotesAccess } = require("./middleware/studentRecordAccess");
 const { checkStudentAccess } = require("./middleware/studentAccess");
 const { text } = require("./services/notificationText");
+
+function logRouteError(route, err) {
+  const code = err.code || err.status || "?";
+  console.error(`[${route}] Error (code ${code}): ${err.message}`);
+}
 
 // ============================================================
 // HEALTH CHECK  (public)
@@ -702,6 +712,9 @@ app.delete("/api/memories/:id", authenticate, blockUnknown, authorize("admin","c
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   console.error("[global-error]", err.message, err.stack);
+  // A refused origin or a malformed body is the caller's mistake, not a fault here.
+  if (err.message?.startsWith("CORS:") || (err.status >= 400 && err.status < 500)) res.locals.notAFault = true;
+  res.locals.error = err;
   res.status(500).json({ error: "Internal server error", details: err.message });
 });
 
@@ -725,6 +738,21 @@ function runStartupDiagnostics() {
 // the Cloud Functions wrapper, until that path was retired; the test suite is
 // now its only consumer, so do not remove it with the functions code.
 if (require.main === module) {
+  // Live only (errorMonitor.shouldRun). Tests and local work never alert.
+  if (errorMonitor.shouldRun()) {
+    errorMonitor.start();
+    downtimeMonitor.start();
+    // An unhandled promise rejection arrives here too. Node would print it and
+    // exit with 1; this does the same, having told someone first.
+    let crashing = false;
+    process.on("uncaughtException", err => {
+      console.error("[crash]", err);
+      if (crashing) return;
+      crashing = true;
+      errorMonitor.recordCrash(err).catch(() => {}).finally(() => process.exit(1));
+    });
+  }
+
   app.listen(PORT, () => {
     console.log(`\n🚀  Server Running On Port ${PORT}`);
     runStartupDiagnostics();

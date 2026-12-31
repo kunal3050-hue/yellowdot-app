@@ -22,6 +22,7 @@
  */
 
 const { db } = require("../firebaseAdmin");
+const { jobFailed } = require("./errorMonitor");
 const { schoolToday } = require("../utils/schoolDate");
 const { schoolHHMM } = require("./medicationReminders");
 const sched = require("./vaccineSchedule");
@@ -106,7 +107,7 @@ async function runOnce({ now = new Date(), send = defaultSend, force = false } =
     try {
       [schedule, recs] = await Promise.all([svc.scheduleFor(schoolId), svc.recordsOfSchool(schoolId)]);
     } catch (err) {
-      console.error(`[vaccine-reminders] school ${schoolId} skipped: ${err.message}`);
+      console.error(`[vaccine-reminders] school ${schoolId} skipped: ${err.message}`); jobFailed("vaccine-reminders", err);
       continue;
     }
     const recsBy = new Map();
@@ -135,7 +136,7 @@ async function runOnce({ now = new Date(), send = defaultSend, force = false } =
         }
       } catch (err) {
         // One child's failure must not cost every later child their reminder.
-        console.error(`[vaccine-reminders] ${kid.studentId} failed: ${err.message}`);
+        console.error(`[vaccine-reminders] ${kid.studentId} failed: ${err.message}`); jobFailed("vaccine-reminders", err);
       }
     }
   }
@@ -146,7 +147,7 @@ async function runOnce({ now = new Date(), send = defaultSend, force = false } =
 
 async function tick() {
   try { return await runOnce(); }
-  catch (err) { console.error("[vaccine-reminders] pass failed:", err.message); return []; }
+  catch (err) { console.error("[vaccine-reminders] pass failed:", err.message); jobFailed("vaccine-reminders", err); return []; }
 }
 
 function start() {

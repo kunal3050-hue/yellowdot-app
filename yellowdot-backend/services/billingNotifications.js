@@ -37,6 +37,7 @@ const { db } = require("../firebaseAdmin");
 const notif  = require("./notificationService");
 const { schoolToday, SCHOOL_TIMEZONE } = require("../utils/schoolDate");
 const { text } = require("./notificationText");
+const { jobFailed } = require("./errorMonitor");
 
 const TICK_MS          = 60 * 60 * 1000;   // hourly
 const REMIND_FROM_HOUR = 10;               // 10:00 school time
@@ -211,7 +212,7 @@ async function runReminders({ now = new Date(), notify = notif.fireForStudent } 
 async function tick() {
   try { return await runReminders(); }
   catch (err) {
-    console.error("[fee-reminders] pass failed:", err.message);
+    console.error("[fee-reminders] pass failed:", err.message); jobFailed("fee-reminders", err);
     return [];
   }
 }

@@ -30,6 +30,7 @@ const { schoolToday } = require("../utils/schoolDate");
 const msg91 = require("./msg91Client");
 const T = require("./parentMessageTemplates");
 const { isDemoSchool, DEMO_REASON } = require("./demoSchool");
+const { jobFailed } = require("./errorMonitor");
 
 const SECTION        = "parentMessages";
 const TICK_MS        = 60 * 1000;
@@ -405,7 +406,7 @@ async function tick() {
   if (busy) return;
   busy = true;
   try { await runOnce(); }
-  catch (err) { console.error("[parent-messages] pass failed:", err.message); }
+  catch (err) { console.error("[parent-messages] pass failed:", err.message); jobFailed("parent-messages", err); }
   finally { busy = false; }
 }
 function start() {

@@ -48,7 +48,7 @@ function limitHandler(message) {
  * hit these, and a monitor that trips the limiter would be reported as the
  * backend being down.
  */
-const PROBES = new Set(["/", "/api/version"]);
+const PROBES = new Set(["/", "/api/version", "/api/health"]);
 
 /**
  * The media server asks here before serving each piece of a live camera, for

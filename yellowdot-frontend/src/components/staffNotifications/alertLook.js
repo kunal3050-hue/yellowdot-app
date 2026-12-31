@@ -22,6 +22,7 @@ const LOOK = {
   store_order_placed:    [ShoppingBag,   "info"],
   reel_ideas:            [Clapperboard,  "info"],
   franchise:             [Building2,     "info"],
+  platform_alert:        [TriangleAlert, "bad"],
 };
 
 /** [Icon, tone] for an alert. */

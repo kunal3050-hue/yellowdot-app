@@ -24,6 +24,7 @@ const { schoolHHMM } = require("./medicationReminders");
 const staffNotif = require("./staffNotificationService");
 const { moduleOpen } = require("./planGate");
 const { OPEN_STAGES } = require("./enquiryService");
+const { jobFailed } = require("./errorMonitor");
 
 const TICK_MS    = 15 * 60 * 1000;
 const SEND_FROM  = "09:00";
@@ -89,7 +90,7 @@ async function runOnce({
 async function tick() {
   try { return await runOnce(); }
   catch (err) {
-    console.error("[enquiry-follow-ups] pass failed:", err.message);
+    console.error("[enquiry-follow-ups] pass failed:", err.message); jobFailed("enquiry-follow-ups", err);
     return [];
   }
 }

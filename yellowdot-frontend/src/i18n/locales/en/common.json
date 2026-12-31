@@ -36,6 +36,12 @@
     "submit": "Submit",
     "done": "Done"
   },
+  "crash": {
+    "title": "This screen stopped working",
+    "body": "Please reload. If it keeps happening, tell your school.",
+    "reload": "Reload",
+    "home": "Go to Home"
+  },
   "pushHelp": {
     "link": "Not getting alerts?",
     "close": "Close",
