@@ -67,7 +67,7 @@ stub("services/billingService.js", {
     students: [
       { studentId: "A", studentName: "=HYPERLINK(\"x\")", class: "Nursery", invoiceCount: 1, billed: 3000.1, paid: 0, balance: 3000.1, overdueAmount: 3000.1, oldestDueDate: "2026-11-30", aging: "1-30", status: "Overdue" },
       { studentId: "B", studentName: "Kabir", class: "Nursery", invoiceCount: 1, billed: 3000.2, paid: 2999.99, balance: 0.21, overdueAmount: 0, oldestDueDate: "", aging: "current", status: "Outstanding" },
-      { studentId: "C", studentName: "Zoya", class: "Playgroup", invoiceCount: 0, billed: 0, paid: 0, balance: 0, overdueAmount: 0, oldestDueDate: "", aging: "current", status: "No Invoices" },
+      { studentId: "C", studentName: "Zoya", class: "Playgroup", invoiceCount: 0, billed: 0, paid: 0, balance: 0, overdueAmount: 0, oldestDueDate: "", aging: "current", status: "Not billed" },
     ],
   }),
 });

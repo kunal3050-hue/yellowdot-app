@@ -60,58 +60,242 @@
   white-space: nowrap;
 }
 
-/* ── Outstanding by age (overview) ───────────────────────────────────────── */
+/* ── The overview: money band, counts-as-views, work list ───────────────── */
 
-.yd-aging {
-  margin-bottom: 16px;
-  padding: 14px 16px;
+/* Billed → collected → owed → overdue, read left to right as one sentence.
+   The four KPI cards this replaced could not be reconciled by eye: they
+   carried two different denominators and never said how they related. */
+.bl-band {
+  padding: 14px 18px;
   background: var(--yd-surface);
   border: 1px solid var(--yd-border);
   border-radius: 12px;
 }
 
-.yd-aging__title {
-  margin-bottom: 10px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--yd-text-muted);
+.bl-band__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 36px;
 }
 
-.yd-aging__bars { display: grid; gap: 7px; }
+.bl-fig { display: grid; gap: 2px; }
+.bl-fig__label { font-size: 12px; color: var(--yd-text-soft); }
 
-.yd-aging__row {
-  display: grid;
-  grid-template-columns: 110px 1fr 100px;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
+.bl-fig__value {
+  font-size: 21px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--yd-charcoal);
 }
 
-.yd-aging__label { color: var(--yd-text-soft); }
+.bl-fig__value--danger { color: var(--yd-danger); }
 
-.yd-aging__track {
-  height: 7px;
-  border-radius: 4px;
-  background: var(--yd-surface-raised);
+.bl-band__bar {
+  height: 6px;
+  margin-top: 13px;
+  border-radius: 3px;
+  background: var(--yd-soft);
   overflow: hidden;
 }
 
-.yd-aging__fill {
+.bl-band__fill {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 3px;
+  background: var(--yd-yellow-dark);
 }
 
-.yd-aging__fill--current { background: var(--yd-info); }
-.yd-aging__fill--due     { background: var(--yd-danger); }
+.bl-band__note { margin: 7px 0 0; font-size: 12px; color: var(--yd-text-soft); }
 
-.yd-aging__amount {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+/* The setup gap, said once and loudly. A school with unbilled children has
+   one problem and it is not collection. */
+.bl-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 15px;
+  background: var(--yd-warning-soft);
+  border: 1px solid var(--yd-warning-border);
+  border-radius: 12px;
+  color: #92400E;
+}
+
+.bl-alert > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.bl-alert strong { font-size: 14px; font-weight: 650; }
+.bl-alert span { font-size: 13px; }
+.dark .bl-alert { color: #FDE68A; }
+
+/* Counts are the views — the same idiom as Students and Gate Register.
+   Only the tabs scroll: the search box and toggles sit outside the scroller,
+   or a narrow window drags them off the right-hand edge. */
+.bl-views {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--yd-border);
+}
+
+.bl-views__tabs {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bl-views__tabs > button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 0 2px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--yd-text-soft);
+  font: 650 14.5px var(--yd-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bl-views__tabs > button:hover { color: var(--yd-charcoal); }
+.bl-views__tabs > button[aria-pressed="true"] { border-bottom-color: var(--yd-yellow); color: var(--yd-charcoal); }
+.bl-views b { margin-left: 3px; font-variant-numeric: tabular-nums; }
+.bl-warn { color: var(--yd-danger); }
+
+.bl-views__right { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-left: auto; padding-bottom: 6px; }
+
+.bl-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--yd-border);
+  border-radius: 9px;
+  background: var(--yd-surface);
+  color: var(--yd-text-soft);
+}
+
+.bl-search input {
+  width: 150px;
+  border: none;
+  background: none;
+  color: var(--yd-text);
+  font: 400 13.5px var(--yd-font);
+  outline: none;
+}
+
+.bl-toggle {
+  display: grid;
+  place-items: center;
+  grid-auto-flow: column;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--yd-border);
+  border-radius: 9px;
+  background: var(--yd-surface);
+  color: var(--yd-text-soft);
+  font: 600 13px var(--yd-font);
+  cursor: pointer;
+}
+
+.bl-toggle:hover:not(:disabled) { background: var(--yd-soft); color: var(--yd-charcoal); }
+.bl-toggle[aria-pressed="true"] { border-color: var(--yd-yellow-dark); background: var(--yd-yellow-light); color: var(--yd-charcoal); }
+.bl-toggle:disabled { opacity: 0.4; cursor: default; }
+
+/* One family or one child per line, with the single thing to do about them. */
+.bl-list { margin: 0; padding: 0; list-style: none; }
+
+.bl-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px 0 0;
+  border-bottom: 1px solid var(--yd-border-light);
+}
+
+.bl-row--quiet .bl-row__name { color: var(--yd-text); }
+.bl-row:hover { background: var(--yd-soft); }
+
+.bl-row__main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bl-row__who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+
+.bl-row__name {
   color: var(--yd-charcoal);
+  font: 650 14.5px/1.35 var(--yd-font);
+  overflow-wrap: anywhere;
+}
+
+.bl-row__sub { font-size: 12.5px; color: var(--yd-text-soft); }
+
+.bl-row__amount {
+  font: 650 15px var(--yd-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--yd-charcoal);
+  white-space: nowrap;
+}
+
+.bl-row__amount--danger { color: var(--yd-danger); }
+.bl-row__dash { color: var(--yd-text-muted); font-weight: 400; }
+.bl-row__chev { color: var(--yd-text-muted); transition: transform 120ms ease; }
+.bl-row__chev--open { transform: rotate(90deg); }
+
+.bl-kids { grid-column: 1 / -1; margin: 0 0 10px; padding: 0 12px 0 26px; list-style: none; }
+
+.bl-kids button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 110px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: var(--yd-soft);
+  color: var(--yd-text);
+  font: 500 13.5px var(--yd-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bl-kids li + li { margin-top: 5px; }
+.bl-kids button:hover { background: var(--yd-yellow-light); }
+.bl-kids__class { color: var(--yd-text-soft); }
+.bl-kids__amount { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+
+.bl-empty { padding: 34px 12px; color: var(--yd-text-soft); font-size: 14px; text-align: center; }
+
+.bl :is(.bl-views__tabs > button, .bl-toggle, .bl-row__main, .bl-kids button):focus-visible {
+  outline: 2px solid var(--yd-yellow-dark);
+  outline-offset: -2px;
+}
+
+@media (max-width: 1280px) {
+  .bl-views { flex-wrap: wrap; }
+  .bl-views__right { width: 100%; margin-left: 0; padding-bottom: 10px; }
+  .bl-search { flex: 1; }
+  .bl-search input { width: 100%; }
+}
+
+@media (max-width: 760px) {
+  .bl-row { grid-template-columns: minmax(0, 1fr); padding-bottom: 10px; }
+  .bl-kids button { grid-template-columns: minmax(0, 1fr) 90px; }
+  .bl-kids__class { display: none; }
 }
 
 /* ── The billing-run preview ─────────────────────────────────────────────── */
