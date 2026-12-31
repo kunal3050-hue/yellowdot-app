@@ -58,6 +58,7 @@ const TYPES = {
   TRAINING:              "training",
   FRANCHISE:             "franchise",
   SCHOOL_SIGNUP:         "school_signup",
+  PLATFORM_ALERT:        "platform_alert",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -522,6 +523,26 @@ const schoolSignupReceived = quietly(async ({ details, createdBy }) => send({
   deepLink: "/platform/signups",
 }));
 
+// ── Errors and downtime ──────────────────────────────────────────────
+
+/**
+ * Something broke, or the server was down: everyone who runs the platform,
+ * whichever school their login sits in. `only` limits it to one person (the
+ * Health page's test button). English, like the console.
+ */
+const platformAlert = quietly(async ({ title, message, deepLink, only }) => {
+  const snap = await db.collection("users").where("role", "in", ["developer", "super_admin"]).get();
+  const bySchool = new Map();
+  for (const d of snap.docs) {
+    const u = d.data();
+    if (u.aliasOf || !u.schoolId || !isActiveStaff(u) || (only && d.id !== only)) continue;
+    bySchool.set(u.schoolId, [...(bySchool.get(u.schoolId) || []), d.id]);
+  }
+  const told = await Promise.all([...bySchool].map(([schoolId, to]) =>
+    send({ schoolId, to, type: TYPES.PLATFORM_ALERT, title, message, deepLink, priority: "high" })));
+  return told.flat();
+});
+
 // ── Staff Hiring & Training ───────────────────────────────────────────
 
 /** Someone applied through the public link: everyone who runs hiring. */
@@ -654,7 +675,7 @@ module.exports = {
   storeOrderPlaced,
   reelIdeas,
   franchiseAudit, franchiseFixReturned, franchisePlanSent,
-  schoolSignupReceived,
+  schoolSignupReceived, platformAlert,
   jobApplicationReceived, interviewAssigned, interviewToday,
   trainingSentIn, trainingChecked, trainingExpiry, trainingSession, trainingWeekly,
   staffWith,

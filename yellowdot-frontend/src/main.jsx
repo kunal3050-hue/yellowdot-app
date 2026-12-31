@@ -1,6 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import AppErrorBoundary from "./components/AppErrorBoundary";
+import { installErrorReporter } from "./services/errorReporter";
 import "./i18n";   // translations — before the first render, so it starts in the cached language
 import { registerSW } from "virtual:pwa-register";
 
@@ -72,8 +74,10 @@ registerSW({
   },
 });
 
+installErrorReporter();
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App />
+    <AppErrorBoundary><App /></AppErrorBoundary>
   </React.StrictMode>
 );

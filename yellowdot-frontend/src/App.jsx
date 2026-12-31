@@ -181,6 +181,7 @@ const CentreGroups        = lazy(() => import("./pages/superadmin/CentreGroups")
 const Packages            = lazy(() => import("./pages/superadmin/Packages"));
 const ReleasesDashboard   = lazy(() => import("./pages/releases/ReleasesDashboard"));
 const ReleaseBuild        = lazy(() => import("./pages/platform/ReleaseBuild"));
+const PlatformHealth      = lazy(() => import("./pages/platform/Health"));
 const ImpersonateLogin    = lazy(() => import("./pages/superadmin/ImpersonateLogin"));
 
 /**
@@ -1181,6 +1182,14 @@ function App() {
               element={
                 <PlatformRoute requires={canViewReleases}>
                   <PlatformLayout><ReleasesDashboard /></PlatformLayout>
+                </PlatformRoute>
+              }
+            />
+            <Route
+              path="/platform/health"
+              element={
+                <PlatformRoute requires={canViewReleases}>
+                  <PlatformLayout><PlatformHealth /></PlatformLayout>
                 </PlatformRoute>
               }
             />

@@ -219,7 +219,7 @@ test("follow-ups and the funnel numbers", async () => {
   const mineOnly = await call("editor", "GET", "/api/enquiries/follow-ups?mine=1");
   assert.ok([...mineOnly.body.overdue, ...mineOnly.body.dueToday].every(e => e.assignedTo?.id === "e1"));
 
-  const s = await call("viewer", "GET", "/api/enquiries/summary");
+  const s = await call("viewer", "GET", `/api/enquiries/summary?from=${shift(-60)}`);   // the default, this month, is empty on the 1st
   assert.equal(s.status, 200);
   assert.equal(s.body.to, TODAY);
   assert.equal(s.body.received, s.body.admitted + s.body.lost + s.body.open);

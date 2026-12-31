@@ -11,6 +11,7 @@
 const { schoolToday, schoolDaysAgo } = require("../utils/schoolDate");
 const svc = require("./extraHoursService");
 const { moduleOpen } = require("./planGate");
+const { jobFailed } = require("./errorMonitor");
 
 const TICK_MS = 30 * 60 * 1000;
 let timer = null;
@@ -26,7 +27,7 @@ async function runOnce({ now = new Date() } = {}) {
         out.push({ schoolId, day, created: (r.created || []).length });
       }
     } catch (err) {
-      console.error(`[extra-hours-scheduler] ${schoolId} failed: ${err.message}`);
+      console.error(`[extra-hours-scheduler] ${schoolId} failed: ${err.message}`); jobFailed("extra-hours-scheduler", err);
     }
   }
   return out;
@@ -34,7 +35,7 @@ async function runOnce({ now = new Date() } = {}) {
 
 async function tick() {
   try { return await runOnce(); }
-  catch (err) { console.error("[extra-hours-scheduler] pass failed:", err.message); return []; }
+  catch (err) { console.error("[extra-hours-scheduler] pass failed:", err.message); jobFailed("extra-hours-scheduler", err); return []; }
 }
 
 function start() {
