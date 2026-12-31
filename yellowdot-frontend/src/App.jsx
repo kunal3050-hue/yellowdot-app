@@ -149,6 +149,7 @@ const StaffChecklists     = lazy(() => import("./pages/staffChecklists/StaffChec
 const StaffHiring         = lazy(() => import("./pages/staffHiring/StaffHiring"));
 const StaffTraining       = lazy(() => import("./pages/staffTraining/StaffTraining"));
 const JobApply            = lazy(() => import("./pages/public/JobApply"));
+const JoinSchool          = lazy(() => import("./pages/public/JoinSchool"));
 const DemoSchool          = lazy(() => import("./pages/public/DemoSchool"));
 // Phase 4 — Payroll
 const PayrollDashboard    = lazy(() => import("./pages/staff/payroll/PayrollDashboard"));
@@ -170,6 +171,7 @@ const PerformanceTimelinePage = lazy(() => import("./pages/staff/performance/Per
 
 // ── Super Admin pages ───────────────────────────────────────────────────────
 const TenantList          = lazy(() => import("./pages/superadmin/TenantList"));
+const SchoolSignups       = lazy(() => import("./pages/superadmin/SchoolSignups"));
 const TenantCreate        = lazy(() => import("./pages/superadmin/TenantCreate"));
 const TenantDetail        = lazy(() => import("./pages/superadmin/TenantDetail"));
 const PlatformAnalytics   = lazy(() => import("./pages/superadmin/PlatformAnalytics"));
@@ -224,6 +226,8 @@ function App() {
             <Route path="/terms"   element={<TermsPage />} />
             {/* A job opening's apply page: the link schools share, no sign-in. */}
             <Route path="/jobs/:openingId" element={<JobApply />} />
+            {/* The link a new preschool fills in to join. */}
+            <Route path="/join/:token" element={<JoinSchool />} />
             {/* The sample school shown to prospects; needs its private password. */}
             <Route path="/demo" element={<DemoSchool />} />
             {/* One-time agreement step; ProtectedRoute sends people here */}
@@ -1125,6 +1129,14 @@ function App() {
             <Route
               path="/platform/tenants/:tenantId"
               element={<PlatformRoute><PlatformLayout><TenantDetail /></PlatformLayout></PlatformRoute>}
+            />
+            <Route
+              path="/platform/signups"
+              element={
+                <PlatformRoute requires={canManageTenants}>
+                  <PlatformLayout><SchoolSignups /></PlatformLayout>
+                </PlatformRoute>
+              }
             />
             <Route
               path="/platform/centre-groups"

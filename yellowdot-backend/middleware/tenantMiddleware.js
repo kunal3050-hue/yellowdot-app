@@ -122,7 +122,7 @@ async function evaluateTenant(user) {
         tenant,
         block: {
           code:    "TRIAL_EXPIRED",
-          error:   "Your free trial has expired. Please upgrade to continue.",
+          error:   "Your trial has ended. Please choose a plan to continue.",
           contact: tenant.contactEmail || "support@kueboxscare.com",
         },
         trialDaysLeft: daysLeft,

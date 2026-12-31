@@ -57,6 +57,7 @@ const TYPES = {
   INTERVIEW:             "interview",
   TRAINING:              "training",
   FRANCHISE:             "franchise",
+  SCHOOL_SIGNUP:         "school_signup",
 };
 
 // `role` is always a built-in role: a custom role keeps its base here.
@@ -118,7 +119,7 @@ const PUSHED_TYPES = new Set([
   TYPES.INCIDENT_REPORTED, TYPES.CHAT_MESSAGE, TYPES.VISITOR_ARRIVED, TYPES.VISITOR_REMARKS,
   TYPES.CHECKLIST_OVERDUE, TYPES.CHECKLIST_ESCALATED, TYPES.STORE_ORDER_PLACED,
   TYPES.REEL_IDEAS, TYPES.JOB_APPLICATION, TYPES.INTERVIEW, TYPES.TRAINING,
-  TYPES.FRANCHISE,
+  TYPES.FRANCHISE, TYPES.SCHOOL_SIGNUP,
 ]);
 const shouldPush = (type, priority) => priority === "high" || PUSHED_TYPES.has(type);
 
@@ -509,6 +510,18 @@ const franchisePlanSent = quietly(({ schoolId, title }) => franchiseAlert(
   { schoolId, routeKey: "lesson-plans", match: u => LEADERS.has(u.role), deepLink: "/lesson-plans?tab=office" },
   text("staffFranchisePlanSent", { title, ...(title ? {} : { _variant: "untitled" }) })));
 
+// ── New preschools ───────────────────────────────────────────────────
+
+/** A new school filled in its link: the operator who made the link. English, like the console. */
+const schoolSignupReceived = quietly(async ({ details, createdBy }) => send({
+  schoolId: createdBy.actorSchoolId,
+  to:       await resolveStaff(createdBy.actorUserId, createdBy.actorSchoolId),
+  type:     TYPES.SCHOOL_SIGNUP,
+  title:    "New preschool waiting for approval",
+  message:  `${details.schoolName}, ${details.city} has sent its details.`,
+  deepLink: "/platform/signups",
+}));
+
 // ── Staff Hiring & Training ───────────────────────────────────────────
 
 /** Someone applied through the public link: everyone who runs hiring. */
@@ -641,6 +654,7 @@ module.exports = {
   storeOrderPlaced,
   reelIdeas,
   franchiseAudit, franchiseFixReturned, franchisePlanSent,
+  schoolSignupReceived,
   jobApplicationReceived, interviewAssigned, interviewToday,
   trainingSentIn, trainingChecked, trainingExpiry, trainingSession, trainingWeekly,
   staffWith,

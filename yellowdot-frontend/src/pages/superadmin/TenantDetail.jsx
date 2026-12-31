@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { tenantService } from "../../services/tenantService";
 import { useAuth } from "../../contexts/AuthContext";
 import PlanPanel from "./PlanPanel";
+import { trialDates, trialPrice } from "../../config/trialOffer";
 import { canManageTenants, canImpersonateTenant, canSetTenantStatus } from "../../config/permissions";
 
 const STATUS_COLORS = {
@@ -253,6 +254,7 @@ export default function TenantDetail() {
             </InfoCard>
             <InfoCard label="Created">{tenant.createdAt ? new Date(tenant.createdAt).toLocaleDateString() : "—"}</InfoCard>
             <InfoCard label="Trial Ends">{tenant.trialEndsAt ? new Date(tenant.trialEndsAt).toLocaleDateString() : "—"}</InfoCard>
+            {tenant.trialTerms && <InfoCard label="Trial Agreed">{trialDates(tenant.trialTerms)}. {trialPrice(tenant.trialTerms)}</InfoCard>}
           </div>
         </div>
       )}
