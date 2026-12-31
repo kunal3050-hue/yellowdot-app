@@ -5,20 +5,23 @@
  * The same link then says where things stand, and how to sign in once approved.
  * Opened mostly from WhatsApp on a phone, so one column and large fields.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button, Input } from "../../components/ui";
 import signups, { signupError } from "../../services/schoolSignupService";
+import { readLogo } from "../../utils/readLogo";
 import { trialDates, trialPrice } from "../../config/trialOffer";
 import { PLATFORM_NAME } from "../../config/environment";
 
-const BLANK = { schoolName: "", address: "", city: "", pincode: "", phone: "", email: "", students: "", staff: "", gstin: "", ownerName: "", ownerPhone: "", ownerEmail: "" };
+const BLANK = { schoolName: "", email: "", phone: "", address: "" };
 
 export default function JoinSchool() {
   const { token } = useParams();
   const [info, setInfo] = useState(null);
   const [failed, setFailed] = useState("");
   const [f, setF] = useState(BLANK);
+  const [logo, setLogo] = useState({ show: "", data: "", problem: "" }); // show: picture on screen; data: new picture to send
+  const logoInput = useRef(null);
   const [agree, setAgree] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -29,6 +32,7 @@ export default function JoinSchool() {
       setInfo(d);
       const known = Object.entries(d.details || { schoolName: d.schoolName || "" }).filter(([k]) => k in BLANK);
       setF({ ...BLANK, ...Object.fromEntries(known.map(([k, v]) => [k, String(v ?? "")])) });
+      setLogo({ show: d.details?.logoUrl || "", data: "", problem: "" });
     }).catch(e => setFailed(signupError(e, "Could not open this page. Check your internet and try again.")));
   }, [token]);
 
@@ -37,11 +41,19 @@ export default function JoinSchool() {
       onChange={e => { const { value } = e.target; setF(x => ({ ...x, [key]: value })); }} {...props} />
   );
 
+  async function pickLogo(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same picture can be chosen again
+    if (!file) return;
+    try { const data = await readLogo(file); setLogo({ show: data, data, problem: "" }); }
+    catch { setLogo(x => ({ ...x, problem: "That picture could not be opened. Please choose a PNG or JPG." })); }
+  }
+
   async function send(e) {
     e.preventDefault();
     setSending(true); setError("");
     try {
-      await signups.send(token, { ...f, agree });
+      await signups.send(token, { ...f, logo: logo.data, removeLogo: !logo.show, agree });
       setInfo(x => ({ ...x, status: "submitted", schoolName: f.schoolName }));
       window.scrollTo(0, 0);
     } catch (err) { setError(signupError(err, "Could not send your details. Check your internet and try again.")); }
@@ -92,26 +104,22 @@ export default function JoinSchool() {
         {filling && (
           <form onSubmit={send}>
             <Card>
-              <h2 style={{ ...h2, marginTop: 0 }}>Your school</h2>
+              <h2 style={{ ...h2, marginTop: 0 }}>Your preschool</h2>
               <div style={grid}>
-                {field("schoolName", "School name", { required: true, maxLength: 100, autoComplete: "organization" })}
-                {field("address", "Address", { required: true, maxLength: 300, autoComplete: "street-address" })}
-                {field("city", "City", { required: true, maxLength: 80, autoComplete: "address-level2" })}
-                {field("pincode", "PIN code (optional)", { inputMode: "numeric", maxLength: 6, autoComplete: "postal-code" })}
-                {field("phone", "School phone number", { required: true, type: "tel", maxLength: 20 })}
-                {field("email", "School email (optional)", { type: "email", maxLength: 120 })}
-                {field("students", "How many children? (optional)", { type: "number", inputMode: "numeric", min: 0, max: 10000 })}
-                {field("staff", "How many staff? (optional)", { type: "number", inputMode: "numeric", min: 0, max: 10000 })}
-                {field("gstin", "GST number (optional)", { maxLength: 15, autoCapitalize: "characters" })}
-              </div>
-            </Card>
-            <Card>
-              <h2 style={{ ...h2, marginTop: 0 }}>The owner</h2>
-              <p style={{ ...muted, margin: "0 0 14px" }}>This person gets the first login and can add everyone else.</p>
-              <div style={grid}>
-                {field("ownerName", "Full name", { required: true, maxLength: 80, autoComplete: "name" })}
-                {field("ownerPhone", "Phone number", { required: true, type: "tel", maxLength: 20, autoComplete: "tel" })}
-                {field("ownerEmail", "Google email (Gmail)", { required: true, type: "email", maxLength: 120, autoComplete: "email", hint: "You sign in with this Google account, so please check the spelling." })}
+                {field("schoolName", "Preschool name", { required: true, maxLength: 100, autoComplete: "organization" })}
+                {field("email", "Email (Gmail)", { required: true, type: "email", maxLength: 120, autoComplete: "email", hint: "You will sign in with this Google account, so please check the spelling." })}
+                {field("phone", "Contact number", { required: true, type: "tel", maxLength: 20, autoComplete: "tel" })}
+                {field("address", "Address", { required: true, maxLength: 400, autoComplete: "street-address" })}
+                <div>
+                  <span id="js-logo-label" className="yd-label" style={{ display: "block", marginBottom: 8 }}>Logo (optional)</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                    {logo.show && <img src={logo.show} alt="Your logo" style={{ width: 72, height: 72, objectFit: "contain", background: "#fff", border: "1px solid var(--yd-border)", borderRadius: 12, padding: 6 }} />}
+                    <input ref={logoInput} type="file" accept="image/*" hidden onChange={pickLogo} />
+                    <Button type="button" variant="outline" aria-describedby="js-logo-label" onClick={() => logoInput.current.click()}>{logo.show ? "Change logo" : "Add logo"}</Button>
+                    {logo.show && <Button type="button" variant="ghost" onClick={() => setLogo({ show: "", data: "", problem: "" })}>Remove</Button>}
+                  </div>
+                  {logo.problem && <p role="alert" style={{ fontSize: 13, color: "var(--yd-danger, #B91C1C)", margin: "8px 0 0" }}>{logo.problem}</p>}
+                </div>
               </div>
             </Card>
             <Card>

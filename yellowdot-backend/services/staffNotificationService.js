@@ -518,7 +518,7 @@ const schoolSignupReceived = quietly(async ({ details, createdBy }) => send({
   to:       await resolveStaff(createdBy.actorUserId, createdBy.actorSchoolId),
   type:     TYPES.SCHOOL_SIGNUP,
   title:    "New preschool waiting for approval",
-  message:  `${details.schoolName}, ${details.city} has sent its details.`,
+  message:  `${details.schoolName} has sent its details.`,
   deepLink: "/platform/signups",
 }));
 

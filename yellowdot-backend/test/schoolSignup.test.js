@@ -33,6 +33,12 @@ fake.seed("users", "u-admin", { role: "admin", schoolId: "S1", email: "admin@s1.
 fake.seed("platformUsers", "u-ops", { role: "platform_admin", email: "ops@kue.com", status: "active" });
 fake.seed("students", "kid", { studentId: "kid", schoolId: "S1", fatherEmail: "dad@gmail.com" });
 
+const images = require("../services/publicImageStore");
+const files = new Set();
+images.save   = async (folder, img) => { const path = `${folder}/${files.size + Math.random()}.${img.ext}`; files.add(path); return { path, url: `https://files.test/${path}` }; };
+images.remove = async path => { files.delete(path); };
+const PNG = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString("base64");
+
 const roleSvc = require("../services/roleService");
 const app = require("../server");
 let base, server;
@@ -44,7 +50,7 @@ async function call(who, method, url, body) {
   return { status: res.status, body: await res.json() };
 }
 const OFFER = { plan: "professional", startsOn: "2099-04-01", endsOn: "2099-06-30", price: 1500, priceBasis: "month", payNote: "UPI to KUE" };
-const FORM  = { schoolName: "Sunrise Kids", address: "1 Hill Road", city: "Pune", phone: "98765 43210", ownerName: "Asha Rao", ownerPhone: "9876543211", ownerEmail: "Asha@Gmail.com", students: "40", agree: true };
+const FORM  = { schoolName: "Sunrise Kids", email: "Asha@Gmail.com", phone: "98765 43210", address: "1 Hill Road, Pune", agree: true };
 const pub = id => `/api/public/school-signup/${id}`;
 const op  = (id, what) => `/api/school-signups/${id}/${what}`;
 const newLink = async (offer = {}) => (await call("dev", "POST", "/api/school-signups", { schoolName: "Sunrise", offer: { ...OFFER, ...offer } })).body.signup;
@@ -77,12 +83,13 @@ test("the public page shows the offer and nothing internal; a wrong link shows n
 
 test("details are checked, and an email in use anywhere is refused", async () => {
   const s = await newLink();
-  for (const bad of [{ schoolName: " " }, { ownerPhone: "12" }, { ownerEmail: "asha" }, { pincode: "12" }, { gstin: "ABC" }, { students: "many" }, { agree: false }]) {
+  for (const bad of [{ schoolName: " " }, { phone: "12" }, { email: "asha" }, { email: "" }, { address: "" }, { logo: "https://x.test/a.png" }, { logo: "data:image/png;base64,PHN2Zz4=" }, { logo: PNG.slice(0, -4) + "A".repeat(2_100_000) }, { agree: false }]) {
     assert.equal((await call("", "POST", pub(s.id), { ...FORM, ...bad })).status, 400, JSON.stringify(bad));
   }
-  for (const ownerEmail of ["admin@s1.com", "ops@kue.com", "dad@gmail.com"]) {
-    assert.equal((await call("", "POST", pub(s.id), { ...FORM, ownerEmail })).body.code, "EMAIL_TAKEN", ownerEmail);
+  for (const email of ["admin@s1.com", "ops@kue.com", "dad@gmail.com"]) {
+    assert.equal((await call("", "POST", pub(s.id), { ...FORM, email, logo: PNG })).body.code, "EMAIL_TAKEN", email);
   }
+  assert.equal(files.size, 0, "a refused form leaves no picture behind");
 });
 
 test("sending creates no school, tells the operator, and cannot be done twice", async () => {
@@ -95,12 +102,12 @@ test("sending creates no school, tells the operator, and cannot be done twice", 
 });
 
 test("sent back, corrected, approved: one school, on trial to its last day, that the owner can open", async () => {
-  const s = await sent({ city: "Pun" });
+  const s = await sent({ address: "1 Hill Road, Pun", logo: PNG });
   assert.equal((await call("dev", "POST", op(s.id, "changes"), { note: "" })).status, 400);
-  await call("dev", "POST", op(s.id, "changes"), { note: "Check the city" });
+  await call("dev", "POST", op(s.id, "changes"), { note: "Check the address" });
   const back = (await call("", "GET", pub(s.id))).body;
-  assert.equal(back.note, "Check the city");
-  assert.equal(back.details.city, "Pun");
+  assert.equal(back.note, "Check the address");
+  assert.deepEqual(Object.keys(back.details).sort(), ["address", "email", "logoUrl", "phone", "schoolName"]);
   assert.equal((await call("", "POST", pub(s.id), FORM)).status, 200);
 
   const before = schools();
@@ -115,7 +122,10 @@ test("sent back, corrected, approved: one school, on trial to its last day, that
   assert.equal(t.subscriptionPlan, "professional");
   assert.equal(t.trialEndsAt, "2099-06-30T18:29:59.000Z");
   assert.deepEqual(t.trialTerms, { startsOn: "2099-04-01", endsOn: "2099-06-30", price: 1500, priceBasis: "month" });
-  assert.equal(fake.peek("settings", "school_sunrise-kids").name, "Sunrise Kids");
+  const profile = fake.peek("settings", "school_sunrise-kids");
+  assert.equal(profile.name, "Sunrise Kids");
+  assert.equal(profile.address, "1 Hill Road, Pune");
+  assert.equal(profile.logoUrl, back.details.logoUrl, "the logo sent the first time is kept");
   assert.ok(await roleSvc.getOne("teacher", "sunrise-kids"));
 
   const me = (await call("asha", "GET", "/api/auth/me")).body;
@@ -126,12 +136,40 @@ test("sent back, corrected, approved: one school, on trial to its last day, that
 });
 
 test("a second school of the same name gets its own id", async () => {
-  const s = await sent({ ownerEmail: "ravi@gmail.com" });
-  assert.equal((await call("dev", "POST", op(s.id, "approve"))).body.signup.schoolId, "sunrise-kids-pune");
+  const s = await sent({ email: "ravi@gmail.com" });
+  assert.equal((await call("dev", "POST", op(s.id, "approve"))).body.signup.schoolId, "sunrise-kids-2");
+});
+
+test("a logo can be replaced or taken away, and never leaves the old file behind", async () => {
+  files.clear();
+  const s = await sent({ email: "logo@gmail.com", logo: PNG });
+  const first = [...files][0];
+  await call("dev", "POST", op(s.id, "changes"), { note: "Clearer logo please" });
+  await call("", "POST", pub(s.id), { ...FORM, email: "logo@gmail.com", logo: PNG });
+  assert.equal(files.size, 1);
+  assert.ok(!files.has(first));
+  await call("dev", "POST", op(s.id, "changes"), { note: "No logo then" });
+  await call("", "POST", pub(s.id), { ...FORM, email: "logo@gmail.com", removeLogo: true });
+  assert.equal(files.size, 0);
+
+  const c = await sent({ email: "logo2@gmail.com", logo: PNG });
+  await call("dev", "POST", op(c.id, "cancel"));
+  assert.equal(files.size, 0, "cancelling removes it too");
+});
+
+test("details sent on the first, longer form can still be approved", async () => {
+  const s = await newLink();
+  await db.collection("schoolSignups").doc(s.id).update({ status: "submitted", details: {
+    schoolName: "Old Form", address: "2 Lake Road", city: "Thane", pincode: "400601", phone: "9876543210", email: "office@old.com",
+    ownerName: "Meena Iyer", ownerPhone: "9876543211", ownerEmail: "meena@gmail.com",
+  } });
+  assert.equal((await call("dev", "POST", op(s.id, "approve"))).status, 200);
+  assert.equal(fake.peek("users", "auth-meena@gmail.com").name, "Meena Iyer");
+  assert.equal(fake.peek("settings", "school_old-form").address, "2 Lake Road, Thane, 400601");
 });
 
 test("an approval that fails half way is finished by approving again, on the same school", async () => {
-  const s = await sent({ schoolName: "Blue Bird", ownerEmail: "bela@gmail.com" });
+  const s = await sent({ schoolName: "Blue Bird", email: "bela@gmail.com" });
   const real = auth.createUser;
   auth.createUser = async () => { throw new Error("network"); };
   assert.equal((await call("dev", "POST", op(s.id, "approve"))).status, 500);
