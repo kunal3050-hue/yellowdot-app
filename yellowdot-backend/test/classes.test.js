@@ -198,3 +198,25 @@ test("a class something points at cannot be deleted; an unused one can", async (
   assert.equal((await call("admin", "DELETE", `${URL_}/${nursery.id}`)).status, 200);
   assert.equal(fake.peek("classes", nursery.id), undefined);
 });
+
+test("each class lists its teachers, batches, room, timetable and children", async () => {
+  fake.seed("classes", "dt", { schoolId: "S1", name: "Detail Room", nameKey: "detail room", status: "Active" });
+  fake.seed("students", "d1", { schoolId: "S1", studentName: "Zoya", class: "Detail Room", classId: "dt", batchId: "dt-am", status: "Active" });
+  fake.seed("students", "d2", { schoolId: "S1", studentName: "Arjun", class: "Detail Room", classId: "dt", status: "Active" });
+  fake.seed("batches", "dt-am", { schoolId: "S1", name: "Morning", className: "Detail Room", classKey: "detail room", startTime: "09:00", endTime: "12:00", capacity: 8, status: "Active" });
+  fake.seed("teacherAllocations", "ta1", { schoolId: "S1", teacherName: "Rita", classId: "dt", className: "Detail Room", classKey: "detail room", batchId: "dt-am", classRole: "assistant", status: "Active" });
+  fake.seed("teacherAllocations", "ta2", { schoolId: "S1", teacherName: "Meena", className: "Detail Room", classKey: "detail room", status: "Active" });
+  fake.seed("teacherAllocations", "ta3", { schoolId: "S1", teacherName: "Gone", classId: "dt", classKey: "detail room", status: "Inactive" });
+  fake.seed("classroomAllocations", "ra1", { schoolId: "S1", roomName: "Sun Room", className: "Detail Room", classKey: "detail room", status: "Active" });
+  fake.seed("timetables", "S1__dt", { schoolId: "S1", classId: "dt", className: "Detail Room" });
+
+  const c = (await call("admin", "GET", `${URL_}/manage`)).body.classes.find(x => x.id === "dt");
+  assert.deepEqual(c.teachers, [{ name: "Meena", role: "lead", batchName: "" }, { name: "Rita", role: "assistant", batchName: "Morning" }],
+    "lead first; a name-only allocation still counts; inactive left out");
+  assert.deepEqual(c.batchList.map(b => [b.name, b.startTime, b.capacity, b.children]), [["Morning", "09:00", 8, 1]]);
+  assert.equal(c.roomName, "Sun Room");
+  assert.equal(c.hasTimetable, true);
+  assert.deepEqual(c.children.map(k => k.name), ["Arjun", "Zoya"]);
+  const other = (await call("admin", "GET", `${URL_}/manage`)).body.classes.find(x => x.id !== "dt");
+  assert.deepEqual([other.teachers, other.roomName, other.hasTimetable], [[], "", false]);
+});

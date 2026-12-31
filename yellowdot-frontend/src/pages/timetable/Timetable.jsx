@@ -30,7 +30,8 @@ export default function Timetable() {
   const [meta, setMeta]         = useState(null);
   const [metaError, setMetaError] = useState("");
   const [tab, setTab]           = useState("week");
-  const [classId, setClassId]   = useState("");
+  // Classes → "Make one" opens here with ?class=<classId>.
+  const [classId, setClassId]   = useState(() => new URLSearchParams(window.location.search).get("class") || "");
   const [week, setWeek]         = useState(() => weekStart(localToday()));
   const [data, setData]         = useState(null);
   const [loading, setLoading]   = useState(true);
@@ -48,7 +49,7 @@ export default function Timetable() {
     try {
       const m = await timetableService.meta();
       setMeta(m);
-      setClassId(id => id || m.classes[0]?.id || "");
+      setClassId(id => (id && m.classes.some(c => c.id === id) ? id : m.classes[0]?.id || ""));
     } catch (e) { setMetaError(timetableError(e, "Could not open the timetable.")); }
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data; state is set after the request
